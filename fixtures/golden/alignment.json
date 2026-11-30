@@ -1,0 +1,10 @@
+[
+{"id":"late","ref":"align-reference.f32","cand":"align-late.f32","fs":48000,"maxLag":256,"lag":87,"gain":1.0,"snrDb":null,"coarse":87,"status":"aligned-provenance-unknown","coarseTol":0,"fineTol":1e-06,"nullRmsRatioTol":0.002},
+{"id":"early","ref":"align-reference.f32","cand":"align-early.f32","fs":48000,"maxLag":256,"lag":-43,"gain":1.0,"snrDb":null,"coarse":-43,"status":"aligned-provenance-unknown","coarseTol":0,"fineTol":1e-06,"nullRmsRatioTol":0.002},
+{"id":"invert-gain","ref":"align-reference.f32","cand":"align-invert-gain.f32","fs":48000,"maxLag":256,"lag":19,"gain":-0.5,"snrDb":null,"coarse":19,"status":"aligned-provenance-unknown","coarseTol":0,"fineTol":1e-06,"nullRmsRatioTol":0.002},
+{"id":"late-fraction","ref":"align-reference.f32","cand":"align-late-fraction.f32","fs":48000,"maxLag":256,"lag":32.375,"gain":0.7,"snrDb":null,"coarse":32,"status":"aligned-provenance-unknown","coarseTol":0,"fineTol":0.05,"nullRmsRatioTol":0.002},
+{"id":"early-fraction","ref":"align-reference.f32","cand":"align-early-fraction.f32","fs":48000,"maxLag":256,"lag":-27.625,"gain":1.0,"snrDb":40,"coarse":-28,"status":"aligned-provenance-unknown","coarseTol":0,"fineTol":0.05,"nullRmsRatioTol":0.013},
+{"id":"noise20","ref":"align-reference.f32","cand":"align-noise20.f32","fs":48000,"maxLag":256,"lag":-12.25,"gain":0.75,"snrDb":20,"coarse":-12,"status":"aligned-provenance-unknown","coarseTol":0,"fineTol":0.12,"nullRmsRatioTol":0.11},
+{"id":"periodic","ref":"align-periodic.f32","cand":"align-periodic.f32","fs":48000,"maxLag":256,"status":"uncertain","lag":null,"coarse":null,"gain":null,"snrDb":null,"coarseTol":0,"fineTol":0,"nullRmsRatioTol":0},
+{"id":"unrelated","ref":"align-reference.f32","cand":"align-unrelated.f32","fs":48000,"maxLag":256,"status":"incompatible","lag":null,"coarse":null,"gain":null,"snrDb":null,"coarseTol":0,"fineTol":0,"nullRmsRatioTol":0}
+]

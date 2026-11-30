@@ -1,0 +1,7 @@
+[
+{"id":"src-time-origin-44100-48000","src":44100,"dst":48000,"length":4419,"outLength":4810,"impulse":2205,"peak":2400,"indexTol":0,"dc":0.5,"dcTolDb":0.01,"guard":960},
+{"id":"src-time-origin-48000-44100","src":48000,"dst":44100,"length":4809,"outLength":4418,"impulse":2400,"peak":2205,"indexTol":0,"dc":0.5,"dcTolDb":0.01,"guard":882},
+{"id":"src-time-origin-48000-96000","src":48000,"dst":96000,"length":4809,"outLength":9618,"impulse":2400,"peak":4800,"indexTol":0,"dc":0.5,"dcTolDb":0.01,"guard":1920},
+{"id":"src-time-origin-96000-48000","src":96000,"dst":48000,"length":9609,"outLength":4805,"impulse":4800,"peak":2400,"indexTol":0,"dc":0.5,"dcTolDb":0.01,"guard":960},
+{"id":"src-time-origin-44100-44100","src":44100,"dst":44100,"length":4419,"outLength":4419,"impulse":2205,"peak":2205,"indexTol":0,"dc":0.5,"dcTolDb":0.01,"guard":882}
+]

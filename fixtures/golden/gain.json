@@ -1,0 +1,4 @@
+[
+{"id":"gain-default","maxTruePeakDbtp":null,"a":"tech3341-1-48000-2ch","b":"tech3341-2-48000-2ch","gains":[0,10],"commonMagnitude":0,"dbTol":0.1,"residualLuTol":0.1},
+{"id":"gain-headroom","maxTruePeakDbtp":-26,"a":"tech3341-1-48000-2ch","b":"tech3341-2-48000-2ch","gains":[-3,7],"commonMagnitude":3,"dbTol":0.1,"residualLuTol":0.1}
+]
