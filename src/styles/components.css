@@ -26,6 +26,8 @@
   .depth-switch { grid-template-columns: 1fr; }
   .depth-switch__label { max-width: none; }
   .depth-switch button span { display: none; }
+  .depth-switch button { padding: var(--s-2); text-align: center; }
+  .depth-switch button strong { font-size: .92rem; }
 }
 
 /* ---------- Room body ---------- */
@@ -211,3 +213,12 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .results { display: grid; gap: var(--s-4); }
 .results__empty { border: 2px dashed var(--line-strong); padding: var(--s-7); display: grid; justify-items: start; gap: var(--s-3); background: var(--paper); }
 .ok { color: var(--ok); font-weight: 700; }
+
+/* ---------- Loudness Illusion ---------- */
+.ld { display: grid; gap: var(--s-5); }
+.ld__exp { min-height: 260px; }
+.ld__intro { display: grid; gap: var(--s-4); justify-items: start; }
+.ld__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin-top: var(--s-4); }
+.ld__ver { display: grid; gap: var(--s-3); }
+.ld__big { font: 700 var(--step-2)/1.2 var(--font-display); }
+@media (max-width: 600px) { .ld__pair { grid-template-columns: 1fr; } }

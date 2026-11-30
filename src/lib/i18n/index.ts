@@ -78,8 +78,9 @@ export function formatBytes(bytes: number, locale: Locale): string {
   return `${formatNumber(v, locale, { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
 }
 
-export function formatDb(v: number | null, unit: 'dB' | 'dBFS' | 'dBTP' | 'LUFS' | 'LU', locale: Locale, digits = 1): string {
+/** `signed` adds '+' for positive gains/differences; magnitudes (ranges, crest factor) pass signed=false. */
+export function formatDb(v: number | null, unit: 'dB' | 'dBFS' | 'dBTP' | 'LUFS' | 'LU', locale: Locale, digits = 1, signed = true): string {
   if (v === null || !Number.isFinite(v)) return '—';
-  const sign = v > 0 && (unit === 'dB' || unit === 'LU') ? '+' : '';
+  const sign = signed && v > 0 && (unit === 'dB' || unit === 'LU') ? '+' : '';
   return `${sign}${formatFixed(v, digits, locale)} ${unit}`;
 }

@@ -1,0 +1,169 @@
+/** @jsxImportSource preact */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Locale, LoudnessReport } from '../../contracts';
+import { translate, formatDb, formatNumber } from '../../lib/i18n';
+import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { measureLoudness } from '../../lib/loudness/bs1770';
+import { binomialTail } from '../../lib/experiments/stats';
+import { getEngine, claim } from '../../lib/state/session';
+import { useDepth, atLeast } from '../../lib/state/depth';
+import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
+import type { FileAudio } from '../../lib/audio/decode';
+
+const PAIRS = 6;
+const LOUD_DB = -0.5, QUIET_DB = -1.5, MATCH_DB = -1.0;
+type Phase = 'intro' | 'r1' | 'r2' | 'reveal';
+interface Pair { loudIs: 1 | 2; choice: 1 | 2 | null }
+
+const coin = (): 1 | 2 => (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 1 : 2);
+
+/** BS.1770 K-weighting at 48 kHz (coefficients as published in ITU-R BS.1770, Annex 1). */
+const K1 = { b: [1.53512485958697, -2.69169618940638, 1.19839281085285], a: [1, -1.69065929318241, 0.73248077421585] };
+const K2 = { b: [1.0, -2.0, 1.0], a: [1, -1.99004745483398, 0.99007225036621] };
+function biquadDb(c: { b: number[]; a: number[] }, f: number, fs: number) {
+  const w = (2 * Math.PI * f) / fs;
+  const re = (k: number[]) => k[0] + k[1] * Math.cos(-w) + k[2] * Math.cos(-2 * w);
+  const im = (k: number[]) => k[1] * Math.sin(-w) + k[2] * Math.sin(-2 * w);
+  return 10 * Math.log10((re(c.b) ** 2 + im(c.b) ** 2) / (re(c.a) ** 2 + im(c.a) ** 2));
+}
+
+export default function LoudnessRoom({ locale }: { locale: Locale }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const [depth] = useDepth();
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [clipId, setClipId] = useState('piano-nocturne');
+  const [audio, setAudio] = useState<FileAudio | null>(null);
+  const [report, setReport] = useState<LoudnessReport | null>(null);
+  const [phase, setPhase] = useState<Phase>('intro');
+  const [r1, setR1] = useState<Pair[]>([]);
+  const [r2, setR2] = useState<Pair[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const kCanvas = useRef<HTMLCanvasElement>(null);
+  const unsub = useRef<(() => void) | null>(null);
+
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  const clip = clips.find((c) => c.id === clipId);
+  useEffect(() => {
+    if (!clip) return;
+    setAudio(null); setReport(null);
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!).then((a) => { setAudio(a); setReport(measureLoudness(a.float, a.sampleRate)); }).catch((e) => setErr(e?.code ?? 'E_DECODE_FAILED'));
+  }, [clip?.id]);
+
+  useEffect(() => {
+    if (!kCanvas.current) return;
+    const draw = () => {
+      const f = setupPlot(kCanvas.current!, { min: 20, max: 20000, scale: 'log', label: t('loudness.axisF') }, { min: -24, max: 6, label: t('loudness.axisDb') });
+      const xs: number[] = [], ys: number[] = [];
+      for (let i = 0; i <= 400; i++) { const fr = 20 * Math.pow(1000, i / 400); xs.push(fr); ys.push(biquadDb(K1, fr, 48000) + biquadDb(K2, fr, 48000)); }
+      drawSeries(f, xs, ys, f.colors.room, 2.5);
+    };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(kCanvas.current);
+    return () => ro.disconnect();
+  }, [depth, locale]);
+
+  async function begin() {
+    if (!audio) return;
+    try {
+      const engine = await getEngine();
+      claim('loudness');
+      engine.stop();
+      await engine.load('LOUD', audio, LOUD_DB);
+      await engine.load('QUIET', audio, QUIET_DB);
+      await engine.load('M1', audio, MATCH_DB);
+      await engine.load('M2', audio, MATCH_DB);
+      unsub.current?.();
+      unsub.current = engine.onState((s) => setPlaying(s.status === 'playing'));
+      setR1(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
+      setR2(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
+      setIdx(0); setPhase('r1');
+    } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+  }
+  async function play(v: 1 | 2) {
+    const engine = await getEngine();
+    const pair = (phase === 'r1' ? r1 : r2)[idx];
+    const slot = phase === 'r1' ? (v === pair.loudIs ? 'LOUD' : 'QUIET') : v === 1 ? 'M1' : 'M2';
+    engine.switchTo(slot);
+    if (!playing) await engine.play();
+  }
+  async function choose(v: 1 | 2) {
+    const engine = await getEngine();
+    engine.pause(); engine.seek(0);
+    const set = phase === 'r1' ? setR1 : setR2;
+    const list = (phase === 'r1' ? r1 : r2).map((p, i) => (i === idx ? { ...p, choice: v } : p));
+    set(list);
+    if (idx + 1 < PAIRS) setIdx(idx + 1);
+    else if (phase === 'r1') { setIdx(0); setPhase('r2'); }
+    else setPhase('reveal');
+  }
+
+  const k1 = r1.filter((p) => p.choice === p.loudIs).length;
+  const r2a = r2.filter((p) => p.choice === 1).length;
+  const meters = useMemo(() => report && [
+    ['loudness.integrated', formatDb(report.integratedLufs, 'LUFS', locale)], ['loudness.momentary', formatDb(report.momentaryMaxLufs, 'LUFS', locale)],
+    ['loudness.shortTerm', formatDb(report.shortTermMaxLufs, 'LUFS', locale)], ['loudness.lra', formatDb(report.loudnessRangeLu, 'LU', locale, 1, false)],
+    ['loudness.samplePeak', formatDb(report.samplePeakDbfs, 'dBFS', locale)], ['loudness.truePeak', formatDb(report.truePeakDbtp, 'dBTP', locale)],
+    ['loudness.rms', formatDb(report.rmsDbfs, 'dBFS', locale)], ['loudness.crest', formatDb(report.crestFactorDb, 'dB', locale, 1, false)],
+  ], [report, locale]);
+
+  return (
+    <div class="ld">
+      <div class="ld__exp panel" aria-live="polite">
+        {phase === 'intro' && (
+          <div class="ld__intro">
+            <div class="field"><label for="ld-clip">{t('samples.choose')}</label>
+              <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+            <p class="small note note--safety">{t('safety.short')}</p>
+            <button type="button" class="btn btn--solid" disabled={!audio} onClick={begin}>{audio ? t('loudness.start') : t('common.loading')}</button>
+          </div>
+        )}
+        {(phase === 'r1' || phase === 'r2') && (
+          <div class="ld__trial">
+            <h3>{phase === 'r1' ? t('loudness.round1') : t('loudness.round2')}</h3>
+            <p class="small">{t('loudness.trialOf', { n: idx + 1, total: PAIRS })} · {t('loudness.noHint')}</p>
+            <div class="ld__pair">
+              {([1, 2] as const).map((v) => (
+                <div class="ld__ver">
+                  <button type="button" class="abx__pad" onClick={() => play(v)}><b>{v}</b><span>{t(`loudness.play${v}`)}</span></button>
+                  <button type="button" class="btn btn--solid" onClick={() => choose(v)}>{t(`loudness.prefer${v}`)}</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {phase === 'reveal' && (
+          <div class="ld__reveal">
+            <h3>{t('loudness.revealTitle')}</h3>
+            <p class="ld__big">{t('loudness.reveal1', { db: formatNumber(LOUD_DB - QUIET_DB, locale), k: k1, n: PAIRS })}</p>
+            <p class="small">{t('loudness.pValue', { k: k1, n: PAIRS, p: formatNumber(binomialTail(k1, PAIRS), locale, { maximumSignificantDigits: 3 }) })}</p>
+            <p>{t('loudness.reveal2', { a: r2a, b: PAIRS - r2a })}</p>
+            <p class="note">{t('loudness.revealExplain')}</p>
+            <button type="button" class="btn" onClick={() => setPhase('intro')}>{t('loudness.restart')}</button>
+          </div>
+        )}
+        {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      </div>
+
+      <section class="panel">
+        <h3>{t('loudness.metersTitle')}</h3>
+        {meters ? <dl class="readouts">{meters.map(([k, v]) => <div><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> : <p>{t('common.loading')}</p>}
+        <p class="small">{clip && t(`samples.${clip.id}`)} · FLAC · <span class="evidence" data-e="measured">{t('common.measured')}</span></p>
+      </section>
+
+      <div class="explain">
+        <p>{t('loudness.explore')}</p>
+        {atLeast(depth, 'understand') && <p>{t('loudness.understand')}</p>}
+        {atLeast(depth, 'investigate') && <p>{t('loudness.investigate')}</p>}
+      </div>
+      {atLeast(depth, 'understand') && (
+        <figure class="panel">
+          <h3>{t('loudness.kTitle')}</h3>
+          <canvas ref={kCanvas} class="ff__plot" role="img" aria-label={t('loudness.kCaption')} />
+          <figcaption class="ff__caption">{t('loudness.kCaption')}</figcaption>
+        </figure>
+      )}
+    </div>
+  );
+}

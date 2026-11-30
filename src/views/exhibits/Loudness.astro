@@ -1,0 +1,20 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import LoudnessRoom from '../../components/loudness/LoudnessRoom';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).loudness;
+const refs = [
+  { label: 'ITU-R BS.1770-5 (2023), Algorithms to measure audio programme loudness and true-peak audio level.', href: 'https://www.itu.int/rec/R-REC-BS.1770/' },
+  { label: 'EBU R 128 and EBU Tech 3341/3342 (loudness metering, loudness range).', href: 'https://tech.ebu.ch/loudness' },
+  { label: 'ISO 226:2023, Normal equal-loudness-level contours.' },
+  { label: 'WHO, Make Listening Safe.', href: 'https://www.who.int/activities/making-listening-safe' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.loudness" room="loudness" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.lossy', 'exhibit.mastering', 'exhibit.perception', 'exhibit.waves']}>
+  <section class="room-section" aria-label={f.title}><LoudnessRoom client:load locale={locale} /></section>
+</ExhibitShell>

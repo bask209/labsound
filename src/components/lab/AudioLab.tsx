@@ -128,8 +128,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   [t('lab.loudness'), formatDb(L.integratedLufs, 'LUFS', locale), 'measured'],
                   [t('lab.truePeak'), formatDb(L.truePeakDbtp, 'dBTP', locale), 'measured'],
                   [t('lab.samplePeak'), formatDb(L.samplePeakDbfs, 'dBFS', locale), 'measured'],
-                  [t('lab.lra'), formatDb(L.loudnessRangeLu, 'LU', locale), 'measured'],
-                  [t('lab.crest'), formatDb(L.crestFactorDb, 'dB', locale), 'measured'],
+                  [t('lab.lra'), formatDb(L.loudnessRangeLu, 'LU', locale, 1, false), 'measured'],
+                  [t('lab.crest'), formatDb(L.crestFactorDb, 'dB', locale, 1, false), 'measured'],
                 );
                 return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);
               })()}

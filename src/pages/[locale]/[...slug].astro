@@ -9,6 +9,7 @@ import Home from '../../views/Home.astro';
 import Museum from '../../views/Museum.astro';
 import Fourier from '../../views/exhibits/Fourier.astro';
 import Waves from '../../views/exhibits/Waves.astro';
+import Loudness from '../../views/exhibits/Loudness.astro';
 import Frequency from '../../views/exhibits/Frequency.astro';
 import Lossy from '../../views/exhibits/Lossy.astro';
 import Challenges from '../../views/Challenges.astro';
@@ -34,7 +35,7 @@ export function getStaticPaths() {
 const { locale } = Astro.params as { locale: Locale };
 const { routeId } = Astro.props as { routeId: RouteId };
 const VIEWS: Partial<Record<RouteId, any>> = {
-  home: Home, museum: Museum, 'exhibit.waves': Waves, 'exhibit.fourier': Fourier, 'exhibit.frequency': Frequency, 'exhibit.lossy': Lossy,
+  home: Home, museum: Museum, 'exhibit.waves': Waves, 'exhibit.fourier': Fourier, 'exhibit.frequency': Frequency, 'exhibit.lossy': Lossy, 'exhibit.loudness': Loudness,
   challenges: Challenges, 'challenge.abx': Abx, lab: Lab, quality: Quality, science: Science, glossary: Glossary, privacy: Privacy, results: Results,
 };
 const View = VIEWS[routeId];
