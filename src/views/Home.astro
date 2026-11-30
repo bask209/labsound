@@ -98,6 +98,9 @@ const questions = [
   .sticker--mint { background: var(--mint); transform: rotate(-2deg); }
   .hero__ctas { margin-top: var(--s-2); }
   .hero__room { color: #fff; font-weight: 600; justify-self: end; }
+  :global(.hero-inst__views) { justify-self: start; background: rgba(255,255,255,.14); }
+  :global(.hero-inst__views button) { color: #fff; }
+  :global(.hero-inst__views button[aria-pressed='true']) { background: var(--lemon); color: #1A0B47; }
   :global(.hero-inst) { margin: var(--s-4) 0 0; display: grid; gap: var(--s-3); background: rgba(16, 4, 70, .28); border-radius: var(--radius-panel); padding: clamp(14px, 2vw, 24px); }
   :global(.hero-inst__canvas) { width: 100%; height: clamp(260px, 34vw, 420px); }
   :global(.hero-inst__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
