@@ -26,7 +26,7 @@
 .depth-switch button strong { font: 700 var(--step-0)/1.2 var(--font-display); letter-spacing: -.02em; }
 .depth-switch button span { font-size: .82rem; color: var(--ink-2); line-height: 1.35; }
 .depth-switch button[aria-pressed='true'] { background: var(--room); color: var(--room-fg); }
-.depth-switch button[aria-pressed='true'] span { color: inherit; opacity: .85; }
+.depth-switch button[aria-pressed='true'] span { color: inherit; }
 @media (max-width: 760px) {
   .depth-switch { grid-template-columns: 1fr; }
   .depth-switch__label { max-width: none; }
@@ -206,8 +206,9 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .wr__presets .label { font-weight: 700; margin-right: var(--s-2); }
 .wr__grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-5); }
 .wr__controls { display: grid; gap: var(--s-4); align-content: start; }
-.wr__tone { border: 1px solid var(--line); background: var(--paper); padding: var(--s-4); display: grid; gap: var(--s-3); margin: 0; }
-.wr__tone legend { font: 700 var(--step-1) var(--font-display); padding: 0 6px; }
+.wr__tone { border: 0; border-radius: var(--radius-panel); background: var(--paper); color: var(--ink); padding: var(--s-5) var(--s-4) var(--s-4); display: grid; gap: var(--s-3); margin: 0; box-shadow: var(--stage-panel-shadow, var(--shadow-lift)); }
+.wr__tone legend { font: 700 var(--step-1) var(--font-display); padding: .2em .8em; border-radius: 999px; background: var(--paper); color: var(--ink); float: left; margin-bottom: var(--s-2); }
+.wr__tone legend + * { clear: both; }
 .wr__tone--a { box-shadow: inset 5px 0 0 var(--data-a); }
 .wr__tone--b { box-shadow: inset 5px 0 0 var(--data-b); }
 .wr__plots { display: grid; gap: var(--s-4); }
@@ -301,3 +302,34 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .lab__table td:last-child { text-align: right; width: 34%; }
 .lab__table .evidence { white-space: normal; display: inline-block; }
 @media (max-width: 1280px) { .lab__table, .lab__table tbody { display: block; width: 100%; } .lab__table tr { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); } .lab__table th, .lab__table td { width: auto; min-width: 0; overflow-wrap: anywhere; } .lab__table td:last-child { grid-column: 2; text-align: left; padding-top: 0; } }
+
+/* ---------- Room stages: each room's main experiment sits on its own full-bleed identity ---------- */
+.room-body > .room-section:first-child {
+  margin-inline: calc(50% - 50vw); padding-inline: max(var(--gutter), calc(50vw - 720px + var(--gutter)));
+  padding-block: clamp(32px, 5vw, 72px); margin-top: calc(-1 * var(--s-7)); border-bottom: 0;
+  background-color: var(--stage-bg, var(--wall-2)); color: var(--stage-fg, var(--ink));
+  --stage-panel-shadow: 0 24px 50px -30px rgba(10, 4, 40, .55);
+}
+.room-body > .room-section:first-child .panel, .room-body > .room-section:first-child .spectro, .room-body > .room-section:first-child .wov,
+.room-body > .room-section:first-child .lc__deck, .room-body > .room-section:first-child .readouts > div, .room-body > .room-section:first-child .clip-player { color: var(--ink); box-shadow: var(--stage-panel-shadow); }
+.room-body > .room-section:first-child .explain { background: var(--paper); color: var(--ink); border-radius: var(--radius-panel); padding: clamp(16px, 2vw, 26px); box-shadow: var(--stage-panel-shadow); }
+.room-body > .room-section:first-child .note:not(.panel .note) { color: inherit; border-color: currentColor; }
+.room-body > .room-section:first-child .lede-sm { color: inherit; }
+.room-depth { position: relative; z-index: 3; }
+
+[data-room='waves'] { --stage-bg: #FFD9E8; --stage-fg: #1A0B47; }
+[data-room='waves'] .room-body > .room-section:first-child { background-image: repeating-radial-gradient(circle at 18% 30%, transparent 0 34px, rgba(255,61,139,.16) 34px 37px); }
+[data-room='fourier'] { --stage-bg: #3D1BD9; --stage-fg: #FFFFFF; }
+[data-room='fourier'] .room-body > .room-section:first-child { background-image: linear-gradient(rgba(255,255,255,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.09) 1px, transparent 1px), linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; }
+[data-room='frequency'] { --stage-bg: #08052A; --stage-fg: #EAFFF9; }
+[data-room='frequency'] .room-body > .room-section:first-child { background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 72% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 38% 68%, #14E0B0, transparent), radial-gradient(1px 1px at 88% 58%, #fff, transparent), radial-gradient(1px 1px at 55% 35%, #C9B6FF, transparent), radial-gradient(1.2px 1.2px at 24% 88%, #fff, transparent); background-size: 340px 280px; }
+[data-room='lossy'] { --stage-bg: #120833; --stage-fg: #FFE14D; }
+[data-room='lossy'] .room-body > .room-section:first-child { background-image: repeating-linear-gradient(135deg, rgba(255,225,77,.07) 0 14px, transparent 14px 42px); }
+[data-room='loudness'] { --stage-bg: #FFE3DF; --stage-fg: #1A0B47; }
+[data-room='loudness'] .room-body > .room-section:first-child { background-image: repeating-linear-gradient(90deg, rgba(255,90,78,.22) 0 2px, transparent 2px 18px), linear-gradient(180deg, transparent 0 88%, rgba(255,90,78,.16) 88%); background-size: 100% 30px, 100% 100%; background-repeat: repeat-x, no-repeat; }
+[data-room='perception'] { --stage-bg: #EFE9FF; --stage-fg: #1A0B47; }
+[data-room='perception'] .room-body > .room-section:first-child { background-image: repeating-radial-gradient(circle at 100% 50%, transparent 0 60px, rgba(91,46,255,.08) 60px 64px); }
+[data-room='hardware'] { --stage-bg: #003D3A; --stage-fg: #E6FFFB; }
+[data-room='hardware'] .room-body > .room-section:first-child { background-image: linear-gradient(90deg, transparent 0 47%, rgba(255,225,77,.18) 47% 47.4%, transparent 47.4%), linear-gradient(transparent 0 60%, rgba(20,224,176,.16) 60% 60.6%, transparent 60.6%), radial-gradient(circle at 47.2% 60.3%, rgba(255,225,77,.5) 0 5px, transparent 6px); background-size: 220px 160px; }
+:root[data-theme='dark'] [data-room='waves'], :root[data-theme='dark'] [data-room='loudness'], :root[data-theme='dark'] [data-room='perception'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) [data-room='waves'], :root:not([data-theme='light']) [data-room='loudness'], :root:not([data-theme='light']) [data-room='perception'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; } }

@@ -83,7 +83,7 @@ main:focus { outline: none; }
 [data-room='hardware'] { --room: var(--room-hardware); --room-fg: var(--room-fg-hardware); }
 [data-room='challenges'] { --room: var(--room-challenges); --room-fg: var(--room-fg-challenges); }
 html[data-room] { --room-current: var(--room); }
-:root { --room: var(--uv); --room-fg: #fff; }
+:root:not([data-room]) { --room: var(--uv); --room-fg: #fff; }
 
 /* Art accent per room (contrasts with the room colour) */
 [data-room] { --art-accent: var(--lemon); }
