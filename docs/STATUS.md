@@ -1,6 +1,6 @@
 # LabSound — live status (owner-facing)
 
-_Last updated: 2026-11-30 · Milestone: **M1 integrated bilingual vertical slice** (M0 discovery done)._
+_Last updated: 2026-11-30 10:55 · Milestone: **M1 done, M2/M3 in progress**. Live: https://labsound.labsound.workers.dev (auto-deployed from `main` by GitHub Actions)._
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
@@ -12,7 +12,12 @@ _Last updated: 2026-11-30 · Milestone: **M1 integrated bilingual vertical slice
 
 Astra's tests were written without access to Sol's code; Sol's code passed all of them on first integration.
 
-## Shipped and verified (this slice)
+## Shipped and verified
+- **Deployed** to Cloudflare Workers Static Assets (free plan, no Worker script) via GitHub Actions on every green `main`; public repo https://github.com/bask209/labsound.
+- Rooms live (EN+ES): Wave Room, Fourier Factory, Frequency Universe, Lossy Compression, Loudness Illusion, Human Perception, Hardware Room (7 of 12). Challenges: formal ABX + casual "Spot the compressed version". Your Hearing hub, My Results (IndexedDB, export/validated import/delete), Audio Lab, Audio Quality Center with live format matrix.
+- Quality gates: 296 unit/reference tests; 64 Playwright checks incl. 34 axe WCAG 2.2 AA scans (light+dark), privacy network audit, no-autoplay, ABX no-clue, 390/768 px overflow sweep over all routes, OG/sitemap/hreflang.
+
+## Earlier slice details
 - Bilingual static site, 12 route pairs, `/` bilingual entry, 404. `npm run check:i18n`: 480 messages in parity.
 - Fourier Factory, Frequency Universe (2D + lazy 3D WebGPU/WebGL), Lossy Compression comparison, formal ABX, Audio Lab, Audio Quality Center, Open Science, Glossary (30 terms), Privacy.
 - Tests: **287 unit/reference tests passing**, **18 Playwright e2e passing** (routes/SEO, no-autoplay, privacy network audit, ABX no-clue, language switch state, real lossy pipeline).
@@ -20,6 +25,9 @@ Astra's tests were written without access to Sol's code; Sol's code passed all o
 
 ## Decisions made autonomously (ADRs)
 ADR-001 stack/hosting (Astro + Preact, Workers Static Assets), ADR-002 visual direction, ADR-003 DSP conventions (Astra), ADR-004 linear crossfade (from Astra's review: equal-power would add a +3 dB cue in ABX).
+
+## Paused: Codex usage limit (owner rule: wait and retry)
+At 10:12 the Codex CLI reported a usage limit for both `gpt-6.2-astra` and `gpt-6.2-sol` (reset 14:13). Interrupted runs (Astra integration review #1, Sol W2a engine for Microscope/Lossless/Stereo, Sol W2b worker pipeline) relaunch automatically at 14:15 via `labsound-wt/prompts/relaunch.sh`. Their content (EN/ES) is already written; UI will be wired on merge.
 
 ## In progress / next (planned order)
 1. First CI run on GitHub + deploy to `*.workers.dev`; set `LABSOUND_SITE_URL`.
