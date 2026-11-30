@@ -259,6 +259,6 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
   const text = (await import('node:fs')).readFileSync(csv!, 'utf8');
   expect(text.split('\n')[0]).toBe('frequency_hz,level_dbfs');
   expect(text.split('\n').length).toBe(2049 + 1);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBe(0);
+  const offenders = await page.evaluate(() => { const W = document.documentElement.clientWidth; return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > W).slice(0, 5).map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}:${Math.round(e.getBoundingClientRect().right)}`); });
+  expect(offenders).toEqual([]);
 });

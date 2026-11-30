@@ -300,4 +300,4 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .lab__table td { white-space: normal; }
 .lab__table td:last-child { text-align: right; width: 34%; }
 .lab__table .evidence { white-space: normal; display: inline-block; }
-@media (max-width: 1280px) { .lab__table tr { display: grid; grid-template-columns: 38% 1fr; } .lab__table td:last-child { grid-column: 2; text-align: left; width: auto; padding-top: 0; } }
+@media (max-width: 1280px) { .lab__table, .lab__table tbody { display: block; width: 100%; } .lab__table tr { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); } .lab__table th, .lab__table td { width: auto; min-width: 0; overflow-wrap: anywhere; } .lab__table td:last-child { grid-column: 2; text-align: left; padding-top: 0; } }
