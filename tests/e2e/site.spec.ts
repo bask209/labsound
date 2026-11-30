@@ -144,3 +144,14 @@ test('Spot game: real level-matched pair, pick, instant feedback names the codec
   await page.getByRole('button', { name: 'Version 1 is lossless' }).click();
   await expect(page.locator('.spot__fb')).toContainText('Opus 64 kbps');
 });
+
+test('localized Open Graph images exist for both languages', async ({ page, request }) => {
+  for (const l of ['en', 'es']) {
+    await page.goto(`/${l}`);
+    const og = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(og).toMatch(new RegExp(`/og/${l}\\.png$`));
+    const res = await request.get(new URL(og!).pathname);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('image/png');
+  }
+});
