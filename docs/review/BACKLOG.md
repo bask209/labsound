@@ -18,7 +18,7 @@ Status legend: ☐ open · ◐ in progress · ☑ done (with evidence link). Own
 - ☐ ML: CPU-trained matching/confidence model vs deterministic baseline, source-level splits, model card (S, A).
 - ☐ Lossless provenance analyzer with abstention and visual evidence (S, A, O).
 - ☐ Worker pipeline + cancellation (S W2b); WebGPU compute for batched STFT with CPU parity + benchmarks (S, A).
-- ☐ Formats: ALAC, WavPack, DSF/DFF; WebCodecs path; Firefox/WebKit verification (S).
+- ☐ Formats: ALAC, WavPack, DSF/DFF; WebCodecs path (S). ◐ Firefox MP3 576-sample delay fix (S-10, prompt sol-firefox.md).
 - ☐ End-to-end digital null test through the real playback graph; underrun stress (S, A).
 
 ## P2 — breadth and delight
@@ -26,10 +26,10 @@ Status legend: ☐ open · ◐ in progress · ☑ done (with evidence link). Own
 - ◐ Games (4/9 done): Guess the codec, Frequency hunter, Stereo detective, Audio memory, Beyond CD, progressive difficulty, null trials in ABX (O, S).
 - ☑ Equipment profiles linked to results (O).
 - ☑ Inline glossary tooltips (static text scope) (O).
-- ☐ Global settings panel (volume, theme, depth, language, reduced motion) (O).
+- ☑ Global settings panel (language, theme, depth, starting volume; reduced motion follows the OS setting) (O).
 
 ## P3 — reach and release
 - ◐ Genuine localized guides (3 done: FLAC vs MP3, ABX, spectrogram) + tools for FLAC vs MP3/AAC/DSD, WAV vs FLAC, ABX test, spectrogram, bit depth, sample rate, dithering, loudness (O).
 - ◐ Structured data (Article/Breadcrumb on guides) (WebSite, LearningResource, SoftwareApplication) (O).
-- ☐ SBOM, `npm audit` gate, header tests in CI, Firefox/WebKit CI (S).
-- ☐ Release readiness report, owner hardware validation procedure (O, A).
+- ◐ SBOM, `npm audit` gate, header tests in CI (S); ☑ Firefox/WebKit cross-browser suite in CI (run 46519745292).
+- ◐ Release readiness report + owner hardware validation procedure written (RELEASE_READINESS.md); Astra review pending (O, A).
