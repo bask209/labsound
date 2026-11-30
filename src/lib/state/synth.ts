@@ -1,0 +1,96 @@
+/**
+ * Safe looping playback for synthesized educational signals (not for codec
+ * comparisons — those use the PlaybackEngine). Guarantees:
+ *  - only starts from a user gesture (caller's responsibility; documented);
+ *  - starts at a conservative level (default −24 dBFS digital gain on top of
+ *    the signal's own peak), with 30 ms fades so there are no clicks;
+ *  - registers with the global stop bus;
+ *  - content is hard-limited to |x| ≤ 1 before scaling (no clipping surprises).
+ */
+import { getAudioContext, registerSound, unregisterSound, dbToGain } from './audio';
+
+export interface LoopHandle {
+  stop(): void;
+  /** Swap the looped content (e.g. a slider moved) with a short crossfade. */
+  update(samples: Float32Array | Float64Array): void;
+  setGainDb(db: number): void;
+}
+
+const FADE = 0.03;
+
+export async function playLoop(id: string, samples: Float32Array | Float64Array, sampleRate: number, gainDb = -24): Promise<LoopHandle> {
+  const ctx = await getAudioContext();
+  const out = ctx.createGain();
+  out.gain.value = 0;
+  out.connect(ctx.destination);
+  let current: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  let level = dbToGain(Math.min(gainDb, 0));
+
+  const makeBuffer = (x: Float32Array | Float64Array) => {
+    const buf = ctx.createBuffer(1, x.length, sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < x.length; i++) ch[i] = Math.max(-1, Math.min(1, x[i]));
+    return buf;
+  };
+  const start = (x: Float32Array | Float64Array) => {
+    const src = ctx.createBufferSource();
+    src.buffer = makeBuffer(x);
+    src.loop = true;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    src.connect(g).connect(out);
+    const t = ctx.currentTime;
+    src.start(t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + FADE);
+    const prev = current;
+    current = { src, g };
+    if (prev) {
+      prev.g.gain.setValueAtTime(prev.g.gain.value, t);
+      prev.g.gain.linearRampToValueAtTime(0, t + FADE);
+      prev.src.stop(t + FADE + 0.01);
+    }
+  };
+
+  start(samples);
+  const t0 = ctx.currentTime;
+  out.gain.setValueAtTime(0, t0);
+  out.gain.linearRampToValueAtTime(level, t0 + FADE);
+
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    const t = ctx.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.linearRampToValueAtTime(0, t + FADE);
+    current?.src.stop(t + FADE + 0.01);
+    setTimeout(() => out.disconnect(), (FADE + 0.05) * 1000);
+    unregisterSound(id);
+    handle.onstop?.();
+  };
+  registerSound(id, stop);
+
+  const handle: LoopHandle & { onstop?: () => void } = {
+    stop,
+    update: (x) => { if (!stopped) start(x); },
+    setGainDb: (db) => {
+      level = dbToGain(Math.min(db, 0));
+      const t = ctx.currentTime;
+      out.gain.setTargetAtTime(level, t, 0.015);
+    },
+  };
+  return handle;
+}
+
+/** Peak-normalise a signal to a target peak (linear) without changing shape. */
+export function normalizePeak(x: Float64Array, peak = 1): Float64Array {
+  let m = 0;
+  for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i]));
+  if (m === 0) return x;
+  const k = peak / m;
+  const y = new Float64Array(x.length);
+  for (let i = 0; i < x.length; i++) y[i] = x[i] * k;
+  return y;
+}

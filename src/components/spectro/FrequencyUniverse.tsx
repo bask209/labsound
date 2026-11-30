@@ -1,0 +1,100 @@
+/** @jsxImportSource preact */
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { Locale, WindowName } from '../../contracts';
+import { translate, formatRate } from '../../lib/i18n';
+import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
+import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
+import SpectroView, { DEFAULT_SPECTRO, type SpectroSettings } from './SpectroView';
+import ClipPlayer from '../ClipPlayer';
+
+interface S { clip: string; channel: 'mid' | 'left' | 'right'; settings: SpectroSettings }
+
+export default function FrequencyUniverse({ locale }: { locale: Locale }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const [depth] = useDepth();
+  const [s, setS] = usePersisted<S>('frequency', { clip: 'piano-nocturne', channel: 'mid', settings: DEFAULT_SPECTRO });
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [audio, setAudio] = useState<Awaited<ReturnType<typeof loadVariant>> | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<[number, number] | null>(null);
+
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); }, []);
+  const clip = clips.find((c) => c.id === s.clip);
+  useEffect(() => {
+    if (!clip) return;
+    setAudio(null); setErr(null);
+    const master = clip.variants.find((v) => v.id === 'flac')!;
+    loadVariant(clip, master).then(setAudio).catch((e) => setErr(e?.code ?? 'E_DECODE_FAILED'));
+  }, [clip?.id]);
+
+  const signal = useMemo(() => (audio ? analysisChannel(audio, s.channel) : null), [audio, s.channel]);
+  const set = (patch: Partial<SpectroSettings>) => setS({ ...s, settings: { ...s.settings, ...patch } });
+
+  return (
+    <div class="fu">
+      <div class="fu__controls">
+        <div class="field">
+          <label for="fu-clip">{t('samples.choose')}</label>
+          <select id="fu-clip" value={s.clip} onChange={(e) => { setCursor(null); setS({ ...s, clip: (e.target as HTMLSelectElement).value }); }}>
+            {clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="fu-ch">{t('frequency.channel')}</label>
+          <select id="fu-ch" value={s.channel} onChange={(e) => setS({ ...s, channel: (e.target as HTMLSelectElement).value as S['channel'] })}>
+            {(['mid', 'left', 'right'] as const).map((c) => <option value={c}>{t(`frequency.channels.${c}`)}</option>)}
+          </select>
+        </div>
+        <label class="fu__check"><input type="checkbox" checked={s.settings.log} onChange={(e) => set({ log: (e.target as HTMLInputElement).checked })} /> {t('spectro.logFreq')}</label>
+        {atLeast(depth, 'understand') && (
+          <>
+            <div class="field">
+              <label for="fu-n">{t('spectro.fftSize')}</label>
+              <select id="fu-n" value={s.settings.fftSize} onChange={(e) => { const n = +(e.target as HTMLSelectElement).value; set({ fftSize: n, hop: Math.min(s.settings.hop, n / 2) }); }}>
+                {[256, 512, 1024, 2048, 4096, 8192].map((n) => <option value={n}>{n}</option>)}
+              </select>
+            </div>
+            <div class="field">
+              <label for="fu-hop">{t('spectro.hop')}</label>
+              <select id="fu-hop" value={s.settings.hop} onChange={(e) => set({ hop: +(e.target as HTMLSelectElement).value })}>
+                {[128, 256, 512, 1024, 2048].filter((h) => h <= s.settings.fftSize).map((n) => <option value={n}>{n}</option>)}
+              </select>
+            </div>
+          </>
+        )}
+        {atLeast(depth, 'investigate') && (
+          <>
+            <div class="field">
+              <label for="fu-w">{t('spectro.windowName')}</label>
+              <select id="fu-w" value={s.settings.window} onChange={(e) => set({ window: (e.target as HTMLSelectElement).value as WindowName })}>
+                {(['hann', 'hamming', 'blackman', 'blackman-harris', 'rectangular', 'flattop'] as WindowName[]).map((w) => <option value={w}>{t(`fourier.windows.${w}`)}</option>)}
+              </select>
+            </div>
+            <div class="field">
+              <label for="fu-db">{t('spectro.range')}</label>
+              <select id="fu-db" value={s.settings.dbMin} onChange={(e) => set({ dbMin: +(e.target as HTMLSelectElement).value })}>
+                {[-80, -100, -120, -140, -160].map((n) => <option value={n}>{n} … 0 dBFS</option>)}
+              </select>
+            </div>
+          </>
+        )}
+      </div>
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      {clip && audio && <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />}
+      <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings}
+        title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice height={420} />
+      {clip && audio && (
+        <p class="small fu__src">
+          {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(audio.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}
+          {t('samples.credit')} <span class="evidence" data-e="measured">{t('common.measured')}</span>
+        </p>
+      )}
+      <div class="explain">
+        <p>{t('frequency.explore')}</p>
+        {atLeast(depth, 'understand') && <p>{t('frequency.understand')}</p>}
+        {atLeast(depth, 'investigate') && <p>{t('frequency.investigate')}</p>}
+        <p class="note">{t('frequency.hearingRange')}</p>
+      </div>
+    </div>
+  );
+}

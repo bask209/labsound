@@ -1,0 +1,22 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import FrequencyUniverse from '../../components/spectro/FrequencyUniverse';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).frequency;
+const refs = [
+  { label: 'J. B. Allen & L. R. Rabiner, “A unified approach to short-time Fourier analysis and synthesis,” Proc. IEEE 65(11), 1977.' },
+  { label: 'F. J. Harris, “On the use of windows for harmonic analysis with the discrete Fourier transform,” Proc. IEEE 66(1), 1978.', href: 'https://doi.org/10.1109/PROC.1978.10837' },
+  { label: 'SciPy signal processing reference (STFT, windows).', href: 'https://docs.scipy.org/doc/scipy/reference/signal.html' },
+  { label: 'ISO 226:2023, Acoustics — Normal equal-loudness-level contours (hearing range context).' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.frequency" room="frequency" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.fourier', 'exhibit.lossy', 'exhibit.microscope', 'exhibit.perception']}>
+  <section class="room-section" aria-label={f.title}>
+    <FrequencyUniverse client:visible locale={locale} />
+  </section>
+</ExhibitShell>

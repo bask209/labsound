@@ -1,0 +1,15 @@
+{
+  // LabSound on Cloudflare Workers Static Assets — Free plan only.
+  // No Worker script: every request is a static asset (free, unlimited, never
+  // invokes Worker code). No KV/R2/D1/DO/AI bindings. See docs/DEPLOY.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "labsound",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "drop-trailing-slash"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}

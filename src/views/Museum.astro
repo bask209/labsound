@@ -1,0 +1,22 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import RoomGrid from '../components/RoomGrid.astro';
+import { dict } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+---
+<Base locale={locale} routeId={routeId} title={`${d.museum.title} | LabSound`} description={d.museum.lede}>
+  <header class="wrap page-head">
+    <h1>{d.museum.title}</h1>
+    <p class="lede">{d.museum.lede}</p>
+  </header>
+  <RoomGrid locale={locale} />
+  <p class="wrap small museum-note">{d.museum.preparing}</p>
+</Base>
+<style>
+  .page-head { padding-block: var(--s-8) var(--s-6); }
+  .page-head h1 { font-size: var(--step-5); }
+  .museum-note { margin-top: var(--s-5); color: var(--ink-2); }
+</style>

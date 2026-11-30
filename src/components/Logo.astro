@@ -1,0 +1,14 @@
+---
+// LabSound symbol: a listening lens — a disc divided by one sine period.
+// Upper half cobalt ("what we measure"), lower half magenta ("what we hear").
+interface Props { size?: number }
+const { size = 28 } = Astro.props;
+---
+<svg class="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+  <defs><clipPath id="ls-disc"><circle cx="16" cy="16" r="15" /></clipPath></defs>
+  <g clip-path="url(#ls-disc)">
+    <rect width="32" height="32" fill="var(--logo-b, #C21F63)" />
+    <path d="M0 0H32V16C28 16 26 8.5 22 8.5S16 23.5 10 23.5 4 16 0 16Z" fill="var(--logo-a, #2340D8)" />
+  </g>
+  <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" stroke-opacity=".12" />
+</svg>

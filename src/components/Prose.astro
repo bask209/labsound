@@ -1,0 +1,25 @@
+---
+import type { ProseDoc } from '../content/prose';
+interface Props { doc: ProseDoc }
+const { doc } = Astro.props;
+---
+<article class="wrap prose">
+  <header class="prose__head"><h1>{doc.title}</h1><p class="lede">{doc.lede}</p></header>
+  {doc.sections.map((s) => (
+    <section>
+      <h2>{s.h}</h2>
+      {s.p.map((x) => <p>{x}</p>)}
+      {s.list && <ul>{s.list.map((x) => <li>{x}</li>)}</ul>}
+    </section>
+  ))}
+  <slot />
+</article>
+<style>
+  .prose { padding-block: var(--s-8); }
+  .prose__head { margin-bottom: var(--s-7); }
+  .prose section { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-6); border-top: 1px solid var(--line); padding-block: var(--s-6); }
+  .prose section h2 { font-size: var(--step-2); }
+  .prose section > :not(h2) { grid-column: 2; }
+  .prose ul { margin: 0; padding-left: 1.2em; max-width: var(--measure); }
+  @media (max-width: 800px) { .prose section { grid-template-columns: 1fr; gap: var(--s-3); } .prose section > :not(h2) { grid-column: 1; } }
+</style>

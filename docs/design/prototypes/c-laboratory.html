@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LabSound — Direction C: Audiovisual laboratory</title>
+<style>
+@font-face{font-family:SpaceG;src:url(../../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2) format('woff2');font-weight:300 700}
+:root{--paper:#EEF2EC;--grid:#cfd8cc;--ink:#10301f;--phos:#0b9b52;--amber:#E07A10}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:16px/1.5 SpaceG,system-ui;background:var(--paper) repeating-linear-gradient(0deg,transparent 0 23px,var(--grid) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,var(--grid) 23px 24px)}
+header{display:flex;gap:22px;padding:16px 4vw;border-bottom:2px solid var(--ink);background:var(--paper)}header b{margin-right:auto;font-weight:700;font-size:20px}header a{color:var(--ink)}
+.bench{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:5vh 4vw}
+h1{font:700 clamp(40px,5vw,78px)/1 SpaceG;margin:0 0 18px;letter-spacing:-.03em}
+.scope{background:#062016;border:6px solid #1d3b2b;border-radius:18px;padding:16px;box-shadow:inset 0 0 40px #000}.scope canvas{width:100%;height:320px}
+.knobs{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}.knobs a{border:2px solid var(--ink);padding:12px 18px;text-decoration:none;color:var(--ink);background:#fff;box-shadow:4px 4px 0 var(--ink)}
+.drawers{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0 4vw 6vh}.drawers div{background:#fff;border:2px solid var(--ink);padding:18px}
+@media(max-width:780px){.bench{grid-template-columns:1fr}.drawers{grid-template-columns:1fr 1fr}header a{display:none}}
+</style></head><body>
+<header><b>LabSound/lab</b><a href="#">Discover</a><a href="#">Museum</a><a href="#">Challenges</a><a href="#">Audio Lab</a><a href="#">Quality</a></header>
+<section class="bench"><div><h1>Put sound on the bench.</h1><p>Probe waves, codecs and your own ears with real instruments: spectra, residuals and blind tests running in your browser.</p><div class="knobs"><a href="#">Challenge your ears</a><a href="#">Explore the museum</a><a href="#">Analyze your music</a></div></div>
+<div class="scope"><canvas id="c"></canvas></div></section>
+<section class="drawers"><div><b>Fourier Factory</b><p>Harmonic synthesis bench</p></div><div><b>Frequency Universe</b><p>STFT landscape</p></div><div><b>Lossy Compression</b><p>Residual analyzer</p></div><div><b>ABX</b><p>Blind discrimination</p></div></section>
+<script type="module">import{drawWave}from'./proto.js';drawWave(document.getElementById('c'),{harmonics:11,color:'#4dff9a',glow:10,shape:'saw',cycles:3});</script>
+</body></html>

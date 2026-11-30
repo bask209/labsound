@@ -1,0 +1,42 @@
+---
+import type { Locale } from '../contracts';
+import { dict, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
+interface Props { locale: Locale; liveOnly?: boolean }
+const { locale, liveOnly = false } = Astro.props;
+const d = dict(locale);
+const rooms = EXHIBIT_ORDER.filter((id) => !liveOnly || LIVE_ROUTES.has(id)).map((id) => {
+  const key = ROOM_KEY[id] as keyof typeof d.museum.rooms;
+  return { id, key, live: LIVE_ROUTES.has(id), ...d.museum.rooms[key] };
+});
+---
+<ul class="room-grid" data-count={rooms.length}>
+  {rooms.map((r) => (
+    <li class:list={['room-wall', { 'is-soon': !r.live }]} data-room={r.key}>
+      {r.live ? (
+        <a href={pathFor(r.id, locale)}>
+          <h3>{r.title}</h3>
+          <p>{r.question}</p>
+          <span class="room-wall__enter">{d.museum.open}</span>
+        </a>
+      ) : (
+        <div>
+          <h3>{r.title}</h3>
+          <p>{r.question}</p>
+          <span class="room-wall__soon">{d.nav.soon}</span>
+        </div>
+      )}
+    </li>
+  ))}
+</ul>
+<style>
+  .room-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .room-wall > a, .room-wall > div { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-5); min-height: 250px; height: 100%; padding: var(--s-6) var(--s-5); background: var(--room); color: #fff; text-decoration: none; position: relative; overflow: hidden; }
+  .room-wall h3 { font-size: var(--step-2); margin: 0; }
+  .room-wall p { margin: 0; opacity: .92; font-size: var(--step-0); }
+  .room-wall__enter, .room-wall__soon { font-weight: 700; font-size: var(--step--1); }
+  .room-wall > a::after { content: ''; position: absolute; inset: auto 0 0 0; height: 0; background: rgba(255,255,255,.14); transition: height .3s var(--ease); }
+  .room-wall > a:hover::after { height: 100%; }
+  .room-wall > a:focus-visible { outline-offset: -5px; outline-color: #fff; }
+  .room-wall.is-soon > div { background: var(--wall-2); color: var(--ink-2); border: 1px solid var(--line); box-shadow: inset 8px 0 0 var(--room); }
+  .room-wall.is-soon h3 { color: var(--ink); }
+</style>

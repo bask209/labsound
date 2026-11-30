@@ -1,0 +1,37 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import { dict, pathFor } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+---
+<Base locale={locale} routeId={routeId} title={d.challenges.metaTitle} description={d.challenges.lede} room="challenges">
+  <header class="wrap page-head">
+    <h1>{d.challenges.title}</h1>
+    <p class="lede">{d.challenges.lede}</p>
+  </header>
+  <div class="wrap challenge-list">
+    <a class="challenge challenge--live" href={pathFor('challenge.abx', locale)}>
+      <span class="challenge__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
+      <span class="challenge__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--solid">{d.challenges.start}</span></span>
+    </a>
+    <div class="challenge challenge--soon">
+      <span class="challenge__body"><h2>{d.challenges.casualTitle}</h2><p>{d.challenges.casualBody}</p><span class="badge">{d.nav.soon}</span></span>
+    </div>
+  </div>
+</Base>
+<style>
+  .page-head { padding-block: var(--s-8) var(--s-6); }
+  .challenge-list { display: grid; gap: var(--s-5); }
+  .challenge { display: grid; grid-template-columns: auto 1fr; gap: var(--s-6); align-items: center; padding: var(--s-6); text-decoration: none; border: 1px solid var(--line); background: var(--paper); }
+  .challenge--live { background: var(--room-challenges); color: #181C34; border: 0; }
+  .challenge--live .btn { --btn-bg: #181C34; --btn-fg: #F4B400; --btn-bd: #181C34; }
+  .challenge__glyph { display: flex; gap: 8px; }
+  .challenge__glyph b { width: clamp(52px, 8vw, 92px); aspect-ratio: 1; display: grid; place-items: center; border: 3px solid currentColor; font: 800 var(--step-3) var(--font-display); }
+  .challenge__glyph b:last-child { background: #181C34; color: #F4B400; border-color: #181C34; }
+  .challenge--soon { grid-template-columns: 1fr; color: var(--ink-2); }
+  .challenge--soon h2 { color: var(--ink); }
+  .challenge h2 { margin-bottom: var(--s-2); }
+  @media (max-width: 700px) { .challenge { grid-template-columns: 1fr; } }
+</style>

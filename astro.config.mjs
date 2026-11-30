@@ -11,6 +11,25 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file', assets: '_assets' },
   integrations: [preact()],
+  security: {
+    csp: {
+      algorithm: 'SHA-256',
+      directives: [
+        "default-src 'self'",
+        "img-src 'self' data: blob:",
+        "media-src 'self' blob:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ],
+      // 'wasm-unsafe-eval' permits WebAssembly compilation only (no JS eval).
+      scriptDirective: { resources: ["'self'", "'wasm-unsafe-eval'"] },
+      styleDirective: { resources: ["'self'"] },
+    },
+  },
   vite: {
     worker: { format: 'es' },
     build: { assetsInlineLimit: 0 },

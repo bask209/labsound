@@ -1,0 +1,123 @@
+---
+import '../styles/global.css';
+import '../styles/shell.css';
+import '../styles/components.css';
+import type { Locale, RouteId } from '../contracts';
+import { dict, pathFor, LIVE_ROUTES } from '../lib/i18n';
+import Logo from '../components/Logo.astro';
+
+interface Crumb { href?: string; label: string }
+interface Props {
+  locale: Locale;
+  routeId: RouteId;
+  title: string;
+  description: string;
+  room?: string;
+  crumbs?: Crumb[];
+}
+const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
+const d = dict(locale);
+const other: Locale = locale === 'en' ? 'es' : 'en';
+const site = Astro.site!;
+const canonical = new URL(pathFor(routeId, locale), site).href;
+const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
+
+const navItems: { id: RouteId; label: string }[] = [
+  { id: 'home', label: d.nav.discover },
+  { id: 'museum', label: d.nav.museum },
+  { id: 'challenges', label: d.nav.challenges },
+  { id: 'lab', label: d.nav.lab },
+  { id: 'hearing', label: d.nav.hearing },
+  { id: 'results', label: d.nav.results },
+  { id: 'quality', label: d.nav.quality },
+  { id: 'science', label: d.nav.science },
+];
+const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
+---
+<!doctype html>
+<html lang={locale} data-room={room}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="en" href={altHref('en')} />
+    <link rel="alternate" hreflang="es" href={altHref('es')} />
+    <link rel="alternate" hreflang="x-default" href={altHref('en')} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#12152A" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={d.meta.siteName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={locale === 'en' ? 'en' : 'es_419'} />
+    <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en'} />
+    <meta property="og:image" content={new URL(`/og/${locale}.png`, site).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      try { var t = localStorage.getItem('labsound.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+  </head>
+  <body data-locale={locale}>
+    <a class="skip-link" href="#main">{d.nav.skip}</a>
+    <header class="site-header">
+      <div class="site-header__inner wrap">
+        <a class="brand" href={pathFor('home', locale)} aria-label={`${d.meta.siteName} — ${d.nav.discover}`}>
+          <Logo size={30} /><span>LabSound</span>
+        </a>
+        <nav class="primary-nav" aria-label={d.nav.primary} id="primary-nav">
+          <ul>
+            {navItems.map((n) => LIVE_ROUTES.has(n.id) ? (
+              <li><a href={pathFor(n.id, locale)} aria-current={isCurrent(n.id) ? 'page' : undefined}>{n.label}</a></li>
+            ) : (
+              <li><span class="nav-soon" title={d.nav.soon}>{n.label}<span class="visually-hidden"> ({d.nav.soon})</span></span></li>
+            ))}
+          </ul>
+        </nav>
+        <div class="utility">
+          <button class="stop-all btn btn--stop btn--small" type="button" hidden data-stop-all>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="1.5" fill="currentColor"/></svg>
+            {d.safety.stopAll}
+          </button>
+          <a class="lang" href={pathFor(routeId, other)} hreflang={other} lang={other} data-lang-switch>
+            <span aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>
+          </a>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label={d.nav.theme} data-l-light={d.nav.themeLight} data-l-dark={d.nav.themeDark} data-l-system={d.nav.themeSystem}>
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
+          </button>
+          <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" data-menu-toggle data-l-open={d.nav.menu} data-l-close={d.nav.close}>
+            <span class="menu-toggle__bars" aria-hidden="true"></span><span class="menu-toggle__label">{d.nav.menu}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    {crumbs.length > 0 && (
+      <nav class="crumbs wrap" aria-label={d.nav.breadcrumb}>
+        <ol>{crumbs.map((c, i) => <li>{c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</li>)}</ol>
+      </nav>
+    )}
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap site-footer__inner">
+        <div class="brand brand--footer"><Logo size={26} /><span>LabSound</span></div>
+        <p>{d.footer.made}</p>
+        <p class="small">{d.footer.license}</p>
+        <ul class="cluster small">
+          <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
+          <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
+          <li><a href={pathFor('glossary', locale)}>{d.nav.glossary}</a></li>
+          <li><a href={pathFor('quality', locale)}>{d.nav.quality}</a></li>
+        </ul>
+      </div>
+    </footer>
+    <script>
+      import '../scripts/shell';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,65 @@
+/**
+ * Built-in sample library: manifest + lazily fetched, decoded variants.
+ * Decoding happens at native rate via src/lib/audio/decode (never decodeAudioData
+ * at the context rate). Results are cached per variant for the page lifetime.
+ */
+import type { FileAudio } from '../audio/decode';
+
+export interface Variant {
+  id: string; encoder: string; encoderVersion: string; encoderArgs: string[];
+  bitrateMode: string; effectiveFileBitrateBps: number; byteLength: number; sha256: string;
+  codec: string; sampleRate: number; channels: number; bitsPerSample: number | null;
+  streamBitrateBps: number | null; decodedDelayFrames: number | null; decodedPaddingFrames: number | null;
+  integratedLufs: number; samplePeakDbfs: number; truePeakDbtp: number; file?: string; url?: string;
+}
+export interface Clip {
+  id: string; author: string; license: string; licenseUrl: string; sourceUrl: string;
+  concept: { en: string; es: string };
+  source: { sampleRate: number; bitsPerSample: number; channels: number; frames: number; integratedLufs: number; truePeakDbtp: number; sha256: string; pcmSha256: string };
+  variants: Variant[];
+}
+export interface Manifest { version: number; ffmpeg: string; clips: Clip[] }
+
+let manifestP: Promise<Manifest> | null = null;
+const cache = new Map<string, Promise<FileAudio>>();
+
+export function loadManifest(): Promise<Manifest> {
+  manifestP ??= fetch('/audio/manifest.json').then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); });
+  return manifestP;
+}
+
+export function variantUrl(clip: Clip, v: Variant): string {
+  if (v.url) return v.url;
+  const ext: Record<string, string> = { flac: 'master.flac' };
+  if (v.file) return `/audio/${clip.id}/${v.file}`;
+  if (ext[v.id]) return `/audio/${clip.id}/${ext[v.id]}`;
+  const map: Record<string, string> = { aac: 'm4a', mp3: 'mp3', opus: 'opus', vorbis: 'ogg' };
+  return `/audio/${clip.id}/${v.id}.${map[v.codec] ?? v.codec}`;
+}
+
+export async function loadVariant(clip: Clip, v: Variant, signal?: AbortSignal): Promise<FileAudio> {
+  const key = `${clip.id}/${v.id}`;
+  let p = cache.get(key);
+  if (!p) {
+    p = (async () => {
+      const res = await fetch(variantUrl(clip, v), { signal });
+      if (!res.ok) throw new Error(`fetch ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const { decodeFile } = await import('../audio/decode');
+      return decodeFile(bytes);
+    })();
+    cache.set(key, p);
+    p.catch(() => cache.delete(key));
+  }
+  return p;
+}
+
+/** Mid signal (L+R)/2 or a single channel, as Float32 for analysis display. */
+export function analysisChannel(a: { float: Float32Array[] }, which: 'mid' | 'left' | 'right'): Float32Array {
+  const L = a.float[0], R = a.float[1] ?? a.float[0];
+  if (which === 'left') return L;
+  if (which === 'right') return R;
+  const out = new Float32Array(L.length);
+  for (let i = 0; i < L.length; i++) out[i] = 0.5 * (L[i] + R[i]);
+  return out;
+}

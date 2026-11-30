@@ -1,0 +1,79 @@
+/* Site chrome: header, navigation, breadcrumbs, footer. */
+.site-header {
+  position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--wall) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line);
+}
+.site-header__inner { display: flex; align-items: center; gap: var(--s-5); min-height: var(--header-h); }
+.brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.3rem/1 var(--font-display); letter-spacing: -.02em; text-decoration: none; color: var(--ink); flex: none; }
+.brand--footer { font-size: 1.15rem; }
+:root[data-theme='dark'] .logo, :root:not([data-theme='light']) .logo { --logo-a: var(--cobalt); --logo-b: var(--magenta); }
+
+.primary-nav { margin-left: auto; }
+.primary-nav ul { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.primary-nav a, .nav-soon {
+  display: block; padding: 8px 10px; border-radius: var(--radius-control);
+  font-size: .95rem; font-weight: 600; text-decoration: none; color: var(--ink-2); white-space: nowrap;
+}
+.primary-nav a:hover { color: var(--ink); background: var(--wall-2); }
+.primary-nav a[aria-current='page'] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--room-current, var(--cobalt)); border-radius: 0; }
+.nav-soon { color: var(--ink-3); opacity: .7; cursor: default; }
+.nav-soon::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: 50%; border: 1.5px solid currentColor; }
+
+.utility { display: flex; align-items: center; gap: 6px; flex: none; }
+.lang, .theme-toggle, .menu-toggle {
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--line); background: transparent; color: var(--ink); border-radius: var(--radius-control);
+  font: 800 .85rem var(--font-text); text-decoration: none; cursor: pointer;
+}
+.lang:hover, .theme-toggle:hover, .menu-toggle:hover { border-color: var(--ink); }
+.menu-toggle { display: none; gap: 8px; padding: 0 12px; }
+.menu-toggle__bars { width: 18px; height: 12px; position: relative; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+.menu-toggle__bars::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid currentColor; }
+.stop-all { white-space: nowrap; }
+
+@media (max-width: 1180px) {
+  .menu-toggle { display: inline-flex; }
+  .primary-nav {
+    position: fixed; inset: var(--header-h) 0 auto 0; max-height: calc(100dvh - var(--header-h)); overflow: auto;
+    background: var(--wall); border-bottom: 1px solid var(--line); padding: var(--s-4) var(--gutter) var(--s-6);
+    display: none; margin: 0;
+  }
+  .primary-nav.is-open { display: block; }
+  .primary-nav ul { flex-direction: column; gap: 0; }
+  .primary-nav a, .nav-soon { font: 700 var(--step-2)/1.2 var(--font-display); padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink); }
+  .primary-nav a[aria-current='page'] { box-shadow: inset 4px 0 0 var(--room-current, var(--cobalt)); padding-left: 14px; }
+  .site-header__inner { gap: var(--s-3); }
+  .utility { margin-left: auto; }
+}
+@media (max-width: 520px) {
+  .menu-toggle__label { display: none; }
+  .stop-all { padding: 0 10px; font-size: .8rem; }
+}
+
+.crumbs { padding-top: var(--s-4); font-size: var(--step--1); }
+.crumbs ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; color: var(--ink-2); }
+.crumbs li + li::before { content: '/'; margin-right: 4px; color: var(--ink-3); }
+
+main { display: block; min-height: 60vh; }
+main:focus { outline: none; }
+
+.site-footer { margin-top: var(--s-9); border-top: 1px solid var(--line); padding: var(--s-7) 0 var(--s-8); color: var(--ink-2); }
+.site-footer__inner { display: grid; gap: var(--s-3); }
+.site-footer ul { list-style: none; padding: 0; margin: 0; gap: var(--s-5); }
+.small { font-size: var(--step--1); }
+
+/* Room theming: <html data-room="fourier"> sets --room for the page */
+[data-room='waves'] { --room: var(--room-waves); }
+[data-room='fourier'] { --room: var(--room-fourier); }
+[data-room='frequency'] { --room: var(--room-frequency); }
+[data-room='microscope'] { --room: var(--room-microscope); }
+[data-room='lossless'] { --room: var(--room-lossless); }
+[data-room='lossy'] { --room: var(--room-lossy); }
+[data-room='dsd'] { --room: var(--room-dsd); }
+[data-room='loudness'] { --room: var(--room-loudness); }
+[data-room='perception'] { --room: var(--room-perception); }
+[data-room='stereo'] { --room: var(--room-stereo); }
+[data-room='mastering'] { --room: var(--room-mastering); }
+[data-room='hardware'] { --room: var(--room-hardware); }
+[data-room='challenges'] { --room: var(--room-challenges); }
+html[data-room] { --room-current: var(--room); }

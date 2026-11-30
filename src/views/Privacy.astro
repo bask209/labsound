@@ -1,0 +1,11 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import Prose from '../components/Prose.astro';
+import { dict } from '../lib/i18n';
+import { PRIVACY } from '../content/privacy';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const doc = PRIVACY[locale];
+---
+<Base locale={locale} routeId={routeId} title={dict(locale).privacy.metaTitle} description={doc.lede}><Prose doc={doc} /></Base>

@@ -1,0 +1,36 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import FourierFactory from '../../components/fourier/FourierFactory';
+import GibbsPanel from '../../components/fourier/GibbsPanel';
+import DftLab from '../../components/fourier/DftLab';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).fourier;
+const refs = [
+  { label: 'J. Fourier, Théorie analytique de la chaleur (1822).' },
+  { label: 'A. V. Oppenheim & R. W. Schafer, Discrete-Time Signal Processing, 3rd ed., Pearson, 2010.' },
+  { label: 'F. J. Harris, “On the use of windows for harmonic analysis with the discrete Fourier transform,” Proc. IEEE 66(1), 1978, pp. 51–83.', href: 'https://doi.org/10.1109/PROC.1978.10837' },
+  { label: 'E. Hewitt & R. E. Hewitt, “The Gibbs–Wilbraham phenomenon: an episode in Fourier analysis,” Arch. Hist. Exact Sci. 21, 1979.' },
+  { label: 'R. Plomp & H. J. M. Steeneken, “Effect of phase on the timbre of complex tones,” J. Acoust. Soc. Am. 46, 1969.' },
+  { label: 'Xiph.Org, “Digital Show & Tell” (video and notes).', href: 'https://xiph.org/video/vid2.shtml' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.fourier" room="fourier" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.waves', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.lossy']}>
+  <section aria-labelledby="ff-main" class="room-section">
+    <h2 id="ff-main" class="visually-hidden">{f.title}</h2>
+    <FourierFactory client:load locale={locale} />
+  </section>
+  <section aria-labelledby="gibbs-title" class="room-section room-section--split">
+    <div><h2 id="gibbs-title">{f.gibbsTitle}</h2><p>{f.gibbsBody}</p></div>
+    <GibbsPanel client:visible locale={locale} />
+  </section>
+  <section aria-labelledby="dft-title" class="room-section">
+    <h2 id="dft-title">{f.dftTitle}</h2>
+    <p class="lede-sm">{f.dftBody}</p>
+    <DftLab client:visible locale={locale} />
+  </section>
+</ExhibitShell>

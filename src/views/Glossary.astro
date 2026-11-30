@@ -1,0 +1,34 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import { dict } from '../lib/i18n';
+import { GLOSSARY } from '../content/glossary';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+const collator = new Intl.Collator(locale);
+const entries = [...GLOSSARY].sort((a, b) => collator.compare(a[locale].term, b[locale].term));
+const termOf = (id: string) => GLOSSARY.find((g) => g.id === id)?.[locale].term ?? id;
+---
+<Base locale={locale} routeId={routeId} title={d.glossaryPage.metaTitle} description={d.glossaryPage.lede}>
+  <header class="wrap page-head"><h1>{d.glossaryPage.title}</h1><p class="lede">{d.glossaryPage.lede}</p></header>
+  <dl class="wrap glossary">
+    {entries.map((g) => (
+      <div id={g.id} class="glossary__entry">
+        <dt>{g[locale].term}</dt>
+        <dd>
+          <p>{g[locale].def}</p>
+          {g.see && <p class="small">{d.glossaryPage.see}: {g.see.map((s, i) => <>{i > 0 && ', '}<a href={`#${s}`}>{termOf(s)}</a></>)}</p>}
+        </dd>
+      </div>
+    ))}
+  </dl>
+</Base>
+<style>
+  .page-head { padding-block: var(--s-8) var(--s-6); }
+  .glossary { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 var(--s-7); margin: 0; }
+  .glossary__entry { border-top: 1px solid var(--line); padding: var(--s-5) 0; }
+  .glossary__entry:target { box-shadow: inset 4px 0 0 var(--sodium); padding-left: var(--s-4); }
+  .glossary dt { font: 700 var(--step-1)/1.2 var(--font-display); margin-bottom: var(--s-2); }
+  .glossary dd { margin: 0; color: var(--ink-2); }
+</style>

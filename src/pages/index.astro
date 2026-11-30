@@ -1,0 +1,68 @@
+---
+/**
+ * Bilingual entry at "/". No forced redirect (bots and shared links keep
+ * working). A visitor's explicit earlier choice is highlighted client-side.
+ */
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+import { dict } from '../lib/i18n';
+const en = dict('en'), es = dict('es');
+const site = Astro.site!;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LabSound — {en.meta.tagline} · {es.meta.tagline}</title>
+    <meta name="description" content={en.meta.description} />
+    <link rel="canonical" href={new URL('/', site).href} />
+    <link rel="alternate" hreflang="en" href={new URL('/en', site).href} />
+    <link rel="alternate" hreflang="es" href={new URL('/es', site).href} />
+    <link rel="alternate" hreflang="x-default" href={new URL('/', site).href} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+  </head>
+  <body class="entry">
+    <main class="entry__main">
+      <div class="entry__brand"><Logo size={56} /><span>LabSound</span></div>
+      <div class="entry__choices">
+        <a class="entry__choice" href="/en" hreflang="en" lang="en" data-locale="en">
+          <span class="entry__lang">English</span>
+          <span class="entry__tag">{en.meta.tagline}</span>
+          <span class="entry__desc">{en.home.lede}</span>
+        </a>
+        <a class="entry__choice" href="/es" hreflang="es" lang="es" data-locale="es">
+          <span class="entry__lang">Español</span>
+          <span class="entry__tag">{es.meta.tagline}</span>
+          <span class="entry__desc">{es.home.lede}</span>
+        </a>
+      </div>
+    </main>
+    <script>
+      try {
+        const saved = localStorage.getItem('labsound.locale');
+        const guess = saved || (navigator.language || '').slice(0, 2);
+        const el = document.querySelector(`[data-locale="${guess === 'es' ? 'es' : guess === 'en' ? 'en' : ''}"]`);
+        el?.classList.add('is-suggested');
+        document.querySelectorAll('[data-locale]').forEach((a) => a.addEventListener('click', () => { try { localStorage.setItem('labsound.locale', (a as HTMLElement).dataset.locale!); } catch {} }));
+      } catch {}
+    </script>
+  </body>
+</html>
+<style>
+  .entry { min-height: 100vh; }
+  .entry__main { min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  .entry__brand { display: flex; align-items: center; gap: 14px; padding: 28px var(--gutter); font: 800 2rem var(--font-display); letter-spacing: -.03em; }
+  .entry__choices { display: grid; grid-template-columns: 1fr 1fr; }
+  .entry__choice { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: clamp(28px, 6vw, 80px) var(--gutter); color: #fff; text-decoration: none; min-height: 340px; }
+  .entry__choice:first-child { background: var(--room-fourier); }
+  .entry__choice:last-child { background: var(--room-waves); }
+  .entry__choice:focus-visible { outline: 4px solid var(--sodium); outline-offset: -8px; }
+  .entry__lang { font: 800 var(--step-5)/0.95 var(--font-display); letter-spacing: -.04em; }
+  .entry__tag { font: 700 var(--step-2)/1.1 var(--font-display); }
+  .entry__desc { max-width: 40ch; opacity: .92; }
+  .entry__choice.is-suggested .entry__lang::after { content: ' ●'; font-size: .35em; vertical-align: middle; }
+  .entry__choice:hover .entry__lang { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 8px; }
+  @media (max-width: 720px) { .entry__choices { grid-template-columns: 1fr; } .entry__choice { min-height: 260px; } }
+</style>

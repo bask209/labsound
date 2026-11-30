@@ -1,0 +1,70 @@
+import type { Locale, RouteId } from '../../contracts';
+
+export const LOCALES: readonly Locale[] = ['en', 'es'] as const;
+export const DEFAULT_LOCALE: Locale = 'en';
+
+/** Stable route id -> localized path (without locale prefix, no leading slash). */
+export const ROUTES: Record<RouteId, Record<Locale, string>> = {
+  home: { en: '', es: '' },
+  museum: { en: 'museum', es: 'museo' },
+  challenges: { en: 'challenges', es: 'retos' },
+  lab: { en: 'lab', es: 'laboratorio' },
+  hearing: { en: 'your-hearing', es: 'tu-audicion' },
+  results: { en: 'my-results', es: 'mis-resultados' },
+  quality: { en: 'audio-quality', es: 'calidad-de-audio' },
+  science: { en: 'open-science', es: 'ciencia-abierta' },
+  glossary: { en: 'glossary', es: 'glosario' },
+  privacy: { en: 'privacy', es: 'privacidad' },
+  'exhibit.waves': { en: 'museum/waves', es: 'museo/ondas' },
+  'exhibit.fourier': { en: 'museum/fourier', es: 'museo/fourier' },
+  'exhibit.frequency': { en: 'museum/frequency-universe', es: 'museo/universo-de-frecuencias' },
+  'exhibit.microscope': { en: 'museum/digital-microscope', es: 'museo/microscopio-digital' },
+  'exhibit.lossless': { en: 'museum/lossless', es: 'museo/sin-perdida' },
+  'exhibit.lossy': { en: 'museum/lossy', es: 'museo/con-perdida' },
+  'exhibit.dsd': { en: 'museum/dsd', es: 'museo/dsd' },
+  'exhibit.loudness': { en: 'museum/loudness-illusion', es: 'museo/ilusion-de-sonoridad' },
+  'exhibit.perception': { en: 'museum/perception', es: 'museo/percepcion' },
+  'exhibit.stereo': { en: 'museum/stereo', es: 'museo/estereo' },
+  'exhibit.mastering': { en: 'museum/mastering', es: 'museo/masterizacion' },
+  'exhibit.hardware': { en: 'museum/hardware', es: 'museo/equipos' },
+  'challenge.abx': { en: 'challenges/abx', es: 'retos/abx' },
+};
+
+/**
+ * Which routes are built and advertised. A route that is not listed here is
+ * NOT generated and must not be linked as available (spec 01 / 12: never
+ * advertise unimplemented features).
+ */
+export const LIVE_ROUTES = new Set<RouteId>([
+  'home', 'museum', 'challenges', 'lab', 'quality', 'science', 'glossary', 'privacy',
+  'exhibit.fourier', 'exhibit.frequency', 'exhibit.lossy', 'challenge.abx',
+]);
+
+export function pathFor(id: RouteId, locale: Locale): string {
+  const p = ROUTES[id][locale];
+  return `/${locale}${p ? '/' + p : ''}`;
+}
+
+export function routeFromPath(locale: Locale, rest: string): RouteId | undefined {
+  const clean = rest.replace(/^\/+|\/+$/g, '');
+  return (Object.keys(ROUTES) as RouteId[]).find((id) => ROUTES[id][locale] === clean);
+}
+
+/** For language switching: same route in the other locale. */
+export function alternatePath(id: RouteId, to: Locale): string {
+  return pathFor(id, to);
+}
+
+export const EXHIBIT_ORDER = [
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope',
+  'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness',
+  'exhibit.perception', 'exhibit.stereo', 'exhibit.mastering', 'exhibit.hardware',
+] as const satisfies readonly RouteId[];
+
+export type ExhibitId = (typeof EXHIBIT_ORDER)[number];
+export const ROOM_KEY: Record<ExhibitId, string> = {
+  'exhibit.waves': 'waves', 'exhibit.fourier': 'fourier', 'exhibit.frequency': 'frequency',
+  'exhibit.microscope': 'microscope', 'exhibit.lossless': 'lossless', 'exhibit.lossy': 'lossy',
+  'exhibit.dsd': 'dsd', 'exhibit.loudness': 'loudness', 'exhibit.perception': 'perception',
+  'exhibit.stereo': 'stereo', 'exhibit.mastering': 'mastering', 'exhibit.hardware': 'hardware',
+};

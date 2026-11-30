@@ -1,0 +1,6 @@
+# ADR-004 · Slot-switch crossfade law
+
+- **Date / status / owner:** 2026-11-30 · Accepted · Opus 5.5, from Astra review finding 1.
+- **Problem:** API v1 specified a 5 ms *equal-power* crossfade for A/B/X switching. For aligned, level-matched candidates (correlation ≈ 1), equal-power gains (cos/sin) sum to √2 at the midpoint, a +3.01 dB bump that occurs on every A↔B switch but not on a "switch" to an identical slot. That is a potential identity cue in formal ABX, and it reduces headroom.
+- **Decision:** use a **linear, amplitude-complementary** crossfade, g_out(t) + g_in(t) = 1, over exactly 240 frames at 48 kHz (5 ms, `round(0.005·fs)` at other rates), for every switch, including a switch to the same content, through one code path. For correlated material this keeps the level constant; for uncorrelated material it dips by up to 3 dB mid-fade, which is acceptable because formal comparisons are always aligned versions of one master.
+- **Validation:** unit tests assert g_out + g_in = 1 per sample, and that switching between two identical buffers produces output bit-identical to not switching. An end-to-end null comparison (same file in A and B) is required before formal ABX claims (Astra: decision boundary).

@@ -1,0 +1,51 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import DepthSwitch from './DepthSwitch';
+import { dict, pathFor, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
+import type { ExhibitId } from '../lib/i18n/routes';
+
+interface Ref { label: string; href?: string }
+interface Props {
+  locale: Locale; routeId: ExhibitId; room: string;
+  title: string; metaTitle: string; metaDescription: string; question: string; intro: string;
+  conclude: string; cannot: string; refs: Ref[]; related: ExhibitId[];
+}
+const p = Astro.props;
+const d = dict(p.locale);
+const crumbs = [{ href: pathFor('museum', p.locale), label: d.nav.museum }, { label: p.title }];
+const related = p.related.map((id) => {
+  const key = ROOM_KEY[id] as keyof typeof d.museum.rooms;
+  return { id, key, live: LIVE_ROUTES.has(id as RouteId), ...d.museum.rooms[key] };
+});
+---
+<Base locale={p.locale} routeId={p.routeId} title={p.metaTitle} description={p.metaDescription} room={p.room} crumbs={crumbs}>
+  <header class="room-intro">
+    <div class="wrap room-intro__inner">
+      <p class="room-intro__name">{p.title}</p>
+      <h1>{p.question}</h1>
+      <p class="room-intro__lede">{p.intro}</p>
+    </div>
+  </header>
+  <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>
+  <div class="wrap room-body">
+    <slot />
+  </div>
+  <section class="wrap room-close" aria-label={d.common.limitations}>
+    <div class="room-close__grid">
+      <div><h2>{d.exhibit.whatYouCanConclude}</h2><p>{p.conclude}</p></div>
+      <div><h2>{d.exhibit.whatYouCannot}</h2><p>{p.cannot}</p></div>
+    </div>
+    <h2 class="room-close__refs-title">{d.exhibit.citations}</h2>
+    <ol class="refs">{p.refs.map((r) => <li>{r.href ? <a href={r.href} rel="noopener">{r.label}</a> : r.label}</li>)}</ol>
+  </section>
+  <nav class="wrap room-related" aria-labelledby="related-title">
+    <h2 id="related-title">{d.common.related}</h2>
+    <ul>
+      {related.map((r) => (
+        <li data-room={r.key}>{r.live ? <a href={pathFor(r.id, p.locale)}><strong>{r.title}</strong><span>{r.question}</span></a>
+          : <div><strong>{r.title}</strong><span>{r.question}</span><em>{d.nav.soon}</em></div>}</li>
+      ))}
+    </ul>
+  </nav>
+</Base>

@@ -1,0 +1,93 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import HeroWave from '../components/HeroWave';
+import RoomGrid from '../components/RoomGrid.astro';
+import { dict, pathFor } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+const questions = [
+  { q: d.home.q1, a: d.home.q1a, href: pathFor('challenge.abx', locale), room: 'lossy' },
+  { q: d.home.q2, a: d.home.q2a, href: pathFor('exhibit.frequency', locale), room: 'frequency' },
+  { q: d.home.q3, a: d.home.q3a, href: pathFor('exhibit.fourier', locale), room: 'fourier' },
+];
+---
+<Base locale={locale} routeId={routeId} title={d.home.title} description={d.meta.description}>
+  <section class="home-hero">
+    <div class="home-hero__text">
+      <h1>{d.home.headline}</h1>
+      <p class="lede">{d.home.lede}</p>
+      <div class="cluster home-hero__ctas">
+        <a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
+        <a class="btn" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
+        <a class="btn" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
+      </div>
+    </div>
+    <div class="home-hero__wall" data-room="fourier">
+      <HeroWave client:visible locale={locale} />
+      <a class="home-hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}: {d.museum.rooms.fourier.title}</a>
+    </div>
+  </section>
+
+  <section class="wrap questions" aria-labelledby="q-title">
+    <h2 id="q-title">{d.home.questionsTitle}</h2>
+    <ol class="questions__list">
+      {questions.map((x) => (
+        <li data-room={x.room}>
+          <a href={x.href}>
+            <span class="questions__q">{x.q}</span>
+            <span class="questions__a">{x.a}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="wrap" aria-labelledby="rooms-title">
+    <div class="section-head">
+      <h2 id="rooms-title">{d.home.roomsTitle}</h2>
+      <a href={pathFor('museum', locale)}>{d.home.allRooms}</a>
+    </div>
+  </section>
+  <RoomGrid locale={locale} liveOnly />
+
+  <section class="wrap promises" aria-labelledby="promise-title">
+    <h2 id="promise-title">{d.home.promiseTitle}</h2>
+    <dl>
+      <div><dt>{d.home.promise1Title}</dt><dd>{d.home.promise1}</dd></div>
+      <div><dt>{d.home.promise2Title}</dt><dd>{d.home.promise2}</dd></div>
+      <div><dt>{d.home.promise3Title}</dt><dd>{d.home.promise3}</dd></div>
+    </dl>
+  </section>
+</Base>
+<style>
+  .home-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: min(80vh, 820px); border-bottom: 1px solid var(--line); }
+  .home-hero__text { padding: clamp(40px, 8vh, 96px) var(--gutter); display: flex; flex-direction: column; justify-content: center; }
+  .home-hero__text h1 { max-width: 9.5ch; }
+  .home-hero__ctas { margin-top: var(--s-6); }
+  .home-hero__wall { background: var(--room); color: #fff; padding: clamp(20px, 4vh, 40px) clamp(16px, 3vw, 44px); display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+  .home-hero__room { color: #fff; font-size: var(--step--1); align-self: flex-end; }
+  .questions { padding-block: var(--s-9) var(--s-7); }
+  .questions__list { list-style: none; padding: 0; margin: 0; border-top: 2px solid var(--ink); }
+  .questions__list li { border-bottom: 1px solid var(--line); }
+  .questions__list a { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-5); align-items: baseline; padding: var(--s-6) 0; text-decoration: none; position: relative; }
+  .questions__list a::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--room); transition: width .25s var(--ease); }
+  .questions__list a:hover::before, .questions__list a:focus-visible::before { width: 6px; }
+  .questions__q { font: 720 var(--step-3)/1.05 var(--font-display); letter-spacing: -.025em; transition: padding .25s var(--ease); }
+  .questions__list a:hover .questions__q { padding-left: 18px; }
+  .questions__a { color: var(--ink-2); font-size: var(--step-1); }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-5); }
+  .section-head h2 { margin: 0; }
+  .promises { padding-top: var(--s-9); }
+  .promises dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin: 0; }
+  .promises dt { font: 700 var(--step-1)/1.2 var(--font-display); margin-bottom: var(--s-2); }
+  .promises dd { margin: 0; color: var(--ink-2); }
+  .promises dl > div { border-top: 2px solid var(--ink); padding-top: var(--s-4); }
+  @media (max-width: 900px) {
+    .home-hero { grid-template-columns: 1fr; }
+    .home-hero__text h1 { max-width: none; }
+    .questions__list a { grid-template-columns: 1fr; gap: var(--s-2); }
+    .promises dl { grid-template-columns: 1fr; }
+  }
+</style>
