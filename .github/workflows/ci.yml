@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Install FFmpeg (independent reference for media/loudness tests)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && ffmpeg -version | head -1
       - run: npm ci
       - name: Typecheck
         run: npx tsc -p tsconfig.json
