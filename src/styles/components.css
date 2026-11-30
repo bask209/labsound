@@ -353,3 +353,22 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .method__verify { display: grid; gap: 6px; padding-left: 1.1em; font-size: var(--step--1); }
 .method__verify code { word-break: break-all; }
 @media (max-width: 900px) { .method__body { grid-template-columns: 1fr; } }
+
+/* ---------- Casual games ---------- */
+.game { background: var(--paper); border-radius: var(--radius-tile); box-shadow: var(--shadow-lift); padding: clamp(20px, 4vw, 44px); display: grid; gap: var(--s-4); max-width: 1040px; justify-items: start; }
+.game > * { max-width: 100%; }
+.game__score { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; margin: 0; }
+.game__clip { font-weight: 700; margin: 0; }
+.game__pads { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); width: 100%; }
+.game__options { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.game__options .is-right { --btn-bg: var(--mint); --btn-bd: var(--mint); --btn-fg: #1A0B47; opacity: 1; }
+.game__options .is-wrong { --btn-bg: var(--coral); --btn-bd: var(--coral); --btn-fg: #1A0B47; opacity: 1; }
+.game__fb { display: grid; gap: var(--s-2); justify-items: start; }
+.game__slider { width: 100%; }
+.game__slider .label { font: 750 var(--step-3)/1 var(--font-display); }
+.memory__pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 560px; }
+.memory__pad { aspect-ratio: 1; border: 0; border-radius: 28px; font: 800 var(--step-3) var(--font-display); color: #1A0B47; cursor: pointer; transition: transform .1s, filter .1s, box-shadow .1s; box-shadow: inset 0 -8px 0 rgba(26,11,71,.2); }
+.memory__pad[data-c='0'] { background: #FFE14D; } .memory__pad[data-c='1'] { background: #FF3D8B; } .memory__pad[data-c='2'] { background: #14E0B0; }
+.memory__pad[data-c='3'] { background: #FF7A1A; } .memory__pad[data-c='4'] { background: #38A8FF; } .memory__pad[data-c='5'] { background: #C9B6FF; }
+.memory__pad:disabled { cursor: default; filter: saturate(.55); }
+.memory__pad.is-lit { filter: brightness(1.18) saturate(1.2); transform: scale(1.06); box-shadow: 0 0 0 6px var(--ink); }

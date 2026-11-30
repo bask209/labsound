@@ -5,7 +5,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /** Records every request; fails on any non-same-origin URL or any request with a body. */
@@ -261,4 +261,25 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
   expect(text.split('\n').length).toBe(2049 + 1);
   const offenders = await page.evaluate(() => { const W = document.documentElement.clientWidth; return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > W).slice(0, 5).map((e) => `${e.tagName}.${String(e.className).slice(0, 50)}:${Math.round(e.getBoundingClientRect().right)}`); });
   expect(offenders).toEqual([]);
+});
+
+test('games: guess the codec gives feedback; frequency hunter scores in cents; memory plays a melody', async ({ page }) => {
+  await page.goto('/en/challenges/guess-the-codec');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByText('Which version is the mystery?')).toBeVisible({ timeout: 45_000 });
+  await page.locator('.game__options button').first().click();
+  await expect(page.locator('.game__fb')).toContainText(/Correct|It was/);
+  await page.goto('/en/challenges/frequency-hunter');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Lock it in' }).click();
+  await expect(page.locator('.game__fb')).toContainText('cents away');
+  await page.goto('/en/challenges/audio-memory');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByText('Your turn: repeat it.')).toBeVisible({ timeout: 10_000 });
+});
+
+test('ABX null option is offered and explained', async ({ page }) => {
+  await page.goto('/en/challenges/abx');
+  await page.selectOption('#abx-var', 'flac');
+  await expect(page.locator('.abx')).toContainText('A and B are bit-identical');
 });

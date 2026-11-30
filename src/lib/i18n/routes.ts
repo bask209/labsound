@@ -29,6 +29,9 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
   'exhibit.hardware': { en: 'museum/hardware', es: 'museo/equipos' },
   'challenge.abx': { en: 'challenges/abx', es: 'retos/abx' },
   'challenge.spot': { en: 'challenges/spot-the-compressed', es: 'retos/encuentra-la-comprimida' },
+  'challenge.codec': { en: 'challenges/guess-the-codec', es: 'retos/adivina-el-codec' },
+  'challenge.pitch': { en: 'challenges/frequency-hunter', es: 'retos/cazador-de-frecuencias' },
+  'challenge.memory': { en: 'challenges/audio-memory', es: 'retos/memoria-auditiva' },
 };
 
 /**
@@ -38,7 +41,7 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
  */
 export const LIVE_ROUTES = new Set<RouteId>([
   'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'science', 'glossary', 'privacy',
-  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx', 'challenge.spot',
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory',
 ]);
 
 export function pathFor(id: RouteId, locale: Locale): string {

@@ -16,7 +16,7 @@ import { downloadText } from '../../lib/state/depth';
 import { saveResult } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 
-const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
+const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid' | 'resume';
 const RESUME_KEY = 'labsound.abx.resume';
@@ -273,12 +273,13 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
           <select id="abx-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
         <div class="field"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">{t('abx.fixedA')}</p></div>
         <div class="field"><label for="abx-var">{t('abx.versionB')}</label>
-          <select id="abx-var" value={variantId} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{LABEL[v]}</option>)}</select></div>
+          <select id="abx-var" value={variantId} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{v === 'flac' ? t('abx.nullOption') : LABEL[v]}</option>)}</select></div>
         <div class="field"><label for="abx-n">{t('abx.trials')}</label>
           <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
       </div>
       )}
       {source === 'files' && <p class="small note">{t('abx.filesHint')}</p>}
+      {source === 'library' && variantId === 'flac' && <p class="small note">{t('abx.nullNote')}</p>}
       <p class="small">{t('abx.trialsNote')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : !(userFiles[0] && userFiles[1]))}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
@@ -348,7 +349,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
           <p>{t('abx.pExplain', { k: r.correct, n: r.n })}</p>
           <p class="abx__verdict">{r.pValue! < 0.05 ? t('abx.verdictSig') : t('abx.verdictNot')}</p>
           <h3>{t('abx.reveal')}</h3>
-          <p>{source === 'files' ? `${t('abx.revealFiles')} (${userFiles[0]?.name} / ${userFiles[1]?.name})` : `A = FLAC · B = ${LABEL[variantId]} · ${t(`samples.${clipId}`)}`}</p>
+          <p>{source === 'files' ? `${t('abx.revealFiles')} (${userFiles[0]?.name} / ${userFiles[1]?.name})` : `A = FLAC · B = ${variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId]} · ${t(`samples.${clipId}`)}`}</p>
           <details>
             <summary>{t('abx.trialTable')}</summary>
             <table class="data">

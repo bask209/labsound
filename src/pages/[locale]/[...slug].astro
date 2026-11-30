@@ -18,6 +18,7 @@ import Lossy from '../../views/exhibits/Lossy.astro';
 import Challenges from '../../views/Challenges.astro';
 import Abx from '../../views/Abx.astro';
 import Spot from '../../views/Spot.astro';
+import Game from '../../views/Game.astro';
 import Lab from '../../views/Lab.astro';
 import Quality from '../../views/Quality.astro';
 import Science from '../../views/Science.astro';
@@ -40,7 +41,7 @@ const { locale } = Astro.params as { locale: Locale };
 const { routeId } = Astro.props as { routeId: RouteId };
 const VIEWS: Partial<Record<RouteId, any>> = {
   home: Home, museum: Museum, 'exhibit.waves': Waves, 'exhibit.fourier': Fourier, 'exhibit.frequency': Frequency, 'exhibit.lossy': Lossy, 'exhibit.loudness': Loudness, 'exhibit.hardware': Hardware, 'exhibit.perception': Perception, hearing: Hearing,
-  challenges: Challenges, 'challenge.abx': Abx, 'challenge.spot': Spot, lab: Lab, quality: Quality, science: Science, glossary: Glossary, privacy: Privacy, results: Results,
+  challenges: Challenges, 'challenge.abx': Abx, 'challenge.spot': Spot, 'challenge.codec': Game, 'challenge.pitch': Game, 'challenge.memory': Game, lab: Lab, quality: Quality, science: Science, glossary: Glossary, privacy: Privacy, results: Results,
 };
 const View = VIEWS[routeId];
 if (!View) throw new Error(`No view for live route ${routeId}`);
