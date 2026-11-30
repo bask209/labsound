@@ -8,6 +8,7 @@ import { loadManifest, loadVariant, analysisChannel } from '../../lib/state/libr
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import ClipPlayer from '../ClipPlayer';
+import AbxTest from '../abx/AbxTest';
 
 const MAX_FILE = 512 * 1024 * 1024;
 interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string }
@@ -20,6 +21,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [sel, setSel] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const [cmp, setCmp] = useState<Comparison | null>(null);
+  const [abxOpen, setAbxOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const update = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -147,7 +149,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lossy.noAlign')}</dd></div>
           </dl>
         ) : <p>{t('lab.compareHint')}</p>}
+        {ready.length === 2 && (
+          <div class="lab__abx">
+            <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxOpen(!abxOpen)}>{t('lab.toAbx')}</button>
+            <p class="small">{t('lab.toAbxNote')}</p>
+          </div>
+        )}
       </section>
+      {abxOpen && ready.length === 2 && <AbxTest locale={locale} files={[{ name: ready[0].name, audio: ready[0].audio! }, { name: ready[1].name, audio: ready[1].audio! }]} />}
     </div>
   );
 }

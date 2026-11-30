@@ -16,6 +16,7 @@
 }
 .primary-nav a:hover { background: var(--wall-2); }
 .primary-nav a[aria-current='page'] { background: var(--room-current, var(--uv)); color: var(--room-fg, #fff); }
+.nav-desc { display: none; }
 .nav-soon { color: var(--ink-3); opacity: .7; cursor: default; }
 .nav-soon::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: 50%; border: 1.5px solid currentColor; }
 
@@ -34,7 +35,7 @@
 @media (max-width: 1320px) {
   .menu-toggle { display: inline-flex; }
   .primary-nav {
-    position: fixed; inset: var(--header-h) 0 auto 0; max-height: calc(100dvh - var(--header-h)); overflow: auto;
+    position: fixed; inset: var(--header-h) 0 auto 0; height: calc(100dvh - var(--header-h)); overflow: auto; overscroll-behavior: contain;
     background: var(--wall); border-bottom: 1px solid var(--line); padding: var(--s-4) var(--gutter) var(--s-6);
     display: none; margin: 0;
   }
@@ -43,6 +44,7 @@
   .primary-nav ul { gap: 6px; }
   .primary-nav a, .nav-soon { font: 700 var(--step-2)/1.2 var(--font-display); letter-spacing: -.03em; padding: 14px 18px; border-radius: 22px; color: var(--ink); background: var(--paper); }
   .primary-nav a[aria-current='page'] { background: var(--room-current, var(--uv)); color: var(--room-fg, #fff); }
+  .primary-nav .nav-desc { display: block; font: 500 .92rem/1.35 var(--font-text); letter-spacing: 0; margin-top: 4px; opacity: .8; }
   .site-header__inner { gap: var(--s-3); }
   .utility { margin-left: auto; }
 }

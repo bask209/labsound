@@ -36,6 +36,21 @@ const questions = [
     </div>
   </section>
 
+  <section class="wrap tools" aria-labelledby="tools-title">
+    <h2 id="tools-title">{d.home.toolsTitle}</h2>
+    <ul class="tools__list">
+      <li class="tools__item tools__item--abx"><a href={pathFor('challenge.abx', locale)}>
+        <span class="tools__icon" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
+        <strong>{d.home.toolAbx}</strong><span>{d.home.toolAbxBody}</span></a></li>
+      <li class="tools__item tools__item--lab"><a href={pathFor('lab', locale)}>
+        <span class="tools__icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M10 6h20l8 8v28H10z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M16 30v-6M21 34v-14M26 31v-8M31 28v-3" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
+        <strong>{d.home.toolLab}</strong><span>{d.home.toolLabBody}</span></a></li>
+      <li class="tools__item tools__item--quality"><a href={pathFor('quality', locale)}>
+        <span class="tools__icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M8 30v-8a16 16 0 0 1 32 0v8" fill="none" stroke="currentColor" stroke-width="3.5"/><rect x="6" y="28" width="9" height="13" rx="3" fill="currentColor"/><rect x="33" y="28" width="9" height="13" rx="3" fill="currentColor"/></svg></span>
+        <strong>{d.home.toolQuality}</strong><span>{d.home.toolQualityBody}</span></a></li>
+    </ul>
+  </section>
+
   <section class="wrap qs" aria-labelledby="q-title">
     <h2 id="q-title">{d.home.questionsTitle}</h2>
     <ul class="qs__list">
@@ -91,7 +106,21 @@ const questions = [
   :global(.hero-inst__count) { font: 800 var(--step-3)/1 var(--font-display); min-width: 2ch; color: var(--lemon); }
   :global(.hero-inst figcaption) { font-size: var(--step--1); color: #E9E3FF; }
 
-  .qs { padding-block: var(--s-9) var(--s-7); }
+  .tools { padding-top: var(--s-8); }
+  .tools h2 { font-size: var(--step-3); }
+  .tools__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
+  .tools__item a { display: grid; gap: var(--s-3); align-content: start; height: 100%; padding: clamp(20px, 2.2vw, 30px); border-radius: var(--radius-tile); text-decoration: none; color: #1A0B47; transition: transform .25s var(--ease); }
+  .tools__item a:hover { transform: translateY(-4px); }
+  .tools__item--abx a { background: var(--lemon); }
+  .tools__item--lab a { background: var(--mint); }
+  .tools__item--quality a { background: var(--sky); }
+  .tools__item strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.035em; }
+  .tools__item span:not(.tools__icon) { font-weight: 500; }
+  .tools__icon { display: flex; gap: 6px; height: 48px; align-items: center; }
+  .tools__icon b { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; border: 3px solid currentColor; font: 800 1.1rem var(--font-display); }
+  .tools__icon b:last-child { background: #1A0B47; color: var(--lemon); border-color: #1A0B47; }
+  @media (max-width: 900px) { .tools__list { grid-template-columns: 1fr; } }
+  .qs { padding-block: var(--s-8) var(--s-7); }
   .qs h2 { font-size: var(--step-4); max-width: 14ch; }
   .qs__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
   .qs__list a { display: grid; grid-template-rows: auto 1fr auto; gap: var(--s-3); height: 100%; padding: clamp(20px, 2.2vw, 30px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; transition: transform .25s var(--ease); }

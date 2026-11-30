@@ -22,15 +22,15 @@ const site = Astro.site!;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
 
-const navItems: { id: RouteId; label: string }[] = [
-  { id: 'home', label: d.nav.discover },
-  { id: 'museum', label: d.nav.museum },
-  { id: 'challenges', label: d.nav.challenges },
-  { id: 'lab', label: d.nav.lab },
-  { id: 'hearing', label: d.nav.hearing },
-  { id: 'results', label: d.nav.results },
-  { id: 'quality', label: d.nav.quality },
-  { id: 'science', label: d.nav.science },
+const navItems: { id: RouteId; label: string; desc: string }[] = [
+  { id: 'home', label: d.nav.discover, desc: d.nav.desc.home },
+  { id: 'museum', label: d.nav.museum, desc: d.nav.desc.museum },
+  { id: 'challenges', label: d.nav.challenges, desc: d.nav.desc.challenges },
+  { id: 'lab', label: d.nav.lab, desc: d.nav.desc.lab },
+  { id: 'hearing', label: d.nav.hearing, desc: d.nav.desc.hearing },
+  { id: 'results', label: d.nav.results, desc: d.nav.desc.results },
+  { id: 'quality', label: d.nav.quality, desc: d.nav.desc.quality },
+  { id: 'science', label: d.nav.science, desc: d.nav.desc.science },
 ];
 const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
 ---
@@ -72,7 +72,7 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
         <nav class="primary-nav" aria-label={d.nav.primary} id="primary-nav">
           <ul>
             {navItems.map((n) => LIVE_ROUTES.has(n.id) ? (
-              <li><a href={pathFor(n.id, locale)} aria-current={isCurrent(n.id) ? 'page' : undefined}>{n.label}</a></li>
+              <li><a href={pathFor(n.id, locale)} aria-current={isCurrent(n.id) ? 'page' : undefined} title={n.desc}><span class="nav-label">{n.label}</span><span class="nav-desc">{n.desc}</span></a></li>
             ) : (
               <li><span class="nav-soon" title={d.nav.soon}>{n.label}<span class="visually-hidden"> ({d.nav.soon})</span></span></li>
             ))}

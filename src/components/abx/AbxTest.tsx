@@ -14,13 +14,20 @@ import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import { getEngine, claim } from '../../lib/state/session';
 import { downloadText } from '../../lib/state/depth';
 import { saveResult } from '../../lib/state/results';
+import type { FileAudio } from '../../lib/audio/decode';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid';
 
-export default function AbxTest({ locale }: { locale: Locale }) {
+interface UserFile { name: string; audio: FileAudio }
+
+/** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
+export default function AbxTest({ locale, files }: { locale: Locale; files?: [UserFile, UserFile] }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
+  const [userFiles, setUserFiles] = useState<[UserFile | null, UserFile | null]>(files ?? [null, null]);
+  const [fileBusy, setFileBusy] = useState<[boolean, boolean]>([false, false]);
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('castanets-transients');
   const [variantId, setVariantId] = useState('mp3-128');
@@ -49,12 +56,28 @@ export default function AbxTest({ locale }: { locale: Locale }) {
 
   const clip = clips.find((c) => c.id === clipId);
 
+  async function pickFile(i: 0 | 1, f: File | undefined) {
+    if (!f) return;
+    setErr(null); setFileBusy((b) => (i === 0 ? [true, b[1]] : [b[0], true]) as [boolean, boolean]);
+    try {
+      const { decodeFile } = await import('../../lib/audio/decode');
+      const audio = await decodeFile(new Uint8Array(await f.arrayBuffer()));
+      setUserFiles((u) => { const n = [...u] as [UserFile | null, UserFile | null]; n[i] = { name: f.name, audio }; return n; });
+    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); }
+    finally { setFileBusy((b) => (i === 0 ? [false, b[1]] : [b[0], false]) as [boolean, boolean]); }
+  }
+
   async function prepare() {
-    if (!clip) return;
+    if (source === 'library' && !clip) return;
+    if (source === 'files' && !(userFiles[0] && userFiles[1])) return;
     setPhase('preparing'); setErr(null);
     try {
-      const master = clip.variants.find((v) => v.id === 'flac')!, cand = clip.variants.find((v) => v.id === variantId)!;
-      const [a, b] = await Promise.all([loadVariant(clip, master), loadVariant(clip, cand)]);
+      let a: FileAudio, b: FileAudio;
+      if (source === 'files') { a = userFiles[0]!.audio; b = userFiles[1]!.audio; if (a.channels !== b.channels) throw { code: 'E_UNSUPPORTED_LAYOUT' }; }
+      else {
+        const master = clip!.variants.find((v) => v.id === 'flac')!, cand = clip!.variants.find((v) => v.id === variantId)!;
+        [a, b] = await Promise.all([loadVariant(clip!, master), loadVariant(clip!, cand)]);
+      }
       const c = compare(a, b);
       if (!c.eligible || c.gain.status === 'refused') { setErr(c.eligible ? 'E_LOUDNESS_UNDEFINED' : 'E_ALIGNMENT_UNCERTAIN'); setPhase('configure'); return; }
       cmp.current = c;
@@ -99,7 +122,7 @@ export default function AbxTest({ locale }: { locale: Locale }) {
     engine.pause(); engine.seek(0);
     session.current = createAbx({
       id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: n,
-      sourceA: `${clipId}/flac`, sourceB: `${clipId}/${variantId}`,
+      sourceA: source === 'files' ? 'user-file-A' : `${clipId}/flac`, sourceB: source === 'files' ? 'user-file-B' : `${clipId}/${variantId}`,
       range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
       createdAt: new Date().toISOString(),
     });
@@ -125,7 +148,7 @@ export default function AbxTest({ locale }: { locale: Locale }) {
   function finish() {
     const r = session.current!.result();
     setResult(r);
-    saveResult({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, material: { clip: clipId, a: 'flac', b: variantId } });
+    saveResult({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, material: source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: clipId, a: 'flac', b: variantId } });
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
   function invalidate(key: string) {
@@ -157,18 +180,43 @@ export default function AbxTest({ locale }: { locale: Locale }) {
   if (phase === 'configure' || phase === 'preparing') return (
     <section class="abx abx--config" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step1')}</h2>
+      <div class="field">
+        <span class="label" id="abx-src">{t('abx.source')}</span>
+        <div class="seg" role="group" aria-labelledby="abx-src">
+          <button type="button" aria-pressed={source === 'library'} onClick={() => setSource('library')}>{t('abx.sourceLibrary')}</button>
+          <button type="button" aria-pressed={source === 'files'} onClick={() => setSource('files')}>{t('abx.sourceFiles')}</button>
+        </div>
+      </div>
+      {source === 'files' ? (
+        <div class="abx__grid">
+          {([0, 1] as const).map((i) => (
+            <div class="field abx__file">
+              <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
+              <label class="btn">
+                {fileBusy[i] ? t('common.loading') : t('abx.chooseFile')}
+                <input type="file" class="visually-hidden" accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
+              </label>
+              {userFiles[i] && <span class="small abx__fname">{userFiles[i]!.name} · {formatNumber(userFiles[i]!.audio.sampleRate / 1000, locale)} kHz</span>}
+            </div>
+          ))}
+          <div class="field"><label for="abx-n">{t('abx.trials')}</label>
+            <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
+        </div>
+      ) : (
       <div class="abx__grid">
         <div class="field"><label for="abx-clip">{t('abx.material')}</label>
           <select id="abx-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
-        <div class="field"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">FLAC (lossless master)</p></div>
+        <div class="field"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">{t('abx.fixedA')}</p></div>
         <div class="field"><label for="abx-var">{t('abx.versionB')}</label>
           <select id="abx-var" value={variantId} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{LABEL[v]}</option>)}</select></div>
         <div class="field"><label for="abx-n">{t('abx.trials')}</label>
           <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
       </div>
+      )}
+      {source === 'files' && <p class="small note">{t('abx.filesHint')}</p>}
       <p class="small">{t('abx.trialsNote')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || !clip}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
+      <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : !(userFiles[0] && userFiles[1]))}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
     </section>
   );
 
@@ -235,7 +283,7 @@ export default function AbxTest({ locale }: { locale: Locale }) {
           <p>{t('abx.pExplain', { k: r.correct, n: r.n })}</p>
           <p class="abx__verdict">{r.pValue! < 0.05 ? t('abx.verdictSig') : t('abx.verdictNot')}</p>
           <h3>{t('abx.reveal')}</h3>
-          <p>A = FLAC · B = {LABEL[variantId]} · {t(`samples.${clipId}`)}</p>
+          <p>{source === 'files' ? `${t('abx.revealFiles')} (${userFiles[0]?.name} / ${userFiles[1]?.name})` : `A = FLAC · B = ${LABEL[variantId]} · ${t(`samples.${clipId}`)}`}</p>
           <details>
             <summary>{t('abx.trialTable')}</summary>
             <table class="data">

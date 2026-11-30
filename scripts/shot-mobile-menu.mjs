@@ -1,0 +1,10 @@
+import { chromium } from '@playwright/test';
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 412, height: 900 }, colorScheme: 'dark', deviceScaleFactor: 2 });
+await p.goto('http://127.0.0.1:47821/en/museum/hardware', { waitUntil: 'networkidle' });
+await p.evaluate(() => window.scrollTo(0, 520)); await p.waitForTimeout(500);
+await p.screenshot({ path: 'docs/evidence/shots/m_hardware_dark.png' });
+await p.evaluate(() => window.scrollTo(0, 0));
+await p.click('[data-menu-toggle]'); await p.waitForTimeout(400);
+await p.screenshot({ path: 'docs/evidence/shots/m_menu_dark.png' });
+await b.close();
