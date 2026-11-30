@@ -372,3 +372,11 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .memory__pad[data-c='3'] { background: #FF7A1A; } .memory__pad[data-c='4'] { background: #38A8FF; } .memory__pad[data-c='5'] { background: #C9B6FF; }
 .memory__pad:disabled { cursor: default; filter: saturate(.55); }
 .memory__pad.is-lit { filter: brightness(1.18) saturate(1.2); transform: scale(1.06); box-shadow: 0 0 0 6px var(--ink); }
+.setups { display: grid; gap: var(--s-3); }
+.setups h2 { font-size: var(--step-2); margin: 0; }
+.setups__list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
+.setups__list li { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-radius: 18px; background: var(--wall); }
+.setups__list li.is-active { box-shadow: inset 0 0 0 2px var(--uv); }
+.setups__name { flex: 1 1 220px; display: grid; }
+.setups__form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--s-3); align-items: end; }
+@media (max-width: 900px) { .setups__form { grid-template-columns: 1fr; } }

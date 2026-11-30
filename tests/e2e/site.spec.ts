@@ -283,3 +283,16 @@ test('ABX null option is offered and explained', async ({ page }) => {
   await page.selectOption('#abx-var', 'flac');
   await expect(page.locator('.abx')).toContainText('A and B are bit-identical');
 });
+
+test('My Results: create an equipment setup, make it active, ABX shows it', async ({ page }) => {
+  await page.goto('/en/my-results');
+  await page.getByLabel('Name').fill('Desk DAC + open headphones');
+  await page.getByLabel('Type').selectOption('usb-dac');
+  await page.getByRole('button', { name: 'Save setup' }).click();
+  await expect(page.locator('.setups__list')).toContainText('Desk DAC + open headphones');
+  await expect(page.locator('.setups__list')).toContainText('In use');
+  await page.goto('/en/challenges/abx');
+  await page.selectOption('#abx-n', '10');
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.getByText('Results will be saved for: Desk DAC + open headphones')).toBeVisible({ timeout: 45_000 });
+});

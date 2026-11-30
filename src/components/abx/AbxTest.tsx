@@ -7,13 +7,13 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, ExperimentResult, Locale, PlaybackState } from '../../contracts';
-import { translate, formatFixed, formatNumber } from '../../lib/i18n';
+import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, restoreAbx, type AbxSession, type AbxSnapshot } from '../../lib/experiments/abx';
 import { getEngine, claim } from '../../lib/state/session';
 import { downloadText } from '../../lib/state/depth';
-import { saveResult } from '../../lib/state/results';
+import { saveResult, getActiveProfile } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -297,6 +297,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         ))}
       </fieldset>
       <p class="small note">{t('abx.checkNote')}</p>
+      <p class="small">{getActiveProfile() ? t('results.abxSetup', { name: getActiveProfile()!.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
       <p class="note note--safety small">{t('safety.short')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       <div class="cluster">
