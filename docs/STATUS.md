@@ -36,7 +36,7 @@ At 10:12 the Codex CLI reported a usage limit for both `gpt-6.2-astra` and `gpt-
 4. Firefox/WebKit e2e, end-to-end captured null test through the playback path, independent Spanish editorial review, SBOM, `npm audit` gate.
 
 ## Blocked / needs owner
-- Custom domain (labsound.org): owner registers; then see docs/DEPLOY.md.
+- Custom domain labsound.org: attached (Workers Custom Domains, free), live.
 - Physical DAC/headphone/mobile device tests: need real hardware and owner approval.
 - AAC sample distribution patent question: docs/LICENSING.md.
 

@@ -21,8 +21,8 @@ npx wrangler rollback <version-id>     # instant rollback to a prior static vers
 ```
 Alternatively re-run the `Deploy` workflow on an older commit, or download an older `dist-<sha>` artifact and `wrangler deploy` it.
 
-## Custom domain (owner action, not automated)
-After the owner registers the domain (e.g. labsound.org) and adds it to Cloudflare: add `"routes": [{ "pattern": "labsound.org", "custom_domain": true }]` to `wrangler.jsonc`, set `LABSOUND_SITE_URL=https://labsound.org`, and redeploy. No DNS or registrar changes are made by automation.
+## Custom domain
+labsound.org (registered by the owner, zone active on the owner's Cloudflare account) and www.labsound.org are attached to the Worker as **Workers Custom Domains** (free): declared in `wrangler.jsonc` `routes` and created via the API on 2026-11-30. Cloudflare manages the DNS records and TLS certificates. `LABSOUND_SITE_URL=https://labsound.org` (repository variable) sets canonical/hreflang/sitemap URLs. The workers.dev URL stays enabled as a fallback.
 
 ## Maintenance
 - Re-verify Cloudflare free-plan limits before major releases and update `scripts/audit-assets.mjs` and this file with the check date.

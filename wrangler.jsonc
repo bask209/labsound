@@ -10,6 +10,11 @@
     "not_found_handling": "404-page",
     "html_handling": "drop-trailing-slash"
   },
+  // Custom domains (free): Cloudflare manages DNS records + TLS for these hostnames.
+  "routes": [
+    { "pattern": "labsound.org", "custom_domain": true },
+    { "pattern": "www.labsound.org", "custom_domain": true }
+  ],
   "workers_dev": true,
   "preview_urls": true
 }
