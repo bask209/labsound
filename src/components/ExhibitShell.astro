@@ -2,6 +2,7 @@
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import DepthSwitch from './DepthSwitch';
+import RoomArt from './RoomArt.astro';
 import { dict, pathFor, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
 import type { ExhibitId } from '../lib/i18n/routes';
 
@@ -22,9 +23,12 @@ const related = p.related.map((id) => {
 <Base locale={p.locale} routeId={p.routeId} title={p.metaTitle} description={p.metaDescription} room={p.room} crumbs={crumbs}>
   <header class="room-intro">
     <div class="wrap room-intro__inner">
-      <p class="room-intro__name">{p.title}</p>
-      <h1>{p.question}</h1>
-      <p class="room-intro__lede">{p.intro}</p>
+      <div class="room-intro__text">
+        <p class="room-intro__name">{p.title}</p>
+        <h1>{p.question}</h1>
+        <p class="room-intro__lede">{p.intro}</p>
+      </div>
+      <RoomArt room={p.room} class="room-intro__art" />
     </div>
   </header>
   <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>

@@ -55,11 +55,12 @@ const site = Astro.site!;
   .entry__main { min-height: 100vh; display: grid; grid-template-rows: auto 1fr; }
   .entry__brand { display: flex; align-items: center; gap: 14px; padding: 28px var(--gutter); font: 800 2rem var(--font-display); letter-spacing: -.03em; }
   .entry__choices { display: grid; grid-template-columns: 1fr 1fr; }
-  .entry__choice { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: clamp(28px, 6vw, 80px) var(--gutter); color: #fff; text-decoration: none; min-height: 340px; }
-  .entry__choice:first-child { background: var(--room-fourier); }
-  .entry__choice:last-child { background: var(--room-waves); }
+  .entry__choice { display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding: clamp(28px, 6vw, 80px) var(--gutter); color: #fff; text-decoration: none; min-height: 340px; border-radius: var(--radius-tile); }
+  .entry__choices { gap: 14px; padding: 0 14px 14px; }
+  .entry__choice:first-child { background: var(--uv); }
+  .entry__choice:last-child { background: var(--pink); color: #1A0B47; }
   .entry__choice:focus-visible { outline: 4px solid var(--sodium); outline-offset: -8px; }
-  .entry__lang { font: 800 var(--step-5)/0.95 var(--font-display); letter-spacing: -.04em; }
+  .entry__lang { font: 800 var(--step-5)/0.95 var(--font-display); letter-spacing: -.05em; }
   .entry__tag { font: 700 var(--step-2)/1.1 var(--font-display); }
   .entry__desc { max-width: 40ch; opacity: .92; }
   .entry__choice.is-suggested .entry__lang::after { content: ' ●'; font-size: .35em; vertical-align: middle; }

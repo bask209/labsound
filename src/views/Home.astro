@@ -3,6 +3,7 @@ import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import HeroWave from '../components/HeroWave';
 import RoomGrid from '../components/RoomGrid.astro';
+import RoomArt from '../components/RoomArt.astro';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -10,84 +11,107 @@ const d = dict(locale);
 const questions = [
   { q: d.home.q1, a: d.home.q1a, href: pathFor('challenge.abx', locale), room: 'lossy' },
   { q: d.home.q2, a: d.home.q2a, href: pathFor('exhibit.frequency', locale), room: 'frequency' },
-  { q: d.home.q3, a: d.home.q3a, href: pathFor('exhibit.fourier', locale), room: 'fourier' },
+  { q: d.home.q3, a: d.home.q3a, href: pathFor('exhibit.fourier', locale), room: 'waves' },
 ];
 ---
 <Base locale={locale} routeId={routeId} title={d.home.title} description={d.meta.description}>
-  <section class="home-hero">
-    <div class="home-hero__text">
-      <h1>{d.home.headline}</h1>
-      <p class="lede">{d.home.lede}</p>
-      <div class="cluster home-hero__ctas">
-        <a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
-        <a class="btn" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
-        <a class="btn" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
+  <section class="hero" data-room="fourier">
+    <div class="wrap hero__inner">
+      <div class="hero__top">
+        <h1>{d.home.headline}</h1>
+        <ul class="stickers" aria-label={d.home.promiseTitle}>
+          <li class="sticker sticker--lemon">{d.home.sticker1}</li>
+          <li class="sticker sticker--pink">{d.home.sticker2}</li>
+          <li class="sticker sticker--mint">{d.home.sticker3}</li>
+        </ul>
       </div>
-    </div>
-    <div class="home-hero__wall" data-room="fourier">
-      <HeroWave client:visible locale={locale} />
-      <a class="home-hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
+      <p class="hero__lede">{d.home.lede}</p>
+      <div class="cluster hero__ctas">
+        <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
+        <a class="btn btn--white" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
+        <a class="btn btn--on-wall" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
+      </div>
+      <HeroWave client:load locale={locale} />
+      <a class="hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
     </div>
   </section>
 
-  <section class="wrap questions" aria-labelledby="q-title">
+  <section class="wrap qs" aria-labelledby="q-title">
     <h2 id="q-title">{d.home.questionsTitle}</h2>
-    <ol class="questions__list">
+    <ul class="qs__list">
       {questions.map((x) => (
         <li data-room={x.room}>
           <a href={x.href}>
-            <span class="questions__q">{x.q}</span>
-            <span class="questions__a">{x.a}</span>
+            <RoomArt room={x.room} />
+            <span class="qs__q">{x.q}</span>
+            <span class="qs__a">{x.a}</span>
           </a>
         </li>
       ))}
-    </ol>
+    </ul>
   </section>
 
-  <section class="wrap" aria-labelledby="rooms-title">
-    <div class="section-head">
+  <section class="rooms" aria-labelledby="rooms-title">
+    <div class="wrap section-head">
       <h2 id="rooms-title">{d.home.roomsTitle}</h2>
-      <a href={pathFor('museum', locale)}>{d.home.allRooms}</a>
+      <a class="btn" href={pathFor('museum', locale)}>{d.home.allRooms}</a>
     </div>
+    <RoomGrid locale={locale} liveOnly />
   </section>
-  <RoomGrid locale={locale} liveOnly />
 
-  <section class="wrap promises" aria-labelledby="promise-title">
-    <h2 id="promise-title">{d.home.promiseTitle}</h2>
-    <dl>
-      <div><dt>{d.home.promise1Title}</dt><dd>{d.home.promise1}</dd></div>
-      <div><dt>{d.home.promise2Title}</dt><dd>{d.home.promise2}</dd></div>
-      <div><dt>{d.home.promise3Title}</dt><dd>{d.home.promise3}</dd></div>
-    </dl>
+  <section class="promise" aria-labelledby="promise-title">
+    <div class="wrap">
+      <h2 id="promise-title">{d.home.promiseTitle}</h2>
+      <dl>
+        <div><dt>{d.home.promise1Title}</dt><dd>{d.home.promise1}</dd></div>
+        <div><dt>{d.home.promise2Title}</dt><dd>{d.home.promise2}</dd></div>
+        <div><dt>{d.home.promise3Title}</dt><dd>{d.home.promise3}</dd></div>
+      </dl>
+    </div>
   </section>
 </Base>
 <style>
-  .home-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: min(80vh, 820px); border-bottom: 1px solid var(--line); }
-  .home-hero__text { padding: clamp(40px, 8vh, 96px) var(--gutter); display: flex; flex-direction: column; justify-content: center; }
-  .home-hero__text h1 { max-width: 9.5ch; }
-  .home-hero__ctas { margin-top: var(--s-6); }
-  .home-hero__wall { background: var(--room); color: #fff; padding: clamp(20px, 4vh, 40px) clamp(16px, 3vw, 44px); display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
-  .home-hero__room { color: #fff; font-size: var(--step--1); align-self: flex-end; }
-  .questions { padding-block: var(--s-9) var(--s-7); }
-  .questions__list { list-style: none; padding: 0; margin: 0; border-top: 2px solid var(--ink); }
-  .questions__list li { border-bottom: 1px solid var(--line); }
-  .questions__list a { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s-5); align-items: baseline; padding: var(--s-6) 0; text-decoration: none; position: relative; }
-  .questions__list a::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--room); transition: width .25s var(--ease); }
-  .questions__list a:hover::before, .questions__list a:focus-visible::before { width: 6px; }
-  .questions__q { font: 720 var(--step-3)/1.05 var(--font-display); letter-spacing: -.025em; transition: padding .25s var(--ease); }
-  .questions__list a:hover .questions__q { padding-left: 18px; }
-  .questions__a { color: var(--ink-2); font-size: var(--step-1); }
-  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-5); }
-  .section-head h2 { margin: 0; }
-  .promises { padding-top: var(--s-9); }
-  .promises dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin: 0; }
-  .promises dt { font: 700 var(--step-1)/1.2 var(--font-display); margin-bottom: var(--s-2); }
-  .promises dd { margin: 0; color: var(--ink-2); }
-  .promises dl > div { border-top: 2px solid var(--ink); padding-top: var(--s-4); }
+  .hero { background: var(--room); color: var(--room-fg); border-radius: 0 0 var(--radius-tile) var(--radius-tile); overflow: hidden; }
+  .hero__inner { padding-block: clamp(36px, 7vh, 88px) clamp(24px, 4vh, 48px); display: grid; gap: var(--s-5); }
+  .hero__top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-6); align-items: start; }
+  .hero h1 { max-width: 11ch; margin: 0; font-size: clamp(2.6rem, 1.4rem + 5.6vw, 6.6rem); }
+  .hero__lede { font-size: var(--step-1); max-width: 40ch; margin: 0; color: #E9E3FF; font-weight: 450; }
+  .stickers { list-style: none; margin: 0; padding: var(--s-4) 0 0; display: grid; gap: 12px; justify-items: end; }
+  .sticker { font: 700 var(--step-0)/1.2 var(--font-display); letter-spacing: -.02em; padding: .7em 1.1em; border-radius: 999px; color: #1A0B47; white-space: nowrap; box-shadow: 0 10px 24px -14px rgba(0,0,0,.6); }
+  .sticker--lemon { background: var(--lemon); transform: rotate(-4deg); }
+  .sticker--pink { background: var(--pink); transform: rotate(3deg) translateX(-18px); }
+  .sticker--mint { background: var(--mint); transform: rotate(-2deg); }
+  .hero__ctas { margin-top: var(--s-2); }
+  .hero__room { color: #fff; font-weight: 600; justify-self: end; }
+  :global(.hero-inst) { margin: var(--s-4) 0 0; display: grid; gap: var(--s-3); background: rgba(16, 4, 70, .28); border-radius: var(--radius-panel); padding: clamp(14px, 2vw, 24px); }
+  :global(.hero-inst__canvas) { width: 100%; height: clamp(260px, 34vw, 420px); }
+  :global(.hero-inst__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
+  :global(.hero-inst__label) { font: 700 var(--step-0) var(--font-display); }
+  :global(.hero-inst__bar input[type='range']) { flex: 1 1 200px; accent-color: var(--lemon); }
+  :global(.hero-inst__count) { font: 800 var(--step-3)/1 var(--font-display); min-width: 2ch; color: var(--lemon); }
+  :global(.hero-inst figcaption) { font-size: var(--step--1); color: #E9E3FF; }
+
+  .qs { padding-block: var(--s-9) var(--s-7); }
+  .qs h2 { font-size: var(--step-4); max-width: 14ch; }
+  .qs__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
+  .qs__list a { display: grid; grid-template-rows: auto 1fr auto; gap: var(--s-3); height: 100%; padding: clamp(20px, 2.2vw, 30px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; transition: transform .25s var(--ease); }
+  .qs__list a:hover { transform: translateY(-4px) rotate(.5deg); }
+  .qs__list :global(.room-art) { height: 150px; width: 100%; }
+  .qs__q { font: 750 var(--step-2)/1.12 var(--font-display); letter-spacing: -.035em; }
+  .qs__a { font-weight: 500; }
+  .rooms { padding-bottom: var(--s-8); }
+  .section-head { display: flex; justify-content: space-between; align-items: end; gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-5); }
+  .section-head h2 { margin: 0; font-size: var(--step-4); max-width: 16ch; }
+  .promise { background: var(--lemon); color: #1A0B47; border-radius: var(--radius-tile); margin-inline: clamp(8px, 1.5vw, 20px); padding-block: var(--s-8); }
+  .promise h2 { font-size: var(--step-4); max-width: 14ch; }
+  .promise dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin: var(--s-6) 0 0; }
+  .promise dt { font: 750 var(--step-1)/1.2 var(--font-display); letter-spacing: -.03em; margin-bottom: var(--s-2); }
+  .promise dd { margin: 0; font-weight: 500; }
   @media (max-width: 900px) {
-    .home-hero { grid-template-columns: 1fr; }
-    .home-hero__text h1 { max-width: none; }
-    .questions__list a { grid-template-columns: 1fr; gap: var(--s-2); }
-    .promises dl { grid-template-columns: 1fr; }
+    .hero__top { grid-template-columns: 1fr; }
+    .stickers { justify-items: start; grid-auto-flow: row; padding: 0; }
+    .sticker--pink { transform: rotate(2deg) translateX(10px); }
+    .qs__list, .promise dl { grid-template-columns: 1fr; }
   }
+  @media (max-width: 420px) { .sticker { white-space: normal; } }
 </style>

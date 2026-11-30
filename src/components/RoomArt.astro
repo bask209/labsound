@@ -1,0 +1,94 @@
+---
+/**
+ * Generative room artwork, computed at build time from each room's actual
+ * mathematics (decorative: aria-hidden). Colours: currentColor (room text
+ * colour) + --art-accent.
+ */
+interface Props { room: string; class?: string }
+const { room, class: cls } = Astro.props;
+const W = 400, H = 240;
+const P = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+let body = '';
+const line = (d: string, w = 4, accent = false, op = 1) => `<path d="${d}" fill="none" stroke="${accent ? 'var(--art-accent)' : 'currentColor'}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+
+switch (room) {
+  case 'waves': {
+    const a = range(201).map((i) => { const t = i / 200; return [t * W, 120 + 46 * Math.sin(2 * Math.PI * 9 * t)] as [number, number]; });
+    const b = range(201).map((i) => { const t = i / 200; return [t * W, 120 + 46 * Math.sin(2 * Math.PI * 10 * t)] as [number, number]; });
+    const s = range(401).map((i) => { const t = i / 400; return [t * W, 120 + 46 * (Math.sin(2 * Math.PI * 9 * t) + Math.sin(2 * Math.PI * 10 * t))] as [number, number]; });
+    body = line(P(a), 2, false, .35) + line(P(b), 2, false, .35) + line(P(s), 5, true);
+    break;
+  }
+  case 'fourier': {
+    let x = 90, y = 120; const circ: string[] = []; const ph = 0.6;
+    for (const n of [1, 3, 5, 7]) { const r = (4 / (Math.PI * n)) * 70; circ.push(`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="currentColor" stroke-width="2" opacity=".45"/>`); const nx = x + r * Math.cos(2 * Math.PI * n * ph), ny = y - r * Math.sin(2 * Math.PI * n * ph); circ.push(line(`M${x} ${y}L${nx} ${ny}`, 3)); x = nx; y = ny; }
+    const sq = range(181).map((i) => { const t = i / 180; let v = 0; for (const n of [1, 3, 5, 7]) v += (4 / (Math.PI * n)) * Math.sin(2 * Math.PI * n * t * 1.5); return [200 + t * 190, 120 - v * 70] as [number, number]; });
+    body = circ.join('') + line(P(sq), 5, true) + `<circle cx="${x}" cy="${y}" r="7" fill="var(--art-accent)"/>`;
+    break;
+  }
+  case 'frequency': {
+    const cols = 36, rows = 14; const cells: string[] = [];
+    for (const c of range(cols)) for (const r of range(rows)) {
+      const harm = Math.abs(Math.sin((r + 1) * 0.9 + c * 0.05)) * Math.exp(-r * 0.16) * (0.6 + 0.4 * Math.sin(c * 0.5));
+      if (harm > 0.25) cells.push(`<rect x="${10 + c * 10.6}" y="${226 - r * 15.5}" width="8" height="12" rx="3" fill="${harm > 0.6 ? 'var(--art-accent)' : 'currentColor'}" opacity="${(0.25 + harm * 0.75).toFixed(2)}"/>`);
+    }
+    body = cells.join('');
+    break;
+  }
+  case 'microscope': {
+    const curve = range(201).map((i) => { const t = i / 200; return [t * W, 120 - 85 * Math.sin(2 * Math.PI * 1.25 * t)] as [number, number]; });
+    const sticks = range(17).map((i) => { const t = i / 16, x = t * W, y = 120 - 85 * Math.sin(2 * Math.PI * 1.25 * t); const q = 120 - Math.round((120 - y) / 21) * 21; return `<path d="M${x} 120V${q}" stroke="currentColor" stroke-width="3"/><circle cx="${x}" cy="${q}" r="7" fill="var(--art-accent)"/>`; });
+    body = line(P(curve), 3, false, .4) + sticks.join('');
+    break;
+  }
+  case 'lossless': {
+    const blocks = range(10).map((i) => { const h = 20 + 150 * Math.abs(Math.sin(i * 0.7 + 0.4)), rh = h * 0.18; return `<rect x="${18 + i * 38}" y="${210 - h}" width="28" height="${h}" rx="8" fill="currentColor" opacity=".3"/><rect x="${18 + i * 38}" y="${210 - rh}" width="28" height="${rh}" rx="6" fill="var(--art-accent)"/>`; });
+    body = blocks.join('');
+    break;
+  }
+  case 'lossy': {
+    const bars = range(32).map((i) => { const f = i / 31; const h = 190 * Math.exp(-f * 1.6) * (0.65 + 0.35 * Math.abs(Math.sin(i * 1.7))); const cut = f > 0.72; return `<rect x="${12 + i * 12}" y="${222 - h}" width="8" height="${cut ? 4 : h}" rx="4" fill="${cut ? 'var(--art-accent)' : 'currentColor'}" opacity="${cut ? 1 : .85}"/>`; });
+    body = bars.join('') + line(`M${12 + 23 * 12} 20V230`, 3, true);
+    break;
+  }
+  case 'dsd': {
+    // real 1st-order sigma–delta modulation of a sine: pulse density follows amplitude
+    let acc = 0; const bits: string[] = [];
+    for (const i of range(96)) { const x = 0.85 * Math.sin((2 * Math.PI * i) / 96); acc += x; const b = acc >= 0 ? 1 : -1; acc -= b; if (b > 0) bits.push(`<rect x="${4 + i * 4.1}" y="40" width="3" height="160" rx="1.5" fill="currentColor"/>`); }
+    const s = range(201).map((i) => { const t = i / 200; return [t * W, 120 - 80 * Math.sin(2 * Math.PI * t)] as [number, number]; });
+    body = bits.join('') + line(P(s), 5, true);
+    break;
+  }
+  case 'loudness': {
+    const env = (k: number) => range(161).map((i) => { const t = i / 160; return [20 + t * 360, 120 - k * Math.abs(Math.sin(2 * Math.PI * 14 * t)) * (0.6 + 0.4 * Math.sin(2 * Math.PI * t))] as [number, number]; });
+    body = line(P(env(95)), 3, true) + line(P(env(60)), 3, false, .8) + `<path d="M20 120H380" stroke="currentColor" stroke-width="2" opacity=".4"/>`;
+    break;
+  }
+  case 'perception': {
+    body = range(6).map((i) => `<path d="M${150 + i * 34} ${60 - i * 4}A ${70 + i * 30} ${70 + i * 30} 0 0 1 ${150 + i * 34} ${180 + i * 4}" fill="none" stroke="${i % 2 ? 'var(--art-accent)' : 'currentColor'}" stroke-width="${6 - i * 0.6}" stroke-linecap="round" opacity="${1 - i * 0.12}"/>`).join('') + `<circle cx="110" cy="120" r="18" fill="currentColor"/>`;
+    break;
+  }
+  case 'stereo': {
+    const liss = range(400).map((i) => { const t = (i / 400) * 2 * Math.PI * 3; const L = Math.sin(t), R = Math.sin(t * 1.0 + 0.9) * 0.9 + 0.1 * Math.sin(5 * t); return [200 + ((L - R) / Math.SQRT2) * 120, 120 - ((L + R) / Math.SQRT2) * 72] as [number, number]; });
+    body = `<path d="M200 20V220M80 120H320" stroke="currentColor" stroke-width="2" opacity=".35"/>` + line(P(liss), 3, true);
+    break;
+  }
+  case 'mastering': {
+    const raw = range(241).map((i) => { const t = i / 240; return Math.sin(2 * Math.PI * 22 * t) * (0.3 + 0.7 * Math.abs(Math.sin(2 * Math.PI * 1.5 * t))); });
+    const comp = raw.map((v) => Math.tanh(2.6 * v) / Math.tanh(2.6));
+    body = line(P(raw.map((v, i) => [20 + (i / 240) * 360, 120 - v * 90])), 2, false, .45) + line(P(comp.map((v, i) => [20 + (i / 240) * 360, 120 - v * 70])), 3, true);
+    break;
+  }
+  case 'hardware': {
+    const xs = [40, 120, 200, 280, 360];
+    body = line(`M40 120H360`, 4, false, .5) + xs.map((x, i) => i % 2 ? `<rect x="${x - 22}" y="98" width="44" height="44" rx="12" fill="var(--art-accent)"/>` : `<circle cx="${x}" cy="120" r="22" fill="currentColor"/>`).join('');
+    break;
+  }
+  default: {
+    const s = range(201).map((i) => { const t = i / 200; return [t * W, 120 - 70 * Math.sin(2 * Math.PI * 2 * t)] as [number, number]; });
+    body = line(P(s), 5, true);
+  }
+}
+---
+<svg class:list={['room-art', cls]} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid meet" set:html={body} />
