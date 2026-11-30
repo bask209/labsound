@@ -130,3 +130,21 @@ This matrix **supersedes** the statuses in `docs/RELEASE_GATES.md`, several of w
 - **AC-25 "PASS (slice)"** → PARTIAL: no structured data, no genuine content for practical queries.
 - **AC-13 "PASS (operators tested)"** stays PARTIAL until SRC ratios beyond 48↔96 are independently tested.
 - Overall: **0 of 28 acceptance rows meet the spec's full definition of done**; 4 are PASS for their current scope (AC-02, AC-06 for WAV/AIFF/FLAC, AC-20 for tested flows, AC-24).
+
+## Progress on `integration` since review start (evidence-backed; not deployed)
+| ID | Before | Now | Evidence |
+|---|---|---|---|
+| I18N-04 locale switch keeps experiment state | FAIL | PARTIAL — ABX fully preserved (answers, hidden assignment, index; own files re-verified by SHA-256). Casual games/Loudness/Perception still reset. | e2e "ABX survives a language switch", unit snapshot/restore |
+| E03 linked transport | missing | playhead + click/Enter seek | e2e "Frequency Universe: playback drives…" |
+| LAB-L1 prepared versions in Lab | PARTIAL | PASS (scope) — recording + two versions, compare, ABX hand-off | e2e workflow A |
+| LAB-UI selection/linked/export | MISSING | PARTIAL — waveform overview + selection loop, linked spectrogram, interval loudness/avg spectrum, JSON/CSV | e2e workflow A (CSV 2049 bins) |
+| LAB-L2 generate variants | MISSING | MISSING (shown honestly as "in preparation") | — |
+| UX-02 distinct room identity | PARTIAL | PARTIAL+ — per-room stages, regression fix of room colours | screenshots, axe 44/44 |
+| UX-06 Investigate depth | PARTIAL | PARTIAL+ — method cards (equations, parameters, tests, limits) in all 7 live rooms | MathML render check |
+| UX-07 inline term help | MISSING | PASS (static text scope) | e2e inline glossary |
+| CH-01 casual games | 1/9 | 4/9 (Spot, Guess the codec, Frequency hunter, Audio memory) | e2e games |
+| ABX-01 null trials | missing | identical-signal null option with explanation | e2e |
+| PROF-01 equipment profiles | PARTIAL | PASS (scope) — IndexedDB v2 additive migration, active setup tags results, per-setup summaries, export/import | unit (fake-indexeddb), e2e |
+| SEO-01 genuine content + structured data | MISSING | PARTIAL — 3 bilingual guides incl. measured table; Article/Breadcrumb JSON-LD | build + JSON-LD parse |
+| AE-03 lossy delay | UNVERIFIED | Chromium PASS (56/56 lag 0); Firefox FAIL for MP3 (576 samples) → Sol; WebKit via CI | evidence/pairs-*.txt, xbrowser suite |
+| Science corrections | — | S-1 noise-bin formula fixed; S-5 floor disclosed; S-6 display-scale caption; S-8 residual context | SCIENTIFIC_AUDIT.md |

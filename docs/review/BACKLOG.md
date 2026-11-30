@@ -4,12 +4,12 @@ Status legend: ☐ open · ◐ in progress · ☑ done (with evidence link). Own
 
 ## P0 — defects, validity, core experience
 - ☐ P0-1 (Owner) Disable Cloudflare Web Analytics auto-injection on labsound.org (dashboard → Web Analytics / RUM). Reversible. Steps in RELEASE_READINESS.md.
-- ☐ P0-2 (O) Persist experiment state across locale switch (ABX incl. hidden assignment, answers, trial index; Spot; Loudness; Perception) — resume after re-prepare, never re-randomize.
-- ☐ P0-3 (O) Frequency Universe: shared transport — playhead on spectrogram, click/keyboard to seek, loop selection.
-- ☐ P0-4 (O) Layout defects: ABX setup grid overlap; wrapped segmented controls; ABX/Spot panels to new design system; focus-into-view under sticky header; remove `bluetooth` from Permissions-Policy.
-- ☐ P0-5 (O+S) Audio Lab redesign: workflow chooser (A prepared examples with versions, B generate variants — only when encoders verified, C compare multiple), linked waveform + spectrogram with selection, interval playback, CSV/JSON export.
-- ☐ P0-6 (O) Distinct room identities (layout, interaction model, signature moment per room).
-- ☐ P0-7 (O+A) Investigate mode → "method cards": equations, parameters, raw data export, numerical experiment, references, uncertainty.
+- ◐ P0-2 (O) Persist experiment state across locale switch (ABX incl. hidden assignment, answers, trial index; Spot; Loudness; Perception) — resume after re-prepare, never re-randomize.
+- ☑ P0-3 (O) Frequency Universe: shared transport — playhead on spectrogram, click/keyboard to seek, loop selection.
+- ☑ P0-4 (O) Layout defects: ABX setup grid overlap; wrapped segmented controls; ABX/Spot panels to new design system; focus-into-view under sticky header; remove `bluetooth` from Permissions-Policy.
+- ◐ P0-5 (O+S) Audio Lab redesign: workflow chooser (A prepared examples with versions, B generate variants — only when encoders verified, C compare multiple), linked waveform + spectrogram with selection, interval playback, CSV/JSON export.
+- ◐ P0-6 (O) Distinct room identities (layout, interaction model, signature moment per room).
+- ◐ P0-7 (O+A) Investigate mode → "method cards": equations, parameters, raw data export, numerical experiment, references, uncertainty.
 - ☐ P0-A (A) Scientific audit findings (whatever Astra reports as P0 is inserted here with priority over all O work).
 
 ## P1 — missing core scope
@@ -23,13 +23,13 @@ Status legend: ☐ open · ◐ in progress · ☑ done (with evidence link). Own
 
 ## P2 — breadth and delight
 - ☐ Library to ~24 clips incl. verified CC0/CC-BY real recordings (O curation, A license audit, S pipeline).
-- ☐ Games: Guess the codec, Frequency hunter, Stereo detective, Audio memory, Beyond CD, progressive difficulty, null trials in ABX (O, S).
-- ☐ Equipment profiles linked to results (O).
-- ☐ Inline glossary tooltips for every abbreviation (O).
+- ◐ Games (4/9 done): Guess the codec, Frequency hunter, Stereo detective, Audio memory, Beyond CD, progressive difficulty, null trials in ABX (O, S).
+- ☑ Equipment profiles linked to results (O).
+- ☑ Inline glossary tooltips (static text scope) (O).
 - ☐ Global settings panel (volume, theme, depth, language, reduced motion) (O).
 
 ## P3 — reach and release
-- ☐ Genuine localized guides + tools for FLAC vs MP3/AAC/DSD, WAV vs FLAC, ABX test, spectrogram, bit depth, sample rate, dithering, loudness (O).
-- ☐ Structured data (WebSite, LearningResource, SoftwareApplication) (O).
+- ◐ Genuine localized guides (3 done: FLAC vs MP3, ABX, spectrogram) + tools for FLAC vs MP3/AAC/DSD, WAV vs FLAC, ABX test, spectrogram, bit depth, sample rate, dithering, loudness (O).
+- ◐ Structured data (Article/Breadcrumb on guides) (WebSite, LearningResource, SoftwareApplication) (O).
 - ☐ SBOM, `npm audit` gate, header tests in CI, Firefox/WebKit CI (S).
 - ☐ Release readiness report, owner hardware validation procedure (O, A).

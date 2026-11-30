@@ -101,5 +101,44 @@ export const METHODS: Record<string, MethodCard> = {
       es: ['No se ejecutaron las baterías completas de conformidad EBU Tech 3341/3342.', 'La sonoridad modela la percepción en promedio; no puede medir la presión sonora en tus oídos.'],
     },
   },
+  waves: {
+    equations: [
+      { label: L('Superposition of two tones', 'Superposición de dos tonos'), mathml: m('<mi>s</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msub><mi>A</mi><mn>1</mn></msub><mi>sin</mi><mo>(</mo><mn>2</mn><mi>π</mi><msub><mi>f</mi><mn>1</mn></msub><mi>t</mi><mo>+</mo><msub><mi>φ</mi><mn>1</mn></msub><mo>)</mo><mo>+</mo><msub><mi>A</mi><mn>2</mn></msub><mi>sin</mi><mo>(</mo><mn>2</mn><mi>π</mi><msub><mi>f</mi><mn>2</mn></msub><mi>t</mi><mo>+</mo><msub><mi>φ</mi><mn>2</mn></msub><mo>)</mo>') },
+      { label: L('Equal amplitudes: product form (beat envelope at |f₁ − f₂|)', 'Amplitudes iguales: forma de producto (envolvente de batimiento en |f₁ − f₂|)'), mathml: m('<mi>s</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>2</mn><mi>A</mi><mi>cos</mi><mo>(</mo><mi>π</mi><mo>(</mo><msub><mi>f</mi><mn>1</mn></msub><mo>−</mo><msub><mi>f</mi><mn>2</mn></msub><mo>)</mo><mi>t</mi><mo>−</mo><mfrac><mrow><mi>Δ</mi><mi>φ</mi></mrow><mn>2</mn></mfrac><mo>)</mo><mspace width="0.2em"/><mi>sin</mi><mo>(</mo><mi>π</mi><mo>(</mo><msub><mi>f</mi><mn>1</mn></msub><mo>+</mo><msub><mi>f</mi><mn>2</mn></msub><mo>)</mo><mi>t</mi><mo>+</mo><mover><mi>φ</mi><mo>¯</mo></mover><mo>)</mo>') },
+      { label: L('Wavelength in air (c ≈ 343 m/s at 20 °C)', 'Longitud de onda en el aire (c ≈ 343 m/s a 20 °C)'), mathml: m('<mi>λ</mi><mo>=</mo><mfrac><mi>c</mi><mi>f</mi></mfrac>') },
+    ],
+    params: [
+      { name: L('Plot/audio sampling', 'Muestreo de gráficos y audio'), value: '48 000 Hz' },
+      { name: L('Audio scale', 'Escala del audio'), value: L('fixed ×½ (never re-normalised), then −20 dB digital; 5 ms loop-seam fades', 'fija ×½ (nunca se renormaliza), luego −20 dB digitales; fundidos de 5 ms en la unión del bucle') },
+      { name: L('Silence stamp threshold', 'Umbral del sello de silencio'), value: L('peak of the sum < 2 % of A₁ + A₂', 'pico de la suma < 2 % de A₁ + A₂') },
+    ],
+    verify: [{ path: 'tests/unit/waves.test.ts', what: L('Product-to-sum identity, exact cancellation, wavelength', 'Identidad de producto a suma, cancelación exacta, longitud de onda') }],
+    limits: { en: ['The sum is electrical; acoustic cancellation in a room depends on position and reflections.'], es: ['La suma es eléctrica; la cancelación acústica en una habitación depende de la posición y los reflejos.'] },
+  },
+  perception: {
+    equations: [
+      { label: L('2-down-1-up staircase converges where p² = ½', 'La escalera 2 abajo, 1 arriba converge donde p² = ½'), mathml: m('<msup><mi>p</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.5em"/><mo>⇒</mo><mspace width="0.5em"/><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mo>≈</mo><mn>0.707</mn>') },
+      { label: L('Threshold estimate (last k reversals)', 'Estimación del umbral (últimas k inversiones)'), mathml: m('<mover><mi>θ</mi><mo>^</mo></mover><mo>=</mo><mi>exp</mi><mo>(</mo><mfrac><mn>1</mn><mi>k</mi></mfrac><munder><mo>∑</mo><mi>i</mi></munder><mi>ln</mi><msub><mi>r</mi><mi>i</mi></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><mtext>cents</mtext><mo>=</mo><mn>1200</mn><msub><mi>log</mi><mn>2</mn></msub><mfrac><mrow><mi>f</mi><mo>+</mo><mi>Δ</mi><mi>f</mi></mrow><mi>f</mi></mfrac>') },
+    ],
+    params: [
+      { name: L('Step', 'Paso'), value: L('multiplicative ×√2; max 40 trials or 10 reversals; k = 6', 'multiplicativo ×√2; máx. 40 ensayos o 10 inversiones; k = 6') },
+      { name: L('Levels', 'Niveles'), value: L('tones −30 dBFS, noise −32 dBFS peak; no tone above 16 kHz', 'tonos −30 dBFS, ruido −32 dBFS de pico; ningún tono por encima de 16 kHz') },
+      { name: L('Noise filter', 'Filtro del ruido'), value: L('511-tap Blackman windowed-sinc low-pass at 8 kHz', 'pasa bajos de sinc con ventana Blackman de 511 coeficientes a 8 kHz') },
+    ],
+    verify: [
+      { path: 'tests/unit/staircase.test.ts', what: L('Simulated observer: median of 200 runs within ±25 % of the true 70.7 % point', 'Observador simulado: mediana de 200 corridas dentro de ±25 % del verdadero punto de 70,7 %') },
+      { path: 'tests/unit/stimuli.test.ts', what: L('Noise ≥ 60 dB down at 12 and 20 kHz; gap exactly silent', 'Ruido ≥ 60 dB por debajo en 12 y 20 kHz; pausa exactamente silenciosa') },
+    ],
+    limits: { en: ['One short run has large uncertainty (a factor of about 1.5 or more).', 'Not an audiogram: levels are digital and uncalibrated.'], es: ['Una sola corrida breve tiene gran incertidumbre (un factor de 1,5 o más).', 'No es un audiograma: los niveles son digitales y no están calibrados.'] },
+  },
+  hardware: {
+    equations: [
+      { label: L('Voltage for a target level, sensitivity in dB SPL/mW', 'Voltaje para un nivel deseado, sensibilidad en dB SPL/mW'), mathml: m('<mi>P</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>(</mo><mi>L</mi><mo>−</mo><mi>S</mi><mo>)</mo><mo>/</mo><mn>10</mn></mrow></msup><mtext> mW</mtext><mo>,</mo><mspace width="1em"/><mi>V</mi><mo>=</mo><msqrt><mrow><mi>P</mi><mi>Z</mi></mrow></msqrt>') },
+      { label: L('Sensitivity in dB SPL/V', 'Sensibilidad en dB SPL/V'), mathml: m('<mi>V</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>(</mo><mi>L</mi><mo>−</mo><mi>S</mi><mo>)</mo><mo>/</mo><mn>20</mn></mrow></msup><mtext> V</mtext>') },
+    ],
+    params: [{ name: L('Assumptions', 'Supuestos'), value: L('purely resistive load; sensitivity at 1 kHz; steady sine', 'carga puramente resistiva; sensibilidad a 1 kHz; senoidal estable') }],
+    verify: [{ path: 'tests/unit/hardware.test.ts', what: L('Hand-computed voltage/power cases', 'Casos de voltaje y potencia calculados a mano') }],
+    limits: { en: ['Browsers cannot observe the OS mixer, connection codec, DAC or amplifier.'], es: ['Los navegadores no pueden observar el mezclador del sistema, el códec de la conexión, el DAC ni el amplificador.'] },
+  },
 };
 export const methodUrl = (p: string) => REPO + p;

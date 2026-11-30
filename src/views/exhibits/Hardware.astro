@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
 import HardwareRoom from '../../components/hardware/HardwareRoom';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
@@ -18,4 +19,5 @@ const refs = [
   question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.lossy', 'exhibit.perception', 'exhibit.dsd', 'exhibit.loudness']}>
   <section class="room-section" aria-label={f.title}><HardwareRoom client:load locale={locale} /></section>
+  <MethodCard locale={locale} room="hardware" />
 </ExhibitShell>
