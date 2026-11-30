@@ -76,7 +76,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer?.files ?? null); }}>
         <button type="button" class="btn btn--solid" onClick={() => input.current?.click()}>{t('lab.open')}</button>
-        <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} onChange={(e) => onFiles((e.target as HTMLInputElement).files)} />
+        <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => onFiles((e.target as HTMLInputElement).files)} />
         <span>{t('lab.drop')}</span>
         <span class="small">{t('lab.accepted')}</span>
         <span class="small">{t('lab.or')} <button type="button" class="btn btn--small" onClick={useSample}>{t('lab.useSample')}</button></span>

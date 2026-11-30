@@ -52,7 +52,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
       <div class="cluster">
         <button type="button" class="btn" disabled={!rows?.length} onClick={() => rows && downloadText('labsound-results.json', exportPayload(rows))}>{t('results.exportAll')}</button>
         <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
-        <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
+        <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} aria-label={t('results.importLabel')} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
         <button type="button" class="btn btn--stop" disabled={!rows?.length} onClick={del}>{t('results.deleteAll')}</button>
       </div>
     </div>

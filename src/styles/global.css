@@ -147,17 +147,17 @@ select, input[type='number'], input[type='text'] {
 .seg { display: inline-flex; border: 1.5px solid var(--line-strong); border-radius: var(--radius-control); overflow: hidden; flex-wrap: wrap; }
 .seg button { background: transparent; color: var(--ink); border: 0; padding: .55em .9em; font: 600 var(--step--1) var(--font-text); cursor: pointer; min-height: 40px; }
 .seg button + button { border-left: 1.5px solid var(--line-strong); }
-.seg button[aria-pressed='true'] { background: var(--ink); color: var(--wall); }
+.seg button[aria-pressed='true'], .seg button[aria-checked='true'] { background: var(--ink); color: var(--wall); }
 
 /* ---------------- Panels ---------------- */
 .panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-panel); padding: var(--s-5); }
 .note { border-left: 4px solid var(--line-strong); padding: .2em 0 .2em 1em; color: var(--ink-2); }
 .note--safety { border-color: var(--sodium); }
 .badge { display: inline-flex; align-items: center; gap: .35em; font-size: var(--step--1); font-weight: 700; padding: .15em .6em; border-radius: 999px; border: 1.5px solid currentColor; white-space: nowrap; }
-.evidence { font-size: .78rem; font-weight: 700; padding: .1em .5em; border-radius: 3px; background: var(--wall-2); color: var(--ink-2); white-space: nowrap; }
-.evidence[data-e='measured'] { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
-.evidence[data-e='reported'] { background: color-mix(in srgb, var(--cobalt) 14%, transparent); color: var(--cobalt); }
-.evidence[data-e='unavailable'], .evidence[data-e='unverified'] { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.evidence { font-size: .78rem; font-weight: 700; padding: .1em .55em .1em .7em; border-radius: 3px; background: var(--wall-2); color: var(--ink); white-space: nowrap; box-shadow: inset 3px 0 0 var(--line-strong); }
+.evidence[data-e='measured'] { background: color-mix(in srgb, var(--ok) 10%, var(--paper)); box-shadow: inset 3px 0 0 var(--ok); }
+.evidence[data-e='reported'] { background: color-mix(in srgb, var(--cobalt) 9%, var(--paper)); box-shadow: inset 3px 0 0 var(--cobalt); }
+.evidence[data-e='unavailable'], .evidence[data-e='unverified'] { background: color-mix(in srgb, var(--danger) 9%, var(--paper)); box-shadow: inset 3px 0 0 var(--danger); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

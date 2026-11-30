@@ -149,9 +149,9 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           <div class="lc__deck" role="group" aria-label={t('lossy.title')}>
             <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
             <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
-              <button type="button" role="radio" aria-checked={slot === 'A'} aria-pressed={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
-              <button type="button" role="radio" aria-checked={slot === 'B'} aria-pressed={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
-              {cmp.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-pressed={slot === 'R'} onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
+              <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
+              <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
+              {cmp.residual && <button type="button" role="radio" aria-checked={slot === 'R'} onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
             </div>
             <p class="small">{t('lossy.switchHint')}</p>
             {slot === 'R' && (

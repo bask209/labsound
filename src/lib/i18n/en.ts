@@ -242,6 +242,7 @@ const en = {
     computing: 'Computing spectrogram…',
     computedFrom: 'Computed from the decoded samples of {name} at {rate}, {channel}.',
     mix: 'mid (L+R)/2',
+    divergingLegend: 'Blue: the encoded version is quieter here; orange: louder. Scale ±{max} dB; neutral means no difference.',
   },
   frequency: {
     title: 'Frequency Universe',

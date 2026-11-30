@@ -243,6 +243,7 @@ const es: Dict = {
     computing: 'Calculando el espectrograma…',
     computedFrom: 'Calculado con las muestras decodificadas de {name} a {rate}, {channel}.',
     mix: 'canal medio (L+R)/2',
+    divergingLegend: 'Azul: la versión codificada es más baja aquí; naranja: más alta. Escala ±{max} dB; el tono neutro indica que no hay diferencia.',
   },
   frequency: {
     title: 'Universo de frecuencias',

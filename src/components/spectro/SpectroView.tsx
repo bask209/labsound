@@ -90,6 +90,8 @@ export default function SpectroView(p: Props) {
         rowHi[r] = Math.max(rowLo[r], Math.min(spec.bins - 1, Math.round(Math.max(a, b))));
       }
       const d = img.data;
+      const hex = f.colors.paper.replace('#', '');
+      const mid = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [255, 255, 255];
       for (let x = 0; x < W; x++) {
         const fr0 = Math.floor((x / W) * spec.frames), fr1 = Math.max(fr0 + 1, Math.floor(((x + 1) / W) * spec.frames));
         for (let r = 0; r < H; r++) {
@@ -103,7 +105,9 @@ export default function SpectroView(p: Props) {
             const tt = Math.max(-1, Math.min(1, m / Math.max(Math.abs(dbMin), Math.abs(dbMax))));
             // blue (negative: encoded lower) – white – orange (positive)
             const k = Math.abs(tt);
-            const [R, G, B] = tt < 0 ? [255 - k * 255, 255 - k * 141, 255 - k * 77] : [255 - k * 42, 255 - k * 161, 255 - k * 255];
+            // blue (encoded lower) – theme panel colour – orange (encoded higher)
+            const end = tt < 0 ? [0, 114, 178] : [213, 94, 0];
+            const [R, G, B] = [0, 1, 2].map((j) => mid[j] + (end[j] - mid[j]) * k);
             d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255;
           } else colormap((m - dbMin) / span, d, o);
         }
@@ -209,7 +213,7 @@ export default function SpectroView(p: Props) {
       )}
       <figcaption class="spectro__caption">
         <span aria-live="polite">{readout}</span>
-        <span>{p.diverging ? '' : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
+        <span>{p.diverging ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
         {p.settings.log && <span>{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}
