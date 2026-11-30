@@ -296,3 +296,13 @@ test('My Results: create an equipment setup, make it active, ABX shows it', asyn
   await page.getByRole('button', { name: 'Load and check' }).click();
   await expect(page.getByText('Results will be saved for: Desk DAC + open headphones')).toBeVisible({ timeout: 45_000 });
 });
+
+test('inline glossary: a term in a room intro opens a localized definition popover', async ({ page }) => {
+  await page.goto('/es/museo/universo-de-frecuencias');
+  const term = page.locator('.room-intro__lede .term').first();
+  await expect(term).toBeVisible();
+  await term.click();
+  const pop = page.locator('.term__pop:popover-open');
+  await expect(pop).toBeVisible();
+  await expect(pop.locator('a')).toHaveAttribute('href', /\/es\/glosario#/);
+});

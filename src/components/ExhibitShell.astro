@@ -26,7 +26,7 @@ const related = p.related.map((id) => {
       <div class="room-intro__text">
         <p class="room-intro__name">{p.title}</p>
         <h1>{p.question}</h1>
-        <p class="room-intro__lede">{p.intro}</p>
+        <p class="room-intro__lede" data-glossary-scope>{p.intro}</p>
       </div>
       <RoomArt room={p.room} class="room-intro__art" />
     </div>
@@ -37,8 +37,8 @@ const related = p.related.map((id) => {
   </div>
   <section class="wrap room-close" aria-label={d.common.limitations}>
     <div class="room-close__grid">
-      <div><h2>{d.exhibit.whatYouCanConclude}</h2><p>{p.conclude}</p></div>
-      <div><h2>{d.exhibit.whatYouCannot}</h2><p>{p.cannot}</p></div>
+      <div data-glossary-scope><h2>{d.exhibit.whatYouCanConclude}</h2><p>{p.conclude}</p></div>
+      <div data-glossary-scope><h2>{d.exhibit.whatYouCannot}</h2><p>{p.cannot}</p></div>
     </div>
     <h2 class="room-close__refs-title">{d.exhibit.citations}</h2>
     <ol class="refs">{p.refs.map((r) => <li>{r.href ? <a href={r.href} rel="noopener">{r.label}</a> : r.label}</li>)}</ol>
@@ -52,4 +52,5 @@ const related = p.related.map((id) => {
       ))}
     </ul>
   </nav>
+  <script>import '../scripts/glossary-terms';</script>
 </Base>

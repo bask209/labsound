@@ -380,3 +380,11 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .setups__name { flex: 1 1 220px; display: grid; }
 .setups__form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--s-3); align-items: end; }
 @media (max-width: 900px) { .setups__form { grid-template-columns: 1fr; } }
+
+/* ---------- Inline glossary terms ---------- */
+.term { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: help; text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: .22em; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }
+.term:hover { text-decoration-style: solid; }
+.term__pop { position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 24px); padding: var(--s-4); border: 0; border-radius: 18px; background: var(--ink); color: var(--wall); box-shadow: 0 18px 40px -14px rgba(0,0,0,.55); font: 500 var(--step--1)/1.5 var(--font-text); text-align: left; }
+.term__pop:popover-open { display: grid; gap: 6px; }
+.term__pop strong { font: 700 var(--step-0) var(--font-display); }
+.term__pop a { color: var(--lemon); font-weight: 700; }

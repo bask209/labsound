@@ -11,7 +11,7 @@ const val = (v: string | { en: string; es: string }) => (typeof v === 'string' ?
 {card && (
   <details class="method" data-method>
     <summary><span class="method__badge">{d.method.title}</span><span>{d.method.summary}</span></summary>
-    <div class="method__body">
+    <div class="method__body" data-glossary-scope>
       <section><h3>{d.method.equations}</h3>
         {card.equations.map((e) => <figure class="method__eq"><figcaption>{e.label[locale]}</figcaption><Fragment set:html={e.mathml} /></figure>)}
       </section>
