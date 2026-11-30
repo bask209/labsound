@@ -1,0 +1,9 @@
+LabSound
+Copyright 2026 The LabSound contributors
+
+This product includes software developed by the LabSound contributors and
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components are listed with their licenses in
+THIRD_PARTY_NOTICES.md. Audio samples and their licenses are listed in
+public/audio/manifest.json and docs/SAMPLES.md.

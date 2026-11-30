@@ -1,0 +1,7 @@
+[project]
+name = "labsound-fixtures"
+version = "0.1.0"
+description = "Independent reference fixture generator (NumPy/SciPy) — not derived from LabSound TypeScript code."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = ["numpy==2.3.5", "scipy==1.16.3", "soundfile==0.13.1"]

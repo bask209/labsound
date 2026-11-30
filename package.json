@@ -1,0 +1,33 @@
+{
+  "name": "labsound",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "LabSound — an open, bilingual interactive museum of sound and a local-only audio laboratory.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0",
+    "build": "astro build && node scripts/audit-assets.mjs",
+    "preview": "astro preview --host 0.0.0.0",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "fixtures": "uv run --project fixtures python fixtures/generate.py",
+    "samples": "node scripts/build-samples.mjs"
+  },
+  "dependencies": {
+    "@astrojs/preact": "6.1.6",
+    "astro": "7.4.13",
+    "preact": "11.2.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

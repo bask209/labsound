@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+test-results/
+playwright-report/
+fixtures/.venv/
+ml/.venv/
+build-cache/
+*.local
+.env*
+/private/
