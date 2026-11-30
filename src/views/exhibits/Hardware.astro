@@ -1,0 +1,21 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import HardwareRoom from '../../components/hardware/HardwareRoom';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).hardware;
+const refs = [
+  { label: 'W3C, Web Audio API specification (AudioContext, sample rate, latency).', href: 'https://www.w3.org/TR/webaudio/' },
+  { label: 'MDN, AudioContext.setSinkId().', href: 'https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/setSinkId' },
+  { label: 'Microsoft, Exclusive-mode streams (WASAPI).', href: 'https://learn.microsoft.com/en-us/windows/win32/coreaudio/exclusive-mode-streams' },
+  { label: 'Bluetooth SIG, Advanced Audio Distribution Profile (A2DP) specification.' },
+  { label: 'WHO, Make Listening Safe.', href: 'https://www.who.int/activities/making-listening-safe' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.hardware" room="hardware" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.lossy', 'exhibit.perception', 'exhibit.dsd', 'exhibit.loudness']}>
+  <section class="room-section" aria-label={f.title}><HardwareRoom client:load locale={locale} /></section>
+</ExhibitShell>

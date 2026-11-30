@@ -5,7 +5,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /** Records every request; fails on any non-same-origin URL or any request with a body. */
@@ -119,4 +119,19 @@ test('Lossy room: real decode, alignment and level match produce numbers', async
   await page.getByRole('button', { name: 'Understand' }).click();
   await expect(page.locator('.lc__details')).toContainText('Aligned by');
   await expect(page.locator('.lc__details')).toContainText('LUFS');
+});
+
+test('no horizontal page scroll at 390 px and 768 px in either language', async ({ page }) => {
+  const bad: string[] = [];
+  for (const w of [390, 768]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    for (const pair of PAIRS) for (const path of pair) {
+      await page.goto(path);
+      await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } });
+      await page.waitForTimeout(300);
+      const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (o > 0) bad.push(`${path}@${w}: ${o}px`);
+    }
+  }
+  expect(bad).toEqual([]);
 });
