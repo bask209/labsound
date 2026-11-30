@@ -388,3 +388,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .term__pop:popover-open { display: grid; gap: 6px; }
 .term__pop strong { font: 700 var(--step-0) var(--font-display); }
 .term__pop a { color: var(--lemon); font-weight: 700; }
+
+/* ---------- Discovery stamps ---------- */
+.stamp { justify-self: start; display: inline-flex; align-items: center; gap: 10px; margin: var(--s-3) 0 0; padding: .8em 1.3em; border-radius: 999px; background: var(--lemon); color: #1A0B47; font: 700 var(--step-0)/1.3 var(--font-display); letter-spacing: -.02em; box-shadow: 0 14px 30px -16px rgba(26,11,71,.6); animation: stamp-in .5s var(--ease) both; max-width: 100%; }
+.stamp::before { content: '✦'; font-size: 1.3em; }
+.stamp--silence { background: #1A0B47; color: var(--lemon); }
+@keyframes stamp-in { from { transform: scale(.8) rotate(-4deg); opacity: 0; } to { transform: none; opacity: 1; } }

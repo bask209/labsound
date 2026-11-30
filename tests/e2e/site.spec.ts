@@ -306,3 +306,15 @@ test('inline glossary: a term in a room intro opens a localized definition popov
   await expect(pop).toBeVisible();
   await expect(pop.locator('a')).toHaveAttribute('href', /\/es\/glosario#/);
 });
+
+test('discovery moments: cancellation silence stamp; hand-built sawtooth is recognised', async ({ page }) => {
+  await page.goto('/en/museum/waves');
+  await page.getByRole('button', { name: 'Cancellation (opposite phase)' }).click();
+  await expect(page.locator('.stamp--silence')).toBeVisible();
+  await page.goto('/en/museum/fourier');
+  await page.getByRole('button', { name: 'Sawtooth' }).click();
+  // Nudge harmonic 1 slightly with the keyboard: shape becomes "custom" but still matches the sawtooth recipe
+  const f1 = page.getByRole('slider', { name: 'Amplitude of harmonic 1' });
+  await f1.focus(); await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.ff .stamp')).toContainText('sawtooth');
+});

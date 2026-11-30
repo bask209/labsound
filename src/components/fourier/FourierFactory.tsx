@@ -153,6 +153,25 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   const setPhase = (i: number, v: number) => { const phases = [...mix.phases]; phases[i] = v; setMix({ ...mix, phases, shape: 'custom' }); };
   const reset = () => { loop.current?.stop(); setMix(INITIAL); };
 
+  // Discovery moment: a hand-made mix that matches a canonical shape's coefficients (relative L2 error < 8 %).
+  const built = useMemo(() => {
+    if (mix.shape !== 'custom') return null;
+    for (const sh of ['square', 'triangle', 'sawtooth'] as const) {
+      const ref = new Array(MAX_H).fill(0); const refPh = new Array(MAX_H).fill(0);
+      for (const p of seriesCoefficients(sh, 9)) { ref[p.n - 1] = p.amp; refPh[p.n - 1] = p.phase; }
+      let num = 0, den = 0;
+      for (let i = 0; i < 9; i++) {
+        // compare complex coefficients so phase matters too
+        const re = mix.amps[i] * Math.cos(mix.phases[i]) - ref[i] * Math.cos(refPh[i]);
+        const im = mix.amps[i] * Math.sin(mix.phases[i]) - ref[i] * Math.sin(refPh[i]);
+        num += re * re + im * im; den += ref[i] * ref[i];
+      }
+      for (let i = 9; i < MAX_H; i++) num += mix.amps[i] * mix.amps[i];
+      const err = Math.sqrt(num / den);
+      if (err < 0.08) return { sh, err };
+    }
+    return null;
+  }, [mix]);
   const shown = Math.max(mix.count, mix.shape === 'custom' ? MAX_H : mix.count);
   const coefRows = partials.map((p) => {
     const ang = p.phase - Math.PI / 2;
@@ -239,6 +258,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           <figcaption class="ff__caption">{t('fourier.spectrumCaption')} <span class="evidence" data-e="measured">{t('common.measured')}</span></figcaption></figure>
       </div>
 
+      {built && <p class="stamp" role="status">{t('fourier.built', { shape: t(`fourier.shapes.${built.sh}`).toLowerCase(), err: formatFixed(built.err * 100, 1, locale) })}</p>}
       <div class="explain">
         <p>{t('fourier.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('fourier.understand')}</p>}
