@@ -253,3 +253,4 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .pc__exp { display: grid; gap: var(--s-3); justify-items: start; }
 .pc__exp .ld__pair { width: 100%; margin-top: 0; }
 .spot { gap: var(--s-4); } .ld__ver.is-master .abx__pad { border-color: var(--ok); box-shadow: inset 0 0 0 3px var(--ok); } .spot__fb { display: grid; gap: var(--s-3); justify-items: start; }
+.fm { display: grid; gap: var(--s-3); justify-items: start; } .fm .table-wrap { width: 100%; } .fm__table th[scope=row], .fm__table td { text-align: left; white-space: normal; } .fm__table tr[data-sup=none] { color: var(--ink-3); }

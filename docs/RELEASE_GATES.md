@@ -10,7 +10,7 @@ Status as of 2026-11-30, milestone **M1 vertical slice**. PASS = verified with t
 | AC-04 | Original design | PASS | 3 prototypes + ADR-002; screenshots at 390/768/1366/1920 | Dark-theme screenshot pass pending |
 | AC-05 | Navigation | PARTIAL | All live routes linked from nav/home/museum; keyboard shortcuts in ABX/Lossy; reduced-motion handling | Formal keyboard-only and screen-reader audit pending; "Your Hearing"/"My Results" not yet built (shown as in preparation) |
 | AC-06 | Exact reference | PASS (WAV/AIFF/FLAC) | `tests/reference/media.test.ts` (11 fixtures, exact int hashes, 16/24/32-bit, 44.1/96/192 kHz) + `tests/unit/audio-*.test.ts` vs FFmpeg | ALAC/WavPack not supported |
-| AC-07 | Codec support | PARTIAL | Lossless decoders verified; lossy decode via browser at native rate proven in Chromium e2e (MP3 path) | Capability matrix page, WebCodecs path, Firefox/WebKit verification, in-browser encoding pending |
+| AC-07 | Codec support | PARTIAL | Lossless decoders verified; capability matrix in Audio Quality Center with live per-browser decode test (e2e: MP3, Opus, Vorbis decode at 48 kHz in Chromium); unsupported formats listed honestly | WebCodecs path, Firefox/WebKit verification, in-browser encoding, ALAC/WavPack/DSD pending |
 | AC-08 | Playback | PARTIAL | Worklet core unit tests (sample-exact loop/switch, ADR-004 linear crossfade, identical-buffer null test); shared engine | Underrun stress under GPU/ML load; end-to-end captured null test through decode→align→gain→switch |
 | AC-09 | DAC honesty | PARTIAL | Quality Center with evidence labels, `bitPerfect: unavailable`, setSinkId only with real picker; OS guides EN/ES | No physical DAC tests (BLOCKED: hardware) |
 | AC-10 | DSD | NOT STARTED | — | M5 |

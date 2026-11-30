@@ -155,3 +155,10 @@ test('localized Open Graph images exist for both languages', async ({ page, requ
     expect(res.headers()['content-type']).toContain('image/png');
   }
 });
+
+test('format matrix: lossy formats actually decode in this browser at native rate', async ({ page }) => {
+  await page.goto('/en/audio-quality');
+  await page.locator('.fm').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Test lossy formats in this browser' }).click();
+  for (const f of ['MP3', 'Opus (Ogg)', 'Vorbis (Ogg)']) await expect(page.locator('tr', { hasText: f }).locator('td').last()).toHaveText('Works (48 kHz)', { timeout: 30_000 });
+});

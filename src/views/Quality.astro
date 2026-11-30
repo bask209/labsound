@@ -2,6 +2,7 @@
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import QualityCenter from '../components/QualityCenter';
+import FormatMatrix from '../components/FormatMatrix';
 import { dict } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -12,6 +13,10 @@ const evid = ['measured', 'reported', 'inferred', 'user-confirmed', 'unavailable
 <Base locale={locale} routeId={routeId} title={d.quality.metaTitle} description={d.quality.lede} room="hardware">
   <header class="wrap page-head"><h1>{d.quality.title}</h1><p class="lede">{d.quality.lede}</p></header>
   <section class="wrap qc-section"><QualityCenter client:load locale={locale} /></section>
+  <section class="wrap qc-section" aria-labelledby="fm-title">
+    <h2 id="fm-title">{d.quality.formatsTitle}</h2>
+    <FormatMatrix client:visible locale={locale} />
+  </section>
   <section class="wrap qc-section" aria-labelledby="ev-title">
     <h2 id="ev-title">{d.quality.stateTitle}</h2>
     <ul class="cluster ev-list">{evid.map((e) => <li><span class="evidence" data-e={e}>{d.evidence[e]}</span></li>)}</ul>
