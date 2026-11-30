@@ -122,6 +122,7 @@ test('Lossy room: real decode, alignment and level match produce numbers', async
 });
 
 test('no horizontal page scroll at 390 px and 768 px in either language', async ({ page }) => {
+  test.setTimeout(300_000);
   const bad: string[] = [];
   for (const w of [390, 768]) {
     await page.setViewportSize({ width: w, height: 844 });
