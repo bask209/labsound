@@ -1,0 +1,21 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import AbxTest from '../components/abx/AbxTest';
+import { dict, pathFor } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title }, { label: d.abx.title }];
+---
+<Base locale={locale} routeId={routeId} title={d.abx.metaTitle} description={d.abx.lede} room="challenges" crumbs={crumbs}>
+  <header class="wrap abx-head">
+    <h1>{d.abx.title}</h1>
+    <p class="lede">{d.abx.lede}</p>
+  </header>
+  <div class="wrap abx-host"><AbxTest client:load locale={locale} /></div>
+</Base>
+<style>
+  .abx-head { padding-block: var(--s-7) var(--s-5); }
+  .abx-head h1 { font-size: var(--step-4); }
+</style>

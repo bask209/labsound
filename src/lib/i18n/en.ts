@@ -100,7 +100,7 @@ const en = {
     heroCaption: 'A square wave rebuilt from {count} odd sine harmonics with amplitudes 4/(πn). Computed live in your browser.',
     heroAria: 'Waveform made of {count} harmonics',
     heroListen: 'Listen to this wave',
-    heroRoom: 'From the Fourier Factory',
+    heroRoom: 'Open the Fourier Factory',
     questionsTitle: 'Start with a question',
     q1: 'Can you hear what compression changed?',
     q1a: 'Listen first. Explore the difference after your answer.',

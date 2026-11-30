@@ -101,7 +101,7 @@ const es: Dict = {
     heroCaption: 'Una onda cuadrada reconstruida con {count} armónicos senoidales impares de amplitud 4/(πn). Se calcula en vivo en tu navegador.',
     heroAria: 'Forma de onda formada por {count} armónicos',
     heroListen: 'Escuchar esta onda',
-    heroRoom: 'De la Fábrica de Fourier',
+    heroRoom: 'Abrir la Fábrica de Fourier',
     questionsTitle: 'Empieza con una pregunta',
     q1: '¿Puedes oír lo que cambió la compresión?',
     q1a: 'Escucha primero. Explora las diferencias después de responder.',

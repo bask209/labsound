@@ -10,7 +10,9 @@ for (const url of urls.split(',')) {
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(url, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(400);
+    // scroll through so client:visible islands hydrate, then return to top
+    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
+    await page.waitForTimeout(Number(process.env.SHOT_WAIT ?? 900));
     const name = url.replace(/^https?:\/\/[^/]+/, '').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'root';
     const file = `${outDir}/${name}_${w}_${theme}.png`;
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

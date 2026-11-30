@@ -31,7 +31,7 @@
 .menu-toggle__bars::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid currentColor; }
 .stop-all { white-space: nowrap; }
 
-@media (max-width: 1180px) {
+@media (max-width: 1320px) {
   .menu-toggle { display: inline-flex; }
   .primary-nav {
     position: fixed; inset: var(--header-h) 0 auto 0; max-height: calc(100dvh - var(--header-h)); overflow: auto;

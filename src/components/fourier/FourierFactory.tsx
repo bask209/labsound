@@ -85,7 +85,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       g.clearRect(0, 0, w, h);
       const col = colors();
       const total = partials.reduce((s, p) => s + p.amp, 0) || 1;
-      const R = Math.min(h * 0.42, w * 0.2);
+      const R = Math.min(h * 0.44, w * 0.22);
       const scale = R / Math.max(total, 1);
       let x = R + 16, y = h / 2;
       g.lineWidth = 1;
@@ -112,6 +112,8 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       render();
       if (moving && visible) raf = requestAnimationFrame(frame);
     }
+    // Pre-fill one full period of trace so the picture is informative immediately.
+    { const steps = Math.max(1, Math.floor(c.clientWidth * 0.6)); for (let k = steps; k > 0; k--) { phase = (1 - k / 240 + 10) % 1; render(); } phase = 0; }
     if (moving) { last = performance.now(); raf = requestAnimationFrame(frame); }
     else {
       // Static, complete trace for reduced motion: render one full period

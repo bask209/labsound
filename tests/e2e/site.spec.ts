@@ -1,0 +1,122 @@
+import { test, expect, type Page, type Request } from '@playwright/test';
+
+const PAIRS: [string, string][] = [
+  ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
+  ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
+  ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
+  ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
+  ['/en/challenges/abx', '/es/retos/abx'],
+];
+
+/** Records every request; fails on any non-same-origin URL or any request with a body. */
+function auditNetwork(page: Page) {
+  const bad: string[] = [];
+  page.on('request', (r: Request) => {
+    const u = new URL(r.url());
+    if (u.protocol === 'data:' || u.protocol === 'blob:') return;
+    if (u.host !== '127.0.0.1:47831') bad.push(`external: ${r.url()}`);
+    if (r.method() !== 'GET' && r.method() !== 'HEAD') bad.push(`${r.method()} ${r.url()}`);
+    if (r.postData()) bad.push(`body sent to ${r.url()}`);
+  });
+  return bad;
+}
+
+test.describe('bilingual routes and SEO metadata', () => {
+  for (const [en, es] of PAIRS) {
+    test(`${en} ⇄ ${es}`, async ({ page }) => {
+      for (const [path, lang, other] of [[en, 'en', es], [es, 'es', en]] as const) {
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        const res = await page.goto(path);
+        expect(res?.status()).toBe(200);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await expect(page.locator(`link[rel=alternate][hreflang=${lang === 'en' ? 'es' : 'en'}]`)).toHaveAttribute('href', new RegExp(`${other.replace(/\//g, '\\/')}$`));
+        await expect(page.locator('link[rel=alternate][hreflang=x-default]')).toHaveCount(1);
+        await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', new RegExp(`${path.replace(/\//g, '\\/')}$`));
+        expect((await page.title()).length).toBeGreaterThan(5);
+        await expect(page.locator('h1')).toHaveCount(1);
+        // language switch points to the same route in the other language
+        await expect(page.locator('[data-lang-switch]')).toHaveAttribute('href', other);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+        expect(errors).toEqual([]);
+      }
+    });
+  }
+
+  test('unbuilt rooms are not published', async ({ page }) => {
+    const res = await page.goto('/en/museum/dsd');
+    expect(res?.status()).toBe(404);
+  });
+});
+
+test('no audio context or sound is created by navigation alone (no autoplay)', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__ctx = 0;
+    const C = window.AudioContext;
+    (window as any).AudioContext = class extends C { constructor(...a: any[]) { super(...a); (window as any).__ctx++; } };
+  });
+  for (const p of ['/en', '/en/museum/fourier', '/en/museum/lossy', '/en/challenges/abx', '/en/museum/frequency-universe']) {
+    await page.goto(p);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => (window as any).__ctx)).toBe(0);
+  }
+});
+
+test('Audio Lab: analyzing a local file sends nothing over the network (privacy audit)', async ({ page }) => {
+  const bad = auditNetwork(page);
+  await page.goto('/en/lab');
+  // 1 s, 48 kHz, 16-bit stereo WAV generated in the test
+  const sr = 48000, n = sr, ch = 2;
+  const buf = Buffer.alloc(44 + n * ch * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * ch * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(ch, 22); buf.writeUInt32LE(sr, 24);
+  buf.writeUInt32LE(sr * ch * 2, 28); buf.writeUInt16LE(ch * 2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * ch * 2, 40);
+  for (let i = 0; i < n; i++) { const v = Math.round(Math.sin((2 * Math.PI * 1000 * i) / sr) * 0.25 * 32767); buf.writeInt16LE(v, 44 + i * 4); buf.writeInt16LE(v, 46 + i * 4); }
+  await page.locator('input[type=file]').setInputFiles({ name: 'private-recording-name.wav', mimeType: 'audio/wav', buffer: buf });
+  await expect(page.getByText('48 kHz').first()).toBeVisible();
+  // −12.04 dBFS sample peak for a 0.25 amplitude sine (independent closed form: 20·log10(0.25·32767/32768))
+  await expect(page.locator('.lab__table')).toContainText('−12.0 dBFS');
+  // file name hidden by default and never in the URL
+  await expect(page.locator('body')).not.toContainText('private-recording-name');
+  expect(page.url()).not.toContain('private');
+  expect(bad).toEqual([]);
+});
+
+test('ABX: trial UI never reveals the answer, results reveal after N trials', async ({ page }) => {
+  const bad = auditNetwork(page);
+  await page.goto('/en/challenges/abx');
+  await page.selectOption('#abx-n', '10');
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+  await page.getByRole('button', { name: 'Begin test' }).click();
+  for (let i = 0; i < 10; i++) {
+    await expect(page.getByRole('heading', { name: `Trial ${i + 1} of 10` })).toBeVisible();
+    const html = await page.locator('.abx').innerHTML();
+    for (const leak of ['MP3', 'FLAC', 'kbps', 'XA', 'XB', 'xIs', 'correct']) expect(html).not.toContain(leak);
+    await page.getByRole('button', { name: 'Play X' }).click();
+    await page.getByRole('button', { name: i % 2 ? 'X is A' : 'X is B' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Test complete' })).toBeVisible();
+  await expect(page.locator('.abx__score')).toContainText('of 10 correctly');
+  await expect(page.locator('.abx')).toContainText('p-value');
+  expect(bad).toEqual([]);
+});
+
+test('language switch mid-exhibit keeps the Fourier mix (session state)', async ({ page }) => {
+  await page.goto('/en/museum/fourier');
+  await page.getByRole('button', { name: 'Sawtooth' }).click();
+  await page.locator('[data-lang-switch]').click();
+  await expect(page).toHaveURL(/\/es\/museo\/fourier$/);
+  await expect(page.getByRole('button', { name: 'Diente de sierra' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Lossy room: real decode, alignment and level match produce numbers', async ({ page }) => {
+  await page.goto('/en/museum/lossy');
+  await page.locator('.room-body').scrollIntoViewIfNeeded();
+  await expect(page.locator('.lc .readouts')).toContainText('kbps', { timeout: 45_000 });
+  await page.getByRole('button', { name: 'Understand' }).click();
+  await expect(page.locator('.lc__details')).toContainText('Aligned by');
+  await expect(page.locator('.lc__details')).toContainText('LUFS');
+});

@@ -1,0 +1,13 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import Prose from '../components/Prose.astro';
+import { dict } from '../lib/i18n';
+import { SCIENCE } from '../content/science';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const doc = SCIENCE[locale];
+---
+<Base locale={locale} routeId={routeId} title={dict(locale).science.metaTitle} description={doc.lede}>
+  <Prose doc={doc}><p class="small"><a href="https://github.com/bask209/labsound" rel="noopener">github.com/bask209/labsound</a></p></Prose>
+</Base>

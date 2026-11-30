@@ -13,6 +13,13 @@ export interface AbxSession {
   invalidate(reason: string): void;
   result(): ExperimentResult;
   publicView(): { trialIndex: number; n: number; state: State };
+  /**
+   * Trusted playback route: records the play and returns the engine slot to
+   * switch to. X maps to a DUPLICATE slot ('XA' | 'XB') holding a copy of A or B,
+   * so every press goes through the same distinct-slot crossfade path (ADR-004).
+   * Callers must never render the returned id.
+   */
+  route(slot: Slot): 'A' | 'B' | 'XA' | 'XB';
 }
 
 function cryptoRandom(): number {
@@ -111,5 +118,11 @@ export function createAbx(config: ExperimentConfig, rng = cryptoRandom): AbxSess
       };
     },
     publicView: () => ({ trialIndex: index, n: frozen.trials, state }),
+    route(slot) {
+      const trial = activeTrial();
+      trial[`plays${slot}` as const]++;
+      if (slot === 'X') return trial.xIs === 'A' ? 'XA' : 'XB';
+      return slot;
+    },
   };
 }

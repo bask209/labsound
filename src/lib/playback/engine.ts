@@ -43,7 +43,7 @@ export class PlaybackEngine {
   private waitingForPlay = false;
   private disposed = false;
 
-  private constructor(private readonly context: AudioContext) {
+  private constructor(private readonly context: AudioContext, private readonly ownsContext = true) {
     this.state = {
       status: 'idle', mode: 'pure', activeSlot: null, positionFrames: 0,
       contextRate: context.sampleRate, loop: null, underruns: 0, volumeDb: -18,
@@ -56,7 +56,7 @@ export class PlaybackEngine {
   }
 
   /** Call directly from a user gesture. Creating and loading the engine stays silent. */
-  static async create(opts?: { sinkId?: string }): Promise<PlaybackEngine> {
+  static async create(opts?: { sinkId?: string; context?: AudioContext }): Promise<PlaybackEngine> {
     if (globalThis.navigator?.userActivation?.hasBeenActive === false ||
         typeof AudioContext !== 'function' || typeof AudioWorkletNode !== 'function') {
       throw new LabSoundError('E_NO_AUDIO_CONTEXT');
@@ -64,9 +64,11 @@ export class PlaybackEngine {
     if (opts?.sinkId !== undefined && !('setSinkId' in AudioContext.prototype)) {
       throw new LabSoundError('E_SINK_UNAVAILABLE');
     }
+    // Prefer the app-wide shared AudioContext (spec 06: one shared context/output route).
+    const shared = opts?.context;
     let context: AudioContext;
     try {
-      context = new AudioContext({ latencyHint: 'playback' });
+      context = shared ?? new AudioContext({ latencyHint: 'playback' });
     } catch {
       throw new LabSoundError('E_NO_AUDIO_CONTEXT');
     }
@@ -80,9 +82,9 @@ export class PlaybackEngine {
       }
       const base = import.meta.env?.BASE_URL ?? '/';
       await context.audioWorklet.addModule(`${base.replace(/\/$/, '')}/worklets/transport-processor.js`);
-      return new PlaybackEngine(context);
+      return new PlaybackEngine(context, !shared);
     } catch (error) {
-      await context.close().catch(() => {});
+      if (!shared) await context.close().catch(() => {});
       if (error instanceof LabSoundError) throw error;
       throw new LabSoundError('E_NO_AUDIO_CONTEXT');
     }
@@ -257,7 +259,7 @@ export class PlaybackEngine {
     this.node = undefined;
     this.listeners.clear();
     this.slots.clear();
-    if (this.context.state !== 'closed') await this.context.close();
+    if (this.ownsContext && this.context.state !== 'closed') await this.context.close();
   }
 
   private connectNode(channels: number): void {

@@ -19,6 +19,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Typecheck
+        run: npx tsc -p tsconfig.json
       - name: i18n parity (EN/ES keys, placeholders, plurals)
         run: npm run check:i18n
       - name: Unit + independent reference tests (CPU)

@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "astro dev --host 0.0.0.0",
     "build": "astro build && node scripts/audit-assets.mjs",
-    "preview": "astro preview --host 0.0.0.0",
+    "preview": "node scripts/serve.mjs 4321",
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -22,14 +22,13 @@
     "@astrojs/preact": "6.1.6",
     "@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
-    "@fontsource-variable/newsreader": "5.3.0",
-    "@fontsource-variable/space-grotesk": "5.3.0",
     "astro": "7.4.13",
     "preact": "11.2.0",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
     "typescript": "7.0.2",

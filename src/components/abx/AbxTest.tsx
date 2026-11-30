@@ -1,0 +1,256 @@
+/** @jsxImportSource preact */
+/**
+ * Formal ABX (spec 08). States: configure -> prepare -> setup (safety/conditions)
+ * -> trial* -> completed | invalid. During trials the UI renders ONLY neutral
+ * controls and progress: no waveforms, file names, sizes, codec names or any
+ * value derived from the hidden assignment (including aria labels).
+ */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { DecodedAudio, ExperimentResult, Locale, PlaybackState } from '../../contracts';
+import { translate, formatFixed, formatNumber } from '../../lib/i18n';
+import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { compare, type Comparison } from '../../lib/compare/pipeline';
+import { createAbx, type AbxSession } from '../../lib/experiments/abx';
+import { getEngine, claim } from '../../lib/state/session';
+import { downloadText } from '../../lib/state/depth';
+import { saveResult } from '../../lib/state/results';
+
+const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
+const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
+type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid';
+
+export default function AbxTest({ locale }: { locale: Locale }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [clipId, setClipId] = useState('castanets-transients');
+  const [variantId, setVariantId] = useState('mp3-128');
+  const [n, setN] = useState(16);
+  const [phase, setPhase] = useState<Phase>('configure');
+  const [checks, setChecks] = useState([false, false, false]);
+  const [err, setErr] = useState<string | null>(null);
+  const [trialIndex, setTrialIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [result, setResult] = useState<ExperimentResult | null>(null);
+  const [invalidReason, setInvalidReason] = useState<string | null>(null);
+  const cmp = useRef<Comparison | null>(null);
+  const session = useRef<AbxSession | null>(null);
+  const unsub = useRef<(() => void) | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL'));
+    try {
+      const raw = sessionStorage.getItem('labsound.state.abx.preset');
+      if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
+    } catch { /* ignore */ }
+    return () => unsub.current?.();
+  }, []);
+  useEffect(() => { heading.current?.focus(); }, [phase]);
+
+  const clip = clips.find((c) => c.id === clipId);
+
+  async function prepare() {
+    if (!clip) return;
+    setPhase('preparing'); setErr(null);
+    try {
+      const master = clip.variants.find((v) => v.id === 'flac')!, cand = clip.variants.find((v) => v.id === variantId)!;
+      const [a, b] = await Promise.all([loadVariant(clip, master), loadVariant(clip, cand)]);
+      const c = compare(a, b);
+      if (!c.eligible || c.gain.status === 'refused') { setErr(c.eligible ? 'E_LOUDNESS_UNDEFINED' : 'E_ALIGNMENT_UNCERTAIN'); setPhase('configure'); return; }
+      cmp.current = c;
+      setPhase('setup');
+    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase('configure'); }
+  }
+
+  async function loadEngine() {
+    const c = cmp.current!;
+    const engine = await getEngine();
+    claim('abx');
+    engine.stop();
+    const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'abx', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
+    const gA = c.gain.gainsDb.ref ?? 0, gB = c.gain.gainsDb.cand ?? 0;
+    // Identical preparation for every slot: same length, same rate path, constant gain.
+    await engine.load('A', mk(c.ref), gA);
+    await engine.load('B', mk(c.cand), gB);
+    await engine.load('XA', mk(c.ref), gA);
+    await engine.load('XB', mk(c.cand), gB);
+    engine.switchTo('A');
+    unsub.current?.();
+    unsub.current = engine.onState((s: PlaybackState, ev) => {
+      setPlaying(s.status === 'playing');
+      const sess = session.current;
+      if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
+      if (ev?.type === 'route-change') invalidate('reasonDevice');
+      if (ev?.type === 'interrupted') invalidate('reasonInterrupted');
+    });
+    return engine;
+  }
+
+  async function volumeTest() {
+    try {
+      const engine = await loadEngine();
+      if (playing) engine.pause(); else { engine.seek(0); await engine.play(); }
+    } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+  }
+
+  async function begin() {
+    const c = cmp.current!;
+    const engine = await loadEngine();
+    engine.pause(); engine.seek(0);
+    session.current = createAbx({
+      id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: n,
+      sourceA: `${clipId}/flac`, sourceB: `${clipId}/${variantId}`,
+      range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
+      createdAt: new Date().toISOString(),
+    });
+    setTrialIndex(0); setPhase('trial');
+  }
+
+  async function play(slot: 'A' | 'B' | 'X') {
+    const sess = session.current; if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
+    const engine = await getEngine();
+    engine.switchTo(sess.route(slot));
+    if (!playing) await engine.play();
+  }
+  async function pause() { (await getEngine()).pause(); }
+
+  async function answer(a: 'A' | 'B') {
+    const sess = session.current!;
+    sess.answer(a);
+    const engine = await getEngine();
+    engine.pause(); engine.seek(0); engine.switchTo('A');
+    if (sess.state === 'completed') finish(); else setTrialIndex(sess.current());
+  }
+
+  function finish() {
+    const r = session.current!.result();
+    setResult(r);
+    saveResult({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, material: { clip: clipId, a: 'flac', b: variantId } });
+    setPhase(r.status === 'completed' ? 'completed' : 'invalid');
+  }
+  function invalidate(key: string) {
+    session.current?.invalidate(key);
+    getEngine().then((e) => e.pause());
+    setInvalidReason(key);
+    finish();
+  }
+  function abort() {
+    if (!confirm(t('abx.abortConfirm'))) return;
+    invalidate('abort');
+  }
+  function restart() { session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+
+  useEffect(() => {
+    if (phase !== 'trial') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'a') play('A'); else if (k === 'b') play('B'); else if (k === 'x') play('X');
+      else if (k === '1') answer('A'); else if (k === '2') answer('B');
+      else if (k === ' ') { e.preventDefault(); pause(); } else return;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, playing]);
+
+  /* ---------------- render ---------------- */
+  if (phase === 'configure' || phase === 'preparing') return (
+    <section class="abx abx--config" aria-labelledby="abx-h">
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step1')}</h2>
+      <div class="abx__grid">
+        <div class="field"><label for="abx-clip">{t('abx.material')}</label>
+          <select id="abx-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+        <div class="field"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">FLAC (lossless master)</p></div>
+        <div class="field"><label for="abx-var">{t('abx.versionB')}</label>
+          <select id="abx-var" value={variantId} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{LABEL[v]}</option>)}</select></div>
+        <div class="field"><label for="abx-n">{t('abx.trials')}</label>
+          <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
+      </div>
+      <p class="small">{t('abx.trialsNote')}</p>
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || !clip}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
+    </section>
+  );
+
+  if (phase === 'setup') return (
+    <section class="abx abx--setup" aria-labelledby="abx-h">
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step2')}</h2>
+      <p role="status">{t('abx.prepared')}</p>
+      <fieldset class="abx__checks">
+        <legend>{t('abx.checklistTitle')}</legend>
+        {(['check1', 'check2', 'check3'] as const).map((k, i) => (
+          <label><input type="checkbox" checked={checks[i]} onChange={(e) => { const c = [...checks]; c[i] = (e.target as HTMLInputElement).checked; setChecks(c); }} /> {t(`abx.${k}`)}</label>
+        ))}
+      </fieldset>
+      <p class="small note">{t('abx.checkNote')}</p>
+      <p class="note note--safety small">{t('safety.short')}</p>
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      <div class="cluster">
+        <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>
+        <button type="button" class="btn btn--solid" onClick={begin} disabled={!checks.every(Boolean)}>{t('abx.begin')}</button>
+      </div>
+    </section>
+  );
+
+  if (phase === 'trial') return (
+    <section class="abx abx--trial" aria-labelledby="abx-h">
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.trialOf', { n: trialIndex + 1, total: n })}</h2>
+      <div class="abx__progress" role="progressbar" aria-valuemin={0} aria-valuemax={n} aria-valuenow={trialIndex} aria-label={t('abx.trialOf', { n: trialIndex + 1, total: n })}>
+        {Array.from({ length: n }, (_, i) => <i class={i < trialIndex ? 'is-done' : i === trialIndex ? 'is-now' : ''} />)}
+      </div>
+      <div class="abx__pads">
+        <button type="button" class="abx__pad" onClick={() => play('A')}><b>A</b><span>{t('abx.playA')}</span></button>
+        <button type="button" class="abx__pad" onClick={() => play('B')}><b>B</b><span>{t('abx.playB')}</span></button>
+        <button type="button" class="abx__pad abx__pad--x" onClick={() => play('X')}><b>X</b><span>{t('abx.playX')}</span></button>
+      </div>
+      <div class="cluster abx__transport">
+        <button type="button" class="btn" onClick={pause} disabled={!playing}>{t('common.pause')}</button>
+      </div>
+      <p class="abx__prompt">{t('abx.answerPrompt')}</p>
+      <div class="abx__answers">
+        <button type="button" class="btn btn--solid abx__answer" onClick={() => answer('A')}>{t('abx.answerA')}</button>
+        <button type="button" class="btn btn--solid abx__answer" onClick={() => answer('B')}>{t('abx.answerB')}</button>
+      </div>
+      <p class="small">{t('abx.keys')}</p>
+      <p class="small">{t('abx.noFeedback')}</p>
+      <button type="button" class="btn btn--small abx__abort" onClick={abort}>{t('abx.abort')}</button>
+    </section>
+  );
+
+  // completed or invalid
+  const r = result!;
+  const exportIt = () => downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, protocol: 'labsound.abx@1' }, null, 2));
+  return (
+    <section class="abx abx--result" aria-labelledby="abx-h">
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{phase === 'completed' ? t('abx.done') : t('abx.step4')}</h2>
+      {phase === 'invalid' ? (
+        <p class="error" role="alert">{t('abx.invalidated', { reason: invalidReason === 'abort' ? t('abx.abort').toLowerCase() : t(`abx.${invalidReason}`) })}</p>
+      ) : (
+        <>
+          <p class="abx__score">{t('abx.scored', { k: r.correct, n: r.n })}</p>
+          <dl class="readouts">
+            <div><dt>p</dt><dd>{formatNumber(r.pValue!, locale, { maximumSignificantDigits: 4 })}</dd><dd class="small">{t('abx.pValue', { p: formatNumber(r.pValue!, locale, { maximumSignificantDigits: 4 }) })}</dd></div>
+            <div><dt>95 % CI</dt><dd>{formatFixed(r.ci95![0] * 100, 1, locale)}–{formatFixed(r.ci95![1] * 100, 1, locale)} %</dd><dd class="small">{t('abx.ci', { lo: `${formatFixed(r.ci95![0] * 100, 1, locale)} %`, hi: `${formatFixed(r.ci95![1] * 100, 1, locale)} %` })}</dd></div>
+          </dl>
+          <p>{t('abx.pExplain', { k: r.correct, n: r.n })}</p>
+          <p class="abx__verdict">{r.pValue! < 0.05 ? t('abx.verdictSig') : t('abx.verdictNot')}</p>
+          <h3>{t('abx.reveal')}</h3>
+          <p>A = FLAC · B = {LABEL[variantId]} · {t(`samples.${clipId}`)}</p>
+          <details>
+            <summary>{t('abx.trialTable')}</summary>
+            <table class="data">
+              <thead><tr><th scope="col">{t('abx.colTrial')}</th><th scope="col">{t('abx.colX')}</th><th scope="col">{t('abx.colAnswer')}</th><th scope="col">{t('abx.colCorrect')}</th><th scope="col">{t('abx.colPlays')}</th></tr></thead>
+              <tbody>{r.trials.map((tr) => <tr><td>{tr.index + 1}</td><td>{tr.xIs}</td><td>{tr.answer}</td><td>{tr.answer === tr.xIs ? '✓' : '✗'}<span class="visually-hidden">{tr.answer === tr.xIs ? t('common.yes') : t('common.no')}</span></td><td>{tr.playsA}/{tr.playsB}/{tr.playsX}</td></tr>)}</tbody>
+            </table>
+          </details>
+        </>
+      )}
+      <p class="small note">{t('abx.allRuns')}</p>
+      <p class="small">{t('abx.protocol')}</p>
+      <div class="cluster">
+        <button type="button" class="btn btn--solid" onClick={restart}>{t('abx.again')}</button>
+        <button type="button" class="btn" onClick={exportIt}>{t('abx.export')}</button>
+      </div>
+    </section>
+  );
+}

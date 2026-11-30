@@ -42,7 +42,7 @@ export default function SpectroView(p: Props) {
   const [backend, setBackend] = useState<string | null>(null);
   const [no3d, setNo3d] = useState(false);
   const [localCursor, setLocalCursor] = useState<[number, number] | null>(null);
-  const cursor = p.cursor !== undefined ? p.cursor : localCursor;
+  const cursorRaw = p.cursor !== undefined ? p.cursor : localCursor;
   const setCursor = p.onCursor ?? setLocalCursor;
   const canvas = useRef<HTMLCanvasElement>(null);
   const slice = useRef<HTMLCanvasElement>(null);
@@ -55,6 +55,8 @@ export default function SpectroView(p: Props) {
   const nyq = sr / 2;
   const fMin = p.settings.log ? FMIN_LOG : 0;
   const duration = spec ? (spec.frameCentres[spec.frames - 1] ?? 0) / sr : 0;
+  // Default probe point so the slice/readout are informative before any interaction.
+  const cursor: [number, number] | null = cursorRaw ?? (spec ? [duration * 0.35, 1000] : null);
 
   useEffect(() => {
     const on = () => setTick((x) => x + 1);

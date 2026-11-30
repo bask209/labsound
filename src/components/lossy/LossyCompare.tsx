@@ -1,0 +1,213 @@
+/** @jsxImportSource preact */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { DecodedAudio, Locale, PlaybackState, Spectrogram } from '../../contracts';
+import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
+import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
+import { getEngine, claim } from '../../lib/state/session';
+import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
+import SpectroView, { computeSpectro, DEFAULT_SPECTRO } from '../spectro/SpectroView';
+
+const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
+const VARIANT_LABEL: Record<string, string> = {
+  'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps',
+  'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3',
+};
+type Slot = 'A' | 'B' | 'R';
+interface S { clip: string; variant: string; residualGainDb: number }
+
+const mid = (ch: Float32Array[]) => { const o = new Float32Array(ch[0].length); for (let i = 0; i < o.length; i++) o[i] = 0.5 * (ch[0][i] + (ch[1] ?? ch[0])[i]); return o; };
+const peak = (ch: Float32Array[]) => { let m = 0; for (const c of ch) for (let i = 0; i < c.length; i++) m = Math.max(m, Math.abs(c[i])); return m; };
+
+export default function LossyCompare({ locale }: { locale: Locale }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const [depth] = useDepth();
+  const [s, setS] = usePersisted<S>('lossy', { clip: 'jazz-trio', variant: 'mp3-128', residualGainDb: 12 });
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [cmp, setCmp] = useState<Comparison | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [slot, setSlot] = useState<Slot>('A');
+  const [st, setSt] = useState<PlaybackState | null>(null);
+  const [cursor, setCursor] = useState<[number, number] | null>(null);
+  const loaded = useRef<{ cmp: Comparison; rg: number } | null>(null);
+  const unsub = useRef<(() => void) | null>(null);
+  const me = useRef('lossy-compare');
+
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  const clip = clips.find((c) => c.id === s.clip);
+  const master = clip?.variants.find((v) => v.id === 'flac');
+  const variant = clip?.variants.find((v) => v.id === s.variant);
+
+  useEffect(() => {
+    if (!clip || !master || !variant) return;
+    let live = true;
+    setLoading(true); setErr(null); setCmp(null); setCursor(null);
+    (async () => {
+      try {
+        const [a, b] = await Promise.all([loadVariant(clip, master), loadVariant(clip, variant)]);
+        await new Promise((r) => setTimeout(r, 0));
+        const c = compare(a, b);
+        if (live) setCmp(c);
+      } catch (e: any) { if (live) setErr(e?.code ?? 'E_DECODE_FAILED'); } finally { if (live) setLoading(false); }
+    })();
+    return () => { live = false; };
+  }, [clip?.id, variant?.id]);
+
+  // Residual playback gain capped so the amplified difference never exceeds −1 dBFS sample peak.
+  const residualPeak = useMemo(() => (cmp?.residual ? peak(cmp.residual) : 0), [cmp]);
+  const maxResidualGain = residualPeak > 0 ? Math.floor(-1 - 20 * Math.log10(residualPeak)) : 0;
+  const rg = Math.min(s.residualGainDb, maxResidualGain);
+
+  const ensure = async () => {
+    const engine = await getEngine();
+    if (claim(me.current) || loaded.current?.cmp !== cmp || loaded.current?.rg !== rg) {
+      engine.stop();
+      const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'x', sampleRate: cmp!.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
+      await engine.load('A', mk(cmp!.ref), cmp!.gain.gainsDb.ref ?? 0);
+      await engine.load('B', mk(cmp!.cand), cmp!.gain.gainsDb.cand ?? 0);
+      if (cmp!.residual) await engine.load('R', mk(cmp!.residual), rg);
+      engine.switchTo(slot);
+      loaded.current = { cmp: cmp!, rg };
+      unsub.current?.();
+      unsub.current = engine.onState((x) => setSt({ ...x }));
+    }
+    return engine;
+  };
+  const playPause = async () => {
+    try {
+      const e = await ensure();
+      if (st?.status === 'playing') e.pause(); else await e.play();
+    } catch (x: any) { setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+  };
+  const choose = async (x: Slot) => {
+    setSlot(x);
+    try { const e = await ensure(); e.switchTo(x); } catch { /* engine not started yet: will switch on play */ }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest('input,select,textarea')) return;
+      if (e.key === 'a' || e.key === 'A') choose('A');
+      if (e.key === 'b' || e.key === 'B') choose('B');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // Spectrograms on identical settings and scale (spec 09: paired graphs share ranges)
+  const settings = DEFAULT_SPECTRO;
+  const specA = useMemo(() => (cmp ? computeSpectro(mid(cmp.ref.map((c) => c)), cmp.sampleRate, settings) : null), [cmp]);
+  const specB = useMemo(() => {
+    if (!cmp) return null;
+    const g = Math.pow(10, ((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0)) / 20);
+    const m = mid(cmp.cand); for (let i = 0; i < m.length; i++) m[i] *= g;
+    return computeSpectro(m, cmp.sampleRate, settings);
+  }, [cmp]);
+  const specDiff = useMemo<Spectrogram | null>(() => {
+    if (!specA || !specB) return null;
+    const d = new Float32Array(specA.db.length);
+    for (let i = 0; i < d.length; i++) {
+      // ignore cells where both are below the display floor (noise of nothing)
+      const a = Math.max(specA.db[i], -120), b = Math.max(specB.db[i], -120);
+      d[i] = b - a;
+    }
+    return { ...specA, db: d };
+  }, [specA, specB]);
+  const specR = useMemo(() => (cmp?.residual ? computeSpectro(mid(cmp.residual), cmp.sampleRate, settings) : null), [cmp]);
+
+  const playing = st?.status === 'playing' && loaded.current?.cmp === cmp;
+  const ratio = master && variant ? (variant.byteLength / master.byteLength) * 100 : 0;
+  const exportJson = () => cmp && downloadText(`labsound-comparison-${s.clip}-${s.variant}.json`, JSON.stringify(comparisonReport(cmp, {
+    clip: s.clip, master: master && { sha256: master.sha256, bytes: master.byteLength }, variant: variant && { id: variant.id, sha256: variant.sha256, bytes: variant.byteLength, encoder: variant.encoderVersion, args: variant.encoderArgs },
+    limitations: ['Residual and spectra describe this master, encoder and setting only.', 'Alignment uses the integer part of the estimated lag; sub-sample remainder reported, not applied.'],
+  }), null, 2));
+
+  return (
+    <div class="lc">
+      <div class="lc__controls">
+        <div class="field">
+          <label for="lc-clip">{t('samples.choose')}</label>
+          <select id="lc-clip" value={s.clip} onChange={(e) => setS({ ...s, clip: (e.target as HTMLSelectElement).value })}>
+            {clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="lc-var">{t('lossy.candidate')}</label>
+          <select id="lc-var" value={s.variant} onChange={(e) => setS({ ...s, variant: (e.target as HTMLSelectElement).value })}>
+            {VARIANT_ORDER.filter((v) => clip?.variants.some((x) => x.id === v)).map((v) => <option value={v}>{VARIANT_LABEL[v]}</option>)}
+          </select>
+        </div>
+      </div>
+      <p class="lc__first">{t('lossy.listenFirst')} <a href={pathFor('challenge.abx', locale)} data-abx-preset={`${s.clip}|${s.variant}`}
+        onClick={() => { try { sessionStorage.setItem('labsound.state.abx.preset', JSON.stringify({ clip: s.clip, variant: s.variant })); } catch { /* ignore */ } }}>{t('lossy.blindCta')}</a></p>
+
+      {loading && <p role="status" class="lc__loading">{t('lossy.loading')}</p>}
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+
+      {cmp && (
+        <>
+          <div class="lc__deck" role="group" aria-label={t('lossy.title')}>
+            <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
+            <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
+              <button type="button" role="radio" aria-checked={slot === 'A'} aria-pressed={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
+              <button type="button" role="radio" aria-checked={slot === 'B'} aria-pressed={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
+              {cmp.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-pressed={slot === 'R'} onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
+            </div>
+            <p class="small">{t('lossy.switchHint')}</p>
+            {slot === 'R' && (
+              <div class="lc__residual">
+                <div class="field">
+                  <label for="lc-rg">{t('lossy.residualGain')}</label>
+                  <div class="ff__row"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => setS({ ...s, residualGainDb: +(e.target as HTMLInputElement).value })} /><output for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
+                </div>
+                <p class="note note--safety small">{t('lossy.residualWarn')}</p>
+              </div>
+            )}
+          </div>
+
+          <dl class="readouts">
+            <div><dt>{t('lossy.fileSize')}</dt><dd>{variant && formatBytes(variant.byteLength, locale)}</dd><dd class="small">{t('lossy.ratio', { value: formatFixed(ratio, 1, locale) })}</dd></div>
+            <div><dt>{t('lossy.bitrate')}</dt><dd>{variant && `${formatNumber(Math.round(variant.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd><dd class="small">FLAC: {master && `${formatNumber(Math.round(master.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd></div>
+            <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRmsDb !== null ? formatDb(cmp.residualRmsDb, 'dBFS', locale) : '—'}</dd><dd class="small">{cmp.residualRelDb !== null ? t('lossy.residualRel', { value: formatDb(cmp.residualRelDb, 'dB', locale) }) : t('lossy.noAlign')}</dd></div>
+          </dl>
+
+          {cmp.eligible ? (
+            <div class="lc__spectra">
+              <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+              <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} diverging />
+              <p class="small lc__diffnote">{t('lossy.spectroDiffNote')}</p>
+              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
+            </div>
+          ) : <p class="note">{t('lossy.noAlign')}</p>}
+
+          <div class="explain">
+            <p>{t('lossy.explore')}</p>
+            {atLeast(depth, 'understand') && <p>{t('lossy.understand')}</p>}
+            {atLeast(depth, 'investigate') && <p>{t('lossy.investigate')}</p>}
+          </div>
+
+          {atLeast(depth, 'understand') && (
+            <div class="lc__details">
+              <section class="panel">
+                <h3>{t('lossy.alignment')}</h3>
+                <p>{t('lossy.aligned', { lag: t('common.samples', { count: cmp.integerLag }), rate: formatRate(cmp.sampleRate, locale), corr: formatFixed(cmp.alignment.peakCorrelation, 5, locale) })}</p>
+                <h3>{t('lossy.levels')}</h3>
+                <p>{t('lossy.levelsBody', { a: formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale, 2), b: formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale, 2), gain: formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2) })}</p>
+              </section>
+              {atLeast(depth, 'investigate') && (
+                <section class="panel">
+                  <div class="section-row"><h3>{t('lossy.processing')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('common.exportJson')}</button></div>
+                  <ol class="small mono-list">{cmp.processing.map((p) => <li><code>{p.kind}</code> {Object.entries(p.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(4) : v}`).join(', ')} <span class="evidence">{p.method}</span></li>)}</ol>
+                  <h3>{t('lossy.codecDetails')}</h3>
+                  <p class="small"><code>{variant?.encoderVersion.split(' Copyright')[0]}</code></p>
+                  <p class="small"><code>ffmpeg {variant?.encoderArgs.join(' ')}</code></p>
+                </section>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

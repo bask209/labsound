@@ -1,0 +1,23 @@
+---
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+---
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>404 — LabSound</title><meta name="robots" content="noindex" /><link rel="icon" href="/favicon.svg" type="image/svg+xml" /></head>
+  <body>
+    <main class="nf wrap">
+      <Logo size={48} />
+      <h1>404</h1>
+      <div class="nf__cols">
+        <section lang="en"><h2>This page does not exist.</h2><p>It may have moved, or the room is not open yet.</p><a class="btn btn--solid" href="/en">Go to LabSound</a></section>
+        <section lang="es"><h2>Esta página no existe.</h2><p>Quizá cambió de lugar o la sala todavía no está abierta.</p><a class="btn btn--solid" href="/es">Ir a LabSound</a></section>
+      </div>
+    </main>
+  </body>
+</html>
+<style>
+  .nf { padding-block: 12vh; display: grid; gap: var(--s-5); }
+  .nf__cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-7); }
+  @media (max-width: 700px) { .nf__cols { grid-template-columns: 1fr; } }
+</style>

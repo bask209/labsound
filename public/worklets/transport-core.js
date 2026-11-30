@@ -128,9 +128,12 @@ export class TransportCore {
       let b = active.gain;
       if (fade) {
         from = this.slots.get(fade.from);
-        const angle = Math.PI / 2 * fade.index / (this.rampFrames - 1);
-        a = fade.index === this.rampFrames - 1 ? 0 : Math.cos(angle) * from.gain;
-        b *= Math.sin(angle);
+        // ADR-004: linear, amplitude-complementary crossfade (g_out + g_in = 1).
+        // Equal-power (cos/sin) would add +3.01 dB mid-fade for correlated,
+        // aligned candidates — an identity cue in formal ABX.
+        const w = fade.index / (this.rampFrames - 1);
+        a = fade.index === this.rampFrames - 1 ? 0 : (1 - w) * from.gain;
+        b *= w;
       }
       const frame = this.position;
       const fadingIntoEnd = !this.loop && !fade && this.pendingSeek !== null;

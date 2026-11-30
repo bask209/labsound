@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error The browser worklet intentionally ships as standalone JavaScript.
+// The worklet ships as standalone JavaScript; it is type-checked loosely here.
 import { TransportCore } from '../../public/worklets/transport-core.js';
 
 type Report = { type: string; positionFrames?: number; frame?: number; underruns?: number; missedFrames?: number };
@@ -7,7 +7,7 @@ type Report = { type: string; positionFrames?: number; frame?: number; underruns
 function setup(rate = 48000) {
   let clock = 0;
   const reports: { clock: number; message: Report }[] = [];
-  const core = new TransportCore(rate, (message: Report) => reports.push({ clock, message }));
+  const core = new TransportCore(rate, ((message: Report) => { reports.push({ clock, message }); }) as any);
   const load = (slot: string, data: Float32Array, gain = 1) =>
     core.command({ type: 'load', slot, channels: [data], gain });
   const command = (type: string, args?: object) => core.command({ type, ...args });
@@ -43,7 +43,7 @@ describe('sample-clock transport', () => {
     expect(core.position).toBe(815);
   });
 
-  it('uses complementary power and symmetric 5 ms endpoints independently of slot pair', () => {
+  it('uses linear amplitude-complementary gains (ADR-004) and symmetric 5 ms endpoints independently of slot pair', () => {
     function ramp(active: boolean, from: string, to: string) {
       const { load, command, render } = setup();
       load(from, ones().fill(active ? 1 : 0));
@@ -58,9 +58,24 @@ describe('sample-clock transport', () => {
     const fadeIn = ramp(false, 'B', 'A');
     expect([fadeOut[0], fadeOut[239], fadeIn[0], fadeIn[239]]).toEqual([1, 0, 0, 1]);
     for (let i = 0; i < 240; i++) {
-      expect(Math.abs(fadeOut[i] ** 2 + fadeIn[i] ** 2 - 1)).toBeLessThan(1e-7);
+      expect(Math.abs(fadeOut[i] + fadeIn[i] - 1)).toBeLessThan(1e-7);
       expect(fadeOut[i]).toBe(fadeIn[239 - i]);
     }
+  });
+
+  it('switching between identical buffers equals not switching (ADR-004 null test)', () => {
+    const noise = Float32Array.from({ length: 4000 }, (_, i) => Math.sin(i * 12.9898) * 0.5);
+    const run = (doSwitch: boolean) => {
+      const { load, command, render } = setup();
+      load('A', noise); load('X', noise.slice());
+      command('volume', { gain: 1 });
+      command('play');
+      const head = render(700);
+      if (doSwitch) command('switch', { slot: 'X' });
+      return [...head, ...render(1200)];
+    };
+    const plain = run(false), switched = run(true);
+    for (let i = 0; i < plain.length; i++) expect(Math.abs(plain[i] - switched[i])).toBeLessThan(2 ** -23);
   });
 
   it('treats loop bounds as inclusive start and exclusive end, including during fades', () => {

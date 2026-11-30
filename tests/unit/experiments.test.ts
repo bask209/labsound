@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts/index.ts';
 import { binomialTail, clopperPearson, createAbx } from '../../src/lib/experiments/index.ts';
 
@@ -132,4 +132,23 @@ it('has balanced assignment over 10,000 trials with a seeded generator', () => {
     console.info('ABX assignment', { a, b: 10000 - a, chiSquare });
   }
   expect(chiSquare).toBeLessThan(6.635); // 1 df, 1% significance
+});
+
+describe('ABX trusted route (integration addition)', () => {
+  it('maps X to the duplicate slot of the hidden assignment and counts plays', async () => {
+    const { createAbx } = await import('../../src/lib/experiments/abx');
+    const seq = [0.1, 0.9, 0.2];
+    let i = 0;
+    const s = createAbx({ id: 't', kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 3, sourceA: 'a', sourceB: 'b', range: { start: 0, end: 10, sampleRate: 48000 }, gainDecision: null, alpha: 0.05, createdAt: '2026-11-30T00:00:00Z' }, () => seq[i++]);
+    expect(s.route('A')).toBe('A');
+    expect(s.route('X')).toBe('XA');
+    s.answer('A');
+    expect(s.route('X')).toBe('XB');
+    expect(JSON.stringify(s.publicView())).not.toMatch(/XA|XB|xIs/);
+    s.answer('B'); s.route('B'); s.answer('A');
+    const r = s.result();
+    expect(r.trials[0].playsA).toBe(1);
+    expect(r.trials[0].playsX).toBe(1);
+    expect(r.correct).toBe(3);
+  });
 });

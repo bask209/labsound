@@ -1,0 +1,14 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import AudioLab from '../components/lab/AudioLab';
+import { dict } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+---
+<Base locale={locale} routeId={routeId} title={d.lab.metaTitle} description={d.lab.lede} room="microscope">
+  <header class="wrap page-head"><h1>{d.lab.title}</h1><p class="lede">{d.lab.lede}</p></header>
+  <div class="wrap"><AudioLab client:load locale={locale} /></div>
+</Base>
+<style>.page-head { padding-block: var(--s-8) var(--s-5); }</style>
