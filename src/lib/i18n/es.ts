@@ -313,6 +313,7 @@ const es: Dict = {
     listenB: 'Escuchar la versión codificada',
     listenResidual: 'Escuchar la diferencia',
     residualGain: 'Ganancia de la diferencia',
+    noiseNote: 'Una diferencia grande es habitual en sonidos parecidos al ruido (platillos, respiración, lluvia). Los códecs perceptuales conservan la energía y el espectro del ruido, pero no su forma de onda exacta, así que la diferencia de forma de onda puede ser grande incluso con tasas de bits altas. Eso no significa por sí solo que oirías un problema: la prueba a ciegas sirve para averiguarlo.',
     residualWarn: 'La diferencia se amplifica para que puedas oírla. Oírla por separado no significa que la notarías dentro de la música.',
     fileSize: 'Tamaño del archivo',
     bitrate: 'Tasa de bits promedio',

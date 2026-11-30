@@ -267,6 +267,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lossy.noAlign')}</dd></div>
             </dl>
           ) : <p>{t('lab.compareHint')}</p>}
+          {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {ready.length === 2 && (
             <div class="lab__abx">
               <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxOpen(!abxOpen)}>{t('lab.toAbx')}</button>

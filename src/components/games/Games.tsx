@@ -34,12 +34,16 @@ export function GuessCodec({ locale }: { locale: Locale }) {
   async function next() {
     setBusy(true); setPicked(null); setErr(null);
     try {
-      const clip = clips[rnd(clips.length)], answer = CODECS[rnd(CODECS.length)];
+      const answer = CODECS[rnd(CODECS.length)];
       const others = CODECS.filter((c) => c !== answer).sort(() => (rnd(2) ? 1 : -1)).slice(0, 2);
       const options = [answer, ...others].sort(() => (rnd(2) ? 1 : -1));
-      const [a, b] = await Promise.all([loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!), loadVariant(clip, clip.variants.find((v) => v.id === answer)!)]);
-      const c = compare(a, b);
-      if (!c.eligible || c.gain.status === 'refused') throw { code: 'E_ALIGNMENT_UNCERTAIN' };
+      let c: ReturnType<typeof compare> | null = null, clip: Clip | null = null;
+      for (const cand of [...clips].sort(() => (rnd(2) ? 1 : -1)).slice(0, 6)) {
+        const [a, b] = await Promise.all([loadVariant(cand, cand.variants.find((v) => v.id === 'flac')!), loadVariant(cand, cand.variants.find((v) => v.id === answer)!)]);
+        const cc = compare(a, b);
+        if (cc.eligible && cc.gain.status !== 'refused') { c = cc; clip = cand; break; }
+      }
+      if (!c || !clip) throw { code: 'E_ALIGNMENT_UNCERTAIN' };
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'g', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
       const engine = await getEngine(); claim('guess-codec'); engine.stop(); engine.setLoop(null);
       await engine.load('M', mk(c.ref), c.gain.gainsDb.ref ?? 0);

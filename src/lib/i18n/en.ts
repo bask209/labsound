@@ -312,6 +312,7 @@ const en = {
     listenB: 'Hear the encoded version',
     listenResidual: 'Hear the difference',
     residualGain: 'Difference gain',
+    noiseNote: 'A large difference is common with noise-like sounds (cymbals, breath, rain). Perceptual codecs keep the energy and spectrum of noise but not its exact waveform, so the waveform difference can be big even at high bitrates. It does not by itself mean you would hear a problem: use the blind test to find out.',
     residualWarn: 'The difference is amplified so you can hear it. Hearing it alone does not mean you would notice it in the music.',
     fileSize: 'File size',
     bitrate: 'Average bitrate',

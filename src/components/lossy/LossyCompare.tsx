@@ -171,6 +171,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRmsDb !== null ? formatDb(cmp.residualRmsDb, 'dBFS', locale) : '—'}</dd><dd class="small">{cmp.residualRelDb !== null ? t('lossy.residualRel', { value: formatDb(cmp.residualRelDb, 'dB', locale) }) : t('lossy.noAlign')}</dd></div>
           </dl>
 
+          {cmp.residualRelDb !== null && cmp.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
           {cmp.eligible ? (
             <div class="lc__spectra">
               <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
