@@ -23,17 +23,24 @@ export function enhance(root: ParentNode = document) {
   const href = `/${loc}/${loc === 'es' ? 'glosario' : 'glossary'}#`;
   const seeAll = loc === 'es' ? 'Ver en el glosario' : 'See in the glossary';
   let n = 0;
+  const byText = new Map<string, (typeof list)[number] & { exact: boolean }>();
+  for (const t of list) { const k = t.text.toLowerCase(); if (!byText.has(k)) byText.set(k, { ...t, exact: t.text === t.text.toUpperCase() }); }
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${list.map((t) => esc(t.text)).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'giu');
   root.querySelectorAll<HTMLElement>('[data-glossary-scope]').forEach((scope) => {
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {
       acceptNode: (node) => (node.parentElement?.closest('a,button,code,math,script,style,.term,summary,select,option,label') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     const nodes: Text[] = []; let cur: Node | null; while ((cur = walker.nextNode())) nodes.push(cur as Text);
     for (const node of nodes) {
-      for (const t of list) {
-        if (done.has(t.id)) continue;
-        const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${esc(t.text)})(?=$|[^\\p{L}\\p{N}])`, t.text === t.text.toUpperCase() ? 'u' : 'iu');
-        const m = re.exec(node.data);
-        if (!m) continue;
+      // One combined, precompiled pattern (longest alternatives first); first eligible match wins.
+      re.lastIndex = 0; let m: RegExpExecArray | null, t: (typeof list)[number] | undefined;
+      while ((m = re.exec(node.data))) {
+        const cand = byText.get(m[2].toLowerCase());
+        if (cand && !done.has(cand.id) && (!cand.exact || m[2] === cand.text)) { t = cand; break; }
+        re.lastIndex = m.index + Math.max(1, m[1].length);
+      }
+      if (!t || !m) continue;
+      {
         done.add(t.id);
         const start = m.index + m[1].length, word = m[2];
         const after = node.splitText(start); after.data = after.data.slice(word.length);
@@ -47,7 +54,6 @@ export function enhance(root: ParentNode = document) {
         const a = document.createElement('a'); a.href = href + t.id; a.textContent = seeAll;
         pop.append(h, p, a);
         node.parentNode!.insertBefore(btn, after); node.parentNode!.insertBefore(pop, after);
-        break;
       }
     }
   });
@@ -63,6 +69,6 @@ export function enhance(root: ParentNode = document) {
 
 if (typeof document !== 'undefined') {
   // Run after islands hydrate (their explanatory text is server-rendered, so a short delay suffices)
-  const go = () => setTimeout(() => enhance(), 50);
+  const go = () => ('requestIdleCallback' in window ? requestIdleCallback(() => enhance(), { timeout: 1500 }) : setTimeout(() => enhance(), 50));
   if (document.readyState === 'complete') go(); else addEventListener('load', go);
 }

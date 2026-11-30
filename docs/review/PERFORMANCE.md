@@ -15,6 +15,6 @@ Method: `scripts/perf.mjs`. Chromium, 390×844 @2x, **4× CPU throttle**, 150 ms
 
 Assessment
 - LCP under 1 s and CLS under 0.02 on every route measured, under throttling: **PASS** against the spec's budget (LCP < 2.5 s, CLS < 0.1) for these conditions. Real-device field data: **UNVERIFIED** (no RUM, by design).
-- **Finding P2:** the Wave Room has 515 ms of long-task time at 4× throttle (initial waveform and wavelength render on the main thread). Plan: defer the wavelength canvas until it is visible, and move the analytic sum to a precomputed table. Fourier (207 ms) and Lossy (183 ms) are acceptable but are candidates for the W2b worker pipeline.
+- **Finding P2 (fixed):** 515 ms of long tasks in the Wave Room were the inline-glossary matcher (one RegExp per term per text node, 226 ms of self time at 4× throttle). Now one precompiled pattern run at idle time; it no longer appears in the profile.
 - Audio payloads (FLAC masters of 1–2.6 MiB) load only on demand, never on page load (verified by the network audit tests).
 - WebGPU vs CPU compute benchmarks: **MISSING** (GPU compute not implemented; WP for Sol).
