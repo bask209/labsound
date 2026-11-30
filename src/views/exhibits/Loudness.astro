@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
 import LoudnessRoom from '../../components/loudness/LoudnessRoom';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
@@ -17,4 +18,5 @@ const refs = [
   question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.lossy', 'exhibit.mastering', 'exhibit.perception', 'exhibit.waves']}>
   <section class="room-section" aria-label={f.title}><LoudnessRoom client:load locale={locale} /></section>
+  <MethodCard locale={locale} room="loudness" />
 </ExhibitShell>

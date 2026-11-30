@@ -158,6 +158,14 @@ const en = {
       hardware: { title: 'Hardware Room', question: 'What happens between the file and your ears?' },
     },
   },
+  method: {
+    title: 'Method card',
+    summary: 'Equations, exact parameters, how it is verified, and known limits',
+    equations: 'Equations',
+    params: 'Parameters used by this room',
+    verify: 'How this is verified (open the tests)',
+    limits: 'Known limits',
+  },
   exhibit: {
     depthLabel: 'How deep do you want to go?',
     reset: 'Reset this room',
@@ -311,7 +319,7 @@ const en = {
     spectroA: 'Master',
     spectroB: 'Encoded',
     spectroDiff: 'Spectral difference (encoded − master)',
-    spectroDiffNote: 'This subtracts two magnitude spectrograms in dB. It is not the spectrogram of the time-domain difference signal, which is shown separately.',
+    spectroDiffNote: 'This subtracts two magnitude spectrograms in dB. It is not the spectrogram of the time-domain difference signal, which is shown separately. Both spectrograms are floored at −120 dBFS before subtracting, so regions where both are below that floor read as 0 dB (no information, not “no difference”).',
     spectroResidual: 'Spectrogram of the difference signal',
     explore: 'Look at the top of the encoded spectrogram: many encoders remove the highest frequencies first, and quiet details next to loud ones can disappear. Then listen without looking.',
     understand: 'Lossy encoders split the signal into frequency bands and spend bits where their hearing model says errors would be noticed. Energy masked by louder nearby sounds gets fewer bits or none. Sharp attacks can smear backwards in time (pre-echo) when a long transform block straddles them.',

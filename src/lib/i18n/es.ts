@@ -159,6 +159,14 @@ const es: Dict = {
       hardware: { title: 'Sala de equipos', question: '¿Qué pasa entre el archivo y tus oídos?' },
     },
   },
+  method: {
+    title: 'Ficha de método',
+    summary: 'Ecuaciones, parámetros exactos, cómo se verifica y límites conocidos',
+    equations: 'Ecuaciones',
+    params: 'Parámetros que usa esta sala',
+    verify: 'Cómo se verifica (abre las pruebas)',
+    limits: 'Límites conocidos',
+  },
   exhibit: {
     depthLabel: '¿Qué tan a fondo quieres ir?',
     reset: 'Restablecer esta sala',
@@ -312,7 +320,7 @@ const es: Dict = {
     spectroA: 'Máster',
     spectroB: 'Codificada',
     spectroDiff: 'Diferencia espectral (codificada − máster)',
-    spectroDiffNote: 'Aquí se restan dos espectrogramas de magnitud en dB. No es el espectrograma de la señal de diferencia en el tiempo, que se muestra por separado.',
+    spectroDiffNote: 'Aquí se restan dos espectrogramas de magnitud en dB. No es el espectrograma de la señal de diferencia en el tiempo, que se muestra por separado. Ambos espectrogramas se limitan a −120 dBFS antes de restarlos, así que donde los dos quedan por debajo de ese piso se ve 0 dB (falta de información, no «ninguna diferencia»).',
     spectroResidual: 'Espectrograma de la señal de diferencia',
     explore: 'Mira la parte superior del espectrograma codificado: muchos codificadores eliminan primero las frecuencias más altas, y los detalles suaves junto a sonidos fuertes pueden desaparecer. Después escucha sin mirar.',
     understand: 'Los codificadores con pérdida dividen la señal en bandas de frecuencia y gastan bits donde su modelo auditivo dice que los errores se notarían. La energía enmascarada por sonidos cercanos más fuertes recibe menos bits o ninguno. Los ataques bruscos pueden extenderse hacia atrás en el tiempo (preeco) cuando un bloque de transformada largo los abarca.',

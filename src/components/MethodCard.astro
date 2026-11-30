@@ -1,0 +1,35 @@
+---
+import type { Locale } from '../contracts';
+import { METHODS, methodUrl } from '../content/methods';
+import { dict } from '../lib/i18n';
+interface Props { locale: Locale; room: string }
+const { locale, room } = Astro.props;
+const card = METHODS[room];
+const d = dict(locale);
+const val = (v: string | { en: string; es: string }) => (typeof v === 'string' ? v : v[locale]);
+---
+{card && (
+  <details class="method" data-method>
+    <summary><span class="method__badge">{d.method.title}</span><span>{d.method.summary}</span></summary>
+    <div class="method__body">
+      <section><h3>{d.method.equations}</h3>
+        {card.equations.map((e) => <figure class="method__eq"><figcaption>{e.label[locale]}</figcaption><Fragment set:html={e.mathml} /></figure>)}
+      </section>
+      <section><h3>{d.method.params}</h3>
+        <table class="data method__params"><tbody>{card.params.map((p) => <tr><th scope="row">{p.name[locale]}</th><td>{val(p.value)}</td></tr>)}</tbody></table>
+      </section>
+      <section><h3>{d.method.verify}</h3>
+        <ul class="method__verify">{card.verify.map((v) => <li><a href={methodUrl(v.path)} rel="noopener"><code>{v.path}</code></a> — {v.what[locale]}</li>)}</ul>
+      </section>
+      <section><h3>{d.method.limits}</h3><ul>{card.limits[locale].map((l) => <li>{l}</li>)}</ul></section>
+    </div>
+  </details>
+)}
+<script>
+  // Open method cards automatically at the "Investigate" depth (same preference as the depth switch).
+  const sync = () => {
+    let d = 'explore'; try { d = localStorage.getItem('labsound.depth') || 'explore'; } catch {}
+    document.querySelectorAll<HTMLDetailsElement>('details[data-method]').forEach((el) => { if (d === 'investigate') el.open = true; });
+  };
+  sync(); window.addEventListener('labsound:depth', sync);
+</script>

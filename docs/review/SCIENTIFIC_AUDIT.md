@@ -8,4 +8,4 @@ Opus findings below are self-audits of the experience layer; Astra's independent
 | S-2 | Room colour pairs | Regression: a `:root` fallback overrode every room's colour pair, so rooms rendered in ultraviolet with possibly wrong text pairing | visual review | Fixed on `integration` |
 | S-3 | "Spot the compressed version": ladder "each level uses a higher bitrate" | True as stated; does not claim difficulty ordering (spec 08 forbids a universal bitrate hierarchy) | content review | OK |
 | S-4 | Lossy room residual ≈ −10.7 dB (jazz-trio mp3-128) | Plausibility not yet independently verified (integer-only alignment may inflate residual for sub-sample offsets) | assigned to Astra | Open |
-| S-5 | Spectral-difference view clamps both spectrograms at −120 dB before subtracting | Must be stated in the caption; otherwise cells near the floor show artificial zeros | code review | Open (O) |
+| S-5 | Spectral-difference view clamps both spectrograms at −120 dB before subtracting | Caption now states the floor and that 0 dB there means "no information" (EN/ES) | code review | Fixed on `integration` |

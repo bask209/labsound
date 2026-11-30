@@ -333,3 +333,23 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 [data-room='hardware'] .room-body > .room-section:first-child { background-image: linear-gradient(90deg, transparent 0 47%, rgba(255,225,77,.18) 47% 47.4%, transparent 47.4%), linear-gradient(transparent 0 60%, rgba(20,224,176,.16) 60% 60.6%, transparent 60.6%), radial-gradient(circle at 47.2% 60.3%, rgba(255,225,77,.5) 0 5px, transparent 6px); background-size: 220px 160px; }
 :root[data-theme='dark'] [data-room='waves'], :root[data-theme='dark'] [data-room='loudness'], :root[data-theme='dark'] [data-room='perception'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) [data-room='waves'], :root:not([data-theme='light']) [data-room='loudness'], :root:not([data-theme='light']) [data-room='perception'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; } }
+
+/* ---------- Method cards (Investigate) ---------- */
+.method { margin-top: var(--s-6); background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); overflow: hidden; }
+.method > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-4) var(--s-5); font-weight: 600; }
+.method > summary::-webkit-details-marker { display: none; }
+.method > summary::after { content: '+'; margin-left: auto; font: 700 1.5rem var(--font-display); }
+.method[open] > summary::after { content: '−'; }
+.method__badge { font: 700 var(--step--1) var(--font-display); background: var(--room, var(--uv)); color: var(--room-fg, #fff); padding: .35em .9em; border-radius: 999px; }
+.method__body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-6); padding: 0 var(--s-5) var(--s-5); }
+.method__body h3 { font-size: var(--step-0); margin-bottom: var(--s-3); }
+.method__eq { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); background: var(--wall); border-radius: 14px; overflow-x: auto; }
+.method__eq figcaption { font-size: var(--step--1); color: var(--ink-2); margin-bottom: 6px; }
+.method__eq math { font-size: 1.15em; }
+table.data.method__params th { white-space: normal; text-align: left; font-weight: 600; width: 42%; vertical-align: top; }
+table.data.method__params td { white-space: normal; text-align: left; }
+.method__eq math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Noto Sans Math', var(--font-text); }
+.method__eq mi.v { font-style: italic; }
+.method__verify { display: grid; gap: 6px; padding-left: 1.1em; font-size: var(--step--1); }
+.method__verify code { word-break: break-all; }
+@media (max-width: 900px) { .method__body { grid-template-columns: 1fr; } }
