@@ -5,13 +5,13 @@
 ## Automatic (GitHub Actions)
 - `CI` runs on every push and PR: typecheck, i18n parity, unit/reference tests, build + asset audit, Playwright e2e. Artifacts: `dist-<sha>` (30 days), test evidence.
 - `Deploy` runs after `CI` succeeds on `main` (or manually via *Run workflow*): `npm ci && npm run build && npx wrangler deploy`, using repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-- Repository variable `LABSOUND_SITE_URL` sets canonical/hreflang URLs (until the owner registers a domain, it points at the workers.dev URL).
+- Repository variable `LABSOUND_SITE_URL=https://labsound.org` sets canonical/hreflang URLs.
 
 ## Manual
 ```sh
 npm ci && npm run build
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler deploy           # production
-CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler versions upload  # preview URL, no traffic shift
+# preview URLs are disabled; test locally with npm run preview
 ```
 
 ## Rollback
@@ -22,7 +22,7 @@ npx wrangler rollback <version-id>     # instant rollback to a prior static vers
 Alternatively re-run the `Deploy` workflow on an older commit, or download an older `dist-<sha>` artifact and `wrangler deploy` it.
 
 ## Custom domain
-labsound.org (registered by the owner, zone active on the owner's Cloudflare account) and www.labsound.org are attached to the Worker as **Workers Custom Domains** (free): declared in `wrangler.jsonc` `routes` and created via the API on 2026-11-30. Cloudflare manages the DNS records and TLS certificates. `LABSOUND_SITE_URL=https://labsound.org` (repository variable) sets canonical/hreflang/sitemap URLs. The workers.dev URL stays enabled as a fallback.
+labsound.org (registered by the owner, zone active on the owner's Cloudflare account) and www.labsound.org are attached to the Worker as **Workers Custom Domains** (free): declared in `wrangler.jsonc` `routes` and created via the API on 2026-11-30. Cloudflare manages the DNS records and TLS certificates. `LABSOUND_SITE_URL=https://labsound.org` (repository variable) sets canonical/hreflang/sitemap URLs. The workers.dev URL and preview URLs are disabled (`workers_dev: false`, `preview_urls: false`): the site is served only on labsound.org and www.labsound.org.
 
 ## Maintenance
 - Re-verify Cloudflare free-plan limits before major releases and update `scripts/audit-assets.mjs` and this file with the check date.

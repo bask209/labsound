@@ -1,6 +1,6 @@
 # LabSound — live status (owner-facing)
 
-_Last updated: 2026-11-30 10:55 · Milestone: **M1 done, M2/M3 in progress**. Live: https://labsound.labsound.workers.dev (auto-deployed from `main` by GitHub Actions)._
+_Last updated: 2026-11-30 10:55 · Milestone: **M1 done, M2/M3 in progress**. Live: https://labsound.org (auto-deployed from `main` by GitHub Actions)._
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
