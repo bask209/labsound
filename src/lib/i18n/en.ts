@@ -867,6 +867,15 @@ const en = {
     conclude: 'How level and phase differences between channels relate to perceived width and mono compatibility.',
     cannot: 'Exactly where you will hear a sound; that depends on your speakers, room, head and ears.',
   },
+  guide: {
+    title: 'Guides',
+    lede: 'Short, practical answers to common audio questions, each with a tool you can try right away.',
+    tableTitle: 'Measured difference after alignment and loudness matching (dB, lower = closer to the master)',
+    tableNote: 'Measured in Chromium with LabSound’s own pipeline on original CC0 recordings; “refused” means the pair could not be aligned with confidence. The difference level is a waveform measurement, not a statement about audibility.',
+    recording: 'Recording',
+    refused: 'refused',
+    read: 'Read the guide',
+  },
   games: {
     codecTitle: 'Guess the codec',
     codecLede: 'Hear the lossless master, then a mystery version. Which encoder and bitrate made it?',
@@ -901,6 +910,7 @@ const en = {
     license: 'Code licensed under Apache 2.0. Sample audio: original recordings released under CC0.',
     source: 'Source code',
     privacy: 'Privacy',
+    guides: 'Guides',
     science: 'Methods and limitations',
     made: 'A free, open educational project. No ads, no accounts, no tracking.',
   },

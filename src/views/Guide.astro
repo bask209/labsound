@@ -1,0 +1,58 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import { dict, pathFor, formatFixed } from '../lib/i18n';
+import { GUIDES } from '../content/guides';
+import { MEASURED_PAIRS } from '../content/measured-pairs';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+const g = GUIDES[routeId as keyof typeof GUIDES][locale];
+const site = Astro.site!;
+const url = new URL(pathFor(routeId, locale), site).href;
+const COLS = ['mp3-128', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
+const COL_LABEL: Record<string, string> = { 'mp3-128': 'MP3 128', 'mp3-320': 'MP3 320', 'aac-128': 'AAC 128', 'opus-64': 'Opus 64', 'opus-128': 'Opus 128', 'vorbis-q3': 'Vorbis q3' };
+const ld = JSON.stringify([
+  { '@context': 'https://schema.org', '@type': 'Article', headline: g.title, description: g.description, inLanguage: locale, url, isAccessibleForFree: true, license: 'https://www.apache.org/licenses/LICENSE-2.0', publisher: { '@type': 'Organization', name: 'LabSound' } },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: d.guide.title, item: new URL(pathFor('guides', locale), site).href },
+    { '@type': 'ListItem', position: 2, name: g.title, item: url } ] },
+]);
+const crumbs = [{ href: pathFor('guides', locale), label: d.guide.title }, { label: g.title }];
+---
+<Base locale={locale} routeId={routeId} title={`${g.title} | LabSound`} description={g.description} crumbs={crumbs}>
+  <script slot="head" type="application/ld+json" set:html={ld} />
+  <article class="wrap guide">
+    <header><h1>{g.title}</h1><p class="lede">{g.lede}</p></header>
+    {g.sections.map((s, i) => (
+      <section>
+        <h2>{s.h}</h2>
+        {s.p.map((x) => <p>{x}</p>)}
+        {g.measuredTable && i === 1 && (
+          <figure class="guide__table">
+            <figcaption>{d.guide.tableTitle}</figcaption>
+            <div class="table-wrap"><table class="data">
+              <thead><tr><th scope="col">{d.guide.recording}</th>{COLS.map((c) => <th scope="col">{COL_LABEL[c]}</th>)}</tr></thead>
+              <tbody>{Object.entries(MEASURED_PAIRS).map(([clip, row]) => (
+                <tr><th scope="row">{(d.samples as Record<string, string>)[clip]}</th>{COLS.map((c) => { const v = row[c]; return <td>{!v || v.status === 'refused' || v.residualDb === null ? d.guide.refused : formatFixed(v.residualDb, 1, locale)}</td>; })}</tr>
+              ))}</tbody>
+            </table></div>
+            <p class="small">{d.guide.tableNote}</p>
+          </figure>
+        )}
+      </section>
+    ))}
+    <div class="cluster guide__ctas">{g.ctas.map((c, i) => <a class={`btn ${i === 0 ? 'btn--solid' : ''}`} href={pathFor(c.route as RouteId, locale)}>{c.label}</a>)}</div>
+  </article>
+</Base>
+<style>
+  .guide { padding-block: var(--s-8); max-width: 980px; }
+  .guide header { margin-bottom: var(--s-6); }
+  .guide h1 { font-size: var(--step-4); }
+  .guide section { border-top: 1px solid var(--line); padding-block: var(--s-5); }
+  .guide h2 { font-size: var(--step-2); }
+  .guide__table { margin: var(--s-4) 0 0; background: var(--paper); border-radius: var(--radius-panel); padding: var(--s-4); box-shadow: var(--shadow-lift); }
+  .guide__table figcaption { font-weight: 700; margin-bottom: var(--s-2); }
+  .guide__table th[scope='row'] { text-align: left; }
+  .guide__ctas { margin-top: var(--s-6); }
+</style>

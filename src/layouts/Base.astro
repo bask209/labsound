@@ -58,6 +58,7 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
     <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en'} />
     <meta property="og:image" content={new URL(`/og/${locale}.png`, site).href} />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
     <script is:inline>
       try { var t = localStorage.getItem('labsound.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
@@ -111,6 +112,7 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
         <ul class="cluster small">
           <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
+          <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>
           <li><a href={pathFor('glossary', locale)}>{d.nav.glossary}</a></li>
           <li><a href={pathFor('quality', locale)}>{d.nav.quality}</a></li>
         </ul>

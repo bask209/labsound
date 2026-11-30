@@ -868,6 +868,15 @@ const es: Dict = {
     conclude: 'Cómo se relacionan las diferencias de nivel y de fase entre canales con la amplitud percibida y la compatibilidad mono.',
     cannot: 'Dónde exactamente oirás un sonido; eso depende de tus parlantes, tu habitación, tu cabeza y tus oídos.',
   },
+  guide: {
+    title: 'Guías',
+    lede: 'Respuestas breves y prácticas a preguntas frecuentes sobre audio, cada una con una herramienta para probar enseguida.',
+    tableTitle: 'Diferencia medida después de alinear e igualar la sonoridad (dB; más bajo = más cerca del máster)',
+    tableNote: 'Medido en Chromium con el proceso propio de LabSound sobre grabaciones originales CC0; «rechazado» significa que el par no pudo alinearse con confianza. El nivel de diferencia es una medición de forma de onda, no una afirmación sobre lo que se oye.',
+    recording: 'Grabación',
+    refused: 'rechazado',
+    read: 'Leer la guía',
+  },
   games: {
     codecTitle: 'Adivina el códec',
     codecLede: 'Escucha el máster sin pérdida y luego una versión misteriosa. ¿Qué codificador y qué tasa de bits la crearon?',
@@ -902,6 +911,7 @@ const es: Dict = {
     license: 'Código con licencia Apache 2.0. Audio de muestra: grabaciones originales publicadas bajo CC0.',
     source: 'Código fuente',
     privacy: 'Privacidad',
+    guides: 'Guías',
     science: 'Métodos y limitaciones',
     made: 'Un proyecto educativo libre y abierto. Sin anuncios, sin cuentas, sin rastreo.',
   },
