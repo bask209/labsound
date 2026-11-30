@@ -16,3 +16,15 @@ Emulated desktop browsers via Playwright on a CPU-only Linux host. **Not** physi
 
 Evidence: `docs/review/evidence/pairs-chromium.txt`, `pairs-firefox.txt`, `formats-firefox.txt`.
 Actions: Sol — fix Firefox MP3 trimming in `src/lib/audio/decode.ts` with Firefox-specific fixtures (P0 fidelity); format matrix must stop claiming "Decoded and aligned in automated Chromium tests" as a universal row and show per-browser verification.
+
+## CI evidence (GitHub Actions ubuntu runner, PR #1, run 46519745292)
+`tests/e2e/xbrowser.spec.ts` — decode timing vs FLAC master (piano-nocturne), plus 7 routes load without page errors in each browser (114 tests passed):
+
+| Codec | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| MP3 128 | 0 samples | **576 samples late** | 0 samples |
+| AAC 128 | 0 samples | 0 samples (system codecs present on CI; unavailable in this host's fallback build) | 0 samples |
+| Opus 128 | 0 samples | 0 samples | 0 samples |
+| Vorbis q3 | 0 samples | 0 samples | 0 samples |
+
+Conclusion: decode-delay handling is correct in Chromium and WebKit; Firefox MP3 needs the `trimPlan` fix (S-10, Sol). WebKit status upgraded from BLOCKED (local) to verified in CI for these checks; real Safari/iOS hardware remains untested.
