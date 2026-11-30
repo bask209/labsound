@@ -28,6 +28,7 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
   'exhibit.mastering': { en: 'museum/mastering', es: 'museo/masterizacion' },
   'exhibit.hardware': { en: 'museum/hardware', es: 'museo/equipos' },
   'challenge.abx': { en: 'challenges/abx', es: 'retos/abx' },
+  'challenge.spot': { en: 'challenges/spot-the-compressed', es: 'retos/encuentra-la-comprimida' },
 };
 
 /**
@@ -37,7 +38,7 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
  */
 export const LIVE_ROUTES = new Set<RouteId>([
   'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'science', 'glossary', 'privacy',
-  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx',
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx', 'challenge.spot',
 ]);
 
 export function pathFor(id: RouteId, locale: Locale): string {

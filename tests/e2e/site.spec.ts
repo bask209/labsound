@@ -5,7 +5,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /** Records every request; fails on any non-same-origin URL or any request with a body. */
@@ -135,4 +135,12 @@ test('no horizontal page scroll at 390 px and 768 px in either language', async 
     }
   }
   expect(bad).toEqual([]);
+});
+
+test('Spot game: real level-matched pair, pick, instant feedback names the codec', async ({ page }) => {
+  await page.goto('/en/challenges/spot-the-compressed');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByText('Level 1 of 6')).toBeVisible({ timeout: 45_000 });
+  await page.getByRole('button', { name: 'Version 1 is lossless' }).click();
+  await expect(page.locator('.spot__fb')).toContainText('Opus 64 kbps');
 });

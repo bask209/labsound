@@ -16,8 +16,11 @@ const d = dict(locale);
       <span class="challenge__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
       <span class="challenge__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--solid">{d.challenges.start}</span></span>
     </a>
+    <a class="challenge challenge--casual" href={pathFor('challenge.spot', locale)}>
+      <span class="challenge__body"><h2>{d.spot.title}</h2><p>{d.spot.lede}</p><span class="btn">{d.challenges.start}</span></span>
+    </a>
     <div class="challenge challenge--soon">
-      <span class="challenge__body"><h2>{d.challenges.casualTitle}</h2><p>{d.challenges.casualBody}</p><span class="badge">{d.nav.soon}</span></span>
+      <span class="challenge__body"><h2>{d.challenges.casualTitle}</h2><p>{d.challenges.casualBody}</p></span>
     </div>
   </div>
 </Base>
@@ -30,7 +33,8 @@ const d = dict(locale);
   .challenge__glyph { display: flex; gap: 8px; }
   .challenge__glyph b { width: clamp(52px, 8vw, 92px); aspect-ratio: 1; display: grid; place-items: center; border: 3px solid currentColor; font: 800 var(--step-3) var(--font-display); }
   .challenge__glyph b:last-child { background: #181C34; color: #F4B400; border-color: #181C34; }
-  .challenge--soon { grid-template-columns: 1fr; color: var(--ink-2); }
+  .challenge--soon, .challenge--casual { grid-template-columns: 1fr; color: var(--ink-2); }
+  .challenge--casual { box-shadow: inset 8px 0 0 var(--room-challenges); color: var(--ink); }
   .challenge--soon h2 { color: var(--ink); }
   .challenge h2 { margin-bottom: var(--s-2); }
   @media (max-width: 700px) { .challenge { grid-template-columns: 1fr; } }
