@@ -75,8 +75,8 @@ test('Audio Lab: analyzing a local file sends nothing over the network (privacy 
   for (let i = 0; i < n; i++) { const v = Math.round(Math.sin((2 * Math.PI * 1000 * i) / sr) * 0.25 * 32767); buf.writeInt16LE(v, 44 + i * 4); buf.writeInt16LE(v, 46 + i * 4); }
   await page.locator('input[type=file]').setInputFiles({ name: 'private-recording-name.wav', mimeType: 'audio/wav', buffer: buf });
   await expect(page.getByText('48 kHz').first()).toBeVisible();
-  // −12.04 dBFS sample peak for a 0.25 amplitude sine (independent closed form: 20·log10(0.25·32767/32768))
-  await expect(page.locator('.lab__table')).toContainText('−12.0 dBFS');
+  // True peak of a 0.25-amplitude 1 kHz sine at 48 kHz ≈ 20·log10(0.25) = −12.04 dBTP (closed form)
+  await expect(page.locator('.lab .readouts')).toContainText('−12.0 dBTP');
   // file name hidden by default and never in the URL
   await expect(page.locator('body')).not.toContainText('private-recording-name');
   expect(page.url()).not.toContain('private');
@@ -240,4 +240,25 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   await page.getByText('Ensayo por ensayo').click();
   const answers = await page.locator('.abx table tbody tr td:nth-child(3)').allInnerTexts();
   expect(answers).toEqual(['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B']);
+});
+
+test('Audio Lab workflow A: prepared versions, interval selection drives the analysis, exports work', async ({ page }) => {
+  await page.goto('/en/lab');
+  await page.locator('.wf--examples').click();
+  await page.locator('.lab__ex .btn--solid').click();
+  await expect(page.locator('.lab__compare')).toContainText('aligned', { timeout: 45_000 });
+  await page.locator('.wov__canvas').scrollIntoViewIfNeeded();
+  const bx = (await page.locator('.wov__canvas').boundingBox())!;
+  await page.mouse.move(bx.x + bx.width * 0.25, bx.y + 40); await page.mouse.down();
+  await page.mouse.move(bx.x + bx.width * 0.5, bx.y + 40, { steps: 6 }); await page.mouse.up();
+  await expect(page.locator('.wov figcaption')).toContainText('Selection:');
+  await expect(page.locator('.lab__cols h3').first()).toHaveText('Selected interval');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export spectrum (CSV)' }).click();
+  const csv = await (await dl).path();
+  const text = (await import('node:fs')).readFileSync(csv!, 'utf8');
+  expect(text.split('\n')[0]).toBe('frequency_hz,level_dbfs');
+  expect(text.split('\n').length).toBe(2049 + 1);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBe(0);
 });

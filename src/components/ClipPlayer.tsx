@@ -5,12 +5,12 @@ import { translate, formatFixed } from '../lib/i18n';
 import { getEngine, claim } from '../lib/state/session';
 import { publishPosition, onSeekRequest } from '../lib/state/transport';
 
-interface Props { locale: Locale; audio: DecodedAudio; label: string; gainDb?: number }
+interface Props { locale: Locale; audio: DecodedAudio; label: string; gainDb?: number; /** Loop interval in source seconds (sample-exact loop in the worklet). */ loopSec?: [number, number] | null }
 
 let seq = 0;
 
 /** Single-source transport on the shared engine (pure mode: no processing besides user volume). */
-export default function ClipPlayer({ locale, audio, label, gainDb = 0 }: Props) {
+export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec = null }: Props) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const id = useRef(`clip-${++seq}`);
   const [st, setSt] = useState<PlaybackState | null>(null);
@@ -38,6 +38,7 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0 }: Props) 
     const engine = await getEngine();
     if (claim(id.current) || loadedFor.current !== audio) {
       engine.stop();
+      engine.setLoop(null);
       await engine.load('A', audio, gainDb);
       engine.switchTo('A');
       loadedFor.current = audio;
@@ -46,6 +47,18 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0 }: Props) 
     }
     return engine;
   };
+
+  // Apply/clear the loop when the selection changes (only once this player owns the engine).
+  useEffect(() => {
+    if (loadedFor.current !== audio) return;
+    getEngine().then((engine) => {
+      const rate = engine.diagnostics().contextRate.value ?? audio.sampleRate;
+      const total = Math.round((audio.frames * rate) / audio.sampleRate);
+      if (!loopSec) { engine.setLoop(null); return; }
+      const start = Math.max(0, Math.floor(loopSec[0] * rate)), end = Math.min(total, Math.ceil(loopSec[1] * rate));
+      if (end - start > Math.round(rate * 0.05)) { engine.setLoop({ start, end, sampleRate: rate }); engine.seek(start); }
+    }).catch(() => { /* engine not started yet */ });
+  }, [loopSec?.[0], loopSec?.[1], st?.status === 'ready' || st?.status === 'playing' || st?.status === 'paused']);
 
   const toggle = async () => {
     setBusy(true); setErr(null);
