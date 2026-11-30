@@ -1,0 +1,26 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import { dict, pathFor } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale), h = d.hearingHub;
+const cards = [
+  { href: pathFor('exhibit.perception', locale), t: h.experiments, b: h.experimentsBody, room: 'perception' },
+  { href: pathFor('challenge.abx', locale), t: h.abx, b: h.abxBody, room: 'lossy' },
+  { href: pathFor('results', locale), t: h.results, b: h.resultsBody, room: 'stereo' },
+];
+---
+<Base locale={locale} routeId={routeId} title={h.metaTitle} description={h.lede} room="perception">
+  <header class="wrap page-head"><h1>{h.title}</h1><p class="lede">{h.lede}</p></header>
+  <ul class="wrap hub">
+    {cards.map((c) => <li data-room={c.room}><a href={c.href}><strong>{c.t}</strong><span>{c.b}</span></a></li>)}
+  </ul>
+  <div class="wrap"><p class="note note--safety">{d.safety.long}</p></div>
+</Base>
+<style>
+  .page-head { padding-block: var(--s-8) var(--s-5); }
+  .hub { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s-4); margin-bottom: var(--s-6); }
+  .hub a { display: grid; gap: var(--s-3); padding: var(--s-6) var(--s-5); min-height: 200px; background: var(--room); color: #fff; text-decoration: none; align-content: space-between; }
+  .hub strong { font: 700 var(--step-2)/1.1 var(--font-display); }
+</style>

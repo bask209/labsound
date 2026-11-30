@@ -18,7 +18,7 @@ Status as of 2026-11-30, milestone **M1 vertical slice**. PASS = verified with t
 | AC-12 | Loudness | PARTIAL | `tests/reference/loudness.test.ts` (independent NumPy BS.1770 + FFmpeg, ±0.1 LU), EBU 3341 cases 1–2; same-interval gain + remeasure in pipeline | Full EBU Tech 3341/3342 suites; multichannel layouts |
 | AC-13 | DSP | PASS (operators tested) | `tests/reference/{fft,window,spectrum,stft,resample,quantize,fourier}.test.ts` vs NumPy/SciPy | Dense SRC sweeps across all advertised ratios |
 | AC-14 | Visualization | PARTIAL | Real STFT spectrograms, shared scales in paired views, legends, keyboard cursor, 2D default | CPU vs GPU numerical agreement not applicable yet (3D uses CPU-computed data); accessible data-table alternative for spectrogram pending |
-| AC-15 | Museum | PARTIAL (4 of 12) | Wave Room, Fourier, Frequency Universe, Lossy live in EN/ES | 8 rooms not started (not advertised) |
+| AC-15 | Museum | PARTIAL (7 of 12) | Waves, Fourier, Frequency Universe, Lossy, Loudness Illusion, Human Perception, Hardware live in EN/ES; staircase validated by simulation (tests/unit/staircase.test.ts) | Microscope, Lossless, Stereo (engine in progress with Sol), DSD, Mastering not started (not advertised) |
 | AC-16 | Formal ABX | PASS (protocol) | `tests/reference/abx.test.ts`, `tests/unit/experiments.test.ts` (exact binomial vs BigInt, CP interval, crypto RNG, no xIs leak), e2e no-clue test, ADR-004 | Blinded human null-run (Astra decision boundary) not yet done |
 | AC-17 | Samples | PASS | 8 original CC0 clips, manifest with checksums, encoder args, loudness, reproducible byte-for-byte rebuild | Only 8 of target ~24 clips; all synthetic (no acoustic recordings) |
 | AC-18 | ML | NOT STARTED | — | M4 |

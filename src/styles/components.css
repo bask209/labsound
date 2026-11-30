@@ -244,3 +244,11 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .hw__node .evidence { white-space: normal; }
 .hw > *, .ld > *, .wr > *, .lc > *, .fu > *, .lab > * { min-width: 0; }
 .hw__name { hyphens: auto; overflow-wrap: anywhere; }
+
+/* ---------- Human Perception ---------- */
+.pc { display: grid; gap: var(--s-5); }
+.pc > * { min-width: 0; }
+.pc__equip { max-width: 520px; }
+.pc__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--s-4); }
+.pc__exp { display: grid; gap: var(--s-3); justify-items: start; }
+.pc__exp .ld__pair { width: 100%; margin-top: 0; }

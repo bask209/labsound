@@ -16,12 +16,17 @@ LabSound is a free, open, bilingual (English/Spanish) interactive museum of soun
 | Fourier Factory (harmonic mixer, phasors, Gibbs, FFT leakage lab) | `/en/museum/fourier` | `/es/museo/fourier` |
 | Frequency Universe (real 2D/3D spectrograms, linked cursor + slice) | `/en/museum/frequency-universe` | `/es/museo/universo-de-frecuencias` |
 | Lossy Compression (FLAC vs MP3/AAC/Opus/Vorbis: aligned, loudness-matched, residual, sample-synchronous switching) | `/en/museum/lossy` | `/es/museo/con-perdida` |
+| Wave Room (superposition, beats, cancellation, wavelength) | `/en/museum/waves` | `/es/museo/ondas` |
+| Loudness Illusion (randomized level-preference experiment, BS.1770 meters) | `/en/museum/loudness-illusion` | `/es/museo/ilusion-de-sonoridad` |
+| Human Perception (adaptive pitch/gap experiments, masking, fixed-level HF tones) | `/en/museum/perception` | `/es/museo/percepcion` |
+| Hardware Room (playback chain with evidence labels, headphone voltage) | `/en/museum/hardware` | `/es/museo/equipos` |
 | Formal blind ABX with exact binomial statistics | `/en/challenges/abx` | `/es/retos/abx` |
+| Your Hearing hub, My Results (local history, export/import/delete) | `/en/your-hearing`, `/en/my-results` | `/es/tu-audicion`, `/es/mis-resultados` |
 | Audio Lab (local file decode, inspection, loudness, spectrogram, two-file comparison) | `/en/lab` | `/es/laboratorio` |
 | Audio Quality Center (labelled diagnostics, OS guides) | `/en/audio-quality` | `/es/calidad-de-audio` |
 | Open Science, Glossary, Privacy | `/en/open-science` … | `/es/ciencia-abierta` … |
 
-The other nine museum rooms are listed as "in preparation" and are not published until they meet the same bar.
+The other five museum rooms (Digital Microscope, Lossless, DSD, Stereo, Mastering) are listed as "in preparation" and are not published until they meet the same bar.
 
 ## Requirements (CPU-only Linux is enough)
 

@@ -94,3 +94,28 @@ export function normalizePeak(x: Float64Array, peak = 1): Float64Array {
   for (let i = 0; i < x.length; i++) y[i] = x[i] * k;
   return y;
 }
+
+/** Play a finite buffer once (trial stimuli). Hard-limited, fixed digital gain, registered with stop-all. */
+export async function playOnce(id: string, samples: Float32Array, sampleRate: number, gainDb: number): Promise<void> {
+  const ctx = await getAudioContext();
+  const buf = ctx.createBuffer(1, samples.length, sampleRate);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) ch[i] = Math.max(-1, Math.min(1, samples[i]));
+  const src = ctx.createBufferSource();
+  const g = ctx.createGain();
+  g.gain.value = dbToGain(Math.min(gainDb, 0));
+  src.buffer = buf; src.connect(g).connect(ctx.destination);
+  return new Promise((resolve) => {
+    const stop = () => { try { src.stop(); } catch { /* already stopped */ } };
+    src.onended = () => { unregisterSound(id); g.disconnect(); resolve(); };
+    registerSound(id, stop);
+    src.start();
+  });
+}
+
+/** Raised-cosine ramps (ms) applied in place. */
+export function ramp(x: Float32Array, fs: number, ms: number): Float32Array {
+  const n = Math.min(Math.floor(x.length / 2), Math.round((ms / 1000) * fs));
+  for (let i = 0; i < n; i++) { const g = 0.5 - 0.5 * Math.cos((Math.PI * i) / n); x[i] *= g; x[x.length - 1 - i] *= g; }
+  return x;
+}

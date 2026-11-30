@@ -1,0 +1,21 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import PerceptionRoom from '../../components/perception/PerceptionRoom';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).perception;
+const refs = [
+  { label: 'H. Levitt, “Transformed up-down methods in psychoacoustics,” J. Acoust. Soc. Am. 49(2B), 1971.' },
+  { label: 'B. C. J. Moore, An Introduction to the Psychology of Hearing, 6th ed., Brill, 2013.' },
+  { label: 'E. Zwicker & H. Fastl, Psychoacoustics: Facts and Models, 3rd ed., Springer, 2007.' },
+  { label: 'ISO 226:2023, Normal equal-loudness-level contours.' },
+  { label: 'WHO, Make Listening Safe.', href: 'https://www.who.int/activities/making-listening-safe' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.perception" room="perception" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.lossy', 'exhibit.loudness', 'exhibit.waves', 'exhibit.hardware']}>
+  <section class="room-section" aria-label={f.title}><PerceptionRoom client:load locale={locale} /></section>
+</ExhibitShell>
