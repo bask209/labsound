@@ -920,6 +920,7 @@ const es: Dict = {
     source: 'Código fuente',
     privacy: 'Privacidad',
     guides: 'Guías',
+    thirdParty: 'Licencias de terceros',
     science: 'Métodos y limitaciones',
     made: 'Un proyecto educativo libre y abierto. Sin anuncios, sin cuentas, sin rastreo.',
   },

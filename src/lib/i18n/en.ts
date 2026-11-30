@@ -919,6 +919,7 @@ const en = {
     source: 'Source code',
     privacy: 'Privacy',
     guides: 'Guides',
+    thirdParty: 'Third-party licenses',
     science: 'Methods and limitations',
     made: 'A free, open educational project. No ads, no accounts, no tracking.',
   },
