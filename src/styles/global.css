@@ -118,6 +118,7 @@ p { margin: 0 0 1em; max-width: var(--measure); text-wrap: pretty; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
+:focus { scroll-margin-top: calc(var(--header-h) + 24px); scroll-margin-bottom: 24px; }
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--ink); color: var(--wall); padding: 10px 14px; }
@@ -151,7 +152,8 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .btn--small { min-height: 36px; padding: 0 .8em; font-size: var(--step--1); border-width: 1.5px; }
 .btn--stop { --btn-bg: var(--danger); --btn-fg: #fff; --btn-bd: var(--danger); }
 
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field select, .field input[type='text'], .field input[type='number'] { width: 100%; min-width: 0; }
 .field label, .field .label { font-weight: 700; font-size: var(--step--1); }
 .field output { font-variant-numeric: tabular-nums; }
 input[type='range'] { width: 100%; accent-color: var(--uv); min-height: 32px; }
@@ -159,7 +161,7 @@ select, input[type='number'], input[type='text'] {
   min-height: 46px; padding: 0 .9em; border-radius: var(--radius-field); border: 2px solid var(--line);
   background: var(--paper); color: var(--ink); font: inherit;
 }
-.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--wall-2); border-radius: 999px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--wall-2); border-radius: 24px; max-width: 100%; }
 .seg button { background: transparent; color: var(--ink); border: 0; padding: .55em 1em; font: 600 var(--step--1) var(--font-text); cursor: pointer; min-height: 40px; border-radius: 999px; transition: background-color .15s; }
 .seg button:hover { background: color-mix(in srgb, var(--uv) 10%, transparent); }
 .seg button[aria-pressed='true'], .seg button[aria-checked='true'] { background: var(--uv); color: #fff; }

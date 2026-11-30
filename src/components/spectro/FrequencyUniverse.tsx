@@ -82,7 +82,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       {clip && audio && <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />}
       <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings}
-        title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice height={420} />
+        title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice linkTransport height={420} />
       {clip && audio && (
         <p class="small fu__src">
           {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(audio.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}

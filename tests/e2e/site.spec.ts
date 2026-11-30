@@ -203,3 +203,41 @@ test('Audio Lab hands two loaded files to an in-page blind ABX test', async ({ p
   await page.getByRole('button', { name: 'Load and check' }).click();
   await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
 });
+
+test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
+  await page.goto('/en/museum/frequency-universe');
+  await page.locator('.fu').scrollIntoViewIfNeeded();
+  await page.locator('.spectro__canvas').waitFor();
+  await page.waitForTimeout(1500);
+  await page.locator('.clip-player__play').click();
+  await page.waitForTimeout(1200);
+  const x1 = await page.locator('.spectro__playhead').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
+  expect(x1).toBeGreaterThan(0);
+  const box = (await page.locator('.spectro__canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
+  await page.waitForTimeout(600);
+  const t = await page.locator('.clip-player__time').innerText();
+  const sec = parseFloat(t.split('/')[0]);
+  expect(sec).toBeGreaterThan(5); expect(sec).toBeLessThan(8.5);
+});
+
+test('ABX survives a language switch mid-test without losing answers or re-randomizing', async ({ page }) => {
+  await page.goto('/en/challenges/abx');
+  await page.selectOption('#abx-n', '10');
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+  await page.getByRole('button', { name: 'Begin test' }).click();
+  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'X is A' }).click(); }
+  await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
+  await page.locator('[data-lang-switch]').click();
+  await expect(page).toHaveURL(/\/es\/retos\/abx$/);
+  await expect(page.getByRole('heading', { name: 'Continúa tu prueba a ciegas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar la prueba' }).click();
+  await expect(page.getByRole('heading', { name: 'Ensayo 4 de 10' })).toBeVisible({ timeout: 45_000 });
+  for (let i = 3; i < 10; i++) await page.getByRole('button', { name: 'X es B' }).click();
+  await expect(page.getByRole('heading', { name: 'Prueba terminada' })).toBeVisible();
+  await page.getByText('Ensayo por ensayo').click();
+  const answers = await page.locator('.abx table tbody tr td:nth-child(3)').allInnerTexts();
+  expect(answers).toEqual(['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B']);
+});

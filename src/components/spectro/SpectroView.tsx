@@ -9,6 +9,7 @@ import type { Locale, Spectrogram, WindowName } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { stft } from '../../lib/dsp/stft';
 import { setupPlot, drawSeries, colormap, formatHz, themeColors } from '../../lib/viz/plot2d';
+import { onPosition, requestSeek } from '../../lib/state/transport';
 
 export interface SpectroSettings { fftSize: number; hop: number; window: WindowName; log: boolean; dbMin: number; dbMax: number }
 export const DEFAULT_SPECTRO: SpectroSettings = { fftSize: 2048, hop: 512, window: 'hann', log: true, dbMin: -120, dbMax: 0 };
@@ -28,6 +29,8 @@ interface Props {
   onCursor?: (c: [number, number] | null) => void;
   diverging?: boolean;
   showSlice?: boolean;
+  /** Show the shared playhead and let clicks/Enter seek the linked player. */
+  linkTransport?: boolean;
 }
 
 const FMIN_LOG = 20;
@@ -49,6 +52,7 @@ export default function SpectroView(p: Props) {
   const host3d = useRef<HTMLDivElement>(null);
   const view3d = useRef<{ dispose(): void; reset(): void } | null>(null);
   const [tick, setTick] = useState(0);
+  const playhead = useRef<HTMLDivElement>(null);
 
   const spec = useMemo(() => p.spectrogram ?? (p.signal ? computeSpectro(p.signal, p.sampleRate, p.settings) : null), [p.signal, p.spectrogram, p.sampleRate, p.settings.fftSize, p.settings.hop, p.settings.window]);
   const sr = spec?.sampleRate ?? p.sampleRate;
@@ -129,6 +133,18 @@ export default function SpectroView(p: Props) {
     return () => ro.disconnect();
   }, [spec, mode, p.settings.log, p.settings.dbMin, p.settings.dbMax, cursor, tick, p.locale]);
 
+  /* ---- playhead overlay (linked transport; no heatmap redraw) ---- */
+  useEffect(() => {
+    if (!p.linkTransport) return;
+    return onPosition((sec) => {
+      const el = playhead.current, f = (canvas.current as any)?._frame;
+      if (!el || !f || !duration) return;
+      const x = f.plot.x + Math.min(1, Math.max(0, sec / duration)) * f.plot.w;
+      el.style.transform = `translateX(${x}px)`; el.style.top = `${f.plot.y}px`; el.style.height = `${f.plot.h}px`;
+      el.hidden = sec <= 0;
+    });
+  }, [p.linkTransport, duration, spec]);
+
   /* ---- slice at cursor ---- */
   const sliceData = useMemo(() => {
     if (!spec || !cursor) return null;
@@ -175,6 +191,7 @@ export default function SpectroView(p: Props) {
     const fr = 1 - (y - f.plot.y) / f.plot.h;
     const hz = p.settings.log ? Math.pow(10, Math.log10(fMin) + fr * (Math.log10(nyq) - Math.log10(fMin))) : fr * nyq;
     setCursor([time, hz]);
+    if (e.type === 'pointerdown' && p.linkTransport) requestSeek(time);
   };
   const onKey = (e: KeyboardEvent) => {
     if (!spec) return;
@@ -186,6 +203,7 @@ export default function SpectroView(p: Props) {
     if (e.key === 'ArrowUp') next = [cur[0], Math.min(nyq, cur[1] * Math.pow(2, mul / 12))];
     if (e.key === 'ArrowDown') next = [cur[0], Math.max(fMin || 1, cur[1] / Math.pow(2, mul / 12))];
     if (next) { e.preventDefault(); setCursor(next); }
+    if (e.key === 'Enter' && p.linkTransport) { e.preventDefault(); requestSeek(cur[0]); }
   };
 
   const readout = sliceData ? t('spectro.cursor', { time: formatFixed(sliceData.timeS, 3, p.locale), freq: formatNumber(Math.round(sliceData.binHz), p.locale), level: formatFixed(sliceData.level, 1, p.locale) }) : '';
@@ -203,9 +221,12 @@ export default function SpectroView(p: Props) {
       </div>
       {!spec && <p class="spectro__loading" role="status">{t('spectro.computing')}</p>}
       {mode === '2d' ? (
+        <div class="spectro__stage">
+        <div ref={playhead} class="spectro__playhead" hidden aria-hidden="true" />
         <canvas ref={canvas} class="spectro__canvas" style={undefined} tabIndex={0}
           role="img" aria-label={`${p.title ?? ''} ${readout}`}
           onPointerMove={onMove as any} onPointerDown={onMove as any} onKeyDown={onKey as any} />
+        </div>
       ) : (
         <div class="spectro__3d" ref={host3d}>
           <button type="button" class="btn btn--small spectro__reset" onClick={() => view3d.current?.reset()}>{t('spectro.resetView')}</button>
@@ -213,6 +234,7 @@ export default function SpectroView(p: Props) {
       )}
       <figcaption class="spectro__caption">
         <span aria-live="polite">{readout}</span>
+        {p.linkTransport && <span>{t('spectro.seekHint')}</span>}
         <span>{p.diverging ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
         {p.settings.log && <span>{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale, PlaybackState } from '../contracts';
 import { translate, formatFixed } from '../lib/i18n';
 import { getEngine, claim } from '../lib/state/session';
+import { publishPosition, onSeekRequest } from '../lib/state/transport';
 
 interface Props { locale: Locale; audio: DecodedAudio; label: string; gainDb?: number }
 
@@ -19,6 +20,18 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0 }: Props) 
   const unsub = useRef<(() => void) | null>(null);
 
   useEffect(() => () => { unsub.current?.(); }, []);
+  // Publish position for linked views; accept seek requests from them (e.g. clicking a spectrogram).
+  useEffect(() => {
+    if (!st || loadedFor.current !== audio) return;
+    publishPosition(st.positionFrames / (st.contextRate || audio.sampleRate), st.status === 'playing');
+  }, [st]);
+  useEffect(() => onSeekRequest(async (sec) => {
+    try {
+      const engine = await ensure();
+      const rate = engine.diagnostics().contextRate.value ?? audio.sampleRate;
+      engine.seek(Math.max(0, Math.round(sec * rate)));
+    } catch { /* engine not available until a user gesture */ }
+  }), [audio]);
   useEffect(() => { loadedFor.current = null; }, [audio]);
 
   const ensure = async () => {

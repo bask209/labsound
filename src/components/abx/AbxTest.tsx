@@ -10,7 +10,7 @@ import type { DecodedAudio, ExperimentResult, Locale, PlaybackState } from '../.
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, type Comparison } from '../../lib/compare/pipeline';
-import { createAbx, type AbxSession } from '../../lib/experiments/abx';
+import { createAbx, restoreAbx, type AbxSession, type AbxSnapshot } from '../../lib/experiments/abx';
 import { getEngine, claim } from '../../lib/state/session';
 import { downloadText } from '../../lib/state/depth';
 import { saveResult } from '../../lib/state/results';
@@ -18,7 +18,12 @@ import type { FileAudio } from '../../lib/audio/decode';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
-type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid';
+type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid' | 'resume';
+const RESUME_KEY = 'labsound.abx.resume';
+interface ResumeMeta { source: 'library' | 'files'; clipId: string; variantId: string; n: number; checks: boolean[]; fileHashes?: [string, string] }
+interface ResumeData { snap: AbxSnapshot; meta: ResumeMeta }
+const readResume = (): ResumeData | null => { try { const r = sessionStorage.getItem(RESUME_KEY); return r ? JSON.parse(r) : null; } catch { return null; } };
+const clearResume = () => { try { sessionStorage.removeItem(RESUME_KEY); } catch { /* ignore */ } };
 
 interface UserFile { name: string; audio: FileAudio }
 
@@ -43,9 +48,28 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const session = useRef<AbxSession | null>(null);
   const unsub = useRef<(() => void) | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [resume, setResume] = useState<ResumeData | null>(null);
+
+  /** Persist the live session (incl. hidden assignment) for this tab only, so a language switch can resume it. */
+  function persist() {
+    const s = session.current;
+    if (!s || (s.state !== 'trial' && s.state !== 'ready')) { clearResume(); return; }
+    const meta: ResumeMeta = { source, clipId, variantId, n, checks,
+      fileHashes: source === 'files' && userFiles[0]?.audio.descriptor.sha256 && userFiles[1]?.audio.descriptor.sha256 ? [userFiles[0].audio.descriptor.sha256!, userFiles[1].audio.descriptor.sha256!] : undefined };
+    try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ snap: s.exportState(), meta })); } catch { /* storage blocked: resume unavailable */ }
+  }
+  useEffect(() => {
+    const on = () => persist();
+    window.addEventListener('labsound:persist', on); window.addEventListener('pagehide', on);
+    return () => { window.removeEventListener('labsound:persist', on); window.removeEventListener('pagehide', on); };
+  });
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL'));
+    const r = readResume();
+    if (r && (r.snap.state === 'trial' || r.snap.state === 'ready') && !files) {
+      setResume(r); setSource(r.meta.source); setClipId(r.meta.clipId); setVariantId(r.meta.variantId); setN(r.meta.n); setChecks(r.meta.checks); setPhase('resume');
+    }
     try {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
@@ -81,6 +105,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const c = compare(a, b);
       if (!c.eligible || c.gain.status === 'refused') { setErr(c.eligible ? 'E_LOUDNESS_UNDEFINED' : 'E_ALIGNMENT_UNCERTAIN'); setPhase('configure'); return; }
       cmp.current = c;
+      if (resume) { await continueResume(); return; }
       setPhase('setup');
     } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase('configure'); }
   }
@@ -116,6 +141,17 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
   }
 
+  async function continueResume() {
+    const r = resume!;
+    if (r.meta.source === 'files') {
+      const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
+      if (!r.meta.fileHashes || h[0] !== r.meta.fileHashes[0] || h[1] !== r.meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
+    }
+    await loadEngine();
+    session.current = restoreAbx(r.snap);
+    setTrialIndex(r.snap.index); setResume(null); setPhase('trial');
+  }
+
   async function begin() {
     const c = cmp.current!;
     const engine = await loadEngine();
@@ -126,7 +162,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
       createdAt: new Date().toISOString(),
     });
-    setTrialIndex(0); setPhase('trial');
+    setTrialIndex(0); setPhase('trial'); persist();
   }
 
   async function play(slot: 'A' | 'B' | 'X') {
@@ -142,10 +178,11 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     sess.answer(a);
     const engine = await getEngine();
     engine.pause(); engine.seek(0); engine.switchTo('A');
-    if (sess.state === 'completed') finish(); else setTrialIndex(sess.current());
+    if (sess.state === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
   }
 
   function finish() {
+    clearResume();
     const r = session.current!.result();
     setResult(r);
     saveResult({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, material: source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: clipId, a: 'flac', b: variantId } });
@@ -161,7 +198,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     if (!confirm(t('abx.abortConfirm'))) return;
     invalidate('abort');
   }
-  function restart() { session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+  function restart() { clearResume(); setResume(null); session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
 
   useEffect(() => {
     if (phase !== 'trial') return;
@@ -177,7 +214,35 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   }, [phase, playing]);
 
   /* ---------------- render ---------------- */
-  if (phase === 'configure' || phase === 'preparing') return (
+  if (phase === 'resume' && resume) return (
+    <section class="abx abx--resume" aria-labelledby="abx-h">
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.resumeTitle')}</h2>
+      <p>{t('abx.resumeBody', { n: resume.snap.index + 1, total: resume.snap.config.trials })}</p>
+      {resume.meta.source === 'files' && (
+        <>
+          <p class="small note">{t('abx.resumeFiles')}</p>
+          <div class="abx__grid">
+            {([0, 1] as const).map((i) => (
+              <div class="field abx__file">
+                <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
+                <label class="btn">{fileBusy[i] ? t('common.loading') : t('abx.chooseFile')}
+                  <input type="file" class="visually-hidden" accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
+                </label>
+                {userFiles[i] && <span class="small abx__fname">{userFiles[i]!.name}</span>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {err && <p class="error" role="alert">{err === 'resumeMismatch' ? t('abx.resumeMismatch') : t(`errors.${err}`)}</p>}
+      <div class="cluster">
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={resume.meta.source === 'files' && !(userFiles[0] && userFiles[1])}>{t('abx.resumeBtn')}</button>
+        <button type="button" class="btn" onClick={restart}>{t('abx.discard')}</button>
+      </div>
+    </section>
+  );
+
+  if (phase === 'configure' || phase === 'preparing' || phase === 'resume') return (
     <section class="abx abx--config" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step1')}</h2>
       <div class="field">
