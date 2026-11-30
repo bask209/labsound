@@ -30,11 +30,10 @@ ADR-001 stack/hosting (Astro + Preact, Workers Static Assets), ADR-002 visual di
 At 10:12 the Codex CLI reported a usage limit for both `gpt-6.2-astra` and `gpt-6.2-sol` (reset 14:13). Interrupted runs (Astra integration review #1, Sol W2a engine for Microscope/Lossless/Stereo, Sol W2b worker pipeline) relaunch automatically at 14:15 via `labsound-wt/prompts/relaunch.sh`. Their content (EN/ES) is already written; UI will be wired on merge.
 
 ## In progress / next (planned order)
-1. First CI run on GitHub + deploy to `*.workers.dev`; set `LABSOUND_SITE_URL`.
-2. M2: capability matrix page, WebCodecs path, Firefox/WebKit checks, end-to-end captured null test, My Results (import/export/delete), sitemap, OG images, axe scan, dark-theme screenshots.
-3. M3: Wave Room, Digital Microscope, Lossless room, more curated clips, casual games.
-4. M4: CPU-trained alignment-confidence + provenance models with held-out validation.
-5. M5: DSD World, Loudness Illusion, Human Perception, Stereo, Mastering, Hardware rooms.
+1. After Codex reset (14:15): merge Sol W2a → wire Digital Microscope, Lossless, Stereo rooms (content ready); merge Sol W2b → move decode/STFT/compare into the worker; act on Astra review #1 (incl. residual-level plausibility check).
+2. Sol wave 3: DSD parser + validated decimation (DSD World), Mastering DSP (EQ/compressor/limiter, experimental mode isolation), WebCodecs path.
+3. M4 (Sol + Astra): CPU-trained alignment-confidence and lossy-provenance models with source-level splits, held-out validation, model cards; ship only if they beat the deterministic baseline.
+4. Firefox/WebKit e2e, end-to-end captured null test through the playback path, independent Spanish editorial review, SBOM, `npm audit` gate.
 
 ## Blocked / needs owner
 - Custom domain (labsound.org): owner registers; then see docs/DEPLOY.md.
