@@ -1,0 +1,258 @@
+import { LabSoundError } from '../../contracts';
+import { boundedEnd, guardBytes, tag, viewOf } from './pcm';
+import type { LossyProbe } from './probe';
+
+interface Box { type: string; start: number; end: number }
+
+function invalid(): never {
+  throw new LabSoundError('E_CORRUPT_HEADER');
+}
+
+function unsupported(): never {
+  throw new LabSoundError('E_UNSUPPORTED_CODEC');
+}
+
+class Mp4 {
+  readonly view: DataView<ArrayBufferLike>;
+
+  constructor(readonly bytes: Uint8Array) {
+    this.view = viewOf(bytes);
+  }
+
+  *boxes(parent: Pick<Box, 'start' | 'end'>): Generator<Box> {
+    for (let pos = parent.start; pos < parent.end;) {
+      let start = boundedEnd(pos, 8, parent.end);
+      let size = this.view.getUint32(pos);
+      const type = String.fromCharCode(...this.bytes.subarray(pos + 4, pos + 8));
+      if (size === 1) {
+        start = boundedEnd(start, 8, parent.end);
+        size = Number(this.view.getBigUint64(pos + 8));
+      } else if (size === 0) {
+        size = parent.end - pos;
+      }
+      if (size < start - pos) invalid();
+      const end = boundedEnd(pos, size, parent.end);
+      yield { type, start, end };
+      pos = end;
+    }
+  }
+
+  find(parent: Pick<Box, 'start' | 'end'>, type: string): Box | undefined {
+    for (const box of this.boxes(parent)) if (box.type === type) return box;
+  }
+
+  need(parent: Pick<Box, 'start' | 'end'>, type: string): Box {
+    return this.find(parent, type) ?? invalid();
+  }
+
+  timescale(box: Box): number {
+    boundedEnd(box.start, 4, box.end);
+    const version = this.bytes[box.start];
+    if (version > 1) invalid();
+    const offset = box.start + (version === 0 ? 12 : 20);
+    boundedEnd(offset, 4, box.end);
+    return this.view.getUint32(offset) || invalid();
+  }
+}
+
+function audioSpecificConfig(mp4: Mp4, esds: Box) {
+  const { bytes } = mp4;
+  function descriptor(start: number, limit: number) {
+    boundedEnd(start, 2, limit);
+    const type = bytes[start++];
+    let length = 0;
+    for (let n = 0; n < 4; n++) {
+      boundedEnd(start, 1, limit);
+      const byte = bytes[start++];
+      length = length * 128 + (byte & 127);
+      if (!(byte & 128)) return { type, start, end: boundedEnd(start, length, limit) };
+    }
+    return invalid();
+  }
+
+  const es = descriptor(boundedEnd(esds.start, 4, esds.end), esds.end);
+  if (es.type !== 3) return invalid();
+  let pos = boundedEnd(es.start, 3, es.end);
+  const flags = bytes[es.start + 2];
+  if (flags & 128) pos = boundedEnd(pos, 2, es.end);
+  if (flags & 64) {
+    boundedEnd(pos, 1, es.end);
+    pos = boundedEnd(pos + 1, bytes[pos], es.end);
+  }
+  if (flags & 32) pos = boundedEnd(pos, 2, es.end);
+  const config = descriptor(pos, es.end);
+  if (config.type !== 4) return invalid();
+  pos = boundedEnd(config.start, 13, config.end);
+  if (![0x40, 0x66, 0x67, 0x68].includes(bytes[config.start])) return unsupported();
+  const specific = descriptor(pos, config.end);
+  if (specific.type !== 5) return invalid();
+
+  let cursor = specific.start * 8;
+  function bits(count: number) {
+    boundedEnd(cursor, count, specific.end * 8);
+    let value = 0;
+    for (let i = 0; i < count; i++, cursor++) {
+      value = value * 2 + ((bytes[Math.floor(cursor / 8)] >> (7 - cursor % 8)) & 1);
+    }
+    return value;
+  }
+  function objectType() {
+    const type = bits(5);
+    return type === 31 ? 32 + bits(6) : type;
+  }
+  function rate() {
+    const code = bits(4);
+    if (code === 15) return bits(24) || invalid();
+    return [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350][code] ?? invalid();
+  }
+  let object = objectType();
+  const coreRate = rate();
+  const channelConfig = bits(4);
+  let channels = [0, 1, 2, 3, 4, 5, 6, 8][channelConfig];
+  if (!channels) throw new LabSoundError('E_UNSUPPORTED_LAYOUT'); // PCE or reserved layout.
+  const ps = object === 29;
+  let sampleRate = coreRate;
+  if (object === 5 || ps) {
+    sampleRate = rate();
+    if (ps && channels === 1) channels = 2;
+    object = objectType();
+  }
+  if (object !== 1 && object !== 2 && object !== 3 && object !== 4) return unsupported();
+  const frameSize = bits(1) ? 960 : 1024;
+  if (bits(1)) bits(14); // dependsOnCoreCoder
+  const extensionFlag = bits(1);
+  if (extensionFlag && bits(1)) return unsupported();
+  if (sampleRate === coreRate && specific.end * 8 - cursor >= 17 && bits(11) === 0x2b7) {
+    if (objectType() === 5 && bits(1)) {
+      sampleRate = rate();
+      if (channels === 1 && specific.end * 8 - cursor >= 12 && bits(11) === 0x548 && bits(1)) channels = 2;
+    }
+  }
+  const frameSamples = frameSize * sampleRate / coreRate;
+  if (!Number.isInteger(frameSamples)) return unsupported();
+  return { sampleRate, channels, frameSamples };
+}
+
+function itunTiming(mp4: Mp4, moov: Box) {
+  const udta = mp4.find(moov, 'udta');
+  const metadata = [mp4.find(moov, 'meta'), udta && mp4.find(udta, 'meta')];
+  for (const meta of metadata) {
+    if (!meta || meta.end - meta.start < 4) continue;
+    const ilst = mp4.find({ start: meta.start + 4, end: meta.end }, 'ilst');
+    if (!ilst) continue;
+    for (const item of mp4.boxes(ilst)) {
+      if (item.type !== '----') continue;
+      const name = mp4.find(item, 'name');
+      const data = mp4.find(item, 'data');
+      if (!name || name.end - name.start !== 12 || !tag(mp4.bytes, name.start + 4, 'iTunSMPB') ||
+          !data || data.end - data.start < 8 || data.end - data.start > 256) continue;
+      const value = new TextDecoder().decode(mp4.bytes.subarray(data.start + 8, data.end)).trim();
+      const fields = value.match(/^[\da-f]{8}\s+([\da-f]{8})\s+([\da-f]{8})\s+([\da-f]{16})(?:\s|$)/i);
+      if (fields) {
+        return { delay: parseInt(fields[1], 16), padding: parseInt(fields[2], 16), frames: parseInt(fields[3], 16) };
+      }
+    }
+  }
+}
+
+function editTiming(mp4: Mp4, trak: Box, moov: Box, rate: number, mediaScale: number) {
+  const edts = mp4.find(trak, 'edts');
+  const elst = edts && mp4.find(edts, 'elst');
+  if (!elst) return;
+  const { view, bytes } = mp4;
+  const start = boundedEnd(elst.start, 8, elst.end);
+  const version = bytes[elst.start];
+  if (version > 1) invalid();
+  const count = view.getUint32(start - 4);
+  if (!count) return;
+  if (count !== 1) return unsupported();
+  const width = version ? 8 : 4;
+  boundedEnd(start, 2 * width + 4, elst.end);
+  const segment = version ? Number(view.getBigUint64(start)) : view.getUint32(start);
+  const mediaTime = version ? Number(view.getBigInt64(start + width)) : view.getInt32(start + width);
+  if (view.getUint32(start + 2 * width) !== 65536 || mediaTime < 0) return unsupported();
+  guardBytes(mediaTime);
+  const movieScale = mp4.timescale(mp4.need(moov, 'mvhd'));
+  const delay = Math.round(mediaTime * rate / mediaScale);
+  const frames = Math.round(segment * rate / movieScale);
+  guardBytes(frames);
+  return { delay, frames, rounding: Math.ceil(rate / movieScale) };
+}
+
+export function probeMp4(bytes: Uint8Array): LossyProbe {
+  const mp4 = new Mp4(bytes);
+  const { view } = mp4;
+  const moov = mp4.need({ start: 0, end: bytes.length }, 'moov');
+  if (mp4.find(moov, 'mvex')) return unsupported();
+  let track: { trak: Box; mdia: Box } | undefined;
+  for (const trak of mp4.boxes(moov)) {
+    if (trak.type !== 'trak') continue;
+    const mdia = mp4.need(trak, 'mdia');
+    const handler = mp4.need(mdia, 'hdlr');
+    boundedEnd(handler.start, 12, handler.end);
+    if (!tag(bytes, handler.start + 8, 'soun')) continue;
+    if (track) return unsupported();
+    track = { trak, mdia };
+  }
+  if (!track) return unsupported();
+  const { mdia, trak } = track;
+  const mediaScale = mp4.timescale(mp4.need(mdia, 'mdhd'));
+  const stbl = mp4.need(mp4.need(mdia, 'minf'), 'stbl');
+  const stsd = mp4.need(stbl, 'stsd');
+  const entryStart = boundedEnd(stsd.start, 8, stsd.end);
+  if (view.getUint32(stsd.start + 4) !== 1) return unsupported();
+  const entry = mp4.find({ start: entryStart, end: stsd.end }, 'mp4a');
+  if (!entry) return unsupported();
+  const fieldsEnd = boundedEnd(entry.start, 28, entry.end);
+  const version = view.getUint16(entry.start + 8);
+  if (version > 1) return unsupported();
+  const nested = { start: boundedEnd(fieldsEnd, version ? 16 : 0, entry.end), end: entry.end };
+  const wave = mp4.find(nested, 'wave');
+  const esds = mp4.find(nested, 'esds') ?? (wave && mp4.find(wave, 'esds'));
+  if (!esds) return unsupported();
+  const { sampleRate, channels, frameSamples } = audioSpecificConfig(mp4, esds);
+
+  const stts = mp4.need(stbl, 'stts');
+  const table = boundedEnd(stts.start, 8, stts.end);
+  const end = boundedEnd(table, view.getUint32(stts.start + 4) * 8, stts.end);
+  let samples = 0;
+  let ticks = 0;
+  for (let pos = table; pos < end; pos += 8) {
+    const count = view.getUint32(pos);
+    samples += count;
+    ticks += count * view.getUint32(pos + 4);
+    guardBytes(samples * channels * frameSamples * 4);
+    if (!Number.isSafeInteger(ticks)) invalid();
+  }
+  const stsz = mp4.find(stbl, 'stsz');
+  const sampleSizes = stsz ?? mp4.need(stbl, 'stz2');
+  const sampleTable = boundedEnd(sampleSizes.start, 12, sampleSizes.end);
+  if (view.getUint32(sampleTable - 4) !== samples) invalid();
+  if (stsz) {
+    if (!view.getUint32(stsz.start + 4)) boundedEnd(sampleTable, samples * 4, stsz.end);
+  } else {
+    const field = bytes[sampleSizes.start + 7];
+    if (field !== 4 && field !== 8 && field !== 16) invalid();
+    boundedEnd(sampleTable, Math.ceil(samples * field / 8), sampleSizes.end);
+  }
+  const rawFrames = samples * frameSamples;
+  const timestampFrames = Math.round(ticks / mediaScale * sampleRate);
+  if (!rawFrames || timestampFrames > rawFrames || !timestampFrames) invalid();
+  const itun = itunTiming(mp4, moov);
+  let encoderDelay: number | null = null;
+  let encoderPadding: number | null = null;
+  if (itun && itun.frames === rawFrames - itun.delay - itun.padding && itun.frames > 0) {
+    encoderDelay = itun.delay;
+    encoderPadding = itun.padding;
+  } else {
+    const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);
+    if (edit) {
+      const mediaFrames = timestampFrames - edit.delay;
+      const frames = Math.abs(edit.frames - mediaFrames) <= edit.rounding || !edit.frames ? mediaFrames : edit.frames;
+      if (frames <= 0 || rawFrames < frames + edit.delay) invalid();
+      encoderDelay = edit.delay;
+      encoderPadding = rawFrames - frames - edit.delay;
+    }
+  }
+  return { codec: 'aac', sampleRate, channels, rawFrames, timestampFrames, encoderDelay, encoderPadding };
+}
