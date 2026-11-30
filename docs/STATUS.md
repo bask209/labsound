@@ -27,7 +27,9 @@ Astra's tests were written without access to Sol's code; Sol's code passed all o
 ADR-001 stack/hosting (Astro + Preact, Workers Static Assets), ADR-002 visual direction, ADR-003 DSP conventions (Astra), ADR-004 linear crossfade (from Astra's review: equal-power would add a +3 dB cue in ABX).
 
 ## Paused: Codex usage limit (owner rule: wait and retry)
-At 10:12 the Codex CLI reported a usage limit for both `gpt-6.2-astra` and `gpt-6.2-sol` (reset 14:13). Interrupted runs (Astra integration review #1, Sol W2a engine for Microscope/Lossless/Stereo, Sol W2b worker pipeline) relaunch automatically at 14:15 via `labsound-wt/prompts/relaunch.sh`. Their content (EN/ES) is already written; UI will be wired on merge.
+- 10:12: usage limit for `gpt-6.2-astra` and `gpt-6.2-sol`; relaunched at 14:15.
+- 14:22: limit hit again mid-run; next reset reported as 19:15. Partial Sol work is preserved uncommitted in worktrees `wp/sol-w2a` (sampling, stereo, lossless, FLAC stats) and `wp/sol-w2b` (worker pipeline, memory budgets).
+- Scheduled: `labsound-wt/prompts/relaunch2.sh` at 19:16 resumes both Sol runs (instructed to finish their partial work, not restart) and runs Astra's integration review #1 and the new UX/IA review requested by the owner; each retries every 10 min while limited. Vitest in the Codex sandbox now uses `--configLoader native` (the default loader failed with EROFS on the read-only shared node_modules).
 
 ## In progress / next (planned order)
 1. After Codex reset (14:15): merge Sol W2a → wire Digital Microscope, Lossless, Stereo rooms (content ready); merge Sol W2b → move decode/STFT/compare into the worker; act on Astra review #1 (incl. residual-level plausibility check).
