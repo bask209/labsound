@@ -37,6 +37,12 @@ const es: Dict = {
     themeSystem: 'Del sistema',
     depth: 'Nivel de detalle',
     soon: 'En preparación',
+    settings: 'Ajustes',
+    settingsTitle: 'Tus ajustes',
+    settingsNote: 'Se guardan solo en este navegador.',
+    startVolume: 'Volumen inicial de reproducción',
+    startVolumeNote: 'Nivel digital que aplica LabSound al empezar a reproducir. No puede ver ni cambiar el volumen de tu sistema.',
+    done: 'Listo',
     desc: {
       home: 'Empieza aquí',
       museum: '12 salas interactivas sobre el sonido',

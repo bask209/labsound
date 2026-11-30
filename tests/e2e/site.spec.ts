@@ -318,3 +318,16 @@ test('discovery moments: cancellation silence stamp; hand-built sawtooth is reco
   await f1.focus(); await page.keyboard.press('ArrowUp');
   await expect(page.locator('.ff .stamp')).toContainText('sawtooth');
 });
+
+test('settings dialog: theme, detail level and language from one place', async ({ page }) => {
+  await page.goto('/en/museum/fourier');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Your settings' });
+  await expect(dlg).toBeVisible();
+  await dlg.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await dlg.getByRole('button', { name: 'Investigate' }).click();
+  await expect(page.locator('details[data-method]')).toHaveAttribute('open', '');
+  await dlg.getByRole('link', { name: 'Español' }).click();
+  await expect(page).toHaveURL(/\/es\/museo\/fourier$/);
+});

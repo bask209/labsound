@@ -17,6 +17,10 @@ export async function getEngine(): Promise<PlaybackEngine> {
     const context = await getAudioContext();
     const engine = await PlaybackEngine.create({ context });
     markEngineStarted();
+    // User's starting volume preference (Settings), digital, ≤ −6 dB; never above the engine's safe maximum.
+    const applyVol = (v: number) => { if (Number.isFinite(v)) engine.setVolumeDb(Math.min(-6, Math.max(-60, v))); };
+    try { const v = localStorage.getItem('labsound.volumeDb'); if (v !== null) applyVol(Number(v)); } catch { /* ignore */ }
+    window.addEventListener('labsound:volume', (e) => applyVol((e as CustomEvent<number>).detail));
     engine.onState((state: PlaybackState, event) => {
       if (state.underruns > lastUnderruns) { reportUnderrun(state.underruns - lastUnderruns); lastUnderruns = state.underruns; }
       if (event?.type === 'route-change') emitRouteChange(event.source);

@@ -52,3 +52,31 @@ document.querySelector('[data-lang-switch]')?.addEventListener('click', () => {
   window.dispatchEvent(new CustomEvent('labsound:persist'));
   try { localStorage.setItem('labsound.locale', document.querySelector<HTMLAnchorElement>('[data-lang-switch]')!.hreflang); } catch { /* ignore */ }
 });
+
+/* Settings dialog */
+const dlg = document.querySelector<HTMLDialogElement>('[data-settings]');
+document.querySelector('[data-settings-open]')?.addEventListener('click', () => { syncSettings(); dlg?.showModal(); });
+function syncSettings() {
+  const theme = currentTheme();
+  dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-theme] button').forEach((b) => b.setAttribute('aria-pressed', String(b.value === theme)));
+  let depth = 'explore'; try { depth = localStorage.getItem('labsound.depth') || 'explore'; } catch { /* ignore */ }
+  dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-depth] button').forEach((b) => b.setAttribute('aria-pressed', String(b.value === depth)));
+  let vol = -18; try { vol = Number(localStorage.getItem('labsound.volumeDb') ?? -18); } catch { /* ignore */ }
+  const r = dlg?.querySelector<HTMLInputElement>('[data-settings-vol]'), o = dlg?.querySelector('[data-settings-vol-out]');
+  if (r) r.value = String(vol); if (o) o.textContent = `${vol < 0 ? '−' : ''}${Math.abs(vol)} dB`;
+}
+dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-theme] button').forEach((b) => b.addEventListener('click', () => {
+  if (b.value === 'system') delete root.dataset.theme; else root.dataset.theme = b.value;
+  try { if (b.value === 'system') localStorage.removeItem('labsound.theme'); else localStorage.setItem('labsound.theme', b.value); } catch { /* ignore */ }
+  labelTheme(); window.dispatchEvent(new CustomEvent('labsound:theme')); syncSettings();
+}));
+dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-depth] button').forEach((b) => b.addEventListener('click', () => {
+  try { localStorage.setItem('labsound.depth', b.value); } catch { /* ignore */ }
+  window.dispatchEvent(new CustomEvent('labsound:depth', { detail: b.value })); syncSettings();
+}));
+dlg?.querySelector<HTMLInputElement>('[data-settings-vol]')?.addEventListener('input', (e) => {
+  const v = Number((e.target as HTMLInputElement).value);
+  try { localStorage.setItem('labsound.volumeDb', String(v)); } catch { /* ignore */ }
+  window.dispatchEvent(new CustomEvent('labsound:volume', { detail: v })); syncSettings();
+});
+dlg?.querySelectorAll('[data-lang-switch-alt]').forEach((a) => a.addEventListener('click', () => window.dispatchEvent(new CustomEvent('labsound:persist'))));

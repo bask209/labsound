@@ -36,6 +36,12 @@ const en = {
     themeSystem: 'System',
     depth: 'Detail level',
     soon: 'In preparation',
+    settings: 'Settings',
+    settingsTitle: 'Your settings',
+    settingsNote: 'Saved only in this browser.',
+    startVolume: 'Starting playback volume',
+    startVolumeNote: 'Digital level applied when LabSound starts playing. It cannot see or change your system volume.',
+    done: 'Done',
     desc: {
       home: 'Start here',
       museum: '12 interactive rooms about sound',

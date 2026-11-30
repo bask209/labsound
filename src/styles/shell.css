@@ -91,3 +91,15 @@ html[data-room] { --room-current: var(--room); }
 [data-room='frequency'], [data-room='microscope'], [data-room='perception'], [data-room='stereo'], [data-room='mastering'] { --art-accent: #5B2EFF; }
 [data-room='lossy'] { --art-accent: #FF3D8B; }
 [data-room='loudness'] { --art-accent: #FFFFFF; }
+.settings-toggle { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: var(--wall-2); color: var(--ink); border-radius: 999px; cursor: pointer; }
+.settings-toggle:hover { background: var(--lemon); color: #1A0B47; }
+.settings { border: 0; border-radius: var(--radius-tile); padding: 0; width: min(520px, calc(100vw - 24px)); background: var(--paper); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(10,4,40,.6); }
+.settings::backdrop { background: rgba(18,10,46,.55); backdrop-filter: blur(4px); }
+.settings__form { display: grid; gap: var(--s-4); padding: clamp(20px, 4vw, 32px); }
+.settings h2 { font-size: var(--step-2); margin: 0; }
+.settings fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
+.settings legend { font-weight: 700; font-size: var(--step--1); margin-bottom: var(--s-2); }
+.settings .seg a { padding: .55em 1em; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: var(--step--1); color: var(--ink); }
+.settings .seg a[aria-current='true'] { background: var(--uv); color: #fff; }
+.settings .btn { justify-self: end; }
+@media (max-width: 520px) { .theme-toggle { display: none; } }
