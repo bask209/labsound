@@ -8,13 +8,29 @@ const PAIRS: [string, string][] = [
   ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
-/** Records every request; fails on any non-same-origin URL or any request with a body. */
-function auditNetwork(page: Page) {
+/**
+ * Records every request. The ONLY permitted exceptions (owner addendum OD-2026-11-30, ADR-006):
+ *  - GET of Cloudflare's official Web Analytics beacon script (https://static.cloudflareinsights.com/beacon.min.js/…)
+ *  - same-origin POST to /cdn-cgi/rum whose body contains none of the private markers.
+ * Anything else external, any other non-GET, or any other request body fails.
+ */
+const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
+const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
+function auditNetwork(page: Page, origin = '127.0.0.1:47831') {
   const bad: string[] = [];
   page.on('request', (r: Request) => {
     const u = new URL(r.url());
     if (u.protocol === 'data:' || u.protocol === 'blob:') return;
-    if (u.host !== '127.0.0.1:47831') bad.push(`external: ${r.url()}`);
+    if (r.url().startsWith(BEACON_PREFIX) && r.method() === 'GET' && !r.postData()) return;
+    if (u.host === origin && u.pathname === '/cdn-cgi/rum' && r.method() === 'POST') {
+      const body = (r.postData() || '').toLowerCase();
+      // the page URL is reported; only the payload outside "location" is checked for path-like route words
+      const scrubbed = body.replace(/"location":"[^"]*"/, '').replace(/"referrer":"[^"]*"/, '');
+      for (const m of PRIVATE_MARKERS) if (scrubbed.includes(m)) bad.push(`private marker "${m}" in analytics body`);
+      if (/[?#]/.test(new URL(JSON.parse(r.postData() || '{}').location || r.url()).search + new URL(JSON.parse(r.postData() || '{}').location || r.url()).hash)) bad.push('query/hash in analytics location');
+      return;
+    }
+    if (u.host !== origin) bad.push(`external: ${r.url()}`);
     if (r.method() !== 'GET' && r.method() !== 'HEAD') bad.push(`${r.method()} ${r.url()}`);
     if (r.postData()) bad.push(`body sent to ${r.url()}`);
   });
@@ -330,4 +346,29 @@ test('settings dialog: theme, detail level and language from one place', async (
   await expect(page.locator('details[data-method]')).toHaveAttribute('open', '');
   await dlg.getByRole('link', { name: 'Español' }).click();
   await expect(page).toHaveURL(/\/es\/museo\/fourier$/);
+});
+
+test('analytics exception is narrow: official beacon path runs, any other external script is blocked by CSP', async ({ page }) => {
+  const bad = auditNetwork(page);
+  const ran: string[] = [];
+  await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
+  // Stand-ins for Cloudflare's edge: inject the beacon tag the way Cloudflare does, and a second, unauthorised script.
+  await page.route('https://static.cloudflareinsights.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' },
+    body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum?', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, firstPaint: 1 }) }) : 0;` }));
+  await page.route('https://evil.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.__beaconRan("evil")' }));
+  await page.route('**/cdn-cgi/rum*', (r) => r.fulfill({ status: 204 }));
+  await page.route('**/en/lab', async (r) => {
+    const res = await r.fetch(); let html = await res.text();
+    html = html.replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script><script src="https://evil.example/x.js"></script><script src="https://static.cloudflareinsights.com/other.js"></script></body>');
+    await r.fulfill({ response: res, body: html });
+  });
+  const failed: string[] = []; page.on('requestfailed', (r) => failed.push(r.url()));
+  await page.goto('/en/lab');
+  await expect.poll(() => ran).toEqual(['beacon']); // only the official beacon executed
+  await page.waitForTimeout(500);
+  expect(ran).toEqual(['beacon']);
+  // the unauthorised scripts were attempted and refused by CSP (Chromium reports the attempt, then fails it)
+  expect(failed).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
 });

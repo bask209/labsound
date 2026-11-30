@@ -23,7 +23,7 @@ Status as of 2026-11-30, milestone **M1 vertical slice**. PASS = verified with t
 | AC-17 | Samples | PASS | 8 original CC0 clips, manifest with checksums, encoder args, loudness, reproducible byte-for-byte rebuild | Only 8 of target ~24 clips; all synthetic (no acoustic recordings) |
 | AC-18 | ML | NOT STARTED | — | M4 |
 | AC-19 | Provenance | NOT STARTED | — | M4 |
-| AC-20 | Privacy | PASS (slice) | e2e network audit while analysing a local file and during ABX: no external or non-GET requests | Results export/delete UI (My Results) pending |
+| AC-20 | Privacy | PASS (slice, integration) | e2e network audit while analysing a local file and during ABX: no external or non-GET requests except the ADR-006 allowlist (beacon GET, same-origin /cdn-cgi/rum POST without private markers); real production payload inspected (`evidence/analytics-payload-production.txt`) | Results export/delete UI (My Results) pending |
 | AC-21 | Security | PARTIAL | Malformed-input parser tests; strict CSP + headers | Fuzzing, `npm audit` gate, header tests on deployed origin |
 | AC-22 | Accessibility | PARTIAL | Semantic controls, focus styles, reduced motion, aria labels localized | axe scan + manual screen-reader review pending |
 | AC-23 | Performance | PARTIAL | Homepage JS 32.7 KiB gzip (budget 200); STFT 10 min/48 kHz in 2.6 s; SRC 16–61× realtime | Real-device timing, memory/cleanup soak tests |

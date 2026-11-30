@@ -4,7 +4,7 @@
 
 LabSound is a free, open, bilingual (English/Spanish) interactive museum of sound and an audio laboratory that runs entirely in your browser. Build waves from harmonics, look inside real recordings, compare lossless and lossy encodings sample by sample, and run honest blind ABX tests. Your audio never leaves your device.
 
-- No ads, subscriptions, accounts, tracking or paid services. Static hosting on Cloudflare's free plan.
+- No ads, subscriptions, accounts, cookies or paid services. Static hosting on Cloudflare's free plan, with Cloudflare's cookieless Web Analytics for aggregate page statistics (see the privacy page and docs/DECISIONS/OWNER-ADDENDUM-2026-11-30.md). Personal audio never leaves the device.
 - Code: Apache-2.0. Sample audio: original, procedurally generated, CC0-1.0.
 - Status, verified results and open gaps are in [docs/STATUS.md](docs/STATUS.md) and [docs/RELEASE_GATES.md](docs/RELEASE_GATES.md).
 

@@ -143,7 +143,7 @@ const es: Dict = {
     q3a: 'Suma ondas senoidales una por una y mira cómo aparece una onda cuadrada.',
     promiseTitle: 'Lo que LabSound promete',
     promise1Title: 'Tu audio nunca sale de tu dispositivo',
-    promise1: 'Los archivos que abres se decodifican y analizan dentro de esta pestaña del navegador. No hay subidas, ni cuentas, ni rastreo.',
+    promise1: 'Los archivos que abres se decodifican y analizan dentro de esta pestaña del navegador. No hay subidas ni cuentas, y tu audio nunca se envía a ninguna parte.',
     promise2Title: 'Gratis y abierto, siempre',
     promise2: 'Sin anuncios, sin suscripciones, sin enlaces de afiliados. El código es abierto, con licencia Apache 2.0.',
     promise3Title: 'Primero medir, luego ser honestos',
@@ -922,7 +922,7 @@ const es: Dict = {
     guides: 'Guías',
     thirdParty: 'Licencias de terceros',
     science: 'Métodos y limitaciones',
-    made: 'Un proyecto educativo libre y abierto. Sin anuncios, sin cuentas, sin rastreo.',
+    made: 'Un proyecto educativo libre y abierto. Sin anuncios, sin cuentas, sin cookies.',
   },
   errors: {
     E_UNSUPPORTED_FORMAT: 'Este tipo de archivo todavía no es compatible. Prueba con WAV, AIFF, FLAC, MP3, AAC (M4A), Opus u Ogg Vorbis.',

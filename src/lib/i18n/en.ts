@@ -142,7 +142,7 @@ const en = {
     q3a: 'Add sine waves one by one and watch a square wave appear.',
     promiseTitle: 'What LabSound promises',
     promise1Title: 'Your audio never leaves your device',
-    promise1: 'Files you open are decoded and analyzed inside this browser tab. There is no upload, no account, and no tracking.',
+    promise1: 'Files you open are decoded and analyzed inside this browser tab. There is no upload and no account, and your audio is never sent anywhere.',
     promise2Title: 'Free and open, for good',
     promise2: 'No ads, no subscriptions, no affiliate links. The code is open source under the Apache 2.0 license.',
     promise3Title: 'Measured, then honest',
@@ -921,7 +921,7 @@ const en = {
     guides: 'Guides',
     thirdParty: 'Third-party licenses',
     science: 'Methods and limitations',
-    made: 'A free, open educational project. No ads, no accounts, no tracking.',
+    made: 'A free, open educational project. No ads, no accounts, no cookies.',
   },
   errors: {
     E_UNSUPPORTED_FORMAT: 'This file type is not supported yet. Try WAV, AIFF, FLAC, MP3, AAC (M4A), Opus or Ogg Vorbis.',

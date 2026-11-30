@@ -1,0 +1,4 @@
+event 1 keys: startTime,pageloadId,eventType,nt,location,versions,bi,memory,firstPaint,firstContentfulPaint,timingsV2,siteToken,st | https://labsound.org/en/lab
+event 1 keys: startTime,pageloadId,eventType,nt,location,versions,bi,memory,firstPaint,firstContentfulPaint,timingsV2,siteToken,st | https://labsound.org/es/retos/abx
+hosts: labsound.org static.cloudflareinsights.com
+PASS: 2 beacon bodies, no private markers

@@ -26,7 +26,7 @@ export default defineConfig({
         "form-action 'self'",
       ],
       // 'wasm-unsafe-eval' permits WebAssembly compilation only (no JS eval).
-      scriptDirective: { resources: ["'self'", "'wasm-unsafe-eval'"] },
+      scriptDirective: { resources: ["'self'", "'wasm-unsafe-eval'", 'https://static.cloudflareinsights.com/beacon.min.js/'] },
       styleDirective: { resources: ["'self'"] },
     },
   },
