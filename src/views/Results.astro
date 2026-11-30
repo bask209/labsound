@@ -1,0 +1,14 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import ResultsView from '../components/ResultsView';
+import { dict } from '../lib/i18n';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+---
+<Base locale={locale} routeId={routeId} title={d.results.metaTitle} description={d.results.lede}>
+  <header class="wrap page-head"><h1>{d.results.title}</h1><p class="lede">{d.results.lede}</p></header>
+  <div class="wrap"><ResultsView client:load locale={locale} /></div>
+</Base>
+<style>.page-head { padding-block: var(--s-8) var(--s-5); }</style>

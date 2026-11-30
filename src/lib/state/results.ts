@@ -38,3 +38,26 @@ export async function listResults(): Promise<any[]> {
 export async function clearResults(): Promise<void> {
   try { const db = await open(); await new Promise<void>((res) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => res(); }); db.close(); } catch { /* ignore */ }
 }
+
+/** Validate and import an export file. Rejects anything not matching schema v1 (no silent merge of foreign data). */
+export function parseImport(text: string): any[] | null {
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { return null; }
+  if (!data || typeof data !== 'object' || (data as any).format !== 'labsound.results' || (data as any).schema !== RESULTS_SCHEMA || !Array.isArray((data as any).results)) return null;
+  const ok = (r: any) => r && typeof r === 'object' && typeof r.id === 'string' && r.id.length < 100 && r.config && typeof r.config.id === 'string'
+    && ['completed', 'incomplete', 'invalid'].includes(r.status) && Number.isInteger(r.n) && r.n >= 0 && r.n <= 1000
+    && Number.isInteger(r.correct) && r.correct >= 0 && r.correct <= r.n && (r.pValue === null || (typeof r.pValue === 'number' && r.pValue >= 0 && r.pValue <= 1));
+  const rs = (data as any).results;
+  if (rs.length > 10000 || !rs.every(ok)) return null;
+  // keep only known fields as plain data (metadata is never rendered as HTML)
+  return rs.map((r: any) => JSON.parse(JSON.stringify(r)));
+}
+
+export async function importResults(rs: any[]): Promise<number> {
+  for (const r of rs) await saveResult({ ...r, config: r.config });
+  return rs.length;
+}
+
+export function exportPayload(rs: any[]) {
+  return JSON.stringify({ format: 'labsound.results', schema: RESULTS_SCHEMA, exportedAt: new Date().toISOString(), results: rs }, null, 2);
+}

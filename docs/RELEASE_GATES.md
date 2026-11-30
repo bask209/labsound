@@ -18,7 +18,7 @@ Status as of 2026-11-30, milestone **M1 vertical slice**. PASS = verified with t
 | AC-12 | Loudness | PARTIAL | `tests/reference/loudness.test.ts` (independent NumPy BS.1770 + FFmpeg, ±0.1 LU), EBU 3341 cases 1–2; same-interval gain + remeasure in pipeline | Full EBU Tech 3341/3342 suites; multichannel layouts |
 | AC-13 | DSP | PASS (operators tested) | `tests/reference/{fft,window,spectrum,stft,resample,quantize,fourier}.test.ts` vs NumPy/SciPy | Dense SRC sweeps across all advertised ratios |
 | AC-14 | Visualization | PARTIAL | Real STFT spectrograms, shared scales in paired views, legends, keyboard cursor, 2D default | CPU vs GPU numerical agreement not applicable yet (3D uses CPU-computed data); accessible data-table alternative for spectrogram pending |
-| AC-15 | Museum | PARTIAL (3 of 12) | Fourier, Frequency Universe, Lossy live in EN/ES | 9 rooms not started (not advertised) |
+| AC-15 | Museum | PARTIAL (4 of 12) | Wave Room, Fourier, Frequency Universe, Lossy live in EN/ES | 8 rooms not started (not advertised) |
 | AC-16 | Formal ABX | PASS (protocol) | `tests/reference/abx.test.ts`, `tests/unit/experiments.test.ts` (exact binomial vs BigInt, CP interval, crypto RNG, no xIs leak), e2e no-clue test, ADR-004 | Blinded human null-run (Astra decision boundary) not yet done |
 | AC-17 | Samples | PASS | 8 original CC0 clips, manifest with checksums, encoder args, loudness, reproducible byte-for-byte rebuild | Only 8 of target ~24 clips; all synthetic (no acoustic recordings) |
 | AC-18 | ML | NOT STARTED | — | M4 |
@@ -28,7 +28,7 @@ Status as of 2026-11-30, milestone **M1 vertical slice**. PASS = verified with t
 | AC-22 | Accessibility | PARTIAL | Semantic controls, focus styles, reduced motion, aria labels localized | axe scan + manual screen-reader review pending |
 | AC-23 | Performance | PARTIAL | Homepage JS 32.7 KiB gzip (budget 200); STFT 10 min/48 kHz in 2.6 s; SRC 16–61× realtime | Real-device timing, memory/cleanup soak tests |
 | AC-24 | Free hosting | PASS (build) | `dist/asset-audit.json`: 137 files, largest 2.63 MiB, verified limits; no paid bindings | Production deploy evidence after first CI run |
-| AC-25 | SEO | PASS (slice) | e2e checks lang, canonical, reciprocal hreflang + x-default per route | sitemap.xml and localized OG images pending |
-| AC-26 | Results | PARTIAL | ABX results saved locally (IndexedDB, schema v1) and exportable as JSON | My Results page with import/delete |
+| AC-25 | SEO | PASS (slice) | e2e checks lang, canonical, reciprocal hreflang + x-default per route; sitemap.xml with hreflang alternates; robots.txt | Localized OG images pending |
+| AC-26 | Results | PASS (ABX) | My Results page EN/ES: IndexedDB schema v1, export all, validated import (tests/unit/results.test.ts), delete all, multiple-comparison note, non-clinical wording | Equipment profiles (multiple named setups) pending |
 | AC-27 | Open science | PARTIAL | Open Science page EN/ES with verified numbers; fixtures + generator public | Model cards (M4), full methods for future rooms |
 | AC-28 | Release | PARTIAL | README fresh-clone steps, CI workflow, rollback doc | First green CI run + deployment evidence; owner approval for custom domain |

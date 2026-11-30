@@ -1,0 +1,19 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import WaveRoom from '../../components/waves/WaveRoom';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).waves;
+const refs = [
+  { label: 'D. E. Hall, Musical Acoustics, 3rd ed., Brooks/Cole, 2002 (superposition, beats).' },
+  { label: 'ISO 9613-1:1993, Acoustics — Attenuation of sound during propagation outdoors, Part 1 (speed of sound in air vs temperature).' },
+  { label: 'Xiph.Org, “Digital Show & Tell”.', href: 'https://xiph.org/video/vid2.shtml' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.waves" room="waves" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.fourier', 'exhibit.frequency', 'exhibit.stereo', 'exhibit.perception']}>
+  <section class="room-section" aria-label={f.title}><WaveRoom client:load locale={locale} /></section>
+</ExhibitShell>
