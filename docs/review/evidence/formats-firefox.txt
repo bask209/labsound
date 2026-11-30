@@ -1,0 +1,10 @@
+WAV / RF64 (PCM 8–32-bit int, 32/64-bit float) | LabSound decoder (exact integers) | Bit-exact vs independent FFmpeg/libsndfile fixtures | Built in
+AIFF / AIFC (NONE, sowt, fl32) | LabSound decoder (exact integers) | Bit-exact vs independent FFmpeg/libsndfile fixtures | Built in
+FLAC (4–32-bit, 1–8 ch, MD5 + CRC) | LabSound decoder (exact integers) | Bit-exact vs independent FFmpeg/libsndfile fixtures | Built in
+MP3 | Browser decoder at native rate | Decoded and aligned in automated Chromium tests | Works (48 kHz)
+AAC-LC (M4A) | Browser decoder at native rate | — | Failed in this browser
+Opus (Ogg) | Browser decoder at native rate | Decoded and aligned in automated Chromium tests | Works (48 kHz)
+Vorbis (Ogg) | Browser decoder at native rate | — | Works (48 kHz)
+ALAC | Not supported yet | — | —
+WavPack | Not supported yet | — | —
+DSF / DFF (DSD) | Not supported yet | — | —
