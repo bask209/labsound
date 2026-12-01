@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Spectrogram } from '../../src/contracts';
+import type { GainDecision, Spectrogram } from '../../src/contracts';
 import { differenceReadout, differenceSpectrogram, poolSpectroPixel } from '../../src/components/spectro/difference';
 import { frameAtTime, framesInPixel, plotExtent, visibleBin } from '../../src/components/spectro/coordinates';
+import { comparisonSpectrograms } from '../../src/components/lossy/LossyCompare';
+import { DEFAULT_SPECTRO } from '../../src/components/spectro/SpectroView';
 
 function spectrum(levels: number[]): Spectrogram {
   return {
@@ -79,4 +81,22 @@ describe('spectrogram coordinates', () => {
     expect(visibleBin(bins, 20, false)).toBe(0);
     expect(visibleBin(bins, 187.5, true)).toBe(1);
   });
+});
+
+it('uses the final gains on both source spectra and the already-gained residual', () => {
+  const constant = (amplitude: number) => new Float32Array(16).fill(amplitude);
+  const gain: GainDecision = {
+    referenceId: 'ref', status: 'matched', gainsDb: { ref: 20 * Math.log10(0.5), cand: 20 * Math.log10(0.25) },
+    commonAttenuationDb: 20 * Math.log10(0.5), residualMismatchLu: 0, headroomDbtp: -1, reasonCodes: [],
+  };
+  const settings = { ...DEFAULT_SPECTRO, fftSize: 8, hop: 4 };
+  const { specA, specB, specR } = comparisonSpectrograms({
+    ref: [constant(0.5), constant(0.25)], cand: [constant(0.5), constant(0.5)],
+    residual: [constant(0.125), constant(0)], sampleRate: 48_000, gain,
+  }, settings);
+  // A full centred frame of a constant has DC amplitude equal to the constant.
+  const dc = 2 * (settings.fftSize / 2 + 1);
+  expect(specA.db[dc]).toBeCloseTo(20 * Math.log10(0.1875), 5);
+  expect(specB.db[dc]).toBeCloseTo(20 * Math.log10(0.125), 5);
+  expect(specR?.db[dc]).toBeCloseTo(20 * Math.log10(0.0625), 5);
 });
