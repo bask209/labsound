@@ -244,14 +244,18 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
   for (const box of await page.locator('.abx__checks input').all()) await box.check();
   await page.getByRole('button', { name: 'Begin test' }).click();
-  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'X is A' }).click(); }
+  // answers stay locked until X has actually been rendered in this trial (Astra A1 P0)
+  await expect(page.getByRole('button', { name: 'X is A' })).toBeDisabled();
+  await page.keyboard.press('1');
+  await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Play X' }).click(); await page.getByRole('button', { name: 'X is A' }).click(); }
   await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
   await page.locator('[data-lang-switch]').click();
   await expect(page).toHaveURL(/\/es\/retos\/abx$/);
   await expect(page.getByRole('heading', { name: 'Continúa tu prueba a ciegas' })).toBeVisible();
   await page.getByRole('button', { name: 'Continuar la prueba' }).click();
   await expect(page.getByRole('heading', { name: 'Ensayo 4 de 10' })).toBeVisible({ timeout: 45_000 });
-  for (let i = 3; i < 10; i++) await page.getByRole('button', { name: 'X es B' }).click();
+  for (let i = 3; i < 10; i++) { await page.getByRole('button', { name: 'Reproducir X' }).click(); await page.getByRole('button', { name: 'X es B' }).click(); }
   await expect(page.getByRole('heading', { name: 'Prueba terminada' })).toBeVisible();
   await page.getByText('Ensayo por ensayo').click();
   const answers = await page.locator('.abx table tbody tr td:nth-child(3)').allInnerTexts();
@@ -526,12 +530,14 @@ test('Loudness war: limiter raises measured loudness; normalisation matches both
   expect(gap).toBeGreaterThan(3);
   await lw.getByLabel('Loudness normalisation (match both by measured loudness)').check();
   await expect(lw.locator('.lw__verdict')).toContainText('same loudness', { timeout: 60_000 });
-  const r = Number((await lw.locator('.lw__verdict').innerText()).match(/measured difference ([\d.]+) LU/)![1]);
+  const r = Number((await lw.locator('.lw__verdict').innerText()).match(/re-measured difference ([\d.]+) LU/)![1]);
   expect(r).toBeLessThanOrEqual(0.1);
   const lufs = await lw.locator('.lw__nums dd').allInnerTexts();
   expect(lufs[0]).toBe(lufs[4]); // integrated loudness of both versions at playback level
   await lw.getByRole('button', { name: 'Listen' }).first().click();
   await expect(lw.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await lw.locator('#lw-drive').fill('0');
+  await expect(lw.locator('.lw__verdict')).toContainText('the limiter does nothing', { timeout: 60_000 });
 });
 
 test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers it', async ({ page }) => {
