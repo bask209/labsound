@@ -5,12 +5,14 @@ export const PROVENANCE_SECONDS = 4;
 const frameSize = 2048;
 const frameCount = 128;
 const binWidthHz = 500;
+const narrowBinWidthHz = 125;
 const highStartHz = 12000;
 const floor = 1e-20;
 const blockPeriods = [120, 576, 960, 1024, 1152];
 
 export const provenanceFeatureNames = [
   'rolloff95Khz', 'rolloff999Khz', 'edgeKhz', 'edgeSpreadKhz', 'edgeDropDb', 'edgeCoverage',
+  'narrowDropDb', 'narrowEdgeStability',
   'highBandHoleRate', 'highBandFloorDb', 'highBandRelativeDb', 'highBandFlatness',
   'block120', 'block576', 'block960', 'block1024', 'block1152',
   'image16k', 'image22k', 'image32k', 'effectiveBits', 'lsbOneFraction',
@@ -123,10 +125,15 @@ export function extractProvenanceFeatures(audio: DecodedAudio): ProvenanceFeatur
   const bandIndex = average.map((_, k) => Math.min(bandCount - 1, Math.floor(k * rate / frameSize / binWidthHz)));
   const highIndex = highStartHz / binWidthHz;
   const fullBandCount = Math.floor(rate / (2 * binWidthHz));
+  const narrowCount = Math.floor(rate / (2 * narrowBinWidthHz));
+  const narrow = new Float64Array(narrowCount);
+  const narrowIndex = average.map((_, k) => Math.floor(k * rate / frameSize / narrowBinWidthHz));
   const timeSeconds: number[] = [];
   const powerDbfs: number[][] = [];
   const frameEdges: number[] = [];
   const frameDrops: number[] = [];
+  const narrowEdges: number[] = [];
+  const narrowDrops: number[] = [];
   const frameHigh: number[] = [];
   const relativeHigh: number[] = [];
   let active = 0;
@@ -140,6 +147,7 @@ export function extractProvenanceFeatures(audio: DecodedAudio): ProvenanceFeatur
     timeSeconds.push((at + frameSize / 2) / rate);
     power.fill(0);
     bands.fill(0);
+    narrow.fill(0);
     for (const channel of float) {
       const spectrum = read(channel, at).power;
       for (let k = 1; k < power.length; k++) {
@@ -151,6 +159,7 @@ export function extractProvenanceFeatures(audio: DecodedAudio): ProvenanceFeatur
     for (let k = 1; k < power.length; k++) {
       total += power[k];
       bands[bandIndex[k]] += power[k];
+      if (narrowIndex[k] < narrowCount) narrow[narrowIndex[k]] += power[k];
     }
     const high = bands.subarray(highIndex).reduce((sum, value) => sum + value, 0);
     powerDbfs.push(Array.from(bands.subarray(highIndex), db));
@@ -179,6 +188,19 @@ export function extractProvenanceFeatures(audio: DecodedAudio): ProvenanceFeatur
     }
     frameDrops.push(best);
     if (best >= 9) frameEdges.push(edge);
+    let narrowEdge = 0;
+    let narrowDrop = 0;
+    for (let j = 7000 / narrowBinWidthHz; j + 1 < narrowCount; j++) {
+      const left = narrow[j - 2] + narrow[j - 1];
+      if (left < total * 1e-8) continue;
+      const drop = db(left / total) - db((narrow[j] + narrow[j + 1]) / total);
+      if (drop > narrowDrop) {
+        narrowDrop = drop;
+        narrowEdge = j;
+      }
+    }
+    narrowDrops.push(narrowDrop);
+    if (narrowDrop >= 12) narrowEdges.push(narrowEdge);
     for (let j = 20; j + 1 < fullBandCount; j++) {
       const neighbor = Math.min(bands[j - 1], bands[j + 1]);
       if (neighbor <= total * 1e-8) continue;
@@ -203,8 +225,11 @@ export function extractProvenanceFeatures(audio: DecodedAudio): ProvenanceFeatur
   const cutoff = coverage >= .5 ? {
     estimateHz: edge, lowerHz: lower, upperHz: upper, medianDropDb: drop, frameCoverage: coverage,
   } : null;
+  const narrowMedian = quantile(narrowEdges, .5);
+  const narrowStability = narrowEdges.filter((site) => Math.abs(site - narrowMedian) <= 2).length / Math.max(1, active);
   const result = [
     rolloff(.95), rolloff(.999), edge / 1000, frameEdges.length ? (upper - lower) / 1000 : 0, drop, coverage,
+    quantile(narrowDrops, .5), narrowStability,
     holes / Math.max(1, holeSites), quantile(frameHigh, .1), quantile(relativeHigh, .5),
     highBins ? Math.exp(highLogPower / highBins) / Math.max(floor, highPower / highBins) : 0,
     ...blockModulation(audio, frames), ...[16000, 22050, 32000].map((old) => degreeOfImage(average, rate, old)),

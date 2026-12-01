@@ -8,6 +8,7 @@ COUNT = 128
 FLOOR = 1e-20
 PROVENANCE_NAMES = [
     "rolloff95Khz", "rolloff999Khz", "edgeKhz", "edgeSpreadKhz", "edgeDropDb", "edgeCoverage",
+    "narrowDropDb", "narrowEdgeStability",
     "highBandHoleRate", "highBandFloorDb", "highBandRelativeDb", "highBandFlatness",
     "block120", "block576", "block960", "block1024", "block1152",
     "image16k", "image22k", "image32k", "effectiveBits", "lsbOneFraction",
@@ -58,7 +59,7 @@ def provenance_features(pcm, codes, rate, bits):
     ones = (codes & 1).mean()
     block = block_modulation(pcm)
     if not total_frames:
-        result = [0., 0., 0., 0., 0., 0., 0., 0., 0., 0., *block, 0., 0., 0., depth, ones]
+        result = [0.] * 12 + [*block, 0., 0., 0., depth, ones]
         return result, None, evidence, False
 
     high = bands[:, 24:].sum(axis=1)
@@ -76,13 +77,24 @@ def provenance_features(pcm, codes, rate, bits):
     lower, upper = np.quantile(edges, [.1, .9]) + [-250, 250] if len(edges) else (0, 0)
     cutoff = dict(estimateHz=edge, lowerHz=lower, upperHz=upper, medianDropDb=np.median(peak),
                   frameCoverage=coverage) if coverage >= .5 else None
+    narrow_count = rate // 250
+    narrow_idx = np.floor(freq / 125).astype(int)
+    narrow = np.array([np.bincount(narrow_idx, weights=row, minlength=narrow_count)[:narrow_count] for row in power])
+    n = np.arange(7000 // 125, narrow_count - 1)
+    a, b = narrow[:, n-2] + narrow[:, n-1], narrow[:, n] + narrow[:, n+1]
+    narrow_drop = np.where(a >= totals[:, None] * 1e-8, db(a/totals[:, None]) - db(b/totals[:, None]), 0)
+    narrow_peak = np.maximum(0, narrow_drop.max(axis=1))
+    narrow_edges = n[np.argmax(narrow_drop, axis=1)][narrow_peak >= 12]
+    narrow_stability = (np.count_nonzero(abs(narrow_edges - np.median(narrow_edges)) <= 2) /
+                        len(totals)) if len(narrow_edges) else 0
     j = np.arange(20, full - 1)
     neighbor = np.minimum(bands[:, j - 1], bands[:, j + 1])
     hole_sites = neighbor > totals[:, None] * 1e-8
     hole_fraction = np.count_nonzero(hole_sites & (bands[:, j] < neighbor * .1)) / max(1, np.count_nonzero(hole_sites))
     average = power.sum(axis=0)
     rolloff = freq[np.searchsorted(np.cumsum(average), average.sum() * np.array([.95, .999]))] / 1000
-    features = [*rolloff, edge / 1000, (upper-lower) / 1000, np.median(peak), coverage, hole_fraction,
+    features = [*rolloff, edge / 1000, (upper-lower) / 1000, np.median(peak), coverage,
+                np.median(narrow_peak), narrow_stability, hole_fraction,
                 np.quantile(db(high), .1), np.median(db(high / totals)), flatness,
                 *block, *(image(average, rate, old) for old in [16000, 22050, 32000]), depth, ones]
     return features, cutoff, evidence, total_frames / COUNT >= .65 and depth > 0

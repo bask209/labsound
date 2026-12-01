@@ -36,8 +36,9 @@ using exact integer codes for resolution. Take 128 uniformly spaced
 power, relative power and flatness. The cutoff estimate combines
 per-frame drops across two neighboring 1 kHz bands, and its range
 uses the frame 10th to 90th percentiles expanded by half of a band.
-This describes observed variation across the excerpt. It is not a
-statistical confidence interval for the original encoding cutoff.
+It describes variation across the excerpt. A second pair of features uses
+125 Hz bins to measure sharp drops across 250 Hz bands and how often the
+location of a narrow drop stays within 250 Hz of its median.
 
 A second-difference energy envelope measures activity at common transform
 periods of 120, 576, 960, 1024 and 1152 samples. Spectral reflection scores
@@ -67,20 +68,27 @@ band edges between 14 and 20 kHz and flags median drops of at least 18 dB.
 | Method | Positive precision | Positive recall | False positives | Abstention |
 | --- | ---: | ---: | ---: | ---: |
 | Cutoff-only heuristic | 78.79% | 18.57% | 7/120 | 0% |
-| Calibrated gradient boosting with score gates | 75.23% | 58.57% | 27/120 | 40.77% |
+| Calibrated gradient boosting with score gates | 78.31% | 46.43% | 18/120 | 46.54% |
 
 Source-cluster bootstrap 95% intervals for the ML classifier are
-67.28–98.21% precision, 31.41–85.73% recall, 0.83–44.17% false-positive
-rate and 20.38–62.69% abstention. The positive category meets the release
-gate. The low-score category's holdout predictive value was 73.33%
-(95% cluster interval 58.62–100%), so those cases return inconclusive.
-Test ECE was 0.1695 versus 0.0686 on validation. The app withholds
-probability for these weights. Do not use the cutoff heuristic as a
-history verdict.
+63.63–98.28% precision, 22.14–72.14% recall, 0.83–37.50% false-positive
+rate and 22.69–70.38% abstention. Among the 18 false positives, 10 came
+from the 40 low-passed controls and 5 from the 30 band-limited SRC controls.
+The cutoff-only rule called fewer positives and missed substantially more
+known transcodes. Both learned categories meet the release gate. The
+holdout predictive value for the low-score category was 78.57% (95%
+cluster interval 63.62–100%). Test ECE was 0.1328 and validation ECE was
+0.0305. The app withholds probability for these weights.
 
-The model occupies 17,079 bytes. Training and evaluation took 126.04 s
-including preprocessing, and warm Chromium inference took 16.3 ms median
-end-to-end and 2.58 μs per standalone evaluator call.
+Adding the narrower spectral features reduced validation log loss from
+0.3980 to 0.3176. The holdout sources were reused to evaluate the refinement
+after the initial evaluation. Neither the fitting nor the validation
+selection used those sources.
+
+The model occupies 17,128 bytes. Training and evaluation took 124.07 s
+including preprocessing, with peak reported RSS of 248,784 KiB. Warm
+Chromium inference took 16.8 ms median end-to-end and 2.44 μs per
+standalone evaluator call.
 [Browser benchmark](browser-benchmark.json)
 
 ## Limitations / Límites

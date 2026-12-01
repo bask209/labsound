@@ -36,6 +36,11 @@ Matching took 66.85 s end-to-end on the recorded CPU, including 66.14 s
 of pair preparation, feature extraction and native baseline evaluation.
 [Detailed results](../docs/ml/evaluation-matching.json)
 
-Provenance took 126.04 s end-to-end, including 125.66 s for transformations,
+Provenance took 124.07 s end-to-end, including 123.71 s for transformations,
 FLAC round trips and feature generation.
 [Detailed results](../docs/ml/evaluation-provenance.json)
+
+The parity fixtures use independent NumPy/SciPy DSP and sklearn probability
+references. The tests fix an absolute tolerance of 1e-6 for finite feature
+values, spectral probes and probabilities. Candidate lags are compared
+on the exact 8 kHz grid.

@@ -69,3 +69,12 @@ it('returns advisory scores and preserves deterministic proposals on a known shi
   expect(result.candidates[0].lagSeconds).toBe(lag / rate);
   expect(result.sameRecordingProbability).toBeGreaterThan(.8);
 });
+
+it('abstains when identical audio has several exact periodic alignments', () => {
+  const rate = 48000;
+  const period = rate / 4;
+  const loop = signal(period, 91);
+  const repeated = Float32Array.from({ length: rate * 4 }, (_, i) => loop[i % period]);
+  const result = analyzeMatching(audio(repeated, rate), audio(repeated, rate));
+  expect(result).toMatchObject({ ambiguous: true, abstain: true, outOfDistribution: false });
+});

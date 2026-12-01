@@ -269,14 +269,14 @@
   "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
   "models": {
     "logistic": {
-      "fit_seconds": 0.007319549797102809,
-      "validation_log_loss": 0.4186484570956739,
-      "validation_brier": 0.1333690282199919
+      "fit_seconds": 0.0075705701019614935,
+      "validation_log_loss": 0.3958314276316739,
+      "validation_brier": 0.1278679809288949
     },
     "hist-gradient-boosting": {
-      "fit_seconds": 0.051497007021680474,
-      "validation_log_loss": 0.3980396104072174,
-      "validation_brier": 0.1296596474301979
+      "fit_seconds": 0.05217701103538275,
+      "validation_log_loss": 0.3175940487614784,
+      "validation_brier": 0.09898007581154185
     }
   },
   "selected": "hist-gradient-boosting",
@@ -285,15 +285,15 @@
     "supportedCount": 156,
     "inDomainCount": 156,
     "ml": {
-      "tp": 52,
+      "tp": 56,
       "fp": 2,
-      "tn": 40,
+      "tn": 41,
       "fn": 4,
-      "precision": 0.9629629629629629,
-      "recall": 0.4642857142857143,
+      "precision": 0.9655172413793104,
+      "recall": 0.5,
       "falseMatchRate": 0.020833333333333332,
-      "abstentionRate": 0.5288461538461539,
-      "noEvidencePrecision": 0.9090909090909091
+      "abstentionRate": 0.5048076923076923,
+      "noEvidencePrecision": 0.9111111111111111
     },
     "cutoffBaseline": {
       "tp": 43,
@@ -307,43 +307,43 @@
       "noEvidencePrecision": 0.5816326530612245
     },
     "calibration": {
-      "ece": 0.06858918319013592,
-      "brier": 0.1296596474301979,
+      "ece": 0.03053062382654021,
+      "brier": 0.09898007581154185,
       "bins": [
         {
           "start": 0.0,
           "end": 0.2,
-          "count": 44,
-          "meanProbability": 0.09075607073720596,
-          "fractionPositive": 0.09090909090909091
+          "count": 45,
+          "meanProbability": 0.06811434274145706,
+          "fractionPositive": 0.08888888888888889
         },
         {
           "start": 0.2,
           "end": 0.4,
-          "count": 23,
-          "meanProbability": 0.3235308782542945,
-          "fractionPositive": 0.43478260869565216
+          "count": 22,
+          "meanProbability": 0.2887646346811628,
+          "fractionPositive": 0.22727272727272727
         },
         {
           "start": 0.4,
           "end": 0.6,
-          "count": 10,
-          "meanProbability": 0.5006827062121026,
-          "fractionPositive": 0.3
+          "count": 16,
+          "meanProbability": 0.5017921247996677,
+          "fractionPositive": 0.4375
         },
         {
           "start": 0.6,
           "end": 0.8,
-          "count": 25,
-          "meanProbability": 0.7338661047354073,
-          "fractionPositive": 0.6
+          "count": 15,
+          "meanProbability": 0.7218568460303597,
+          "fractionPositive": 0.8
         },
         {
           "start": 0.8,
           "end": 1.0,
-          "count": 54,
-          "meanProbability": 0.9114646257510957,
-          "fractionPositive": 0.9629629629629629
+          "count": 58,
+          "meanProbability": 0.9607882849830868,
+          "fractionPositive": 0.9655172413793104
         }
       ]
     },
@@ -351,14 +351,14 @@
       "aac-128": {
         "count": 8,
         "ml": {
-          "tp": 5,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.625,
+          "recall": 0.75,
           "falseMatchRate": null,
-          "abstentionRate": 0.375,
+          "abstentionRate": 0.25,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -376,14 +376,14 @@
       "aac-256": {
         "count": 8,
         "ml": {
-          "tp": 1,
+          "tp": 0,
           "fp": 0,
           "tn": 0,
           "fn": 2,
-          "precision": 1.0,
-          "recall": 0.125,
+          "precision": null,
+          "recall": 0.0,
           "falseMatchRate": null,
-          "abstentionRate": 0.625,
+          "abstentionRate": 0.75,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -401,14 +401,14 @@
       "aac-64": {
         "count": 8,
         "ml": {
-          "tp": 5,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.625,
+          "recall": 0.75,
           "falseMatchRate": null,
-          "abstentionRate": 0.375,
+          "abstentionRate": 0.25,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -427,13 +427,13 @@
         "count": 24,
         "ml": {
           "tp": 0,
-          "fp": 1,
-          "tn": 6,
+          "fp": 2,
+          "tn": 4,
           "fn": 0,
           "precision": 0.0,
           "recall": null,
-          "falseMatchRate": 0.041666666666666664,
-          "abstentionRate": 0.7083333333333334,
+          "falseMatchRate": 0.08333333333333333,
+          "abstentionRate": 0.75,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -453,12 +453,12 @@
         "ml": {
           "tp": 0,
           "fp": 0,
-          "tn": 18,
+          "tn": 16,
           "fn": 0,
           "precision": null,
           "recall": null,
           "falseMatchRate": 0.0,
-          "abstentionRate": 0.25,
+          "abstentionRate": 0.3333333333333333,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -502,13 +502,13 @@
         "count": 32,
         "ml": {
           "tp": 0,
-          "fp": 1,
-          "tn": 10,
+          "fp": 0,
+          "tn": 14,
           "fn": 0,
-          "precision": 0.0,
+          "precision": null,
           "recall": null,
-          "falseMatchRate": 0.03125,
-          "abstentionRate": 0.65625,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.5625,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -526,14 +526,14 @@
       "lowpass+aac-128": {
         "count": 8,
         "ml": {
-          "tp": 2,
+          "tp": 3,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.25,
+          "recall": 0.375,
           "falseMatchRate": null,
-          "abstentionRate": 0.75,
+          "abstentionRate": 0.625,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -551,14 +551,14 @@
       "lowpass+mp3-128": {
         "count": 8,
         "ml": {
-          "tp": 5,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.625,
+          "recall": 0.75,
           "falseMatchRate": null,
-          "abstentionRate": 0.375,
+          "abstentionRate": 0.25,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -601,14 +601,14 @@
       "lowpass+vorbis-112": {
         "count": 8,
         "ml": {
-          "tp": 4,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.5,
+          "recall": 0.75,
           "falseMatchRate": null,
-          "abstentionRate": 0.5,
+          "abstentionRate": 0.25,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -626,14 +626,14 @@
       "mp3-128": {
         "count": 8,
         "ml": {
-          "tp": 5,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.625,
+          "recall": 0.75,
           "falseMatchRate": null,
-          "abstentionRate": 0.375,
+          "abstentionRate": 0.25,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -651,14 +651,14 @@
       "mp3-320": {
         "count": 8,
         "ml": {
-          "tp": 0,
+          "tp": 2,
           "fp": 0,
           "tn": 0,
           "fn": 0,
-          "precision": null,
-          "recall": 0.0,
+          "precision": 1.0,
+          "recall": 0.25,
           "falseMatchRate": null,
-          "abstentionRate": 1.0,
+          "abstentionRate": 0.75,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -676,14 +676,14 @@
       "mp3-64": {
         "count": 8,
         "ml": {
-          "tp": 6,
+          "tp": 5,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.75,
+          "recall": 0.625,
           "falseMatchRate": null,
-          "abstentionRate": 0.25,
+          "abstentionRate": 0.375,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -703,12 +703,12 @@
         "ml": {
           "tp": 0,
           "fp": 0,
-          "tn": 3,
+          "tn": 4,
           "fn": 0,
           "precision": null,
           "recall": null,
           "falseMatchRate": 0.0,
-          "abstentionRate": 0.625,
+          "abstentionRate": 0.5,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -726,14 +726,14 @@
       "opus-192": {
         "count": 4,
         "ml": {
-          "tp": 2,
+          "tp": 1,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.5,
+          "recall": 0.25,
           "falseMatchRate": null,
-          "abstentionRate": 0.5,
+          "abstentionRate": 0.75,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -751,14 +751,14 @@
       "opus-48": {
         "count": 4,
         "ml": {
-          "tp": 2,
+          "tp": 1,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.5,
+          "recall": 0.25,
           "falseMatchRate": null,
-          "abstentionRate": 0.5,
+          "abstentionRate": 0.75,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -801,14 +801,14 @@
       "vorbis-112": {
         "count": 8,
         "ml": {
-          "tp": 6,
+          "tp": 5,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.75,
+          "recall": 0.625,
           "falseMatchRate": null,
-          "abstentionRate": 0.25,
+          "abstentionRate": 0.375,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -878,15 +878,15 @@
       "44100": {
         "count": 96,
         "ml": {
-          "tp": 22,
+          "tp": 28,
           "fp": 1,
-          "tn": 20,
-          "fn": 3,
-          "precision": 0.9565217391304348,
-          "recall": 0.4583333333333333,
+          "tn": 21,
+          "fn": 2,
+          "precision": 0.9655172413793104,
+          "recall": 0.5833333333333334,
           "falseMatchRate": 0.020833333333333332,
-          "abstentionRate": 0.5208333333333334,
-          "noEvidencePrecision": 0.8695652173913043
+          "abstentionRate": 0.4583333333333333,
+          "noEvidencePrecision": 0.9130434782608695
         },
         "baseline": {
           "tp": 22,
@@ -903,15 +903,15 @@
       "48000": {
         "count": 112,
         "ml": {
-          "tp": 30,
+          "tp": 28,
           "fp": 1,
           "tn": 20,
-          "fn": 1,
-          "precision": 0.967741935483871,
-          "recall": 0.46875,
+          "fn": 2,
+          "precision": 0.9655172413793104,
+          "recall": 0.4375,
           "falseMatchRate": 0.020833333333333332,
-          "abstentionRate": 0.5357142857142857,
-          "noEvidencePrecision": 0.9523809523809523
+          "abstentionRate": 0.5446428571428571,
+          "noEvidencePrecision": 0.9090909090909091
         },
         "baseline": {
           "tp": 21,
@@ -932,34 +932,34 @@
     "supportedCount": 260,
     "inDomainCount": 260,
     "ml": {
-      "tp": 82,
-      "fp": 27,
-      "tn": 33,
+      "tp": 65,
+      "fp": 18,
+      "tn": 44,
       "fn": 12,
-      "precision": 0.7522935779816514,
-      "recall": 0.5857142857142857,
-      "falseMatchRate": 0.225,
-      "abstentionRate": 0.4076923076923077,
-      "noEvidencePrecision": 0.7333333333333333,
+      "precision": 0.7831325301204819,
+      "recall": 0.4642857142857143,
+      "falseMatchRate": 0.15,
+      "abstentionRate": 0.4653846153846154,
+      "noEvidencePrecision": 0.7857142857142857,
       "ci95": {
         "precision": [
-          0.6728395061728395,
-          0.9821428571428571
+          0.63631993006993,
+          0.9827586206896551
         ],
         "recall": [
-          0.31410714285714286,
-          0.8573214285714283
+          0.22142857142857142,
+          0.7214285714285714
         ],
         "falseMatchRate": [
           0.008333333333333333,
-          0.44166666666666665
+          0.375
         ],
         "abstentionRate": [
-          0.20375000000000001,
-          0.6269230769230769
+          0.22692307692307692,
+          0.7038461538461539
         ],
         "noEvidencePrecision": [
-          0.5862068965517241,
+          0.6361761949390815,
           1.0
         ]
       }
@@ -998,43 +998,43 @@
       }
     },
     "calibration": {
-      "ece": 0.16947841095414362,
-      "brier": 0.2448024278308212,
+      "ece": 0.1327578306607628,
+      "brier": 0.21813657670519776,
       "bins": [
         {
           "start": 0.0,
           "end": 0.2,
-          "count": 45,
-          "meanProbability": 0.07969853017527333,
-          "fractionPositive": 0.26666666666666666
+          "count": 56,
+          "meanProbability": 0.079607499676835,
+          "fractionPositive": 0.21428571428571427
         },
         {
           "start": 0.2,
           "end": 0.4,
-          "count": 23,
-          "meanProbability": 0.30135459446577023,
-          "fractionPositive": 0.43478260869565216
+          "count": 19,
+          "meanProbability": 0.3216905944051366,
+          "fractionPositive": 0.15789473684210525
         },
         {
           "start": 0.4,
           "end": 0.6,
-          "count": 37,
-          "meanProbability": 0.5129997245728085,
-          "fractionPositive": 0.43243243243243246
+          "count": 59,
+          "meanProbability": 0.5244805543228147,
+          "fractionPositive": 0.5932203389830508
         },
         {
           "start": 0.6,
           "end": 0.8,
-          "count": 46,
-          "meanProbability": 0.7071602548295902,
-          "fractionPositive": 0.43478260869565216
+          "count": 43,
+          "meanProbability": 0.7000424450814147,
+          "fractionPositive": 0.5813953488372093
         },
         {
           "start": 0.8,
           "end": 1.0,
-          "count": 109,
-          "meanProbability": 0.9089138976818559,
-          "fractionPositive": 0.7522935779816514
+          "count": 83,
+          "meanProbability": 0.9603067738138401,
+          "fractionPositive": 0.7831325301204819
         }
       ]
     },
@@ -1042,14 +1042,14 @@
       "aac-128": {
         "count": 10,
         "ml": {
-          "tp": 7,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.7,
+          "recall": 0.6,
           "falseMatchRate": null,
-          "abstentionRate": 0.3,
+          "abstentionRate": 0.4,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -1067,14 +1067,14 @@
       "aac-256": {
         "count": 10,
         "ml": {
-          "tp": 4,
+          "tp": 2,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.4,
+          "recall": 0.2,
           "falseMatchRate": null,
-          "abstentionRate": 0.5,
+          "abstentionRate": 0.7,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1118,13 +1118,13 @@
         "count": 30,
         "ml": {
           "tp": 0,
-          "fp": 6,
-          "tn": 2,
+          "fp": 5,
+          "tn": 12,
           "fn": 0,
           "precision": 0.0,
           "recall": null,
-          "falseMatchRate": 0.2,
-          "abstentionRate": 0.7333333333333333,
+          "falseMatchRate": 0.16666666666666666,
+          "abstentionRate": 0.43333333333333335,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -1144,12 +1144,12 @@
         "ml": {
           "tp": 0,
           "fp": 0,
-          "tn": 25,
+          "tn": 21,
           "fn": 0,
           "precision": null,
           "recall": null,
           "falseMatchRate": 0.0,
-          "abstentionRate": 0.16666666666666666,
+          "abstentionRate": 0.3,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -1168,13 +1168,13 @@
         "count": 10,
         "ml": {
           "tp": 0,
-          "fp": 4,
-          "tn": 2,
+          "fp": 2,
+          "tn": 3,
           "fn": 0,
           "precision": 0.0,
           "recall": null,
-          "falseMatchRate": 0.4,
-          "abstentionRate": 0.4,
+          "falseMatchRate": 0.2,
+          "abstentionRate": 0.5,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -1193,13 +1193,13 @@
         "count": 40,
         "ml": {
           "tp": 0,
-          "fp": 15,
-          "tn": 4,
+          "fp": 10,
+          "tn": 8,
           "fn": 0,
           "precision": 0.0,
           "recall": null,
-          "falseMatchRate": 0.375,
-          "abstentionRate": 0.525,
+          "falseMatchRate": 0.25,
+          "abstentionRate": 0.55,
           "noEvidencePrecision": 1.0
         },
         "baseline": {
@@ -1217,14 +1217,14 @@
       "lowpass+aac-128": {
         "count": 10,
         "ml": {
-          "tp": 4,
+          "tp": 1,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.4,
+          "recall": 0.1,
           "falseMatchRate": null,
-          "abstentionRate": 0.5,
+          "abstentionRate": 0.8,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1242,14 +1242,14 @@
       "lowpass+mp3-128": {
         "count": 10,
         "ml": {
-          "tp": 7,
+          "tp": 5,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.7,
+          "recall": 0.5,
           "falseMatchRate": null,
-          "abstentionRate": 0.2,
+          "abstentionRate": 0.4,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1267,14 +1267,14 @@
       "lowpass+opus-96": {
         "count": 5,
         "ml": {
-          "tp": 2,
+          "tp": 1,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.4,
+          "recall": 0.2,
           "falseMatchRate": null,
-          "abstentionRate": 0.4,
+          "abstentionRate": 0.6,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1317,14 +1317,14 @@
       "mp3-128": {
         "count": 10,
         "ml": {
-          "tp": 6,
+          "tp": 5,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.6,
+          "recall": 0.5,
           "falseMatchRate": null,
-          "abstentionRate": 0.3,
+          "abstentionRate": 0.4,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1342,14 +1342,14 @@
       "mp3-320": {
         "count": 10,
         "ml": {
-          "tp": 5,
+          "tp": 4,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.5,
+          "recall": 0.4,
           "falseMatchRate": null,
-          "abstentionRate": 0.5,
+          "abstentionRate": 0.6,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -1367,14 +1367,14 @@
       "mp3-64": {
         "count": 10,
         "ml": {
-          "tp": 7,
+          "tp": 6,
           "fp": 0,
           "tn": 0,
           "fn": 0,
           "precision": 1.0,
-          "recall": 0.7,
+          "recall": 0.6,
           "falseMatchRate": null,
-          "abstentionRate": 0.3,
+          "abstentionRate": 0.4,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -1393,13 +1393,13 @@
         "count": 10,
         "ml": {
           "tp": 0,
-          "fp": 2,
+          "fp": 1,
           "tn": 0,
           "fn": 0,
           "precision": 0.0,
           "recall": null,
-          "falseMatchRate": 0.2,
-          "abstentionRate": 0.8,
+          "falseMatchRate": 0.1,
+          "abstentionRate": 0.9,
           "noEvidencePrecision": null
         },
         "baseline": {
@@ -1417,14 +1417,14 @@
       "opus-192": {
         "count": 5,
         "ml": {
-          "tp": 3,
+          "tp": 2,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.6,
+          "recall": 0.4,
           "falseMatchRate": null,
-          "abstentionRate": 0.2,
+          "abstentionRate": 0.4,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1492,14 +1492,14 @@
       "vorbis-112": {
         "count": 10,
         "ml": {
-          "tp": 6,
+          "tp": 4,
           "fp": 0,
           "tn": 0,
           "fn": 2,
           "precision": 1.0,
-          "recall": 0.6,
+          "recall": 0.4,
           "falseMatchRate": null,
-          "abstentionRate": 0.2,
+          "abstentionRate": 0.4,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1542,14 +1542,14 @@
       "vorbis-64": {
         "count": 10,
         "ml": {
-          "tp": 9,
+          "tp": 7,
           "fp": 0,
           "tn": 0,
           "fn": 1,
           "precision": 1.0,
-          "recall": 0.9,
+          "recall": 0.7,
           "falseMatchRate": null,
-          "abstentionRate": 0.0,
+          "abstentionRate": 0.2,
           "noEvidencePrecision": 0.0
         },
         "baseline": {
@@ -1569,15 +1569,15 @@
       "44100": {
         "count": 120,
         "ml": {
-          "tp": 32,
-          "fp": 13,
-          "tn": 16,
+          "tp": 27,
+          "fp": 8,
+          "tn": 25,
           "fn": 5,
-          "precision": 0.7111111111111111,
-          "recall": 0.5333333333333333,
-          "falseMatchRate": 0.21666666666666667,
-          "abstentionRate": 0.45,
-          "noEvidencePrecision": 0.7619047619047619
+          "precision": 0.7714285714285715,
+          "recall": 0.45,
+          "falseMatchRate": 0.13333333333333333,
+          "abstentionRate": 0.4583333333333333,
+          "noEvidencePrecision": 0.8333333333333334
         },
         "baseline": {
           "tp": 13,
@@ -1594,15 +1594,15 @@
       "48000": {
         "count": 140,
         "ml": {
-          "tp": 50,
-          "fp": 14,
-          "tn": 17,
+          "tp": 38,
+          "fp": 10,
+          "tn": 19,
           "fn": 7,
-          "precision": 0.78125,
-          "recall": 0.625,
-          "falseMatchRate": 0.23333333333333334,
-          "abstentionRate": 0.37142857142857144,
-          "noEvidencePrecision": 0.7083333333333334
+          "precision": 0.7916666666666666,
+          "recall": 0.475,
+          "falseMatchRate": 0.16666666666666666,
+          "abstentionRate": 0.4714285714285714,
+          "noEvidencePrecision": 0.7307692307692307
         },
         "baseline": {
           "tp": 13,
@@ -1625,66 +1625,68 @@
       "edgeKhz",
       "edgeSpreadKhz",
       "edgeDropDb",
-      "edgeCoverage"
+      "edgeCoverage",
+      "narrowDropDb",
+      "narrowEdgeStability"
     ],
     "models": {
       "logistic": {
-        "fit_seconds": 0.004835633095353842,
-        "validation_log_loss": 0.44041960280957515,
-        "validation_brier": 0.14686194793717783
+        "fit_seconds": 0.007280648918822408,
+        "validation_log_loss": 0.4121860662940878,
+        "validation_brier": 0.13957264314643783
       },
       "hist-gradient-boosting": {
-        "fit_seconds": 0.036826136987656355,
-        "validation_log_loss": 0.3703199650179763,
-        "validation_brier": 0.11722605392873857
+        "fit_seconds": 0.03506488585844636,
+        "validation_log_loss": 0.28112077088334114,
+        "validation_brier": 0.08893406977090948
       }
     },
     "selected": "hist-gradient-boosting",
     "testCalibration": {
-      "ece": 0.11535325756458681,
-      "brier": 0.218076942808143,
+      "ece": 0.15114802994533244,
+      "brier": 0.2355718259804707,
       "bins": [
         {
           "start": 0.0,
           "end": 0.2,
-          "count": 60,
-          "meanProbability": 0.07998681849778033,
-          "fractionPositive": 0.2833333333333333
+          "count": 120,
+          "meanProbability": 0.10186257390561239,
+          "fractionPositive": 0.38333333333333336
         },
         {
           "start": 0.2,
           "end": 0.4,
-          "count": 41,
-          "meanProbability": 0.3061929454739708,
-          "fractionPositive": 0.43902439024390244
+          "count": 35,
+          "meanProbability": 0.32896329801454777,
+          "fractionPositive": 0.4
         },
         {
           "start": 0.4,
           "end": 0.6,
-          "count": 28,
-          "meanProbability": 0.4798862650105003,
-          "fractionPositive": 0.35714285714285715
+          "count": 40,
+          "meanProbability": 0.5021976279893317,
+          "fractionPositive": 0.575
         },
         {
           "start": 0.6,
           "end": 0.8,
-          "count": 69,
-          "meanProbability": 0.6909089349652193,
-          "fractionPositive": 0.6231884057971014
+          "count": 17,
+          "meanProbability": 0.7101814907805912,
+          "fractionPositive": 0.7058823529411765
         },
         {
           "start": 0.8,
           "end": 1.0,
-          "count": 62,
-          "meanProbability": 0.9070231436806138,
-          "fractionPositive": 0.8387096774193549
+          "count": 48,
+          "meanProbability": 0.9385527471098397,
+          "fractionPositive": 0.9375
         }
       ]
     }
   },
   "release": {
     "consistentWithLossy": true,
-    "noEvidence": false,
+    "noEvidence": true,
     "probability": false
   },
   "thresholds": {
@@ -1694,7 +1696,7 @@
     "minimumPrecision": 0.75,
     "minCalls": 8
   },
-  "modelBytes": 17079,
-  "preparationSeconds": 125.65699903201312,
-  "wallSeconds": 126.03348146216013
+  "modelBytes": 17128,
+  "preparationSeconds": 123.71027257619426,
+  "wallSeconds": 124.06767846806906
 }
