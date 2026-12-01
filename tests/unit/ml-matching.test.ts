@@ -1,0 +1,42 @@
+import { expect, it } from 'vitest';
+import type { DecodedAudio } from '../../src/contracts/index.ts';
+import { extractMatchingFeatures } from '../../src/lib/ml/matching-features.ts';
+import { predictProbability, type BinaryModel } from '../../src/lib/ml/evaluator.ts';
+import matchingFixtures from '../../ml/parity-matching.json';
+import evaluationFixtures from '../../ml/parity-evaluator.json';
+
+function signal(frames: number, seed: number) {
+  return Float32Array.from({ length: frames }, (_, i) => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return ((seed >>> 16) - 32768) * (1 + Math.floor(i / 7819) % 3) / 262144;
+  });
+}
+
+const audio = (signal: Float32Array, sampleRate: number): DecodedAudio => ({
+  sourceId: '', sampleRate, frames: signal.length, channels: 1, float: [signal], bitsPerSample: null,
+});
+
+it.each(matchingFixtures)('matches NumPy candidate features at $rate Hz, seed $seed', (fixture) => {
+  const ref = signal(4 * fixture.rate, fixture.seed);
+  const lag = fixture.sourceLag;
+  const cand = lag === null ? signal(ref.length, fixture.seed + 1)
+    : Float32Array.from(ref, (_, i) => (ref[i - lag] ?? 0) * -.625);
+  const result = extractMatchingFeatures(audio(ref, fixture.rate), audio(cand, fixture.rate));
+  expect(result?.ambiguous).toBe(fixture.ambiguous);
+  expect(result?.candidates.map((r) => r.lagSeconds)).toEqual(fixture.candidates.map((r) => r.lagSeconds));
+  fixture.candidates.forEach((candidate, i) => {
+    candidate.features.forEach((expected, j) => {
+      expect(Math.abs(result!.candidates[i].features[j] - expected)).toBeLessThanOrEqual(1e-6);
+    });
+  });
+  if (lag !== null) expect(Math.abs(result!.candidates[0].lagSeconds - lag / fixture.rate)).toBeLessThan(1 / 8000);
+});
+
+it.each(evaluationFixtures.models)('reproduces sklearn $model.estimator.kind probabilities', (fixture) => {
+  const model = fixture.model as BinaryModel;
+  evaluationFixtures.features.forEach((features, index) => {
+    expect(Math.abs(predictProbability(model, features, false) - fixture.raw[index])).toBeLessThanOrEqual(1e-6);
+    expect(Math.abs(predictProbability(model, features) - fixture.calibrated[index])).toBeLessThanOrEqual(1e-6);
+  });
+  expect(() => predictProbability(model, [0, Number.NaN, 0])).toThrow(RangeError);
+});
