@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import catalog from '../../public/audio/manifest.json';
 import matrix from '../../fixtures/media/mp3-matrix/manifest.json';
@@ -51,6 +53,95 @@ function expectPcm(actual: Float32Array[], expected: Float32Array[]) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+const jazzAac = 'public/audio/jazz-trio/aac-128.m4a';
+
+// The catalog fixture uses regular 32-bit atom sizes and one audio track.
+function mp4Box(bytes: Buffer, type: string, parent?: number): number {
+  const end = parent === undefined ? bytes.length : parent + bytes.readUInt32BE(parent);
+  for (let pos = parent === undefined ? 0 : parent + 8; pos < end;) {
+    if (bytes.toString('ascii', pos + 4, pos + 8) === type) return pos;
+    pos += bytes.readUInt32BE(pos);
+  }
+  throw new Error(`Missing fixture box ${type}`);
+}
+
+function atom(type: string, ...fields: Buffer[]): Buffer {
+  const header = Buffer.alloc(8);
+  header.writeUInt32BE(8 + fields.reduce((size, field) => size + field.length, 0));
+  header.write(type, 4, 'ascii');
+  return Buffer.concat([header, ...fields]);
+}
+
+function conflictingAac(delay: number, frames: number, finalPacketDuration: number): Buffer {
+  const bytes = readFileSync(jazzAac);
+  const moov = mp4Box(bytes, 'moov');
+  const mdia = mp4Box(bytes, 'mdia', mp4Box(bytes, 'trak', moov));
+  const stbl = mp4Box(bytes, 'stbl', mp4Box(bytes, 'minf', mdia));
+  const stts = mp4Box(bytes, 'stts', stbl);
+  const mdhd = mp4Box(bytes, 'mdhd', mdia);
+  expect(bytes.readUInt32BE(stts + 12)).toBe(2);
+  expect(bytes.readUInt32BE(stts + 24)).toBe(1);
+  bytes.writeUInt32BE(finalPacketDuration, stts + 28);
+  bytes.writeUInt32BE(563 * 1024 + finalPacketDuration, mdhd + 24);
+
+  const hex = (value: number, width: number) => value.toString(16).padStart(width, '0');
+  const tag = Buffer.from(` 00000000 ${hex(delay, 8)} 00000400 ${hex(frames, 16)}`);
+  const freeform = atom('----',
+    atom('mean', Buffer.alloc(4), Buffer.from('com.apple.iTunes')),
+    atom('name', Buffer.alloc(4), Buffer.from('iTunSMPB')),
+    atom('data', Buffer.alloc(8), tag));
+  const metadata = atom('meta', Buffer.alloc(4), atom('ilst', freeform));
+  const moovSize = bytes.readUInt32BE(moov);
+  bytes.writeUInt32BE(moovSize + metadata.length, moov);
+  const stco = mp4Box(bytes, 'stco', stbl);
+  expect(bytes.readUInt32BE(stco + 12)).toBe(1);
+  bytes.writeUInt32BE(bytes.readUInt32BE(stco + 16) + metadata.length, stco + 16);
+  const insert = moov + moovSize;
+  return Buffer.concat([bytes.subarray(0, insert), metadata, bytes.subarray(insert)]);
+}
+
+function pcmStart(raw: Float32Array, decoded: Float32Array): number {
+  const reference = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
+  // The clip starts with silence. Match an interior window and account for its offset.
+  const marker = 48000;
+  const width = Float32Array.BYTES_PER_ELEMENT;
+  const samples = Buffer.from(decoded.buffer, decoded.byteOffset + marker * width, 32 * width);
+  return reference.indexOf(samples) / width - marker;
+}
+
+function ffmpegReference(bytes: Buffer, name: string) {
+  const dir = mkdtempSync(join(tmpdir(), 'labsound-trim-'));
+  try {
+    const file = join(dir, name);
+    writeFileSync(file, bytes);
+    return { raw: ffmpegPcm(file, 2, true), decoded: ffmpegPcm(file, 2) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+it.each([
+  { delay: 512, frames: 576000, finalPacketDuration: 512 },
+  { delay: 512, frames: 576000, finalPacketDuration: 1024 },
+  { delay: 256, frames: 576256, finalPacketDuration: 512 },
+])('preserves AAC decoder PCM with iTunSMPB delay $delay and final stts duration $finalPacketDuration',
+  async ({ delay, frames, finalPacketDuration }) => {
+    const bytes = conflictingAac(delay, frames, finalPacketDuration);
+    const { raw, decoded } = ffmpegReference(bytes, 'conflict.m4a');
+    const editOrigin = 1024;
+    const decoderFrames = 576512;
+    expect(raw[0]).toHaveLength(577536);
+    expect({ origin: pcmStart(raw[0], decoded[0]), frames: decoded[0].length })
+      .toEqual({ origin: editOrigin, frames: decoderFrames });
+    expectPcm(decoded, slicePcm(raw, editOrigin, editOrigin + decoderFrames));
+
+    const audio = await mockDecode(bytes, 48000, decoded);
+    const origin = pcmStart(raw[0], audio.float[0]);
+    expect({ origin, end: origin + audio.frames, frames: audio.frames, delayRemoved: audio.descriptor.delayRemoved })
+      .toEqual({ origin: editOrigin, end: editOrigin + decoderFrames, frames: decoderFrames, delayRemoved: false });
+    expectPcm(audio.float, decoded);
+  });
 
 const builtins = catalog.clips.flatMap(({ source, variants }) => variants
   .filter((variant) => variant.codec === 'mp3')
