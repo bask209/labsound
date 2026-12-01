@@ -452,3 +452,14 @@ test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side
   await page.getByRole('button', { name: 'Side by side' }).click();
   await expect(page.locator('.lc__wipe')).toHaveCount(0);
 });
+
+test('connected journey: Lossy room pair opens preloaded in the Audio Lab (no URL parameters)', async ({ page }) => {
+  await page.goto('/en/museum/lossy');
+  await page.locator('.lc').scrollIntoViewIfNeeded();
+  await page.locator('.lc select').nth(1).selectOption('opus-64');
+  await page.getByRole('link', { name: 'Analyze this pair in the Audio Lab' }).click();
+  await expect(page).toHaveURL(/\/en\/lab$/);
+  await expect(page.locator('#ex-b')).toHaveValue('opus-64');
+  await expect(page.locator('.lab__list li')).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator('.lab__list')).toContainText('Opus 64');
+});

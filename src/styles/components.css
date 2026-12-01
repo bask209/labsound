@@ -496,3 +496,5 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .lc__wipe-top > * { background: transparent !important; box-shadow: none !important; }
 .lc__wipe-top * { visibility: hidden; }
 .lc__wipe-top canvas { visibility: visible; }
+.abx__next { margin-top: var(--s-4); padding: var(--s-4); border-radius: var(--radius-panel); background: var(--lemon); color: #1A0B47; }
+.abx__next h3 { margin: 0 0 var(--s-2); } .abx__next ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; } .abx__next a { color: #1A0B47; font-weight: 700; }

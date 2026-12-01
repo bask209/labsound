@@ -28,6 +28,8 @@ const clearResume = () => { try { sessionStorage.removeItem(RESUME_KEY); } catch
 interface UserFile { name: string; audio: FileAudio }
 
 /** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
+import { setPreset } from '../../lib/state/journey';
+
 export default function AbxTest({ locale, files }: { locale: Locale; files?: [UserFile, UserFile] }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
@@ -366,6 +368,15 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         <button type="button" class="btn btn--solid" onClick={restart}>{t('abx.again')}</button>
         <button type="button" class="btn" onClick={exportIt}>{t('abx.export')}</button>
       </div>
+      {source === 'library' && variantId !== 'flac' && (
+        <nav class="abx__next" aria-label={t('abx.nextTitle')}>
+          <h3>{t('abx.nextTitle')}</h3>
+          <ul>
+            <li><a href={pathFor('exhibit.lossy', locale)} onClick={() => setPreset('lossy', { clip: clipId, b: variantId })}>{t('abx.nextLossy')}</a></li>
+            <li><a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: clipId, a: 'flac', b: variantId })}>{t('abx.nextLab')}</a></li>
+          </ul>
+        </nav>
+      )}
     </section>
   );
 }

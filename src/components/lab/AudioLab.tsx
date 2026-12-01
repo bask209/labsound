@@ -41,6 +41,8 @@ function averageSpectrum(x: Float32Array, sr: number) {
   return { freqs, db, frames: s.frames, cfg };
 }
 
+import { takePreset } from '../../lib/state/journey';
+
 export default function AudioLab({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
@@ -58,6 +60,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const specCanvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => { /* examples unavailable offline */ }); }, []);
+  // Arriving from a room or a blind test with a public sample pair: open workflow A with it loaded.
+  const autoLoad = useRef(false);
+  useEffect(() => { const p = takePreset('lab'); if (p) { setWorkflow('examples'); setEx({ clip: p.clip, a: p.a ?? 'flac', b: p.b }); autoLoad.current = true; } }, []);
+  useEffect(() => { if (autoLoad.current && clips.length) { autoLoad.current = false; loadExamples(); } }, [clips, ex]);
   const update = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
 
   async function addBytes(name: string, bytesP: Promise<ArrayBuffer>, size: number) {

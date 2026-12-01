@@ -7,6 +7,7 @@ import { compare, comparisonReport, type Comparison } from '../../lib/compare/pi
 import { getEngine, claim } from '../../lib/state/session';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
 import SpectroView, { computeSpectro, DEFAULT_SPECTRO } from '../spectro/SpectroView';
+import { setPreset, takePreset } from '../../lib/state/journey';
 
 const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const VARIANT_LABEL: Record<string, string> = {
@@ -23,6 +24,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth] = useDepth();
   const [s, setS] = usePersisted<S>('lossy', { clip: 'jazz-trio', variant: 'mp3-128', residualGainDb: 12 });
+  useEffect(() => { const p = takePreset('lossy'); if (p) setS({ ...s, clip: p.clip, variant: p.b }); }, []);
   const [clips, setClips] = useState<Clip[]>([]);
   const [cmp, setCmp] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(false);
@@ -154,7 +156,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         </div>
       </div>
       <p class="lc__first">{t('lossy.listenFirst')} <a href={pathFor('challenge.abx', locale)} data-abx-preset={`${s.clip}|${s.variant}`}
-        onClick={() => { try { sessionStorage.setItem('labsound.state.abx.preset', JSON.stringify({ clip: s.clip, variant: s.variant })); } catch { /* ignore */ } }}>{t('lossy.blindCta')}</a></p>
+        onClick={() => { try { sessionStorage.setItem('labsound.state.abx.preset', JSON.stringify({ clip: s.clip, variant: s.variant })); } catch { /* ignore */ } }}>{t('lossy.blindCta')}</a>
+        {' · '}<a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: s.clip, a: 'flac', b: s.variant })}>{t('lossy.labCta')}</a></p>
 
       {loading && <p role="status" class="lc__loading">{t('lossy.loading')}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
