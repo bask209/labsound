@@ -24,22 +24,13 @@ import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
 
+import { averageSpectrum } from '../../lib/dsp/avgspec';
 const MAX_FILE = 512 * 1024 * 1024;
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean }
 type Workflow = 'examples' | 'files';
 let counter = 0;
 
-function averageSpectrum(x: Float32Array, sr: number) {
-  const cfg = { fftSize: 4096, hopSize: 1024, window: 'hann' as const, scaling: 'amplitude' as const, center: false, dbFloor: -200 };
-  if (x.length < cfg.fftSize) return null;
-  const s = stft(x, sr, cfg);
-  const pow = new Float64Array(s.bins);
-  for (let f = 0; f < s.frames; f++) for (let b = 0; b < s.bins; b++) pow[b] += Math.pow(10, s.db[f * s.bins + b] / 10);
-  const freqs = new Float64Array(s.bins), db = new Float64Array(s.bins);
-  for (let b = 0; b < s.bins; b++) { freqs[b] = (b * sr) / cfg.fftSize; db[b] = 10 * Math.log10(pow[b] / s.frames + 1e-30); }
-  return { freqs, db, frames: s.frames, cfg };
-}
 
 import { takePreset } from '../../lib/state/journey';
 

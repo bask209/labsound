@@ -1,0 +1,7 @@
+# Upper band edge (kHz): highest frequency within 60 dB of the averaged-spectrum maximum; periodic Hann N=4096 hop 1024; ffmpeg decode → NumPy. Clip order = manifest order: piano-nocturne, brushed-cymbals, plucked-guitar, synth-pulse, castanets-transients, choir-pad, sweep-tones, jazz-trio
+flac       [6.3, 24.0, 24.0, 24.0, 24.0, 11.5, 15.5, 24.0]
+mp3-128    [6.3, 16.8, 16.7, 15.8, 16.6, 11.5, 15.5, 16.7]
+mp3-320    [6.3, 20.6, 20.5, 20.2, 20.4, 11.5, 15.5, 20.5]
+aac-128    [6.3, 18.7, 18.5, 17.8, 18.1, 11.5, 15.5, 18.3]
+opus-64    [6.3, 20.6, 20.5, 20.0, 20.2, 19.2, 15.6, 20.4]
+vorbis-q3  [6.3, 18.4, 18.4, 17.3, 18.1, 12.1, 15.5, 18.4]

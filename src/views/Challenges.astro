@@ -13,6 +13,7 @@ const games = [
   { id: 'challenge.volume', title: d.volume.title, body: d.volume.lede, color: 'pink', glyph: '±1 dB' },
   { id: 'challenge.stereo', title: d.sdet.title, body: d.sdet.lede, color: 'sky', glyph: 'L⇄R' },
   { id: 'challenge.beyondcd', title: d.bcd.title, body: d.bcd.lede, color: 'mint', glyph: '16/44' },
+  { id: 'challenge.detective', title: d.cdet.title, body: d.cdet.lede, color: 'lemon', glyph: 'kHz?' },
 ] as const;
 ---
 <Base locale={locale} routeId={routeId} title={d.challenges.metaTitle} description={d.challenges.lede} room="challenges">

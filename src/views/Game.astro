@@ -5,11 +5,12 @@ import { GuessCodec, PitchHunter, AudioMemory } from '../components/games/Games'
 import VolumeIllusion from '../components/games/VolumeIllusion';
 import StereoDetective from '../components/games/StereoDetective';
 import BeyondCd from '../components/games/BeyondCd';
+import CodecDetective from '../components/games/CodecDetective';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), g = d.games;
-const meta = { 'challenge.codec': [g.codecTitle, g.codecLede], 'challenge.pitch': [g.pitchTitle, g.pitchLede], 'challenge.memory': [g.memoryTitle, g.memoryLede], 'challenge.volume': [d.volume.title, d.volume.lede], 'challenge.stereo': [d.sdet.title, d.sdet.lede], 'challenge.beyondcd': [d.bcd.title, d.bcd.lede] } as Record<string, [string, string]>;
+const meta = { 'challenge.codec': [g.codecTitle, g.codecLede], 'challenge.pitch': [g.pitchTitle, g.pitchLede], 'challenge.memory': [g.memoryTitle, g.memoryLede], 'challenge.volume': [d.volume.title, d.volume.lede], 'challenge.stereo': [d.sdet.title, d.sdet.lede], 'challenge.beyondcd': [d.bcd.title, d.bcd.lede], 'challenge.detective': [d.cdet.title, d.cdet.lede] } as Record<string, [string, string]>;
 const [title, lede] = meta[routeId];
 const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title }, { label: title }];
 ---
@@ -22,6 +23,7 @@ const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title
     {routeId === 'challenge.volume' && <VolumeIllusion client:load locale={locale} />}
     {routeId === 'challenge.stereo' && <StereoDetective client:load locale={locale} />}
     {routeId === 'challenge.beyondcd' && <BeyondCd client:load locale={locale} />}
+    {routeId === 'challenge.detective' && <CodecDetective client:load locale={locale} />}
   </div>
 </Base>
 <style>.abx-head { padding-block: var(--s-7) var(--s-5); } .abx-head h1 { font-size: var(--step-4); }</style>

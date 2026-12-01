@@ -5,7 +5,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /**
@@ -497,4 +497,13 @@ test('Beyond CD: CD version is built in the browser and the measured difference 
   const diff = await page.locator('.bcd .spot__fb p').nth(1).innerText();
   const db = Number(/(−?[\d.]+) dB relative/.exec(diff)![1].replace('−', '-'));
   expect(db).toBeLessThan(-40); // CD conversion of real music changes very little
+});
+
+test('Codec detective: evidence chart with measured band edges, then a clue', async ({ page }) => {
+  await page.goto('/en/challenges/codec-detective');
+  await page.getByRole('button', { name: 'Open five cases' }).click();
+  await expect(page.getByText('Case 1 of 5')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.cdet figcaption')).toContainText('measured upper band edge');
+  await page.locator('.cdet .cluster button').first().click();
+  await expect(page.locator('.cdet .spot__fb')).toContainText(/Clue|Trap/);
 });
