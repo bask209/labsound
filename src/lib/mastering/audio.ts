@@ -18,5 +18,5 @@ export function validateStereo(audio: StereoAudio): void {
 }
 
 export function onePoleWeight(milliseconds: number, sampleRate: number): number {
-  return -Math.expm1(-1 / (milliseconds / 1000 * sampleRate));
+  return milliseconds === 0 ? 1 : -Math.expm1(-1 / (milliseconds / 1000 * sampleRate));
 }
