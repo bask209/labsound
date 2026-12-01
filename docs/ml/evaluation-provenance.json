@@ -1,0 +1,1702 @@
+{
+  "method": "labsound.provenance@1",
+  "seed": 20261201,
+  "splits": {
+    "train": [
+      "brushed-cymbals",
+      "plucked-guitar",
+      "guitar-spanish-chords-08",
+      "sweep-tones",
+      "strings-suk-musopen",
+      "orchestra-figaro-musopen",
+      "trumpet-figaro-stem",
+      "electronic-xedone-inter1"
+    ],
+    "validation": [
+      "castanets-transients",
+      "jazz-trio",
+      "jazz-revolution-void",
+      "harpsichord-scarlatti-k10"
+    ],
+    "test": [
+      "piano-nocturne",
+      "piano-bach-ishizaka",
+      "choir-pad",
+      "synth-pulse",
+      "ambient-rain-street"
+    ]
+  },
+  "sources": [
+    {
+      "id": "brushed-cymbals",
+      "split": "train",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/brushed-cymbals/master.flac",
+      "sha256": "f23805ccae8f61630e2e97b9688468ec758b734c5ff1ac8a5610e6ae0b9432df",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "plucked-guitar",
+      "split": "train",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/plucked-guitar/master.flac",
+      "sha256": "1869403d3f39897f3c9f7d5dc437d4a1e589cbcf5c4feb8debb386abfcc8526d",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "guitar-spanish-chords-08",
+      "split": "train",
+      "author": "Wilfredo R. Rodriguez H.",
+      "license": "CC0-1.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Audio_files_of_spanish_guitar_chords_08.wav",
+      "sha256": "e08de1cebb4cf1312aad0734397afd286a9a52d34b0c6014d401ea11e459e90c",
+      "downloadSha256": "b010361dc4066e9b5be3febfa980d9db9da333d2307e11a2f0a3ff657e819a00",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 302826,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "sweep-tones",
+      "split": "train",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/sweep-tones/master.flac",
+      "sha256": "502c80b79899fea7f7c757b0ca159809523feede814b5e18e127ef22d47fcbe9",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "strings-suk-musopen",
+      "split": "train",
+      "author": "Musopen String Quartet",
+      "license": "PD (Musopen recording)",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas%2C_Op._35a_%28Musopen_String_Quartet%29.flac",
+      "sha256": "801426ea816ab44ae40107c02d94082424b7c0e0e193c5a07343574363962942",
+      "downloadSha256": "01971763cea04b35dc910ca776d3b54aab4c3fe6e44335c7ea592923cbf02308",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "orchestra-figaro-musopen",
+      "split": "train",
+      "author": "Musopen Symphony",
+      "license": "PD (Musopen recording)",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Mozart_-_Le_nozze_di_Figaro%2C_K492_-_Overture_%28Musopen_Symphony%29.flac",
+      "sha256": "4cda3b32a7783349ab3c70c86f473fe0a371b04831d89a5840aa7f88b890e701",
+      "downloadSha256": "d5228df234eae1f0a73c88b15f4d8dd57c19eddd1e22ab5c8bca464b63cf1419",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "trumpet-figaro-stem",
+      "split": "train",
+      "author": "Musopen",
+      "license": "CC0-1.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Trumpet_02.wav",
+      "sha256": "3ff420cba8334cc8dfc75031044d7ab5ea6e8f07fd088320db221d3d167a85f3",
+      "downloadSha256": "7c56ccef594cbdb7c7c15572323ed6f88743cabb804ad4f64559c2b4a18ffbe1",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "electronic-xedone-inter1",
+      "split": "train",
+      "author": "Xedone",
+      "license": "CC0-1.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Inter_Album_-_Track_1.flac",
+      "sha256": "006180fec08b5fe65418b226ac56e7ea81bd4ad7afbe3e699e9c0c39b74cfdc5",
+      "downloadSha256": "4298afec704cc2202f7e27804030673b4ae6d03d7b35b546a2824fd4a65456e8",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "castanets-transients",
+      "split": "validation",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/castanets-transients/master.flac",
+      "sha256": "e12d1c4d7a7a370c2c5c0aa4ec37787a787abd5e8351162a148c8d5707f861a7",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "jazz-trio",
+      "split": "validation",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/jazz-trio/master.flac",
+      "sha256": "48a36dea4e1ac4b8a97784d16ea0042e8e24611b202a1b663a5d9f7f1fe07e8b",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "jazz-revolution-void",
+      "split": "validation",
+      "author": "Revolution Void (Jonah Dempcy)",
+      "license": "CC-BY-3.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Revolution_Void_-_As_We_May_Think.flac",
+      "sha256": "e7957144f6d2ddb480a1178cdc9ececb7de69ae0edb8e6e89f9690a4515bed83",
+      "downloadSha256": "d55af3eb7b19d6da7ff9f8bc6152e16ba5953bf040e7e3d41d0fea421b6da4d5",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "harpsichord-scarlatti-k10",
+      "split": "validation",
+      "author": "David Joseph Stith (uploader FrancoisCouperin)",
+      "license": "CC0-1.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/0/06/Domenico_Scarlatti_Sonata_K10.wav",
+      "sha256": "d873ae288b1df078532b042d6537f82fa1ba48d83b67576ad15fe9471c16893f",
+      "downloadSha256": "2a6b571a70c17b83b0538a512c4fe537008fa12145717c96a94a227de8964910",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "piano-nocturne",
+      "split": "test",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/piano-nocturne/master.flac",
+      "sha256": "997f50a8f6113660464358aa325d71ecb99ddce47de21a13dd2cf72a5b9b871e",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "piano-bach-ishizaka",
+      "split": "test",
+      "author": "Kimiko Ishizaka",
+      "license": "CC0-1.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Kimiko_Ishizaka_-_J.S._Bach%2C_The_Art_of_Fugue%2C_BWV_1080_-_01_Contrapunctus_1.flac",
+      "sha256": "c3e7cc161e2aacd12ffa340b0a7dafbe0c5eb2ab7f56a6e0abb56b9392b7f3a7",
+      "downloadSha256": "02dcbb829bf056052b6f155fd3892c31ff716059094d6b5ec202992f73468aa8",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "choir-pad",
+      "split": "test",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/choir-pad/master.flac",
+      "sha256": "651c5a6c46ec561aa0701883f65098145c6fcdd205604fcce25c8ecb8c22054e",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "synth-pulse",
+      "split": "test",
+      "author": "LabSound contributors (procedurally generated)",
+      "license": "CC0-1.0",
+      "origin": "/audio/synth-pulse/master.flac",
+      "sha256": "33a3ea2ae90d5ec129845754bd00a5eba1cb43cbd65367ef462158614b19f08b",
+      "downloadSha256": null,
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 72000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    },
+    {
+      "id": "ambient-rain-street",
+      "split": "test",
+      "author": "Extemporalist",
+      "license": "CC0-1.0",
+      "origin": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Urban_Street_on_a_Rainy_Afternoon.flac",
+      "sha256": "e771935fdfba9a8b4ccdd4165083d886ae88d5d02ed3870e530a1c32dcda4ebf",
+      "downloadSha256": "43f5b326a4891999c2fd626bc09df377ae8914b7dfa4268aaa6c30ad8b890e67",
+      "sourceSampleRate": 48000,
+      "excerptStartFrame": 384000,
+      "excerptFrames": 432000,
+      "excerptSampleRate": 48000,
+      "preparation": "Local audited catalog FLAC or dataset source.flac; optional polyphase SRC."
+    }
+  ],
+  "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+  "models": {
+    "logistic": {
+      "fit_seconds": 0.0075705701019614935,
+      "validation_log_loss": 0.3958314276316739,
+      "validation_brier": 0.1278679809288949
+    },
+    "hist-gradient-boosting": {
+      "fit_seconds": 0.05217701103538275,
+      "validation_log_loss": 0.3175940487614784,
+      "validation_brier": 0.09898007581154185
+    }
+  },
+  "selected": "hist-gradient-boosting",
+  "validation": {
+    "count": 208,
+    "supportedCount": 156,
+    "inDomainCount": 156,
+    "ml": {
+      "tp": 56,
+      "fp": 2,
+      "tn": 41,
+      "fn": 4,
+      "precision": 0.9655172413793104,
+      "recall": 0.5,
+      "falseMatchRate": 0.020833333333333332,
+      "abstentionRate": 0.5048076923076923,
+      "noEvidencePrecision": 0.9111111111111111
+    },
+    "cutoffBaseline": {
+      "tp": 43,
+      "fp": 15,
+      "tn": 57,
+      "fn": 41,
+      "precision": 0.7413793103448276,
+      "recall": 0.38392857142857145,
+      "falseMatchRate": 0.15625,
+      "abstentionRate": 0.25,
+      "noEvidencePrecision": 0.5816326530612245
+    },
+    "calibration": {
+      "ece": 0.03053062382654021,
+      "brier": 0.09898007581154185,
+      "bins": [
+        {
+          "start": 0.0,
+          "end": 0.2,
+          "count": 45,
+          "meanProbability": 0.06811434274145706,
+          "fractionPositive": 0.08888888888888889
+        },
+        {
+          "start": 0.2,
+          "end": 0.4,
+          "count": 22,
+          "meanProbability": 0.2887646346811628,
+          "fractionPositive": 0.22727272727272727
+        },
+        {
+          "start": 0.4,
+          "end": 0.6,
+          "count": 16,
+          "meanProbability": 0.5017921247996677,
+          "fractionPositive": 0.4375
+        },
+        {
+          "start": 0.6,
+          "end": 0.8,
+          "count": 15,
+          "meanProbability": 0.7218568460303597,
+          "fractionPositive": 0.8
+        },
+        {
+          "start": 0.8,
+          "end": 1.0,
+          "count": 58,
+          "meanProbability": 0.9607882849830868,
+          "fractionPositive": 0.9655172413793104
+        }
+      ]
+    },
+    "byVariant": {
+      "aac-128": {
+        "count": 8,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        }
+      },
+      "aac-256": {
+        "count": 8,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.75,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 6,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "aac-64": {
+        "count": 8,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 6,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "bandlimited": {
+        "count": 24,
+        "ml": {
+          "tp": 0,
+          "fp": 2,
+          "tn": 4,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.08333333333333333,
+          "abstentionRate": 0.75,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 4,
+          "tn": 14,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.16666666666666666,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "imaging": {
+        "count": 24,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 16,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.3333333333333333,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 18,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "lossless-reference": {
+        "count": 8,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 3,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.625,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 6,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "lowpass": {
+        "count": 32,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 14,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.5625,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 11,
+          "tn": 13,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.34375,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "lowpass+aac-128": {
+        "count": 8,
+        "ml": {
+          "tp": 3,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.375,
+          "falseMatchRate": null,
+          "abstentionRate": 0.625,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.5,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "lowpass+mp3-128": {
+        "count": 8,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        }
+      },
+      "lowpass+opus-96": {
+        "count": 4,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 1.0,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "lowpass+vorbis-112": {
+        "count": 8,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.625,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "mp3-128": {
+        "count": 8,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        }
+      },
+      "mp3-320": {
+        "count": 8,
+        "ml": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.75,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 5,
+          "precision": 1.0,
+          "recall": 0.125,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "mp3-64": {
+        "count": 8,
+        "ml": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.625,
+          "falseMatchRate": null,
+          "abstentionRate": 0.375,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 6,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "old": {
+        "count": 8,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 4,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.5,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 6,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "opus-192": {
+        "count": 4,
+        "ml": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.75,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 3,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "opus-48": {
+        "count": 4,
+        "ml": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.75,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 3,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "opus-96": {
+        "count": 4,
+        "ml": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.75,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 3,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "vorbis-112": {
+        "count": 8,
+        "ml": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.625,
+          "falseMatchRate": null,
+          "abstentionRate": 0.375,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        }
+      },
+      "vorbis-192": {
+        "count": 8,
+        "ml": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.5,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 4,
+          "precision": 1.0,
+          "recall": 0.25,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "vorbis-64": {
+        "count": 8,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.75,
+          "falseMatchRate": null,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": null
+        }
+      }
+    },
+    "byRate": {
+      "44100": {
+        "count": 96,
+        "ml": {
+          "tp": 28,
+          "fp": 1,
+          "tn": 21,
+          "fn": 2,
+          "precision": 0.9655172413793104,
+          "recall": 0.5833333333333334,
+          "falseMatchRate": 0.020833333333333332,
+          "abstentionRate": 0.4583333333333333,
+          "noEvidencePrecision": 0.9130434782608695
+        },
+        "baseline": {
+          "tp": 22,
+          "fp": 9,
+          "tn": 27,
+          "fn": 14,
+          "precision": 0.7096774193548387,
+          "recall": 0.4583333333333333,
+          "falseMatchRate": 0.1875,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.6585365853658537
+        }
+      },
+      "48000": {
+        "count": 112,
+        "ml": {
+          "tp": 28,
+          "fp": 1,
+          "tn": 20,
+          "fn": 2,
+          "precision": 0.9655172413793104,
+          "recall": 0.4375,
+          "falseMatchRate": 0.020833333333333332,
+          "abstentionRate": 0.5446428571428571,
+          "noEvidencePrecision": 0.9090909090909091
+        },
+        "baseline": {
+          "tp": 21,
+          "fp": 6,
+          "tn": 30,
+          "fn": 27,
+          "precision": 0.7777777777777778,
+          "recall": 0.328125,
+          "falseMatchRate": 0.125,
+          "abstentionRate": 0.25,
+          "noEvidencePrecision": 0.5263157894736842
+        }
+      }
+    }
+  },
+  "test": {
+    "count": 260,
+    "supportedCount": 260,
+    "inDomainCount": 260,
+    "ml": {
+      "tp": 65,
+      "fp": 18,
+      "tn": 44,
+      "fn": 12,
+      "precision": 0.7831325301204819,
+      "recall": 0.4642857142857143,
+      "falseMatchRate": 0.15,
+      "abstentionRate": 0.4653846153846154,
+      "noEvidencePrecision": 0.7857142857142857,
+      "ci95": {
+        "precision": [
+          0.63631993006993,
+          0.9827586206896551
+        ],
+        "recall": [
+          0.22142857142857142,
+          0.7214285714285714
+        ],
+        "falseMatchRate": [
+          0.008333333333333333,
+          0.375
+        ],
+        "abstentionRate": [
+          0.22692307692307692,
+          0.7038461538461539
+        ],
+        "noEvidencePrecision": [
+          0.6361761949390815,
+          1.0
+        ]
+      }
+    },
+    "cutoffBaseline": {
+      "tp": 26,
+      "fp": 7,
+      "tn": 113,
+      "fn": 114,
+      "precision": 0.7878787878787878,
+      "recall": 0.18571428571428572,
+      "falseMatchRate": 0.058333333333333334,
+      "abstentionRate": 0.0,
+      "noEvidencePrecision": 0.4977973568281938,
+      "ci95": {
+        "precision": [
+          0.6666666666666666,
+          0.8235294117647058
+        ],
+        "recall": [
+          0.014285714285714285,
+          0.37142857142857144
+        ],
+        "falseMatchRate": [
+          0.008333333333333333,
+          0.10833333333333334
+        ],
+        "abstentionRate": [
+          0.0,
+          0.0
+        ],
+        "noEvidencePrecision": [
+          0.46303501945525294,
+          0.5510204081632653
+        ]
+      }
+    },
+    "calibration": {
+      "ece": 0.1327578306607628,
+      "brier": 0.21813657670519776,
+      "bins": [
+        {
+          "start": 0.0,
+          "end": 0.2,
+          "count": 56,
+          "meanProbability": 0.079607499676835,
+          "fractionPositive": 0.21428571428571427
+        },
+        {
+          "start": 0.2,
+          "end": 0.4,
+          "count": 19,
+          "meanProbability": 0.3216905944051366,
+          "fractionPositive": 0.15789473684210525
+        },
+        {
+          "start": 0.4,
+          "end": 0.6,
+          "count": 59,
+          "meanProbability": 0.5244805543228147,
+          "fractionPositive": 0.5932203389830508
+        },
+        {
+          "start": 0.6,
+          "end": 0.8,
+          "count": 43,
+          "meanProbability": 0.7000424450814147,
+          "fractionPositive": 0.5813953488372093
+        },
+        {
+          "start": 0.8,
+          "end": 1.0,
+          "count": 83,
+          "meanProbability": 0.9603067738138401,
+          "fractionPositive": 0.7831325301204819
+        }
+      ]
+    },
+    "byVariant": {
+      "aac-128": {
+        "count": 10,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.6,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 0,
+          "fn": 6,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "aac-256": {
+        "count": 10,
+        "ml": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.2,
+          "falseMatchRate": null,
+          "abstentionRate": 0.7,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "aac-64": {
+        "count": 10,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.6,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "bandlimited": {
+        "count": 30,
+        "ml": {
+          "tp": 0,
+          "fp": 5,
+          "tn": 12,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.16666666666666666,
+          "abstentionRate": 0.43333333333333335,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 1,
+          "tn": 29,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.03333333333333333,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "imaging": {
+        "count": 30,
+        "ml": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 21,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.3,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 3,
+          "tn": 27,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.1,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "lossless-reference": {
+        "count": 10,
+        "ml": {
+          "tp": 0,
+          "fp": 2,
+          "tn": 3,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.2,
+          "abstentionRate": 0.5,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 10,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "lowpass": {
+        "count": 40,
+        "ml": {
+          "tp": 0,
+          "fp": 10,
+          "tn": 8,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.25,
+          "abstentionRate": 0.55,
+          "noEvidencePrecision": 1.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 3,
+          "tn": 37,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.075,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "lowpass+aac-128": {
+        "count": 10,
+        "ml": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.1,
+          "falseMatchRate": null,
+          "abstentionRate": 0.8,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 9,
+          "precision": 1.0,
+          "recall": 0.1,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "lowpass+mp3-128": {
+        "count": 10,
+        "ml": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.5,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 3,
+          "fp": 0,
+          "tn": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.3,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "lowpass+opus-96": {
+        "count": 5,
+        "ml": {
+          "tp": 1,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.2,
+          "falseMatchRate": null,
+          "abstentionRate": 0.6,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 5,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "lowpass+vorbis-112": {
+        "count": 10,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.6,
+          "falseMatchRate": null,
+          "abstentionRate": 0.3,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 3,
+          "fp": 0,
+          "tn": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.3,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "mp3-128": {
+        "count": 10,
+        "ml": {
+          "tp": 5,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.5,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 3,
+          "fp": 0,
+          "tn": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.3,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "mp3-320": {
+        "count": 10,
+        "ml": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.6,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "mp3-64": {
+        "count": 10,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.6,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 10,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "old": {
+        "count": 10,
+        "ml": {
+          "tp": 0,
+          "fp": 1,
+          "tn": 0,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "falseMatchRate": 0.1,
+          "abstentionRate": 0.9,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 10,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "falseMatchRate": 0.0,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 1.0
+        }
+      },
+      "opus-192": {
+        "count": 5,
+        "ml": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 5,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "opus-48": {
+        "count": 5,
+        "ml": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 5,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "opus-96": {
+        "count": 5,
+        "ml": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 5,
+          "precision": null,
+          "recall": 0.0,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "vorbis-112": {
+        "count": 10,
+        "ml": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 0,
+          "fn": 2,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 0,
+          "fn": 8,
+          "precision": 1.0,
+          "recall": 0.2,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "vorbis-192": {
+        "count": 10,
+        "ml": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 0.6,
+          "falseMatchRate": null,
+          "abstentionRate": 0.4,
+          "noEvidencePrecision": null
+        },
+        "baseline": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 0,
+          "fn": 6,
+          "precision": 1.0,
+          "recall": 0.4,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      },
+      "vorbis-64": {
+        "count": 10,
+        "ml": {
+          "tp": 7,
+          "fp": 0,
+          "tn": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.7,
+          "falseMatchRate": null,
+          "abstentionRate": 0.2,
+          "noEvidencePrecision": 0.0
+        },
+        "baseline": {
+          "tp": 6,
+          "fp": 0,
+          "tn": 0,
+          "fn": 4,
+          "precision": 1.0,
+          "recall": 0.6,
+          "falseMatchRate": null,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.0
+        }
+      }
+    },
+    "byRate": {
+      "44100": {
+        "count": 120,
+        "ml": {
+          "tp": 27,
+          "fp": 8,
+          "tn": 25,
+          "fn": 5,
+          "precision": 0.7714285714285715,
+          "recall": 0.45,
+          "falseMatchRate": 0.13333333333333333,
+          "abstentionRate": 0.4583333333333333,
+          "noEvidencePrecision": 0.8333333333333334
+        },
+        "baseline": {
+          "tp": 13,
+          "fp": 3,
+          "tn": 57,
+          "fn": 47,
+          "precision": 0.8125,
+          "recall": 0.21666666666666667,
+          "falseMatchRate": 0.05,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.5480769230769231
+        }
+      },
+      "48000": {
+        "count": 140,
+        "ml": {
+          "tp": 38,
+          "fp": 10,
+          "tn": 19,
+          "fn": 7,
+          "precision": 0.7916666666666666,
+          "recall": 0.475,
+          "falseMatchRate": 0.16666666666666666,
+          "abstentionRate": 0.4714285714285714,
+          "noEvidencePrecision": 0.7307692307692307
+        },
+        "baseline": {
+          "tp": 13,
+          "fp": 4,
+          "tn": 56,
+          "fn": 67,
+          "precision": 0.7647058823529411,
+          "recall": 0.1625,
+          "falseMatchRate": 0.06666666666666667,
+          "abstentionRate": 0.0,
+          "noEvidencePrecision": 0.45528455284552843
+        }
+      }
+    }
+  },
+  "ablation": {
+    "features": [
+      "rolloff95Khz",
+      "rolloff999Khz",
+      "edgeKhz",
+      "edgeSpreadKhz",
+      "edgeDropDb",
+      "edgeCoverage",
+      "narrowDropDb",
+      "narrowEdgeStability"
+    ],
+    "models": {
+      "logistic": {
+        "fit_seconds": 0.007280648918822408,
+        "validation_log_loss": 0.4121860662940878,
+        "validation_brier": 0.13957264314643783
+      },
+      "hist-gradient-boosting": {
+        "fit_seconds": 0.03506488585844636,
+        "validation_log_loss": 0.28112077088334114,
+        "validation_brier": 0.08893406977090948
+      }
+    },
+    "selected": "hist-gradient-boosting",
+    "testCalibration": {
+      "ece": 0.15114802994533244,
+      "brier": 0.2355718259804707,
+      "bins": [
+        {
+          "start": 0.0,
+          "end": 0.2,
+          "count": 120,
+          "meanProbability": 0.10186257390561239,
+          "fractionPositive": 0.38333333333333336
+        },
+        {
+          "start": 0.2,
+          "end": 0.4,
+          "count": 35,
+          "meanProbability": 0.32896329801454777,
+          "fractionPositive": 0.4
+        },
+        {
+          "start": 0.4,
+          "end": 0.6,
+          "count": 40,
+          "meanProbability": 0.5021976279893317,
+          "fractionPositive": 0.575
+        },
+        {
+          "start": 0.6,
+          "end": 0.8,
+          "count": 17,
+          "meanProbability": 0.7101814907805912,
+          "fractionPositive": 0.7058823529411765
+        },
+        {
+          "start": 0.8,
+          "end": 1.0,
+          "count": 48,
+          "meanProbability": 0.9385527471098397,
+          "fractionPositive": 0.9375
+        }
+      ]
+    }
+  },
+  "release": {
+    "consistentWithLossy": true,
+    "noEvidence": true,
+    "probability": false
+  },
+  "thresholds": {
+    "low": 0.2,
+    "high": 0.8,
+    "maxECE": 0.1,
+    "minimumPrecision": 0.75,
+    "minCalls": 8
+  },
+  "modelBytes": 17128,
+  "preparationSeconds": 123.71027257619426,
+  "wallSeconds": 124.06767846806906
+}
