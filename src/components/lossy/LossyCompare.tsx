@@ -1,12 +1,13 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { DecodedAudio, Locale, PlaybackState, Spectrogram } from '../../contracts';
+import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
-import SpectroView, { computeSpectro, DEFAULT_SPECTRO } from '../spectro/SpectroView';
+import SpectroView, { computeSpectro, DEFAULT_SPECTRO, type SpectroSettings } from '../spectro/SpectroView';
+import { differenceSpectrogram } from '../spectro/difference';
 import { setPreset, takePreset } from '../../lib/state/journey';
 
 const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
@@ -17,8 +18,22 @@ const VARIANT_LABEL: Record<string, string> = {
 type Slot = 'A' | 'B' | 'R';
 interface S { clip: string; variant: string; residualGainDb: number }
 
-const mid = (ch: Float32Array[]) => { const o = new Float32Array(ch[0].length); for (let i = 0; i < o.length; i++) o[i] = 0.5 * (ch[0][i] + (ch[1] ?? ch[0])[i]); return o; };
+function mid(ch: Float32Array[], gainDb = 0): Float32Array {
+  const [left, right = left] = ch;
+  const out = new Float32Array(left.length);
+  const gain = Math.pow(10, gainDb / 20);
+  for (let i = 0; i < out.length; i++) out[i] = 0.5 * (left[i] + right[i]) * gain;
+  return out;
+}
 const peak = (ch: Float32Array[]) => { let m = 0; for (const c of ch) for (let i = 0; i < c.length; i++) m = Math.max(m, Math.abs(c[i])); return m; };
+
+export function comparisonSpectrograms(cmp: Pick<Comparison, 'ref' | 'cand' | 'residual' | 'sampleRate' | 'gain'>, settings: SpectroSettings) {
+  const { ref, cand, residual, sampleRate, gain } = cmp;
+  const specA = computeSpectro(mid(ref, gain.gainsDb.ref), sampleRate, settings);
+  const specB = computeSpectro(mid(cand, gain.gainsDb.cand), sampleRate, settings);
+  const specR = residual ? computeSpectro(mid(residual), sampleRate, settings) : null;
+  return { specA, specB, specR };
+}
 
 export default function LossyCompare({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
@@ -113,24 +128,11 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
 
   // Spectrograms on identical settings and scale (spec 09: paired graphs share ranges)
   const settings = DEFAULT_SPECTRO;
-  const specA = useMemo(() => (cmp ? computeSpectro(mid(cmp.ref.map((c) => c)), cmp.sampleRate, settings) : null), [cmp]);
-  const specB = useMemo(() => {
-    if (!cmp) return null;
-    const g = Math.pow(10, ((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0)) / 20);
-    const m = mid(cmp.cand); for (let i = 0; i < m.length; i++) m[i] *= g;
-    return computeSpectro(m, cmp.sampleRate, settings);
-  }, [cmp]);
-  const specDiff = useMemo<Spectrogram | null>(() => {
-    if (!specA || !specB) return null;
-    const d = new Float32Array(specA.db.length);
-    for (let i = 0; i < d.length; i++) {
-      // ignore cells where both are below the display floor (noise of nothing)
-      const a = Math.max(specA.db[i], -120), b = Math.max(specB.db[i], -120);
-      d[i] = b - a;
-    }
-    return { ...specA, db: d };
-  }, [specA, specB]);
-  const specR = useMemo(() => (cmp?.residual ? computeSpectro(mid(cmp.residual), cmp.sampleRate, settings) : null), [cmp]);
+  const sourceDuration = cmp ? cmp.overlap.frames / cmp.sampleRate : 0;
+  const { specA, specB, specR } = useMemo(() => cmp
+    ? comparisonSpectrograms(cmp, settings)
+    : { specA: null, specB: null, specR: null }, [cmp, settings]);
+  const specDiff = useMemo(() => specA && specB ? differenceSpectrogram(specA, specB, settings.dbMin) : null, [specA, specB, settings.dbMin]);
 
   const playing = st?.status === 'playing' && loaded.current?.cmp === cmp;
   const ratio = master && variant ? (variant.byteLength / master.byteLength) * 100 : 0;
@@ -201,10 +203,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                   <div class="lc__wipe-stage" ref={wipeBox}
                     onPointerMove={(e) => { if (!dragWipe.current || !wipeBox.current) return; const r = wipeBox.current.getBoundingClientRect(); setWipe(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); }}
                     onPointerUp={() => { dragWipe.current = false; }} onPointerCancel={() => { dragWipe.current = false; }}>
-                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
                     {/* Same component, settings and colour scale; clipped so only the right part shows the encoded version. CSSOM (CSP-safe). */}
                     <div class="lc__wipe-top" ref={(el) => { if (el) { el.inert = true; el.style.clipPath = `inset(0 0 0 ${wipe}%)`; } }}>
-                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
                     </div>
                     <span class="lc__wipe-line" aria-hidden="true" ref={(el) => { if (el) el.style.left = `${wipe}%`; }}
                       onPointerDown={(e) => { dragWipe.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}>
@@ -220,13 +222,12 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                 </figure>
               ) : (
                 <>
-                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
-                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
                 </>
               )}
-              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} diverging />
-              <p class="small lc__diffnote">{t('lossy.spectroDiffNote')}</p>
-              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
+              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
             </div>
           ) : <p class="note">{t('lossy.noAlign')}</p>}
 

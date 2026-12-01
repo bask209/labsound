@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { resample } from '../../src/lib/dsp/resample.ts';
+import { planResample, resample } from '../../src/lib/dsp/resample.ts';
 
 function tone(rate: number, hz: number): Float32Array {
   return Float32Array.from({ length: Math.round(1.08 * rate) }, (_, i) =>
@@ -19,6 +19,19 @@ function measure(x: Float32Array, rate: number, hz: number): [number, number] {
   }
   return [2 * Math.hypot(re, im) / rate, Math.sqrt(2 * energy / rate)];
 }
+
+it('budgets resampling from dimensions and rejects unsupported rate pairs before allocation', () => {
+  // One second at 44.1 kHz becomes one second at 192 kHz.
+  expect(planResample(44_100, 44_100, 192_000, { channels: 8 }).length).toBe(192_000);
+  expect(() => planResample(2 ** 24, 44_100, 192_000, { channels: 8 })).toThrow('E_TOO_LARGE');
+  expect(() => planResample(1, 0, 48_000)).toThrow(RangeError);
+  expect(() => planResample(1_000_000, 1_000_000, 1)).toThrow('too many taps');
+  const oversizedInput = {
+    length: 2 ** 29,
+    slice() { throw new Error('Copy started before preflight'); },
+  } as unknown as Float32Array;
+  expect(() => resample(oversizedInput, 48_000, 48_000)).toThrow('E_TOO_LARGE');
+});
 
 it.each([[44100, 48000], [48000, 44100], [96000, 48000], [192000, 48000]])(
   '%i → %i Hz meets the passband and stopband sine tests', (from, to) => {

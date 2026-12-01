@@ -12,6 +12,15 @@ function noise(n: number, seed: number) {
 const audio = (ch: Float32Array[], sr = 48000): DecodedAudio => ({ sourceId: 's', sampleRate: sr, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
 
 describe('comparison pipeline (expected values from construction)', () => {
+  it('includes all output channels and live input bytes in the resampling preflight', () => {
+    const dimensions = (length: number) => ({ length, byteLength: length * 4 }) as Float32Array;
+    const ref = audio(Array.from({ length: 8 }, () => dimensions(2 ** 24)), 192_000);
+    const cand = audio(Array.from({ length: 8 }, () => dimensions(10_000_000)), 44_100);
+    cand.float.map = () => { throw new Error('Channel allocation started before preflight'); };
+    // Projected output alone is ~1.39 GB. Inputs plus output exceed 2 GiB.
+    expect(() => compare(ref, cand)).toThrow('E_TOO_LARGE');
+  });
+
   it('recovers an encoder-like delay and a −2.5 dB level offset, residual ≈ 0', () => {
     const sr = 48000, N = sr * 4, D = 1105, G = Math.pow(10, -2.5 / 20);
     const L = noise(N + D, 7), R = noise(N + D, 8);

@@ -179,10 +179,90 @@ function editTiming(mp4: Mp4, trak: Box, moov: Box, rate: number, mediaScale: nu
   return { delay, frames, rounding: Math.ceil(rate / movieScale) };
 }
 
+function requireMediaRange(media: Box[], offset: number, length: number): void {
+  let first = 0, last = media.length;
+  while (first < last) {
+    const mid = Math.floor((first + last) / 2);
+    if (offset < media[mid].start) last = mid;
+    else first = mid + 1;
+  }
+  const box = media[first - 1];
+  if (!box || offset >= box.end) throw new LabSoundError('E_TRUNCATED');
+  boundedEnd(offset, length, box.end);
+}
+
+function verifySampleRanges(mp4: Mp4, stbl: Box, media: Box[], samples: number): void {
+  const { view, bytes } = mp4;
+  const stsz = mp4.find(stbl, 'stsz');
+  const stz2 = mp4.find(stbl, 'stz2');
+  const sampleSizes = stsz ?? stz2;
+  if (!sampleSizes || (stsz && stz2)) invalid();
+  const sampleTable = boundedEnd(sampleSizes.start, 12, sampleSizes.end);
+  if (view.getUint32(sampleSizes.start) || view.getUint32(sampleTable - 4) !== samples) invalid();
+  const fixedSize = stsz ? view.getUint32(stsz.start + 4) : 0;
+  const field = stsz ? 32 : bytes[sampleSizes.start + 7];
+  if (!stsz && field !== 4 && field !== 8 && field !== 16) invalid();
+  if (!fixedSize) boundedEnd(sampleTable, Math.ceil(samples * field / 8), sampleSizes.end);
+
+  const stco = mp4.find(stbl, 'stco');
+  const co64 = mp4.find(stbl, 'co64');
+  const chunkOffsets = stco ?? co64;
+  if (!chunkOffsets || (stco && co64)) invalid();
+  const offsetTable = boundedEnd(chunkOffsets.start, 8, chunkOffsets.end);
+  const chunks = view.getUint32(offsetTable - 4);
+  const width = stco ? 4 : 8;
+  if (view.getUint32(chunkOffsets.start) || !chunks || chunks > samples) invalid();
+  boundedEnd(offsetTable, chunks * width, chunkOffsets.end);
+
+  const stsc = mp4.need(stbl, 'stsc');
+  const mapping = boundedEnd(stsc.start, 8, stsc.end);
+  const mapEnd = boundedEnd(mapping, view.getUint32(mapping - 4) * 12, stsc.end);
+  if (view.getUint32(stsc.start) || mapping === mapEnd || view.getUint32(mapping) !== 1) invalid();
+
+  let sample = 0;
+  for (let pos = mapping; pos < mapEnd; pos += 12) {
+    const firstChunk = view.getUint32(pos);
+    const nextChunk = pos + 12 < mapEnd ? view.getUint32(pos + 12) : chunks + 1;
+    const perChunk = view.getUint32(pos + 4);
+    if (nextChunk <= firstChunk || nextChunk > chunks + 1 || !perChunk ||
+        view.getUint32(pos + 8) !== 1 || (nextChunk - firstChunk) * perChunk > samples - sample) invalid();
+    for (let chunk = firstChunk; chunk < nextChunk; chunk++) {
+      const offsetIndex = offsetTable + (chunk - 1) * width;
+      const offset = stco ? view.getUint32(offsetIndex) : Number(view.getBigUint64(offsetIndex));
+      const sampleEnd = sample + perChunk;
+      let length = fixedSize * perChunk;
+      if (!fixedSize) {
+        for (let index = sample; index < sampleEnd; index++) {
+          const at = sampleTable + Math.floor(index * field / 8);
+          const size = field === 32 ? view.getUint32(at) : field === 16 ? view.getUint16(at)
+            : field === 8 ? bytes[at] : (bytes[at] >> (index % 2 === 0 ? 4 : 0)) & 15;
+          if (!size) invalid();
+          length += size;
+        }
+      }
+      requireMediaRange(media, offset, length);
+      sample = sampleEnd;
+    }
+  }
+  if (sample !== samples) invalid();
+}
+
 export function probeMp4(bytes: Uint8Array): LossyProbe {
   const mp4 = new Mp4(bytes);
   const { view } = mp4;
-  const moov = mp4.need({ start: 0, end: bytes.length }, 'moov');
+  let moov: Box | undefined;
+  const media: Box[] = [];
+  for (const box of mp4.boxes({ start: 0, end: bytes.length })) {
+    if (box.type === 'moov') {
+      if (moov) invalid();
+      moov = box;
+    } else if (box.type === 'mdat' && box.start < box.end) {
+      // Account for objects and array slots as well as the input.
+      guardBytes(bytes.byteLength + (media.length + 1) * 64);
+      media.push(box);
+    }
+  }
+  if (!moov) invalid();
   if (mp4.find(moov, 'mvex')) return unsupported();
   let track: { trak: Box; mdia: Box } | undefined;
   for (const trak of mp4.boxes(moov)) {
@@ -224,20 +304,10 @@ export function probeMp4(bytes: Uint8Array): LossyProbe {
     guardBytes(samples * channels * frameSamples * 4);
     if (!Number.isSafeInteger(ticks)) invalid();
   }
-  const stsz = mp4.find(stbl, 'stsz');
-  const sampleSizes = stsz ?? mp4.need(stbl, 'stz2');
-  const sampleTable = boundedEnd(sampleSizes.start, 12, sampleSizes.end);
-  if (view.getUint32(sampleTable - 4) !== samples) invalid();
-  if (stsz) {
-    if (!view.getUint32(stsz.start + 4)) boundedEnd(sampleTable, samples * 4, stsz.end);
-  } else {
-    const field = bytes[sampleSizes.start + 7];
-    if (field !== 4 && field !== 8 && field !== 16) invalid();
-    boundedEnd(sampleTable, Math.ceil(samples * field / 8), sampleSizes.end);
-  }
   const rawFrames = samples * frameSamples;
   const timestampFrames = Math.round(ticks / mediaScale * sampleRate);
   if (!rawFrames || timestampFrames > rawFrames || !timestampFrames) invalid();
+  verifySampleRanges(mp4, stbl, media, samples);
   const itun = itunTiming(mp4, moov);
   const tagged = itun && itun.frames === rawFrames - itun.delay - itun.padding && itun.frames > 0 ? itun : undefined;
   const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);

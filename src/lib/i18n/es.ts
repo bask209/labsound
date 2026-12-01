@@ -286,7 +286,9 @@ const es: Dict = {
     computedFrom: 'Calculado con las muestras decodificadas de {name} a {rate}, {channel}.',
     mix: 'canal medio (L+R)/2',
     seekHint: 'Haz clic en cualquier punto del espectrograma (o presiona Enter) para escuchar ese momento.',
-    divergingLegend: 'Azul: la versión codificada es más baja aquí; naranja: más alta. Escala ±{max} dB; el tono neutro indica que no hay diferencia.',
+    differenceCursor: 'A {time} s y {freq} Hz, codificada − máster es {level}',
+    differenceUnavailable: 'no disponible',
+    divergingLegend: 'Codificada − máster, escala ±{max} dB. El azul indica pérdida, el naranja indica ganancia y el tono neutro indica cero. El gris marca diferencias no disponibles cuando ambos niveles están en −120 dBFS o por debajo. Un solo nivel en el piso da un límite (≤ o ≥). Cada píxel muestra la diferencia o el límite de mayor magnitud que abarca, con su signo. El cursor lee un solo bin.',
   },
   frequency: {
     title: 'Universo de frecuencias',

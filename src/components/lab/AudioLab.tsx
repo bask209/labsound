@@ -26,7 +26,6 @@ import WaveformOverview from './WaveformOverview';
 import ProvenancePanel from './ProvenancePanel';
 
 import { averageSpectrum } from '../../lib/dsp/avgspec';
-const MAX_FILE = 512 * 1024 * 1024;
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean }
 type Workflow = 'examples' | 'files';
@@ -58,16 +57,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   useEffect(() => { if (autoLoad.current && clips.length) { autoLoad.current = false; loadExamples(); } }, [clips, ex]);
   const update = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
 
-  async function addBytes(name: string, bytesP: Promise<ArrayBuffer>, size: number) {
+  async function addFile(file: File) {
     const key = `f${++counter}`;
-    setItems((xs) => [...xs, { key, name, status: 'decoding' }]);
+    setItems((xs) => [...xs, { key, name: file.name, status: 'decoding' }]);
     setSel(key);
     try {
-      if (size > MAX_FILE) throw { code: 'E_TOO_LARGE' };
-      const bytes = new Uint8Array(await bytesP);
-      const { isDsd, decodeDsdFile } = await import('../../lib/dsd/file');
-      const dsd = isDsd(bytes);
-      const audio = dsd ? await decodeDsdFile(bytes, dsd) : await (await import('../../lib/audio/decode')).decodeFile(bytes);
+      const [{ decodeLocalFile, decodeFile }, { isDsd, decodeDsdFile }] = await Promise.all([import('../../lib/audio/decode'), import('../../lib/dsd/file')]);
+      const audio = await decodeLocalFile(file, (bytes) => { const dsd = isDsd(bytes); return dsd ? decodeDsdFile(bytes, dsd) : decodeFile(bytes); });
       let loud: LoudnessReport | null = null;
       try { loud = audio.sampleRate > 3400 ? measureLoudness(audio.float, audio.sampleRate) : null; } catch { loud = null; }
       update(key, { status: 'ready', audio, loud });
@@ -76,7 +72,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onFiles(list: FileList | null) {
     if (!list) return;
     setWorkflow('files');
-    for (const f of Array.from(list)) addBytes(f.name, f.arrayBuffer(), f.size);
+    for (const file of Array.from(list)) addFile(file);
   }
   async function loadExamples() {
     const clip = clips.find((c) => c.id === ex.clip); if (!clip) return;

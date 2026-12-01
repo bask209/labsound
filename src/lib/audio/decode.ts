@@ -8,6 +8,19 @@ import { parseWav } from './wav';
 
 export type FileAudio = DecodedAudio & { descriptor: SourceDescriptor };
 
+const LOCAL_FILE_BYTE_BUDGET = 512 * 1024 * 1024;
+let localFileQueue = Promise.resolve();
+
+/** Share one input buffer budget across pickers, keeping the slot until decode settles. */
+export async function decodeLocalFile(file: Pick<File, 'size' | 'arrayBuffer'>, decode: (bytes: Uint8Array) => Promise<FileAudio> = decodeFile): Promise<FileAudio> {
+  if (!Number.isSafeInteger(file.size) || file.size < 0 || file.size > LOCAL_FILE_BYTE_BUDGET) {
+    throw new LabSoundError('E_TOO_LARGE', { size: file.size });
+  }
+  const result = localFileQueue.then(async () => decode(new Uint8Array(await file.arrayBuffer())));
+  localFileQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
 async function sha256(bytes: Uint8Array): Promise<string> {
   guardBytes(bytes.byteLength * 2);
   const data = bytes.buffer instanceof ArrayBuffer
@@ -70,8 +83,8 @@ function trimPlan(probe: LossyProbe, frames: number): { start: number; end: numb
 }
 
 async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext) {
-  const { sampleRate, rawFrames, channels } = probe;
-  guardBytes(bytes.length * 2 + (Math.max(rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * channels * 8);
+  const { sampleRate, rawFrames, channels, verifiedEnd = bytes.length } = probe;
+  guardBytes(bytes.length + verifiedEnd + (Math.max(rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * channels * 8);
   const globals = globalThis as typeof globalThis & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
   const Offline = globals.OfflineAudioContext ?? globals.webkitOfflineAudioContext;
   if (!Offline) throw new LabSoundError('E_NO_AUDIO_CONTEXT');
@@ -83,8 +96,8 @@ async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudio
     throw new LabSoundError('E_NO_AUDIO_CONTEXT', { sampleRate });
   }
   if (context.sampleRate !== sampleRate) throw new LabSoundError('E_DECODE_FAILED');
-  const input = new Uint8Array(bytes.length);
-  input.set(bytes); // decodeAudioData detaches its argument.
+  const input = new Uint8Array(verifiedEnd);
+  input.set(bytes.subarray(0, verifiedEnd)); // decodeAudioData detaches its argument.
   let buffer: AudioBuffer;
   try {
     buffer = await context.decodeAudioData(input.buffer);
