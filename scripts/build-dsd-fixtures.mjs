@@ -1,4 +1,5 @@
 // Builds small, deterministic DSD64 examples with the project's educational order-2 model.
+// Run with Node 24 as: node --experimental-transform-types scripts/build-dsd-fixtures.mjs
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

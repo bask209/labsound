@@ -87,8 +87,11 @@ describe('DSD to PCM', () => {
     for (const target of pcmRates) {
       let passError = 0;
       let stopPeak = 0;
-      for (let f = 20; f <= 20000; f += 20) {
+      for (let f = 20; f <= 20000; f += f < 100 ? 1 : 20) {
         passError = Math.max(passError, Math.abs(20 * Math.log10(response(fs, target, f))));
+      }
+      for (let f = 30000; f <= 40000; f += 20) {
+        stopPeak = Math.max(stopPeak, response(fs, target, f));
       }
       for (let i = 0; i <= 8192; i++) {
         const f = 30000 + (fs / 2 - 30000) * i / 8192;
@@ -138,7 +141,7 @@ describe('DSD to PCM', () => {
     console.log(`${rate} Hz PCM: ${frequency.toFixed(5)} Hz, ${amplitude.toFixed(8)} peak, ${snr.toFixed(2)} dB in-band SNR incl. distortion`);
   });
 
-  it.each([80, 24])('rejects a one-bit square wave with period %i above 30 kHz by at least 100 dB', (period) => {
+  it.each([94, 80, 24])('rejects a one-bit square wave with period %i above 30 kHz by at least 100 dB', (period) => {
     const bitSource = source(sine.sampleRate, (i) => Number(i % period < period / 2));
     const inputRms = 1;
     const gain = 2 * 10 ** (-12 / 20);
