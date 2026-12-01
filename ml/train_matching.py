@@ -110,7 +110,10 @@ def evaluate(rows, models, split):
     baseline = np.where(bm == "aligned-provenance-unknown", 1, np.where(bm == "incompatible", 0, -1))
     baseline_lag = np.array([r["baseline"]["lagSeconds"] for r in rows])
     baseline_conf = np.array([r["baseline"]["confidence"] for r in rows])
-    decisions = np.where(~unambiguous, -1, np.where(probability >= HIGH, 1, np.where(probability <= LOW, 0, -1)))
+    stable = np.array([not r["candidates"] or r["candidates"][0][1][0] < .35 or
+                       r["candidates"][0][1][2] >= .5 for r in rows])
+    decisions = np.where(~(unambiguous & stable), -1,
+                         np.where(probability >= HIGH, 1, np.where(probability <= LOW, 0, -1)))
     master_use = np.isfinite(valid_lag)
     master_decision = np.where(master[master_use] >= MASTER, 1, 0)
 
@@ -176,9 +179,10 @@ def main():
 
     def improves_match(result):
         model, baseline = result["ml"], result["deterministic"]
-        return model["recall"] > baseline["recall"] and model["falseMatchRate"] <= baseline["falseMatchRate"]
+        return (model["recall"] > baseline["recall"] and model["falseMatchRate"] <= baseline["falseMatchRate"]
+                and model["abstentionRate"] <= baseline["abstentionRate"])
 
-    # Require better recall without worse false matches in both independent splits.
+    # Require better recall without more false matches or abstentions in both splits.
     # Require coarse rank accuracy gains at fixed tolerance before changing proposal order.
     use_match = all(improves_match(r) for r in (validation, test))
     use_rank = all(r["alignment"]["ranked"]["within125us"] > r["alignment"]["coarseXcorr"]["within125us"]
@@ -189,6 +193,12 @@ def main():
     output = args.output / "matching-v1.json"
     write_json(output, model, compact=True)
     tx, ty = arrays(rows, "test", "same", len(PRIMARY))
+    parity_rows = [r for r in rows if r["split"] == "test" and r["candidates"]][::17]
+    write_json(ROOT / "ml/parity-matching-model.json", {
+        task: [dict(features=features, probability=float(suite["predict"](np.asarray([features]))[0]))
+               for r in parity_rows for _, features in (r["candidates"] if task == "rank" else r["candidates"][:1])]
+        for task, suite in chosen.items()
+    }, compact=True)
     write_json(args.evaluation, dict(
         method="labsound.match@1", seed=SEED, splits=SPLITS, sources=manifest,
         ffmpeg=subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0],

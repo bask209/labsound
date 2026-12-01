@@ -4,6 +4,8 @@ import { extractMatchingFeatures } from '../../src/lib/ml/matching-features.ts';
 import { predictProbability, type BinaryModel } from '../../src/lib/ml/evaluator.ts';
 import matchingFixtures from '../../ml/parity-matching.json';
 import evaluationFixtures from '../../ml/parity-evaluator.json';
+import { analyzeMatching, matchingModel } from '../../src/lib/ml/index.ts';
+import productionFixtures from '../../ml/parity-matching-model.json';
 
 function signal(frames: number, seed: number) {
   return Float32Array.from({ length: frames }, (_, i) => {
@@ -39,4 +41,31 @@ it.each(evaluationFixtures.models)('reproduces sklearn $model.estimator.kind pro
     expect(Math.abs(predictProbability(model, features) - fixture.calibrated[index])).toBeLessThanOrEqual(1e-6);
   });
   expect(() => predictProbability(model, [0, Number.NaN, 0])).toThrow(RangeError);
+});
+
+it.each(['same', 'rank', 'master'] as const)('matches sklearn for the shipped %s weights', (task) => {
+  for (const { features, probability } of productionFixtures[task]) {
+    expect(Math.abs(predictProbability(matchingModel[task], features) - probability)).toBeLessThanOrEqual(1e-6);
+  }
+});
+
+it('abstains on low-information audio and flags unsupported audio', () => {
+  const empty = audio(new Float32Array(48000 * 4), 48000);
+  expect(analyzeMatching(empty, empty)).toMatchObject({
+    sameRecordingProbability: null, ambiguous: true, abstain: true, outOfDistribution: false,
+  });
+  expect(analyzeMatching(empty, { ...empty, sampleRate: 96000 })).toMatchObject({
+    sameRecordingProbability: null, abstain: true, outOfDistribution: true,
+  });
+});
+
+it('returns advisory scores and preserves deterministic proposals on a known shift', () => {
+  const rate = 48000;
+  const lag = 414;
+  const a = signal(rate * 4, 21);
+  const b = Float32Array.from(a, (_, i) => a[i - lag] ?? 0);
+  const result = analyzeMatching(audio(a, rate), audio(b, rate));
+  expect(result.decisionSource).toBe('deterministic');
+  expect(result.candidates[0].lagSeconds).toBe(lag / rate);
+  expect(result.sameRecordingProbability).toBeGreaterThan(.8);
 });

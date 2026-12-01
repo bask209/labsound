@@ -1,0 +1,19 @@
+{
+  "browser": "Chromium 159.0.8154.6",
+  "cpu": "AMD Ryzen 5 2600 Six-Core Processor",
+  "notes": "Synthetic PCM in an offline about:blank page. Warm calls, one browser process. Estimator excludes feature extraction.",
+  "matching": {
+    "endToEnd": {
+      "iterations": 21,
+      "repeat": 1,
+      "medianMs": 41.09999990463257,
+      "p95Ms": 80.70000004768372
+    },
+    "estimator": {
+      "iterations": 21,
+      "repeat": 5000,
+      "medianMs": 0.0010599999904632568,
+      "p95Ms": 0.0011399999618530274
+    }
+  }
+}
