@@ -285,7 +285,9 @@ const en = {
     computedFrom: 'Computed from the decoded samples of {name} at {rate}, {channel}.',
     mix: 'mid (L+R)/2',
     seekHint: 'Click anywhere on the spectrogram (or press Enter) to hear that moment.',
-    divergingLegend: 'Blue: the encoded version is quieter here; orange: louder. Scale ±{max} dB; neutral means no difference.',
+    differenceCursor: 'At {time} s, {freq} Hz, encoded − master is {level}',
+    differenceUnavailable: 'unavailable',
+    divergingLegend: 'Encoded − master, scale ±{max} dB. Blue shows loss, orange shows gain, and the neutral colour shows zero. Grey marks unavailable differences where both levels are at or below −120 dBFS. A single floored level gives a bound (≤ or ≥). Each pixel shows the largest absolute difference or bound it covers, keeping its sign. The cursor reads one bin.',
   },
   frequency: {
     title: 'Frequency Universe',

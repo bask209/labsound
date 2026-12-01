@@ -1,12 +1,13 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { DecodedAudio, Locale, PlaybackState, Spectrogram } from '../../contracts';
+import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
 import SpectroView, { computeSpectro, DEFAULT_SPECTRO } from '../spectro/SpectroView';
+import { differenceSpectrogram } from '../spectro/difference';
 import { setPreset, takePreset } from '../../lib/state/journey';
 
 const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
@@ -120,16 +121,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     const m = mid(cmp.cand); for (let i = 0; i < m.length; i++) m[i] *= g;
     return computeSpectro(m, cmp.sampleRate, settings);
   }, [cmp]);
-  const specDiff = useMemo<Spectrogram | null>(() => {
-    if (!specA || !specB) return null;
-    const d = new Float32Array(specA.db.length);
-    for (let i = 0; i < d.length; i++) {
-      // ignore cells where both are below the display floor (noise of nothing)
-      const a = Math.max(specA.db[i], -120), b = Math.max(specB.db[i], -120);
-      d[i] = b - a;
-    }
-    return { ...specA, db: d };
-  }, [specA, specB]);
+  const specDiff = useMemo(() => specA && specB ? differenceSpectrogram(specA, specB, settings.dbMin) : null, [specA, specB, settings.dbMin]);
   const specR = useMemo(() => (cmp?.residual ? computeSpectro(mid(cmp.residual), cmp.sampleRate, settings) : null), [cmp]);
 
   const playing = st?.status === 'playing' && loaded.current?.cmp === cmp;
@@ -224,8 +216,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                   <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
                 </>
               )}
-              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} diverging />
-              <p class="small lc__diffnote">{t('lossy.spectroDiffNote')}</p>
+              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} />
               {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
             </div>
           ) : <p class="note">{t('lossy.noAlign')}</p>}
