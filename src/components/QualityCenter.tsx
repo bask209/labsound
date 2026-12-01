@@ -6,6 +6,7 @@ import { getAudioContext, peekAudioContext } from '../lib/state/audio';
 import { getRouteStats } from '../lib/state/route';
 
 interface Row { key: string; value: string; evidence: Evidence; note?: string }
+const LIBRARY_RATE = 48000;
 
 type SelectAudioOutput = (opts?: { deviceId?: string }) => Promise<MediaDeviceInfo>;
 
@@ -14,6 +15,7 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [device, setDevice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rate, setRate] = useState<number | null>(null);
   const picker = typeof navigator !== 'undefined' && (navigator.mediaDevices as any)?.selectAudioOutput as SelectAudioOutput | undefined;
   const sinkSupported = typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
 
@@ -35,6 +37,9 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
       const out: Row[] = [
         { key: 'quality.secure', value: isSecureContext ? t('common.yes') : t('common.no'), evidence: 'reported' },
         { key: 'quality.contextRate', value: formatRate(ctx.sampleRate, locale), evidence: 'reported' },
+        // LabSound's library is 48 kHz. If the context runs at another rate, Web Audio resamples every buffer on playback.
+        { key: 'quality.libraryRate', value: ctx.sampleRate === LIBRARY_RATE ? t('quality.noResample') : t('quality.resample', { from: formatRate(LIBRARY_RATE, locale), to: formatRate(ctx.sampleRate, locale) }), evidence: 'inferred' },
+        { key: 'quality.osRate', value: t('quality.osRateValue'), evidence: 'unavailable' },
         { key: 'quality.baseLatency', value: ms(ctx.baseLatency), evidence: typeof ctx.baseLatency === 'number' ? 'reported' : 'unavailable' },
         { key: 'quality.outputLatency', value: ms((ctx as any).outputLatency), evidence: typeof (ctx as any).outputLatency === 'number' && (ctx as any).outputLatency > 0 ? 'reported' : 'unavailable' },
         { key: 'quality.channelsOut', value: String(ctx.destination.maxChannelCount), evidence: 'reported' },
@@ -47,7 +52,7 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         await gpuStatus(),
         { key: 'quality.isolation', value: crossOriginIsolated ? t('common.yes') : t('common.no'), evidence: 'reported' },
       ];
-      setRows(out);
+      setRows(out); setRate(ctx.sampleRate);
     } catch {
       setRows([{ key: 'quality.contextRate', value: t('errors.E_NO_AUDIO_CONTEXT'), evidence: 'unavailable' }]);
     } finally { setBusy(false); }
@@ -82,6 +87,13 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
             ))}
           </tbody>
         </table>
+      )}
+      {rate !== null && rate !== LIBRARY_RATE && (
+        <div class="note qc__mismatch" role="status">
+          <p><strong>{t('quality.mismatchTitle', { rate: formatRate(rate, locale) })}</strong></p>
+          <p>{t('quality.mismatchBody')}</p>
+          <p><a href="#guide-title">{t('quality.mismatchLink')}</a></p>
+        </div>
       )}
     </div>
   );

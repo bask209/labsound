@@ -509,3 +509,11 @@ test('Codec detective: evidence chart with measured band edges, then a clue', as
   await page.locator('.cdet .cluster button').first().click();
   await expect(page.locator('.cdet .spot__fb')).toContainText(/Clue|Trap/);
 });
+
+test('Audio Quality Center: library-rate row is labelled inferred and OS rate as unavailable', async ({ page }) => {
+  await page.goto('/en/audio-quality');
+  await page.getByRole('button', { name: 'Check my audio path' }).click();
+  const row = page.locator('.qc__table tr', { hasText: 'LabSound sample recordings' });
+  await expect(row).toContainText('Inferred');
+  await expect(page.locator('.qc__table tr', { hasText: 'Operating-system / device output rate' })).toContainText('Not available');
+});
