@@ -10,3 +10,4 @@ build-cache/
 *.local
 .env*
 /private/
+fixtures/datasets/

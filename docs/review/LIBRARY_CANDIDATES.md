@@ -26,3 +26,6 @@ Licence status as read on each page by a research agent (Commons API page source
 Medium/held: Tuvan vocal (song rights unclear), Ehved singing (thin provenance), kirmm church choir (performer/composition rights). Share-alike only: Claude Reid "Acoustic Jazz Quartet no1" (CC BY-SA 4.0, kept out). Rejected: 17 candidates (synthetic/MIDI/AI-generated, MP3-sourced, unclear pages, too short). Gaps: no real acoustic jazz combo or full acoustic rock band under CC0/CC BY.
 
 Pipeline plan: 12–15 s excerpt at a musically clean boundary, resample to 48 kHz with SoX/FFmpeg (documented), 24-bit FLAC master, same 7 encodes, manifest entry with source URL, licence, attribution text and SHA-256 of the downloaded original.
+
+## Local training copy (2026-11-30)
+`scripts/fetch-real-dataset.py` fetched 9 high-confidence Commons items (first 12 MB each, HTTP Range; up to 60 s decoded to 48 kHz/24-bit FLAC) into the git-ignored `fixtures/datasets/real/` with `MANIFEST.json` (URL, licence, author, SHA-256, ffmpeg command). Purpose: **local ML training/evaluation only**. Nothing is published until Astra's licence audit and the owner approve. Freesound items need a login and were not fetched.
