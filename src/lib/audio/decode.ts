@@ -36,33 +36,36 @@ async function hashIntegers(audio: NativeAudio, sourceBytes: number): Promise<st
 function trimPlan(probe: LossyProbe, frames: number): { start: number; end: number; removed: boolean } {
   const { rawFrames, timestampFrames, encoderDelay, encoderPadding } = probe;
   const untouched = { start: 0, end: frames, removed: false };
-  if (encoderDelay === null || encoderPadding === null || !encoderDelay && !encoderPadding) return untouched;
+  if (encoderDelay === null || encoderPadding === null || (encoderDelay === 0 && encoderPadding === 0)) {
+    return untouched;
+  }
 
-  // Raw MPEG decoder output includes synthesis latency. FFmpeg/LAME conventions
-  // account for it by moving part of the encoder's tail padding to the front.
+  // MPEG synthesis shifts the audible range: add its latency to the
+  // leading trim and subtract it from the trailing trim.
   const synthesis = probe.decoderDelay ?? 0;
   const delay = encoderDelay + synthesis;
   const padding = encoderPadding - synthesis;
-  if (frames === rawFrames - encoderDelay - encoderPadding && delay + padding > 0) {
-    return { ...untouched, removed: true };
-  }
   if (padding < 0) return untouched;
 
-  const candidates = new Map<string, [number, number]>();
+  // A decoder can account for synthesis latency alone. Frame counts can
+  // identify this case only if no other head/tail combination also fits.
+  const headTrims = synthesis ? [0, synthesis, delay] : [0, delay];
   const tailTrims = [0, padding];
   if (timestampFrames !== undefined) tailTrims.push(rawFrames - timestampFrames);
-  for (const head of [0, delay]) {
+  let match: { start: number; end: number } | undefined;
+  for (const head of headTrims) {
     for (const tail of tailTrims) {
-      if (tail >= 0 && tail <= padding && frames === rawFrames - head - tail) {
-        const start = delay - head;
-        const end = frames - padding + tail;
-        if (start < end) candidates.set(`${start}:${end}`, [start, end]);
-      }
+      if (tail < 0 || tail > padding || frames !== rawFrames - head - tail) continue;
+      const start = delay - head;
+      const end = frames - (padding - tail);
+      if (start >= end) continue;
+      if (match && (match.start !== start || match.end !== end)) return untouched;
+      match = { start, end };
     }
   }
-  if (candidates.size !== 1) return untouched;
-  const [start, end] = candidates.values().next().value!;
-  return { start, end, removed: true };
+  // A confirmed interval accounts for the declared priming whether the
+  // browser removed it already or the slice below removes the remainder.
+  return match ? { ...match, removed: encoderDelay > 0 } : untouched;
 }
 
 async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext) {
