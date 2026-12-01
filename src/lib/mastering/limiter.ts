@@ -3,6 +3,9 @@ import { kaiserSinc, sincDot } from '../dsp/sinc.ts';
 import { measureLoudness } from '../loudness/bs1770.ts';
 import { onePoleWeight, validateStereo, type StereoAudio } from './audio.ts';
 
+export const DEFAULT_LOOK_AHEAD_MS = 5;
+export const DEFAULT_RELEASE_MS = 50;
+
 export interface TruePeakLimiterOptions {
   ceilingDbtp: number;
   /** Default 5 ms. */
@@ -37,7 +40,7 @@ function framePeak(
 
 export function limitTruePeak(audio: StereoAudio, options: TruePeakLimiterOptions): TruePeakLimiterResult {
   validateStereo(audio);
-  const { ceilingDbtp, lookAheadMs = 5, releaseMs = 50 } = options;
+  const { ceilingDbtp, lookAheadMs = DEFAULT_LOOK_AHEAD_MS, releaseMs = DEFAULT_RELEASE_MS } = options;
   if (!(ceilingDbtp >= DB_FLOOR && ceilingDbtp <= 0)
     || ![lookAheadMs, releaseMs].every(value => Number.isFinite(value) && value >= 0)) {
     throw new RangeError(`Limiter needs a ceiling between ${DB_FLOOR} and 0 dBTP and finite nonnegative times`);

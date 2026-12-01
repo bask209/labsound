@@ -1,5 +1,7 @@
 import { onePoleWeight, validateStereo, type StereoAudio } from './audio.ts';
 
+export const DEFAULT_RMS_WINDOW_MS = 10;
+
 export interface CompressorOptions {
   detector: 'peak' | 'rms';
   thresholdDb: number;
@@ -31,7 +33,7 @@ export function applyCompressor(audio: StereoAudio, options: CompressorOptions):
   }
   const { sampleRate, channels: [left, right] } = audio;
   const rms = options.detector === 'rms';
-  const windowMs = options.rmsWindowMs ?? 10;
+  const windowMs = options.rmsWindowMs ?? DEFAULT_RMS_WINDOW_MS;
   const windowFrames = Math.max(1, Math.round(windowMs / 1000 * sampleRate));
   if (rms && (!(windowMs > 0) || !Number.isSafeInteger(windowFrames))) {
     throw new RangeError('RMS window must have a positive duration and a representable frame count');
