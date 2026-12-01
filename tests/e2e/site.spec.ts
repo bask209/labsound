@@ -221,6 +221,30 @@ test('Audio Lab hands two loaded files to an in-page blind ABX test', async ({ p
   await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
 });
 
+test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the source, all local', async ({ page }) => {
+  const bad = auditNetwork(page);
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'secret-take.wav', mimeType: 'audio/wav', buffer: a });
+  const make = page.locator('.lab__make');
+  await expect(make).toBeVisible({ timeout: 30_000 });
+  // Lossless control: FLAC 16-bit of a 16-bit source must align at 0 samples with no residual
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('#1 → FLAC 16-bit', { timeout: 60_000 });
+  await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → FLAC 16-bit');
+  await expect(page.locator('.lab__compare')).toContainText('0 samples', { timeout: 30_000 });
+  // Lossy: MP3 128 kbps from the source (select the source again first)
+  await page.locator('.lab__pick').first().click();
+  await make.getByLabel('Format').selectOption('mp3-128');
+  await make.getByRole('button', { name: 'Make MP3 128 kbps' }).click();
+  await expect(make.getByRole('status')).toContainText('#1 → MP3 128 kbps', { timeout: 60_000 });
+  await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  await expect(page.locator('body')).not.toContainText('secret-take');
+  expect(bad).toEqual([]);
+});
+
 test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();

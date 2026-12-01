@@ -279,6 +279,11 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .wf span { font-weight: 500; }
 .wf--examples { background: var(--lemon); }
 .wf--files { background: var(--mint); }
+.wf--make { background: var(--sky); }
+.lab__make-row { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: end; }
+.lab__make-row .field { flex: 1 1 220px; }
+.lab__make-progress { display: flex; gap: var(--s-3); align-items: center; margin-top: var(--s-3); }
+.lab__make-progress progress { flex: 1; height: 12px; accent-color: var(--uv); }
 .wf--soon { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); cursor: default; }
 .wf--soon em { font-style: normal; font-weight: 700; font-size: var(--step--1); justify-self: start; padding: .3em .9em; border-radius: 999px; border: 2px dashed currentColor; }
 .wf[aria-pressed='true'] { box-shadow: 0 0 0 4px var(--uv); transform: translateY(-3px); }

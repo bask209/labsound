@@ -3,8 +3,8 @@
  * Audio Lab — local analysis workspace (spec 07).
  * Workflows: A = prepared examples (recording + two versions), C = your own files
  * (one or many; two-file comparison and ABX hand-off). B (generate variants from one
- * file) is shown as "in preparation" until browser encoders are verified — never
- * advertised as working.
+ * file) uses Sol's browser encoders (EncodePanel); a made version is linked to its source and the
+ * comparison/ABX pair it with that source automatically.
  * Workspace: waveform overview with interval selection ↔ shared transport ↔ linked
  * spectrogram; analysis of the selected interval (BS.1770 loudness, average spectrum);
  * JSON/CSV export with method metadata. Nothing leaves the device.
@@ -24,11 +24,12 @@ import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
 import ProvenancePanel from './ProvenancePanel';
+import EncodePanel, { type MadeVersion } from './EncodePanel';
 
 import { averageSpectrum } from '../../lib/dsp/avgspec';
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
-interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean }
-type Workflow = 'examples' | 'files';
+interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean; from?: string; made?: string }
+type Workflow = 'examples' | 'files' | 'make';
 let counter = 0;
 
 
@@ -71,7 +72,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }
   function onFiles(list: FileList | null) {
     if (!list) return;
-    setWorkflow('files');
+    setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
     for (const file of Array.from(list)) addFile(file);
   }
   async function loadExamples() {
@@ -86,12 +87,33 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         .catch((e) => update(key, { status: 'error', error: e?.code ?? 'E_DECODE_FAILED' }));
     }
   }
-  const remove = (key: string) => { setItems((xs) => xs.filter((x) => x.key !== key)); if (sel === key) setSel(null); setCmp(null); setSelection(null); };
+  const remove = (key: string) => { setItems((xs) => xs.filter((x) => x.key !== key && x.from !== key)); if (sel === key || items.find((x) => x.key === sel)?.from === key) setSel(null); setCmp(null); setSelection(null); };
 
   const ready = items.filter((x) => x.status === 'ready');
   const current = items.find((x) => x.key === sel) ?? ready[0];
   const signal = useMemo(() => (current?.audio ? analysisChannel(current.audio, 'mid') : null), [current?.audio]);
-  const label = (it: Item, i: number) => (showNames || it.builtin ? it.name : `#${i + 1}`);
+  const label = (it: Item, i: number): string => {
+    if (it.from) { const s = items.find((x) => x.key === it.from); return `${s ? label(s, items.indexOf(s)) : '?'} → ${it.made}`; }
+    return showNames || it.builtin ? it.name : `#${i + 1}`;
+  };
+  // The pair that the comparison and ABX use: a made version with its source, else exactly two ready files.
+  const pair: [Item, Item] | null = (() => {
+    const src = current?.from ? ready.find((x) => x.key === current.from) : undefined;
+    if (current?.status === 'ready' && src) return [src, current];
+    const child = current && !current.from ? [...ready].reverse().find((x) => x.from === current.key) : undefined;
+    if (current?.status === 'ready' && child) return [current, child];
+    return ready.length === 2 ? [ready[0], ready[1]] : null;
+  })();
+  // Versions are always made from an original (never from another made version).
+  const makeSrc = current?.from ? ready.find((x) => x.key === current.from) : current?.builtin ? undefined : current;
+  function onMade(v: MadeVersion) {
+    const src = makeSrc; if (!src) return;
+    const key = `f${++counter}`;
+    let loud: LoudnessReport | null = null;
+    try { loud = v.audio.sampleRate > 3400 ? measureLoudness(v.audio.float, v.audio.sampleRate) : null; } catch { loud = null; }
+    setItems((xs) => [...xs, { key, name: v.format, status: 'ready', audio: v.audio, loud, from: src.key, made: v.format }]);
+    setSel(key);
+  }
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
   // Interval analysis (selection or whole file)
@@ -114,12 +136,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }, [interval, locale]);
 
   useEffect(() => {
-    setCmp(null);
-    if (ready.length === 2) {
-      const [a, b] = ready;
+    setCmp(null); setAbxOpen(false);
+    if (pair) {
+      const [a, b] = pair;
       try { if (a.audio!.channels === b.audio!.channels) setCmp(compare(a.audio!, b.audio!)); } catch { setCmp(null); }
     }
-  }, [ready.length, ready[0]?.audio, ready[1]?.audio]);
+  }, [pair?.[0].audio, pair?.[1].audio]);
 
   const exportJson = () => {
     if (!current?.audio || !interval) return;
@@ -150,9 +172,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           <button type="button" class="wf wf--files" aria-pressed={workflow === 'files'} onClick={() => setWorkflow('files')}>
             <strong>{t('lab.wfFiles')}</strong><span>{t('lab.wfFilesBody')}</span>
           </button>
-          <div class="wf wf--soon" aria-disabled="true">
-            <strong>{t('lab.wfMake')}</strong><span>{t('lab.wfMakeBody')}</span><em>{t('nav.soon')}</em>
-          </div>
+          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => setWorkflow('make')}>
+            <strong>{t('lab.wfMake')}</strong><span>{t('lab.wfMakeBody')}</span>
+          </button>
         </div>
         <p class="small lab__privacy">{t('lab.privacy')}</p>
       </section>
@@ -170,7 +192,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         </section>
       )}
 
-      {workflow === 'files' && (
+      {(workflow === 'files' || workflow === 'make') && (
         <div class={`lab__drop${drag ? ' is-drag' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer?.files ?? null); }}>
@@ -211,6 +233,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
             </div>
           </div>
+          {workflow === 'make' && makeSrc?.audio && <EncodePanel locale={locale} source={makeSrc.audio} sourceLabel={label(makeSrc, items.indexOf(makeSrc))} onMade={onMade} />}
           <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current, items.indexOf(current))} />
           <SpectroView locale={locale} signal={signal} sampleRate={current.audio.sampleRate} settings={DEFAULT_SPECTRO} title={label(current, items.indexOf(current))} linkTransport />
 
@@ -258,6 +281,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {ready.length >= 2 && (
         <section class="panel lab__compare">
           <h3>{t('lab.compareTitle')}</h3>
+          {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0], items.indexOf(pair[0])), b: label(pair[1], items.indexOf(pair[1])) })}</p>}
           {cmp ? (
             <dl class="readouts">
               <div><dt>{t('lossy.alignment')}</dt><dd>{t('common.samples', { count: cmp.integerLag })}</dd><dd class="small">r = {formatFixed(cmp.alignment.peakCorrelation, 4, locale)} · {cmp.alignment.status}</dd></div>
@@ -266,7 +290,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             </dl>
           ) : <p>{t('lab.compareHint')}</p>}
           {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
-          {ready.length === 2 && (
+          {pair && (
             <div class="lab__abx">
               <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxOpen(!abxOpen)}>{t('lab.toAbx')}</button>
               <p class="small">{t('lab.toAbxNote')}</p>
@@ -274,7 +298,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           )}
         </section>
       )}
-      {abxOpen && ready.length === 2 && <AbxTest locale={locale} files={[{ name: ready[0].name, audio: ready[0].audio! }, { name: ready[1].name, audio: ready[1].audio! }]} />}
+      {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0], items.indexOf(pair[0])), audio: pair[0].audio! }, { name: label(pair[1], items.indexOf(pair[1])), audio: pair[1].audio! }]} />}
     </div>
   );
 }
