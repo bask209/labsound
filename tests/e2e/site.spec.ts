@@ -61,7 +61,7 @@ test.describe('bilingual routes and SEO metadata', () => {
   }
 
   test('unbuilt rooms are not published', async ({ page }) => {
-    const res = await page.goto('/en/museum/dsd');
+    const res = await page.goto('/en/museum/mastering');
     expect(res?.status()).toBe(404);
   });
 });
@@ -561,6 +561,27 @@ test('Perception masking map: probe moves by pointer and keyboard, marks are dra
   await mm.getByRole('button', { name: 'I can’t hear it here' }).click();
   await expect(mm.locator('canvas')).toHaveAttribute('aria-label', /2 marks \(1 heard\)/);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain('mm');
+});
+
+test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, DSF = DFF, converted audio plays', async ({ page }) => {
+  await page.goto('/en/museum/dsd');
+  const room = page.locator('.dsd'); await room.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('dsd-density')).toContainText('ones out of 4,096 bits', { timeout: 30_000 });
+  const rise = Number((await page.getByTestId('dsd-rise').innerText({ timeout: 30_000 })).match(/([\d.]+) dB/)![1]);
+  expect(rise).toBeGreaterThan(30);
+  await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
+  const made = Number((await page.getByTestId('dsd-made').innerText()).match(/: ([\d.]+) %/)![1]);
+  expect(Math.abs(made - 62.5)).toBeLessThan(0.1);
+  await page.getByLabel('first order').check();
+  await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
+  await page.getByRole('button', { name: 'Convert DSD to PCM' }).click();
+  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits', { timeout: 60_000 });
+  const listen = page.locator('section[aria-labelledby="dsd-listen"]');
+  await listen.getByRole('button', { name: 'Play the converted DSD' }).click();
+  await expect(listen.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await listen.getByRole('button', { name: 'Play the original PCM' }).click();
+  await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
+  await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; home carries WebSite', async ({ page }) => {

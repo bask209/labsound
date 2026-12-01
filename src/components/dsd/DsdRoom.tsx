@@ -1,0 +1,245 @@
+/** @jsxImportSource preact */
+/**
+ * DSD World (flagship room). Everything shown is computed from real DSF/DFF files in the browser:
+ *  1. Pulse microscope: the raw one-bit stream of a 1 kHz DSD64 file, with its measured pulse density.
+ *  2. Where the noise goes: the spectrum of the raw stream (noise pushed above the audio band).
+ *  3. Make a one-bit stream: the educational delta-sigma model turns a level into a pulse density.
+ *  4. Listen: the piano excerpt is converted DSD → PCM in a worker, DSF and DFF are compared bit for bit,
+ *     and the result is played level-matched against the PCM it was made from.
+ * The modulator that made these files is an educational order-2 model, not a commercial one (labelled).
+ */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { DecodedAudio, Locale } from '../../contracts';
+import { translate, formatFixed } from '../../lib/i18n';
+import { parseDsf, parseDff, dsdSpectrum, createDeltaSigma, type ParsedDsd } from '../../lib/dsd';
+import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
+import { loadManifest, loadVariant } from '../../lib/state/library';
+import { getEngine, claim } from '../../lib/state/session';
+
+const SINE_URL = '/audio/dsd/sine-1khz.dsf';
+const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff' };
+const ZOOMS = [64, 512, 4096, 32768];
+const AVG = 64; // moving-average window for the density curve, in bits (≈ 23 µs at DSD64)
+const PCM_RATE = 88200;
+const PLAY_DB = -6;
+
+async function fetchBytes(url: string): Promise<Uint8Array> {
+  const r = await fetch(url); if (!r.ok) throw Object.assign(new Error('fetch'), { code: 'E_DECODE_FAILED' });
+  return new Uint8Array(await r.arrayBuffer());
+}
+const rms = (ch: Float32Array[]) => { let s = 0, n = 0; for (const c of ch) for (const v of c) { s += v * v; n++; } return Math.sqrt(s / Math.max(1, n)); };
+
+/** Fraction of ones and mean bipolar level of a bit window. */
+export function bitStats(bits: Uint8Array) { let k = 0; for (const b of bits) k += b; const p = k / Math.max(1, bits.length); return { ones: k, p, level: 2 * p - 1 }; }
+
+/** Mean power ratio (dB) of the spectrum in [b0,b1] over [a0,a1]. */
+export function bandRiseDb(freqs: ArrayLike<number>, db: ArrayLike<number>, a: [number, number], b: [number, number]) {
+  const mean = ([lo, hi]: [number, number]) => { let s = 0, n = 0; for (let i = 0; i < freqs.length; i++) if (freqs[i] >= lo && freqs[i] <= hi) { s += 10 ** (db[i] / 10); n++; } return s / Math.max(1, n); };
+  return 10 * Math.log10(mean(b) / mean(a));
+}
+
+/** n one-bit samples from the educational modulator for a constant level x (−0.5…0.5). */
+export function constantStream(x: number, order: 1 | 2, n: number) { const m = createDeltaSigma(order), out = new Uint8Array(n); for (let i = 0; i < n; i++) out[i] = m(x); return out; }
+
+export default function DsdRoom({ locale }: { locale: Locale }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const fmt = (v: number, d: number) => formatFixed(v, d, locale);
+  const [sine, setSine] = useState<ParsedDsd | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(2);
+  const [posUs, setPosUs] = useState(0);
+  const [spec, setSpec] = useState<{ freqs: Float64Array; db: Float64Array; rise: number } | null>(null);
+  const [lvl, setLvl] = useState(0.25);
+  const [order, setOrder] = useState<1 | 2>(2);
+  const micro = useRef<HTMLCanvasElement>(null), specCv = useRef<HTMLCanvasElement>(null), cells = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    fetchBytes(SINE_URL).then((b) => {
+      const d = parseDsf(b); setSine(d);
+      const s = dsdSpectrum(d.channelBits(0), d.sampleRate, 262144);
+      setSpec({ ...s, rise: bandRiseDb(s.freqs, s.db, [2000, 20000], [100000, 500000]) });
+    }).catch((e) => setErr(e?.code ?? 'E_DECODE_FAILED'));
+  }, []);
+
+  // 1. pulse microscope
+  const n = ZOOMS[zoom];
+  const start = sine ? Math.min(sine.sampleCount - n, Math.round((posUs / 1e6) * sine.sampleRate)) : 0;
+  const view = sine ? sine.bitsAt(0, start, n) : null;
+  const st = view ? bitStats(view) : null;
+  useEffect(() => {
+    const draw = () => {
+      const c = micro.current; if (!c || !sine || !view) return;
+      const fs = sine.sampleRate, us = (i: number) => (i / fs) * 1e6;
+      const f = setupPlot(c, { min: 0, max: us(n), label: t('dsd.axisTime') }, { min: -1.2, max: 1.2, label: t('dsd.axisLevel') });
+      const { ctx } = f, y0 = f.yToPx(0);
+      ctx.globalAlpha = n > 4096 ? 0.12 : n > 512 ? 0.35 : 0.9;
+      for (let i = 0; i < n; i++) {
+        const x0 = f.xToPx(us(i)), x1 = Math.max(x0 + 0.6, f.xToPx(us(i + 1)) - (n <= 64 ? 1 : 0));
+        ctx.fillStyle = view[i] ? f.colors.a : f.colors.ink2;
+        const yy = f.yToPx(view[i] ? 1 : -1); ctx.fillRect(x0, Math.min(y0, yy), x1 - x0, Math.abs(yy - y0));
+      }
+      ctx.globalAlpha = 1;
+      // measured density as a moving average (needs AVG/2 bits either side of the view)
+      const pad = AVG / 2, s0 = Math.max(0, start - pad), wide = sine.bitsAt(0, s0, Math.min(sine.sampleCount - s0, n + AVG));
+      const xs: number[] = [], ys: number[] = [], step = Math.max(1, Math.floor(n / 600));
+      for (let i = 0; i < n; i += step) {
+        const c0 = start + i - s0; let k = 0, m = 0;
+        for (let j = Math.max(0, c0 - pad); j < Math.min(wide.length, c0 + pad); j++) { k += wide[j]; m++; }
+        xs.push(us(i)); ys.push(2 * (k / Math.max(1, m)) - 1);
+      }
+      drawSeries(f, xs, ys, f.colors.b, 2.5);
+    };
+    draw(); const ro = new ResizeObserver(draw); if (micro.current) ro.observe(micro.current); return () => ro.disconnect();
+  }, [sine, start, n, locale]);
+
+  // 2. spectrum of the raw stream
+  useEffect(() => {
+    const draw = () => {
+      const c = specCv.current; if (!c || !spec || !sine) return;
+      const f = setupPlot(c, { min: 200, max: sine.sampleRate / 2, scale: 'log', label: t('dsd.axisFreq'), format: formatHz }, { min: -160, max: 0, label: t('dsd.axisDb') });
+      const { ctx } = f;
+      ctx.fillStyle = f.colors.c; ctx.globalAlpha = 0.15; ctx.fillRect(f.xToPx(200), f.plot.y, f.xToPx(20000) - f.xToPx(200), f.plot.h); ctx.globalAlpha = 1;
+      // one point per pixel column (max), so the noise floor is drawn honestly on a log axis
+      const cols = new Map<number, number>();
+      for (let i = 1; i < spec.freqs.length; i++) { if (spec.freqs[i] < 200) continue; const px = Math.round(f.xToPx(spec.freqs[i])); cols.set(px, Math.max(cols.get(px) ?? -999, spec.db[i])); }
+      const px = [...cols.keys()].sort((a, b) => a - b);
+      drawSeries(f, px.map((p) => f.pxToX(p)), px.map((p) => Math.max(-160, cols.get(p)!)), f.colors.a, 1.5);
+    };
+    draw(); const ro = new ResizeObserver(draw); if (specCv.current) ro.observe(specCv.current); return () => ro.disconnect();
+  }, [spec, sine, locale]);
+
+  // 3. make your own one-bit stream
+  const made = constantStream(lvl, order, 4096), ms = bitStats(made);
+  useEffect(() => {
+    const c = cells.current; if (!c) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = c.clientWidth || 600, cols = w < 500 ? 32 : 64, rows = 128 / cols, cell = w / cols, h = cell * rows;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.height = `${h}px`;
+    const ctx = c.getContext('2d')!; ctx.scale(dpr, dpr);
+    const cs = getComputedStyle(c), on = cs.getPropertyValue('--data-a').trim() || '#0072B2', off = cs.getPropertyValue('--paper').trim() || '#fff', line = cs.getPropertyValue('--data-grid').trim() || '#ccc';
+    for (let i = 0; i < cols * rows; i++) {
+      const x = (i % cols) * cell, y = Math.floor(i / cols) * cell;
+      ctx.fillStyle = made[i] ? on : off; ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      ctx.strokeStyle = line; ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+    }
+  }, [lvl, order]);
+
+  return (
+    <div class="dsd">
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      <section class="panel" aria-labelledby="dsd-micro">
+        <h3 id="dsd-micro">{t('dsd.microTitle')}</h3>
+        <p>{t('dsd.microIntro')}</p>
+        <div class="lw__controls">
+          <div class="field"><label for="dsd-zoom">{t('dsd.zoom', { n: ZOOMS[zoom].toLocaleString(locale), us: fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0) })}</label>
+            <input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></div>
+          <div class="field"><label for="dsd-pos">{t('dsd.pos', { us: fmt(posUs, 0) })}</label>
+            <input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /></div>
+        </div>
+        <canvas ref={micro} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.microChart')} />
+        <p class="small"><span class="k k--a">{t('dsd.legendBits')}</span> · <span class="k k--b">{t('dsd.legendDensity')}</span></p>
+        <p aria-live="polite" data-testid="dsd-density">{st ? t('dsd.density', { k: st.ones.toLocaleString(locale), n: n.toLocaleString(locale), p: fmt(st.p * 100, 1), v: fmt(st.level, 3) }) : t('loudness.warMeasuring')}</p>
+        <p class="small">{t('dsd.rateNote')}</p>
+      </section>
+
+      <section class="panel" aria-labelledby="dsd-noise">
+        <h3 id="dsd-noise">{t('dsd.noiseTitle')}</h3>
+        <p>{t('dsd.noiseIntro')}</p>
+        <canvas ref={specCv} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.noiseChart')} />
+        <p class="small"><span class="k k--c">{t('dsd.legendAudible')}</span></p>
+        <p aria-live="polite" data-testid="dsd-rise"><strong>{spec ? t('dsd.rise', { db: fmt(spec.rise, 1) }) : t('loudness.warMeasuring')}</strong></p>
+        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.noiseMethod')}</p>
+      </section>
+
+      <section class="panel" aria-labelledby="dsd-make">
+        <h3 id="dsd-make">{t('dsd.makeTitle')}</h3>
+        <p>{t('dsd.makeIntro')}</p>
+        <div class="lw__controls">
+          <div class="field"><label for="dsd-lvl">{t('dsd.level', { x: fmt(lvl, 2) })}</label>
+            <input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /></div>
+          <fieldset class="dv__bits"><legend>{t('dsd.order')}</legend>
+            {([1, 2] as const).map((o) => <label><input type="radio" name="dsd-order" checked={order === o} onChange={() => setOrder(o)} /> {t(`dsd.order${o}`)}</label>)}</fieldset>
+        </div>
+        <canvas ref={cells} class="dsd__cells" role="img" aria-label={t('dsd.cellsChart', { n: 128 })} />
+        <p aria-live="polite" data-testid="dsd-made">{t('dsd.made', { p: fmt(ms.p * 100, 1), e: fmt(((1 + lvl) / 2) * 100, 1), v: fmt(ms.level, 3) })}</p>
+        <p class="small">{t(order === 1 ? 'dsd.order1Note' : 'dsd.order2Note')}</p>
+      </section>
+
+      <DsdListen locale={locale} />
+      <p class="small note"><span class="evidence" data-e="inferred">{t('common.illustrative')}</span> {t('dsd.modelNote')}</p>
+    </div>
+  );
+}
+
+interface Converted { dsd: Float32Array[]; src: Float32Array[]; srcRate: number; matchDb: number; ms: number; identical: boolean; info: ParsedDsd; dffInfo: ParsedDsd; sizes: [number, number] }
+
+function DsdListen({ locale }: { locale: Locale }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const fmt = (v: number, d: number) => formatFixed(v, d, locale);
+  const [state, setState] = useState<'idle' | 'busy' | 'ready'>('idle');
+  const [res, setRes] = useState<Converted | null>(null);
+  const [now, setNow] = useState<'D' | 'P' | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const unsub = useRef<(() => void) | null>(null);
+  useEffect(() => () => unsub.current?.(), []);
+
+  async function convert() {
+    setState('busy'); setErr(null);
+    try {
+      const worker = new Worker(new URL('../../lib/dsd/convert.worker.ts', import.meta.url), { type: 'module' });
+      const pcm = new Promise<{ channels: Float32Array[]; ms: number }>((ok, bad) => {
+        worker.onmessage = (e) => { worker.terminate(); e.data.ok ? ok(e.data) : bad(Object.assign(new Error('dsd'), { code: e.data.code })); };
+        worker.onerror = () => { worker.terminate(); bad(Object.assign(new Error('dsd'), { code: 'E_DECODE_FAILED' })); };
+      });
+      worker.postMessage({ url: PIANO.dsf, rate: PCM_RATE });
+      const [dsfBytes, dffBytes, manifest] = await Promise.all([fetchBytes(PIANO.dsf), fetchBytes(PIANO.dff), loadManifest()]);
+      const info = parseDsf(dsfBytes), dffInfo = parseDff(dffBytes);
+      // bit-for-bit comparison of the two containers, every channel
+      let identical = info.channels === dffInfo.channels && info.sampleCount === dffInfo.sampleCount;
+      for (let c = 0; identical && c < info.channels; c++) for (let s = 0; identical && s < info.sampleCount; s += 2 ** 20) {
+        const k = Math.min(2 ** 20, info.sampleCount - s), a = info.bitsAt(c, s, k), b = dffInfo.bitsAt(c, s, k);
+        for (let i = 0; i < k; i++) if (a[i] !== b[i]) { identical = false; break; }
+      }
+      const clip = manifest.clips.find((c) => c.id === 'piano-nocturne')!;
+      const src = await loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!);
+      const frames = Math.round(info.durationSeconds * src.sampleRate);
+      const srcCh = src.float.map((c) => c.slice(0, frames));
+      const { channels, ms } = await pcm;
+      const matchDb = 20 * Math.log10(rms(srcCh) / rms(channels));
+      const engine = await getEngine(); claim('dsd-listen'); engine.stop();
+      const mk = (ch: Float32Array[], rate: number): DecodedAudio => ({ sourceId: 'dsd-listen', sampleRate: rate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
+      await engine.load('DSD', mk(channels, PCM_RATE), PLAY_DB + matchDb);
+      await engine.load('PCM', mk(srcCh, src.sampleRate), PLAY_DB);
+      unsub.current?.(); unsub.current = engine.onState((s) => { if (s.status !== 'playing') setNow(null); });
+      setRes({ dsd: channels, src: srcCh, srcRate: src.sampleRate, matchDb, ms, identical, info, dffInfo, sizes: [dsfBytes.length, dffBytes.length] });
+      setState('ready');
+    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setState('idle'); }
+  }
+  async function hear(v: 'D' | 'P') { const e = await getEngine(); claim('dsd-listen'); e.switchTo(v === 'D' ? 'DSD' : 'PCM'); if (!now) await e.play(); setNow(v); }
+  async function stop() { (await getEngine()).pause(); setNow(null); }
+
+  const mb = (b: number) => fmt(b / 1e6, 2);
+  return (
+    <section class="panel" aria-labelledby="dsd-listen">
+      <h3 id="dsd-listen">{t('dsd.listenTitle')}</h3>
+      <p>{t('dsd.listenIntro')}</p>
+      <p class="small note note--safety">{t('safety.short')}</p>
+      {state !== 'ready' && <button type="button" class="btn btn--solid" disabled={state === 'busy'} onClick={convert}>{state === 'busy' ? t('dsd.converting') : t('dsd.convert')}</button>}
+      {res && <>
+        <dl class="lw__nums dsd__facts">
+          <div><dt>{t('dsd.fRate')}</dt><dd>{fmt(res.info.sampleRate / 1e6, 4)} MHz</dd></div>
+          <div><dt>{t('dsd.fCh')}</dt><dd>{res.info.channels} · {fmt(res.info.durationSeconds, 2)} s</dd></div>
+          <div><dt>DSF / DFF</dt><dd>{mb(res.sizes[0])} / {mb(res.sizes[1])} MB</dd></div>
+          <div><dt>{t('dsd.fSame')}</dt><dd data-testid="dsd-identical">{res.identical ? t('dsd.identical', { n: (res.info.sampleCount * res.info.channels).toLocaleString(locale) }) : t('dsd.different')}</dd></div>
+          <div><dt>{t('dsd.fOut')}</dt><dd>{fmt(PCM_RATE / 1000, 1)} kHz · {fmt(res.ms / 1000, 2)} s</dd></div>
+          <div><dt>{t('dsd.fMatch')}</dt><dd>{res.matchDb >= 0 ? '+' : '−'}{fmt(Math.abs(res.matchDb), 1)} dB</dd></div>
+        </dl>
+        <div class="cluster">
+          <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('dsd.hearDsd')}</button>
+          <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('dsd.hearPcm')}</button>
+        </div>
+        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.listenMethod')}</p>
+      </>}
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+    </section>
+  );
+}
