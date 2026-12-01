@@ -222,7 +222,7 @@ describe('lossy stream probes and native-rate Web Audio fallback', () => {
 
     const accessUnit = 1024;
     const coded = Math.ceil((frames + accessUnit) / accessUnit) * accessUnit;
-    const delay = 512;
+    const delay = accessUnit; // The FFmpeg edit start and the iTunSMPB delay agree.
     const padding = coded - frames - delay;
     const hex = (value: number, width: number) => value.toString(16).padStart(width, '0');
     const timing = Buffer.from(` 00000000 ${hex(delay, 8)} ${hex(padding, 8)} ${hex(frames, 16)}`);
@@ -236,10 +236,12 @@ describe('lossy stream probes and native-rate Web Audio fallback', () => {
     expect(moov + bytes.readUInt32BE(moov)).toBe(bytes.length);
     bytes.writeUInt32BE(bytes.readUInt32BE(moov) + metadata.length, moov);
 
-    expect(probeLossy(Buffer.concat([bytes, metadata]))).toMatchObject({
+    const probe = probeLossy(Buffer.concat([bytes, metadata]));
+    expect(probe).toMatchObject({
       codec: 'aac', channels: 1, sampleRate: 44100, rawFrames: coded,
       encoderDelay: delay, encoderPadding: padding,
     });
+    expect(probe.trimNoteKey).toBeUndefined();
   });
 
   it('recognizes other containers without claiming their codec is decoded', async () => {

@@ -15,6 +15,8 @@ export interface LossyProbe {
   maxDecodedFrames?: number;
   encoderDelay: number | null;
   encoderPadding: number | null;
+  /** Reason the decoder's PCM must be preserved despite available timing metadata. */
+  trimNoteKey?: 'audio.note.conflictingAacTiming';
   /** MPEG synthesis adds latency before the first encoded PCM sample. */
   decoderDelay?: number;
 }
