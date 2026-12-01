@@ -62,3 +62,17 @@ edit the other's paths. Changing a signature requires an ADR and Opus approval.
 - `load(slot: string, audio: DecodedAudio, gainDb?: number): Promise<void>` — resamples once with `resample()` to context rate if needed and records a ProcessingRecord.
 - `play()`, `pause()`, `stop()`, `seek(frame)`, `setLoop(range|null)`, `switchTo(slot)` — switch is sample-synchronous: same position, fixed symmetric 5 ms equal-power crossfade for every switch.
 - `setVolumeDb(db)` (default −18 dB, max 0), `diagnostics(): DeviceDiagnostic`, `onState(cb)`, `dispose()`.
+
+## Mastering API
+
+Import from `src/lib/mastering/index.ts`. `StereoAudio` carries a positive integer `sampleRate` and `channels: readonly [Float32Array, Float32Array]` in left/right order. Channels are equal-length with finite PCM, including samples outside ±1. Stages preserve rate and frame count and treat input arrays as read-only. Metered operations require a rate of at least 3364 Hz.
+
+- `master(chain: readonly MasteringStage[], audio: StereoAudio): MasteringResult` returns `{ audio, records, gainStaging: { input, output } }`. Each stage is `{ kind, options, bypass? }`. Stage kinds are `'gain'` with `{ gainDb }`, `'eq'`, `'compressor'`, `'limiter'` and `'clipper'` with the options below. Stages run in array order. Each active stage records its settings in a `ProcessingRecord` with `mode: 'experimental'`. Empty and all-bypassed chains return the input audio and zero records. Treat returned PCM as read-only when sharing it between consumers.
+- `applyGain(audio, gainDb): StereoAudio` multiplies both channels by a constant amplitude gain.
+- `designBiquad(sampleRate, options): BiquadCoefficients` returns normalized `[b0, b1, b2, a1, a2]` with denominator `1 + a1·z⁻¹ + a2·z⁻²`. `applyEq(audio, options): StereoAudio` applies that design independently to each channel. `BiquadOptions` takes `type` (`'low-shelf'`, `'peaking'`, `'high-shelf'`), `frequencyHz` and `gainDb`. Peaking takes optional `q`, shelves take optional `slope`. Both default to 1.
+- `applyCompressor(audio, options): StereoAudio` takes `detector: 'rms' | 'peak'`, `thresholdDb`, `ratio`, `kneeDb`, `attackMs`, `releaseMs`, `makeupDb` and optional `rmsWindowMs` (10 ms). Time constants describe gain reduction in dB.
+- `limitTruePeak(audio, options): TruePeakLimiterResult` takes `ceilingDbtp` in [−200, 0], optional `lookAheadMs` (5 ms) and `releaseMs` (50 ms). The returned `audio` is aligned to the input. `lookAheadFrames` reports the effective look-ahead and `postAttenuationDb` reports the signed whole-render correction.
+- `applyClipper(audio, options): ClipperResult` takes `type: 'hard' | 'soft'` and `thresholdDbfs` in [−200, 0]. It returns `{ audio, affectedSampleCount }` where the count covers samples past the curve onset.
+- `measureGainStaging(audio): GainStagingMeasurement` returns the existing `LoudnessReport` plus `plrDb` (true peak minus integrated LUFS, null if integrated LUFS is unavailable) and `clippedSampleCount` (samples with magnitude strictly greater than 1 across both channels).
+
+Use rendered masters only in labeled Experimental playback. For stage equations, measurement conventions and validation, see [Mastering methods](science/mastering.md).

@@ -3,10 +3,10 @@ import { master, type MasteringStage } from '../../src/lib/mastering/index.ts';
 
 describe('offline mastering chain', () => {
   it('bypasses every disabled stage with a bit-identical stereo result and no processing record', () => {
-    const leftBits = Uint32Array.of(0x80000000, 1, 0x3f7fffff, 0xbf800001);
-    const rightBits = Uint32Array.of(0, 0x80000001, 0x3f800000, 0x3f800001);
-    const left = new Float32Array(leftBits.buffer);
-    const right = new Float32Array(rightBits.buffer);
+    const leftBits = [0x80000000, 1, 0x3f7fffff, 0xbf800001];
+    const rightBits = [0, 0x80000001, 0x3f800000, 0x3f800001];
+    const left = new Float32Array(Uint32Array.from(leftBits).buffer);
+    const right = new Float32Array(Uint32Array.from(rightBits).buffer);
     const source = { sampleRate: 44_100, channels: [left, right] as const };
     const disabled = [
       { kind: 'gain', options: { gainDb: 18 }, bypass: true },
@@ -16,8 +16,8 @@ describe('offline mastering chain', () => {
     for (const chain of [[], disabled]) {
       const { audio, records, gainStaging } = master(chain, source);
       expect(audio).toBe(source);
-      expect(new Uint32Array(audio.channels[0].buffer)).toEqual(leftBits);
-      expect(new Uint32Array(audio.channels[1].buffer)).toEqual(rightBits);
+      expect([...new Uint32Array(audio.channels[0].buffer)]).toEqual(leftBits);
+      expect([...new Uint32Array(audio.channels[1].buffer)]).toEqual(rightBits);
       expect(records).toEqual([]);
       expect(gainStaging.output).toEqual(gainStaging.input);
       expect(gainStaging.input).toMatchObject({

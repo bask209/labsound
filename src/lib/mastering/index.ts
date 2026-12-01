@@ -73,16 +73,19 @@ export function master(chain: readonly MasteringStage[], audio: StereoAudio): Ma
         output = applyGain(output, options.gainDb);
         params = { gainDb: options.gainDb };
         break;
-      case 'eq':
+      case 'eq': {
         output = applyEq(output, options);
+        const { type, frequencyHz, gainDb } = options;
         params = options.type === 'peaking'
-          ? { ...options, q: options.q ?? 1 }
-          : { ...options, slope: options.slope ?? 1 };
+          ? { type, frequencyHz, gainDb, q: options.q ?? 1 }
+          : { type, frequencyHz, gainDb, slope: options.slope ?? 1 };
         break;
+      }
       case 'compressor': {
         output = applyCompressor(output, options);
-        const { rmsWindowMs = DEFAULT_RMS_WINDOW_MS, ...settings } = options;
-        params = options.detector === 'rms' ? { ...settings, rmsWindowMs } : settings;
+        const { detector, thresholdDb, ratio, kneeDb, attackMs, releaseMs, makeupDb } = options;
+        params = { detector, thresholdDb, ratio, kneeDb, attackMs, releaseMs, makeupDb };
+        if (detector === 'rms') params.rmsWindowMs = options.rmsWindowMs ?? DEFAULT_RMS_WINDOW_MS;
         break;
       }
       case 'limiter': {
@@ -95,7 +98,8 @@ export function master(chain: readonly MasteringStage[], audio: StereoAudio): Ma
       case 'clipper': {
         const clipped = applyClipper(output, options);
         output = clipped.audio;
-        params = { ...options, affectedSampleCount: clipped.affectedSampleCount };
+        const { type, thresholdDbfs } = options;
+        params = { type, thresholdDbfs, affectedSampleCount: clipped.affectedSampleCount };
         break;
       }
     }
