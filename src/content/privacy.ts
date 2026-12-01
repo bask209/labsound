@@ -32,24 +32,24 @@ export const PRIVACY: Record<'en' | 'es', ProseDoc> = {
     lede: 'LabSound está hecho para que tu audio no pueda salir de tu dispositivo: no existe ningún lugar al que pueda ir.',
     sections: [
       { h: 'Qué pasa con los archivos que abres', p: [
-        'Los archivos que abres o arrastras los lee esta pestaña del navegador, y se decodifican y analizan con código que se ejecuta en tu dispositivo. LabSound no tiene un punto de subida, ni procesamiento en un servidor, ni base de datos. Tu audio, el nombre del archivo, sus metadatos y todo lo que se calcula a partir de él (espectros, huellas, sonoridad, alineación y resultados de modelos) se quedan en la memoria de esta pestaña.',
-        'Cuando cierras la pestaña o quitas un archivo, LabSound libera los datos decodificados. No se guarda nada, salvo que lo exportes de forma explícita.',
+        'Los archivos que abres o arrastras los lee esta pestaña del navegador, y se decodifican y analizan con código que se ejecuta en tu dispositivo. LabSound no tiene ningún servicio para recibir archivos subidos, ni procesamiento en un servidor, ni base de datos. Tu audio, el nombre del archivo, sus metadatos y todo lo que se calcula a partir de él (espectros, huellas acústicas, sonoridad, alineación y resultados de modelos) se quedan en la memoria de esta pestaña.',
+        'Cuando cierras la pestaña o quitas un archivo, LabSound libera los datos decodificados. Nada de esto se guarda en caché ni en otro lugar, salvo que lo exportes de forma explícita.',
       ] },
       { h: 'Qué se guarda en tu dispositivo', p: [
         'Algunas preferencias (idioma, tema, nivel de detalle) se guardan en el almacenamiento local del navegador. Los resultados de las pruebas de escucha se guardan localmente para que puedas revisarlos en Mis resultados; puedes exportarlos o borrarlos cuando quieras. Si borras los datos del sitio en tu navegador, se elimina todo.',
       ] },
       { h: 'Qué ve la red', p: [
-        'Como en cualquier sitio web, las páginas, el código y las grabaciones de muestra los entrega un proveedor de alojamiento (Cloudflare). Ese proveedor procesa necesariamente información habitual de las solicitudes, como tu dirección IP y las páginas solicitadas.',
+        'Como en cualquier sitio web, las páginas, el código y las grabaciones de ejemplo los entrega un proveedor de alojamiento (Cloudflare). Ese proveedor procesa necesariamente información habitual de las solicitudes, como tu dirección IP y las páginas solicitadas.',
       ] },
-      { h: 'Analíticas del sitio web', p: [
+      { h: 'Analítica del sitio web', p: [
         'LabSound usa Cloudflare Web Analytics para saber, de forma agregada, qué páginas se visitan y qué tan rápido cargan. Al cargar una página, un pequeño script de Cloudflare (static.cloudflareinsights.com) envía a labsound.org/cdn-cgi/rum: la dirección de la página, la página de procedencia, el tipo de navegador y mediciones de tiempo de carga, como el momento en que apareció el contenido.',
-        'No usa cookies ni almacenamiento local, no arma un perfil tuyo entre sitios y no se usa para publicidad. Nunca recibe tu audio, nombres de archivo, metadatos, resultados de análisis, respuestas de pruebas de escucha, resultados ni perfiles de equipo: LabSound nunca pone nada de eso en la dirección de una página, en su título ni en ningún lugar que el script pueda leer. Si tu navegador o un bloqueador de contenido bloquea el script, todo en LabSound sigue funcionando.',
+        'No usa cookies ni almacenamiento local, no crea un perfil tuyo entre sitios y no se usa para publicidad. Nunca recibe tu audio, nombres de archivo, metadatos, resultados de análisis, respuestas de pruebas de escucha, resultados ni perfiles de equipo: LabSound nunca pone nada de eso en la dirección de una página, en su título ni en ningún lugar que el script pueda leer. Si tu navegador o un bloqueador de contenido bloquea el script, todo en LabSound sigue funcionando.',
       ] },
       { h: 'Permisos', p: [
         'LabSound nunca pide acceso a tu micrófono ni a tu cámara. Para elegir un dispositivo de salida, cuando tu navegador lo permite, se usa el selector de dispositivos del propio navegador.',
       ] },
       { h: 'Código abierto', p: [
-        'Todo esto se puede comprobar: el código fuente completo es público con licencia Apache 2.0, y nuestras pruebas automáticas registran cada solicitud de red hecha mientras se analiza un archivo para confirmar que no se envía nada privado, tampoco al punto de analíticas.',
+        'Todo esto se puede comprobar: el código fuente completo es público con licencia Apache 2.0, y nuestras pruebas automáticas registran cada solicitud de red hecha mientras se analiza un archivo para confirmar que no se envía nada privado, ni siquiera al punto de recepción de las analíticas.',
       ] },
     ],
   },

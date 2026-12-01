@@ -31,7 +31,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     verify: [
       { path: 'tests/reference/fourier.test.ts', what: L('Series coefficients & band-limited synthesis vs NumPy (Astra fixtures)', 'Coeficientes y síntesis de banda limitada frente a NumPy (referencias de Astra)') },
-      { path: 'tests/reference/spectrum.test.ts', what: L('Bin-centred, half-bin and scalloping levels ±0.01 dB vs SciPy', 'Niveles en bin, a medio bin y festoneado ±0,01 dB frente a SciPy') },
+      { path: 'tests/reference/spectrum.test.ts', what: L('Bin-centred, half-bin and scalloping levels ±0.01 dB vs SciPy', 'Niveles centrados en un bin, a medio bin y pérdida por festoneado ±0,01 dB frente a SciPy') },
       { path: 'tests/reference/fft.test.ts', what: L('FFT vs numpy.fft within 5·10⁻¹⁰', 'FFT frente a numpy.fft dentro de 5·10⁻¹⁰') },
     ],
     limits: {
@@ -54,7 +54,7 @@ export const METHODS: Record<string, MethodCard> = {
     verify: [
       { path: 'tests/reference/stft.test.ts', what: L('Frame count/centres, impulse & chirp tracks vs NumPy', 'Cantidad y centros de cuadros, impulso y barrido frente a NumPy') },
       { path: 'tests/unit/noise-reading.test.ts', what: L('Noise bin offset formula (Hann and rectangular)', 'Fórmula del desplazamiento del ruido por bin (Hann y rectangular)') },
-      { path: 'tests/e2e/site.spec.ts', what: L('Playhead and click-to-seek linked to playback', 'Cursor de reproducción y clic para saltar, vinculados') },
+      { path: 'tests/e2e/site.spec.ts', what: L('Playhead and click-to-seek linked to playback', 'Cursor de reproducción y clic para saltar, vinculados a la reproducción') },
     ],
     limits: {
       en: ['Max-hold resampling to screen pixels shows peaks faithfully but overstates the level of dense noise compared with averaging.', 'The 3D landscape is qualitative; read values in the 2D view.'],
@@ -148,7 +148,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     params: [
       { name: L('Reconstruction kernel', 'Núcleo de reconstrucción'), value: L('Kaiser-windowed sinc, β = 8.6, half-width 32 samples', 'sinc con ventana de Kaiser, β = 8,6, semiancho de 32 muestras') },
-      { name: L('Quantizer', 'Cuantizador'), value: L('mid-tread rounding with clipping; seeded TPDF dither of ±1 LSB peak', 'redondeo de escalón centrado con recorte; dither TPDF con semilla, ±1 LSB de pico') },
+      { name: L('Quantizer', 'Cuantizador'), value: L('mid-tread rounding with clipping; seeded TPDF dither of ±1 LSB peak', 'cuantización de tipo mid-tread (con un nivel en cero) con recorte; dither TPDF con semilla, ±1 LSB de pico') },
       { name: L('SNR measurement', 'Medición de SNR'), value: L('997.3 Hz full-scale sine, 8192 samples, signal power / error variance', 'senoidal de 997,3 Hz a escala completa, 8192 muestras, potencia de señal / varianza del error') },
     ],
     verify: [{ path: 'tests/unit/sampling.test.ts', what: L('Alias table, reconstruction error < 1e-3 for a band-limited multitone, error variance Δ²/12 and Δ²/4 (TPDF), SNR within 0.5 dB of theory', 'Tabla de aliasing, error de reconstrucción < 1e-3 para un multitono de banda limitada, varianza del error Δ²/12 y Δ²/4 (TPDF), SNR a menos de 0,5 dB de la teoría') }],
@@ -166,7 +166,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     verify: [
       { path: 'tests/unit/lossless-toy.test.ts', what: L('Exact round trip for random, extreme, silent and sine inputs; size accounting equals the bitstream length', 'Ida y vuelta exacta con entradas aleatorias, extremas, silenciosas y senoidales; el conteo de tamaño coincide con el flujo de bits') },
-      { path: 'tests/unit/lossless-flac-stats.test.ts', what: L('FLAC frame statistics agree with independent fixtures', 'Las estadísticas de cuadros FLAC coinciden con fixtures independientes') },
+      { path: 'tests/unit/lossless-flac-stats.test.ts', what: L('FLAC frame statistics agree with independent fixtures', 'Las estadísticas de cuadros FLAC coinciden con archivos de referencia independientes') },
     ],
     limits: { en: ['The educational coder has no LPC or stereo decorrelation, so it compresses less than real FLAC.'], es: ['El codificador educativo no tiene LPC ni decorrelación estéreo, así que comprime menos que FLAC real.'] },
   },

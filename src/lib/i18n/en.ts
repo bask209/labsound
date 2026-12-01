@@ -603,7 +603,7 @@ const en = {
     view: 'Show', guide: 'Your first minute',
     s1: 'Touch the pad to make a sound', s2: 'Slide sideways: the pitch changes', s3: 'Slide up: add harmonics and the wave gets sharper', s4: 'Switch to Spectrum: see the ingredients',
     done: 'done',
-    win: 'You just did Fourier synthesis: every sound is a sum of pure tones, and the spectrum is its recipe.',
+    win: 'You just did Fourier synthesis: every repeating sound is a sum of pure tones, and the spectrum is its recipe.',
     next1: 'Build waves in the Fourier Factory', next2: 'Can you spot an MP3?',
   },
   volume: {
