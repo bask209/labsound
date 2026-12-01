@@ -36,7 +36,8 @@ async function hashIntegers(audio: NativeAudio, sourceBytes: number): Promise<st
 function trimPlan(probe: LossyProbe, frames: number): { start: number; end: number; removed: boolean } {
   const { rawFrames, timestampFrames, encoderDelay, encoderPadding } = probe;
   const untouched = { start: 0, end: frames, removed: false };
-  if (encoderDelay === null || encoderPadding === null || (encoderDelay === 0 && encoderPadding === 0)) {
+  if (probe.trimNoteKey || encoderDelay === null || encoderPadding === null ||
+      (encoderDelay === 0 && encoderPadding === 0)) {
     return untouched;
   }
 
@@ -127,16 +128,19 @@ export async function decodeFile(bytes: Uint8Array, ctx?: BaseAudioContext): Pro
 
   const probe = probeLossy(bytes, container);
   const sha = await sha256(bytes);
-  const { codec, sampleRate, channels, encoderDelay, encoderPadding } = probe;
+  const { codec, sampleRate, channels, encoderDelay, encoderPadding, trimNoteKey } = probe;
   const { float, frames, delayRemoved } = await decodeLossy(bytes, probe, ctx);
+  const encoderTiming = (value: number | null): SourceDescriptor['encoderDelay'] => trimNoteKey
+    ? { value, evidence: 'unverified', noteKey: trimNoteKey }
+    : { value, evidence: value === null ? 'unavailable' : 'reported' };
   const sourceId = crypto.randomUUID();
   return {
     sourceId, float, sampleRate, channels, frames, bitsPerSample: null,
     descriptor: {
       id: sourceId, origin: 'user-file', container, codec, sampleRate, channels, frames,
       bitsPerSample: null, durationSeconds: frames / sampleRate, byteLength: bytes.length,
-      encoderDelay: { value: encoderDelay, evidence: encoderDelay === null ? 'unavailable' : 'reported' },
-      encoderPadding: { value: encoderPadding, evidence: encoderPadding === null ? 'unavailable' : 'reported' },
+      encoderDelay: encoderTiming(encoderDelay),
+      encoderPadding: encoderTiming(encoderPadding),
       delayRemoved, sha256: sha, valid: true,
       decoder: { name: 'Web Audio decodeAudioData', version: 'browser', path: 'offline-audio-context' },
     },

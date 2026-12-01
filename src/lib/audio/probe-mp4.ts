@@ -239,20 +239,28 @@ export function probeMp4(bytes: Uint8Array): LossyProbe {
   const timestampFrames = Math.round(ticks / mediaScale * sampleRate);
   if (!rawFrames || timestampFrames > rawFrames || !timestampFrames) invalid();
   const itun = itunTiming(mp4, moov);
-  let encoderDelay: number | null = null;
-  let encoderPadding: number | null = null;
-  if (itun && itun.frames === rawFrames - itun.delay - itun.padding && itun.frames > 0) {
-    encoderDelay = itun.delay;
-    encoderPadding = itun.padding;
-  } else {
-    const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);
-    if (edit) {
-      const mediaFrames = timestampFrames - edit.delay;
-      const frames = Math.abs(edit.frames - mediaFrames) <= edit.rounding || !edit.frames ? mediaFrames : edit.frames;
-      if (frames <= 0 || rawFrames < frames + edit.delay) invalid();
+  const tagged = itun && itun.frames === rawFrames - itun.delay - itun.padding && itun.frames > 0 ? itun : undefined;
+  const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);
+  let encoderDelay = tagged?.delay ?? null;
+  let encoderPadding = tagged?.padding ?? null;
+  let trimNoteKey: LossyProbe['trimNoteKey'];
+  if (edit) {
+    const mediaFrames = timestampFrames - edit.delay;
+    const frames = Math.abs(edit.frames - mediaFrames) <= edit.rounding || !edit.frames ? mediaFrames : edit.frames;
+    if (frames <= 0 || rawFrames < frames + edit.delay) invalid();
+    if (tagged) {
+      // Edit duration can be quantized to the movie timescale. Sample origins
+      // are in the audio track's timescale and must agree at the native rate.
+      const sameEnd = tagged.frames === frames ||
+        (edit.frames > 0 && Math.abs(tagged.frames - edit.frames) < edit.rounding);
+      if (tagged.delay !== edit.delay || !sameEnd) trimNoteKey = 'audio.note.conflictingAacTiming';
+    } else {
       encoderDelay = edit.delay;
       encoderPadding = rawFrames - frames - edit.delay;
     }
   }
-  return { codec: 'aac', sampleRate, channels, rawFrames, timestampFrames, encoderDelay, encoderPadding };
+  return {
+    codec: 'aac', sampleRate, channels, rawFrames, timestampFrames, encoderDelay, encoderPadding,
+    ...(trimNoteKey && { trimNoteKey }),
+  };
 }

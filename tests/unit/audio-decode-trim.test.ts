@@ -141,6 +141,12 @@ it.each([
     expect({ origin, end: origin + audio.frames, frames: audio.frames, delayRemoved: audio.descriptor.delayRemoved })
       .toEqual({ origin: editOrigin, end: editOrigin + decoderFrames, frames: decoderFrames, delayRemoved: false });
     expectPcm(audio.float, decoded);
+    expect(audio.descriptor.encoderDelay).toEqual({
+      value: delay, evidence: 'unverified', noteKey: 'audio.note.conflictingAacTiming',
+    });
+    expect(audio.descriptor.encoderPadding).toEqual({
+      value: 1024, evidence: 'unverified', noteKey: 'audio.note.conflictingAacTiming',
+    });
   });
 
 const builtins = catalog.clips.flatMap(({ source, variants }) => variants
