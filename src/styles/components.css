@@ -461,3 +461,23 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__result p { margin: 0 0 6px; } .ll__hash { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--step--1); }
 .ll__hash code { overflow-wrap: anywhere; }
 @media (max-width: 800px) { .ll__flow { grid-template-columns: 1fr; } .ll__arrow { justify-self: center; transform: rotate(90deg); } .ll__bar { height: 130px; } }
+
+/* ---------- Homepage sound pad ---------- */
+.pad { display: grid; gap: var(--s-3); }
+.pad__surface { position: relative; aspect-ratio: 1 / 0.82; border-radius: 34px; background: radial-gradient(120% 90% at 20% 100%, #FF3D8B55, transparent 60%), radial-gradient(90% 90% at 100% 0%, #14E0B055, transparent 60%), #1A0B47; box-shadow: 0 40px 80px -30px rgba(10,4,40,.8), inset 0 0 0 2px rgba(255,255,255,.14); touch-action: none; cursor: crosshair; overflow: hidden; }
+.pad__surface:focus-visible { outline: 4px solid var(--lemon); outline-offset: 4px; }
+.pad__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pad__hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 800 var(--step-2)/1 var(--font-display); color: #fff; letter-spacing: -.03em; pointer-events: none; text-shadow: 0 4px 24px rgba(0,0,0,.4); white-space: nowrap; }
+.pad__axis { position: absolute; font-size: var(--step--1); font-weight: 700; color: rgba(255,255,255,.75); pointer-events: none; }
+.pad__axis--x { right: 16px; bottom: 12px; }
+.pad__axis--y { left: 16px; top: 12px; }
+.pad__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.pad__read { font: 700 var(--step-0) var(--font-display); color: #fff; }
+.pad__bar .seg { background: rgba(255,255,255,.14); }
+.pad__bar .seg button { color: #fff; }
+.pad__bar .seg button[aria-pressed='true'] { background: var(--lemon); color: #1A0B47; }
+.pad__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--step--1); color: #E9E3FF; }
+.pad__steps li.is-done { color: #fff; font-weight: 700; }
+.pad__steps li span[aria-hidden] { display: inline-block; width: 1.4em; color: var(--lemon); }
+.pad__win { padding: var(--s-4); border-radius: 22px; background: var(--lemon); color: #1A0B47; animation: stamp-in .5s var(--ease) both; }
+.pad__win p { margin: 0 0 var(--s-3); }

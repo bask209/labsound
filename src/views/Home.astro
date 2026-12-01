@@ -2,6 +2,7 @@
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import HeroWave from '../components/HeroWave';
+import SoundPad from '../components/SoundPad';
 import RoomGrid from '../components/RoomGrid.astro';
 import RoomArt from '../components/RoomArt.astro';
 import { dict, pathFor } from '../lib/i18n';
@@ -18,18 +19,21 @@ const questions = [
   <section class="hero" data-room="fourier">
     <div class="wrap hero__inner">
       <div class="hero__top">
-        <h1>{d.home.headline}</h1>
-        <ul class="stickers" aria-label={d.home.promiseTitle}>
-          <li class="sticker sticker--lemon">{d.home.sticker1}</li>
-          <li class="sticker sticker--pink">{d.home.sticker2}</li>
-          <li class="sticker sticker--mint">{d.home.sticker3}</li>
-        </ul>
-      </div>
-      <p class="hero__lede">{d.home.lede}</p>
-      <div class="cluster hero__ctas">
-        <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
-        <a class="btn btn--white" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
-        <a class="btn btn--on-wall" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
+        <div class="hero__text">
+          <h1>{d.home.headline}</h1>
+          <p class="hero__lede">{d.home.lede}</p>
+          <div class="cluster hero__ctas">
+            <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
+            <a class="btn btn--white" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
+            <a class="btn btn--on-wall" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
+          </div>
+          <ul class="stickers" aria-label={d.home.promiseTitle}>
+            <li class="sticker sticker--lemon">{d.home.sticker1}</li>
+            <li class="sticker sticker--pink">{d.home.sticker2}</li>
+            <li class="sticker sticker--mint">{d.home.sticker3}</li>
+          </ul>
+        </div>
+        <SoundPad client:load locale={locale} />
       </div>
       <HeroWave client:load locale={locale} />
       <a class="hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
@@ -88,11 +92,19 @@ const questions = [
 <style>
   .hero { background: var(--room); color: var(--room-fg); border-radius: 0 0 var(--radius-tile) var(--radius-tile); overflow: hidden; }
   .hero__inner { padding-block: clamp(36px, 7vh, 88px) clamp(24px, 4vh, 48px); display: grid; gap: var(--s-5); }
-  .hero__top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-6); align-items: start; }
+  .hero__top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+  .hero__text { display: grid; gap: var(--s-5); align-content: start; }
+  @media (max-width: 960px) {
+    .hero__top { grid-template-columns: 1fr; }
+    /* mobile: the pad comes right after the headline (visual order only; DOM order is unchanged) */
+    .hero__text { display: contents; }
+    .hero__top :global(.pad) { order: 2; }
+    .hero__text > h1 { order: 1; } .hero__lede { order: 3; } .hero__ctas { order: 4; } .stickers { order: 5; }
+  }
   .hero h1 { max-width: 11ch; margin: 0; font-size: clamp(2.6rem, 1.4rem + 5.6vw, 6.6rem); }
   .hero__lede { font-size: var(--step-1); max-width: 40ch; margin: 0; color: #E9E3FF; font-weight: 450; }
-  .stickers { list-style: none; margin: 0; padding: var(--s-4) 0 0; display: grid; gap: 12px; justify-items: end; }
-  .sticker { font: 700 var(--step-0)/1.2 var(--font-display); letter-spacing: -.02em; padding: .7em 1.1em; border-radius: 999px; color: #1A0B47; white-space: nowrap; box-shadow: 0 10px 24px -14px rgba(0,0,0,.6); }
+  .stickers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .sticker { font: 700 var(--step--1)/1.2 var(--font-display); letter-spacing: -.02em; padding: .7em 1.1em; border-radius: 999px; color: #1A0B47; white-space: nowrap; box-shadow: 0 10px 24px -14px rgba(0,0,0,.6); }
   .sticker--lemon { background: var(--lemon); transform: rotate(-4deg); }
   .sticker--pink { background: var(--pink); transform: rotate(3deg) translateX(-18px); }
   .sticker--mint { background: var(--mint); transform: rotate(-2deg); }

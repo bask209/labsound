@@ -427,3 +427,16 @@ test('Lossless room: real recording round-trips exactly; noise barely compresses
   expect(await pct()).toBeGreaterThan(85); // uniform noise is near-incompressible
   await expect(page.locator('.ll__real')).toHaveCount(0);
 });
+
+test('homepage sound pad: keyboard-only first minute completes and links onward', async ({ page }) => {
+  await page.goto('/en');
+  const pad = page.getByRole('application', { name: /Sound pad/ });
+  await pad.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.pad__read')).toContainText('Hz');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight'); // pitch ×(880/110)^0.6 ≈ 3.5 → "slide" step
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp'); // ≥ 8 harmonics
+  await page.locator('.pad').getByRole('button', { name: 'Spectrum' }).click();
+  await expect(page.locator('.pad__win')).toContainText('Fourier synthesis');
+  await expect(page.locator('.pad__win a').first()).toHaveAttribute('href', '/en/museum/fourier');
+});
