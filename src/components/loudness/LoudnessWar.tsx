@@ -42,7 +42,9 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
   const [drive, setDrive] = useState(9);
   const [pending, setPending] = useState(9);
   const [norm, setNorm] = useState(false);
-  const [gains, setGains] = useState<{ M: number; C: number; norm: boolean; att: number }>({ M: 0, C: 0, norm: false, att: 0 });
+  const [gains, setGains] = useState<{ M: number; C: number; norm: boolean; att: number; ok: boolean }>({ M: 0, C: 0, norm: false, att: 0, ok: false });
+  // Integrated loudness RE-MEASURED on the exact scaled samples sent to playback (not pre-gain loudness + gain).
+  const [played, setPlayed] = useState<{ M: number | null; C: number | null; same: boolean; unlimited: boolean } | null>(null);
   const [residual, setResidual] = useState<number | null>(null);
   const [busy, setBusy] = useState(true);
   const [now, setNow] = useState<Ver | null>(null);
@@ -88,21 +90,23 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
     (async () => {
       // Without normalisation both keep their own level, but are turned down together (never boosted) so that
       // neither exceeds −1 dBTP: the loudness gap stays intact and the limiter's inter-sample overs cannot clip.
-      let g = { M: 0, C: 0, norm, att: 0 };
+      let g = { M: 0, C: 0, norm, att: 0, ok: !norm };
       if (norm) {
         const d = decideGain({ M: master.report, C: crushed.report }, 'M', { maxTruePeakDbtp: -1 });
-        if (d.status !== 'refused') g = { M: d.gainsDb.M, C: d.gainsDb.C, norm, att: d.commonAttenuationDb };
+        if (d.status !== 'refused' && Number.isFinite(d.gainsDb.M) && Number.isFinite(d.gainsDb.C)) g = { M: d.gainsDb.M, C: d.gainsDb.C, norm, att: d.commonAttenuationDb, ok: true };
       } else {
         const att = Math.max(0, Math.max(master.report.truePeakDbtp, crushed.report.truePeakDbtp) + 1);
-        g = { M: -att, C: -att, norm, att };
+        g = { M: -att, C: -att, norm, att, ok: true };
       }
       const pm = scaled(master.ch, g.M), pc = scaled(crushed.ch, g.C);
-      if (norm) {
-        await tick();
-        const a = measureLoudness(pm, rate).integratedLufs, b = measureLoudness(pc, rate).integratedLufs;
-        if (id !== job.current) return;
-        setResidual(a !== null && b !== null ? Math.abs(a - b) : null);
-      }
+      await tick();
+      const a = measureLoudness(pm, rate).integratedLufs, b = measureLoudness(pc, rate).integratedLufs;
+      if (id !== job.current) return;
+      const same = master.ch.every((c, k) => c.every((v, i) => v === crushed.ch[k][i]));
+      // no gain reduction anywhere: the output is the input times the drive gain (to float32 rounding)
+      const gd = 10 ** (drive / 20), unlimited = !same && master.ch.every((c, k) => c.every((v, i) => Math.abs(crushed.ch[k][i] - v * gd) <= 1e-6 * Math.max(1, Math.abs(v * gd))));
+      setPlayed({ M: a, C: b, same, unlimited });
+      setResidual(a !== null && b !== null ? Math.abs(a - b) : null);
       try {
         const engine = await getEngine(); if (id !== job.current) return;
         const wasPlaying = now; claim('loudness-war'); engine.stop();
@@ -152,8 +156,9 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
     return () => ro.disconnect();
   }, [master, crushed, gains, locale]);
 
-  const I = (s: Side | null, g: number) => (s?.report.integratedLufs != null ? s.report.integratedLufs + g : null);
-  const gap = master && crushed ? (I(crushed, gains.C)! - I(master, gains.M)!) : null;
+  const I = (v: Ver) => (played ? played[v] : null);
+  const gap = played && played.M !== null && played.C !== null ? played.C - played.M : null;
+  const matched = gains.norm && gains.ok && residual !== null && Number.isFinite(residual) && residual <= 0.1;
   const crestLost = master && crushed ? master.report.crestFactorDb - crushed.report.crestFactorDb : null;
   const card = (v: Ver, s: Side | null, g: number, wave: typeof waveM) => (
     <div class={`lw__ver${now === v ? ' is-on' : ''}`}>
@@ -163,7 +168,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
       </div>
       <canvas ref={wave} class="lw__wave" role="img" aria-label={t('loudness.warWaveLabel')} />
       <dl class="lw__nums">
-        <div><dt>{t('loudness.integrated')}</dt><dd>{s ? formatDb(I(s, g), 'LUFS', locale) : '…'}</dd></div>
+        <div><dt>{t('loudness.integrated')}</dt><dd>{s && !busy ? formatDb(I(v), 'LUFS', locale) : '…'}</dd></div>
         <div><dt>{t('loudness.lra')}</dt><dd>{s ? formatDb(s.report.loudnessRangeLu, 'LU', locale, 1, false) : '…'}</dd></div>
         <div><dt>{t('loudness.crest')}</dt><dd>{s ? formatDb(s.report.crestFactorDb, 'dB', locale, 1, false) : '…'}</dd></div>
         <div><dt>{t('loudness.truePeak')}</dt><dd>{s ? formatDb(s.report.truePeakDbtp + g, 'dBTP', locale) : '…'}</dd></div>
@@ -190,9 +195,12 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
         <figcaption class="small"><span class="k k--muted">{t('loudness.warOriginal')}</span> · <span class="k k--s">{t('loudness.warLoud')}</span> · {t('loudness.warCaption')}</figcaption>
       </figure>
       <div class="lw__verdict" aria-live="polite" role="status">
-        {busy || gains.norm !== norm ? <p>{t('loudness.warMeasuring')}</p> : gap !== null && (gains.norm
-          ? <p class="lw__big">{t('loudness.warMatched', { r: residual !== null ? formatFixed(residual, 2, locale) : '—', crest: crestLost !== null ? formatFixed(crestLost, 1, locale) : '—' })}</p>
-          : <p class="lw__big">{t('loudness.warGap', { gap: formatFixed(gap, 1, locale) })}</p>)}
+        {busy || gains.norm !== norm ? <p>{t('loudness.warMeasuring')}</p>
+          : played?.same ? <p class="lw__big">{t('loudness.warInactive')}</p>
+          : gains.norm ? (matched
+            ? <p class="lw__big">{played?.unlimited ? t('loudness.warUnlimited') : t('loudness.warMatched', { r: formatFixed(residual!, 2, locale), crest: crestLost !== null ? formatFixed(crestLost, 1, locale) : '—' })}</p>
+            : <p class="lw__big">{t('loudness.warNoMatch')}</p>)
+          : gap !== null && <p class="lw__big">{t('loudness.warGap', { gap: formatFixed(gap, 1, locale) })}</p>}
         {!busy && gains.att > 0.05 && <p class="small">{t('loudness.warCeiling', { db: formatFixed(gains.att, 1, locale) })}</p>}
         <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.warMethod')}</p>
       </div>

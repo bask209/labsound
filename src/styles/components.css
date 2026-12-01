@@ -331,8 +331,12 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 [data-room='perception'] .room-body > .room-section:first-child { background-image: repeating-radial-gradient(circle at 100% 50%, transparent 0 60px, rgba(91,46,255,.08) 60px 64px); }
 [data-room='hardware'] { --stage-bg: #003D3A; --stage-fg: #E6FFFB; }
 [data-room='hardware'] .room-body > .room-section:first-child { background-image: linear-gradient(90deg, transparent 0 47%, rgba(255,225,77,.18) 47% 47.4%, transparent 47.4%), linear-gradient(transparent 0 60%, rgba(20,224,176,.16) 60% 60.6%, transparent 60.6%), radial-gradient(circle at 47.2% 60.3%, rgba(255,225,77,.5) 0 5px, transparent 6px); background-size: 220px 160px; }
-:root[data-theme='dark'] [data-room='waves'], :root[data-theme='dark'] [data-room='loudness'], :root[data-theme='dark'] [data-room='perception'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) [data-room='waves'], :root:not([data-theme='light']) [data-room='loudness'], :root:not([data-theme='light']) [data-room='perception'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; } }
+[data-room='dsd'] { --stage-bg: #1E0533; --stage-fg: #F6E8FF; }
+[data-room='dsd'] .room-body > .room-section:first-child { background-image: repeating-linear-gradient(90deg, rgba(214,120,255,.16) 0 2px, transparent 2px 5px, rgba(214,120,255,.16) 5px 7px, transparent 7px 16px, rgba(214,120,255,.16) 16px 18px, transparent 18px 22px); }
+[data-room='mastering'] { --stage-bg: #FFE4F2; --stage-fg: #1A0B47; }
+[data-room='mastering'] .room-body > .room-section:first-child { background-image: repeating-linear-gradient(0deg, rgba(255,143,200,.22) 0 3px, transparent 3px 24px), repeating-linear-gradient(90deg, rgba(26,11,71,.06) 0 1px, transparent 1px 64px); }
+:root[data-theme='dark'] [data-room='waves'], :root[data-theme='dark'] [data-room='loudness'], :root[data-theme='dark'] [data-room='perception'], :root[data-theme='dark'] [data-room='mastering'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) [data-room='waves'], :root:not([data-theme='light']) [data-room='loudness'], :root:not([data-theme='light']) [data-room='perception'], :root:not([data-theme='light']) [data-room='mastering'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; } }
 
 /* ---------- Method cards (Investigate) ---------- */
 .method { margin-top: var(--s-6); background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); overflow: hidden; }
@@ -534,3 +538,37 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .mm__plot { height: clamp(260px, 42vw, 420px); }
 .mm__probe { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 3px solid #fff; background: #1A0B47; color: var(--lemon); font: 800 1.1rem/1 var(--font-display); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: grab; }
 .mm__readout { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* DSD World */
+.dsd { display: grid; gap: var(--s-4); }
+.dsd__plot { aspect-ratio: 16 / 7; }
+.dsd__cells { display: block; width: 100%; }
+.dsd .k::before { content: ''; display: inline-block; width: 1.4em; height: 0.7em; margin-right: 0.4em; vertical-align: middle; }
+.dsd .k--a::before { background: var(--data-a); }
+.dsd .k--b::before { height: 0; border-top: 3px solid var(--data-b); }
+.dsd .k--c::before { background: var(--data-c); opacity: 0.35; }
+.dsd__facts { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+@media (max-width: 640px) { .dsd__plot { aspect-ratio: 4 / 3; } }
+
+/* Mastering Studio */
+.ms { display: grid; gap: var(--s-4); }
+.ms__top { align-items: end; }
+.ms__rack { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--s-3); counter-reset: stage; }
+.ms__rack > li { counter-increment: stage; }
+.ms__rack fieldset { height: 100%; margin: 0; display: grid; gap: var(--s-2); align-content: start; border: 2px solid var(--data-grid); border-radius: var(--radius-panel, 12px); padding: var(--s-3); }
+.ms__rack legend { font-weight: 700; padding: 0 .3em; }
+.ms__rack legend::before { content: counter(stage) ' '; color: var(--room); }
+.ms__ctl input[type='range'] { width: 100%; }
+.ms__ctl input:disabled { opacity: .45; }
+.ms__waves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.ms__waves figure { margin: 0; }
+.ms__table { border-collapse: collapse; width: 100%; max-width: 36rem; font-variant-numeric: tabular-nums; }
+.ms__table th, .ms__table td { text-align: right; padding: .35em .6em; border-bottom: 1px solid var(--data-grid); }
+.ms__table th[scope='row'] { text-align: left; font-weight: 500; }
+.ms__prov li { margin: .2em 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .ms__waves { grid-template-columns: 1fr; } }
+
+.ms .k::before { content: ''; display: inline-block; width: 1.6em; height: 0; margin-right: .4em; vertical-align: middle; }
+.ms .k--o::before { border-top: 2px dashed var(--ink-2); }
+.ms .k--p::before { border-top: 3px solid var(--room); }
+.ms__rack fieldset > p { margin: 0; }

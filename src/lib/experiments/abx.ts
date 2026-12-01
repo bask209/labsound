@@ -20,6 +20,8 @@ export interface AbxSession {
    * Callers must never render the returned id.
    */
   route(slot: Slot): 'A' | 'B' | 'XA' | 'XB';
+  /** The current trial's hidden X alias WITHOUT recording a play (for playback verification only; never render it). */
+  xAlias(): 'XA' | 'XB';
   /** Serializable state for resuming in the same browser tab (e.g. after a language switch). Contains the hidden assignment: never render it. */
   exportState(): AbxSnapshot;
 }
@@ -135,6 +137,9 @@ export function createAbx(config: ExperimentConfig, rng = cryptoRandom): AbxSess
     __load(snap: AbxSnapshot) {
       snap.trials.forEach((t, i) => { Object.assign(trials[i], { answer: t.answer, playsA: t.playsA, playsB: t.playsB, playsX: t.playsX, durationMs: t.durationMs }); });
       index = snap.index; state = snap.state === 'trial' ? 'ready' : snap.state; invalidReason = snap.invalidReason; completedAt = snap.completedAt;
+    },
+    xAlias() {
+      return activeTrial().xIs === 'A' ? 'XA' : 'XB';
     },
     route(slot) {
       const trial = activeTrial();

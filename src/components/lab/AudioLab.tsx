@@ -23,9 +23,9 @@ import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
+import ProvenancePanel from './ProvenancePanel';
 
 import { averageSpectrum } from '../../lib/dsp/avgspec';
-const MAX_FILE = 512 * 1024 * 1024;
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean }
 type Workflow = 'examples' | 'files';
@@ -57,14 +57,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   useEffect(() => { if (autoLoad.current && clips.length) { autoLoad.current = false; loadExamples(); } }, [clips, ex]);
   const update = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
 
-  async function addBytes(name: string, bytesP: Promise<ArrayBuffer>, size: number) {
+  async function addFile(file: File) {
     const key = `f${++counter}`;
-    setItems((xs) => [...xs, { key, name, status: 'decoding' }]);
+    setItems((xs) => [...xs, { key, name: file.name, status: 'decoding' }]);
     setSel(key);
     try {
-      if (size > MAX_FILE) throw { code: 'E_TOO_LARGE' };
-      const { decodeFile } = await import('../../lib/audio/decode');
-      const audio = await decodeFile(new Uint8Array(await bytesP));
+      const [{ decodeLocalFile, decodeFile }, { isDsd, decodeDsdFile }] = await Promise.all([import('../../lib/audio/decode'), import('../../lib/dsd/file')]);
+      const audio = await decodeLocalFile(file, (bytes) => { const dsd = isDsd(bytes); return dsd ? decodeDsdFile(bytes, dsd) : decodeFile(bytes); });
       let loud: LoudnessReport | null = null;
       try { loud = audio.sampleRate > 3400 ? measureLoudness(audio.float, audio.sampleRate) : null; } catch { loud = null; }
       update(key, { status: 'ready', audio, loud });
@@ -73,7 +72,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onFiles(list: FileList | null) {
     if (!list) return;
     setWorkflow('files');
-    for (const f of Array.from(list)) addBytes(f.name, f.arrayBuffer(), f.size);
+    for (const file of Array.from(list)) addFile(file);
   }
   async function loadExamples() {
     const clip = clips.find((c) => c.id === ex.clip); if (!clip) return;
@@ -238,19 +237,21 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   const d = current.audio!.descriptor, lossy = d.bitsPerSample === null;
                   const rows: [string, string, string][] = [
                     [t('lab.container'), d.container.toUpperCase(), 'measured'], [t('lab.codec'), d.codec, 'measured'],
-                    [t('lab.rate'), `${formatRate(d.sampleRate, locale)} — ${t('lab.nativeRate')}`, 'measured'],
+                    [t('lab.rate'), d.codec === 'dsd' ? `${formatRate(d.sampleRate, locale)} — ${t('lab.dsdRate')}` : `${formatRate(d.sampleRate, locale)} — ${t('lab.nativeRate')}`, 'measured'],
                     [t('lab.bits'), lossy ? t('lab.bitsLossy') : `${d.bitsPerSample}`, lossy ? 'unavailable' : 'measured'],
                     [t('lab.channels'), String(d.channels), 'measured'], [t('lab.duration'), `${formatFixed(d.durationSeconds, 3, locale)} s`, 'measured'],
                     [t('lab.size'), formatBytes(d.byteLength, locale), 'measured'],
                     [t('lab.avgBitrate'), `${formatNumber(Math.round((d.byteLength * 8) / d.durationSeconds / 1000), locale)} kbps`, 'measured'],
-                    [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, 'reported'],
+                    [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, d.decoder.path === 'ts-native' ? 'measured' : 'reported'],
                   ];
+                  if (d.codec === 'dsd') rows.push([t('lab.dsdConverted'), t('lab.dsdConvertedValue'), 'measured']);
                   if (d.codec === 'flac') rows.push([t('lab.integrity'), d.valid ? t('lab.md5ok') : t('lab.md5none'), d.valid ? 'measured' : 'unverified']);
                   return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);
                 })()}
               </tbody></table>
             </section>
           </div>
+          <ProvenancePanel locale={locale} audio={current.audio} />
         </div>
       )}
 

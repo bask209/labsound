@@ -22,7 +22,8 @@ export function digitalVolumePath(ch: Float32Array[], attDb: number, bits: numbe
     for (let i = 0; i < c.length; i++) { y[i] = q[i] * up; const e = y[i] - c[i]; se += e * e; ss += c[i] * c[i]; }
     return y;
   });
-  return { out, snrDb: 10 * Math.log10(Math.max(ss, 1e-30) / Math.max(se, 1e-30)) };
+  // Signal-to-error ratio: +∞ for identical samples, null when there is no signal (never an invented floor).
+  return { out, snrDb: ss === 0 ? null : se === 0 ? Infinity : 10 * Math.log10(ss / se) };
 }
 
 const PLAY_DB = -6;
@@ -36,7 +37,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
   const [pending, setPending] = useState(48);
   const [bits, setBits] = useState(16);
   const [dither, setDither] = useState(true);
-  const [snr, setSnr] = useState<{ db: number; key: string } | null>(null);
+  const [snr, setSnr] = useState<{ db: number | null; key: string } | null>(null);
   const [busy, setBusy] = useState(true);
   const [now, setNow] = useState<'D' | 'V' | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -100,13 +101,13 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         <figcaption class="small">{t('hardware.dvMeter', { bits })}</figcaption></figure>
       <dl class="lw__nums dv__nums">
         <div><dt>{t('hardware.dvEff')}</dt><dd>{formatFixed(eff, 1, locale)} bit</dd></div>
-        <div><dt>{t('hardware.dvSnr')}</dt><dd>{!ready ? '…' : `${formatFixed(snr!.db, 1, locale)} dB`}</dd></div>
+        <div><dt>{t('hardware.dvSnr')}</dt><dd>{!ready ? '…' : snr!.db === null ? '—' : snr!.db === Infinity ? t('hardware.dvIdentical') : `${formatFixed(snr!.db, 1, locale)} dB`}</dd></div>
       </dl>
       <div class="cluster">
         <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={busy} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
         <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={busy} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
       </div>
-      <p aria-live="polite" role="status">{!ready ? t('loudness.warMeasuring') : t(bits === 24 ? 'hardware.dvVerdict24' : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
+      <p aria-live="polite" role="status">{!ready ? t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
       <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>

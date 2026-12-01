@@ -131,6 +131,42 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     limits: { en: ['One short run has large uncertainty (a factor of about 1.5 or more).', 'Not an audiogram: levels are digital and uncalibrated.'], es: ['Una sola corrida breve tiene gran incertidumbre (un factor de 1,5 o más).', 'No es un audiograma: los niveles son digitales y no están calibrados.'] },
   },
+  dsd: {
+    equations: [
+      { label: L('Pulse density and mean level (bipolar 0 → −1, 1 → +1)', 'Densidad de pulsos y nivel medio (bipolar 0 → −1, 1 → +1)'), mathml: m('<mover><mi>y</mi><mo>¯</mo></mover><mo>=</mo><mn>2</mn><mi>p</mi><mo>−</mo><mn>1</mn><mo>,</mo><mspace width="1em"/><mi>p</mi><mo>=</mo><mfrac><mtext>ones</mtext><mi>N</mi></mfrac>') },
+      { label: L('First-order modulator and its noise transfer function', 'Modulador de primer orden y su función de transferencia del ruido'), mathml: m('<mi>v</mi><mo>[</mo><mi>n</mi><mo>]</mo><mo>=</mo><mi>x</mi><mo>[</mo><mi>n</mi><mo>]</mo><mo>−</mo><mi>e</mi><mo>[</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo>]</mo><mo>,</mo><mspace width="1em"/><mi>NTF</mi><mo>(</mo><mi>z</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>−</mo><msup><mi>z</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup>') },
+      { label: L('Second-order model used for the files', 'Modelo de segundo orden usado en los archivos'), mathml: m('<mi>NTF</mi><mo>(</mo><mi>z</mi><mo>)</mo><mo>=</mo><mfrac><msup><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>z</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>)</mo></mrow><mn>2</mn></msup><msup><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mn>0.75</mn><msup><mi>z</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>)</mo></mrow><mn>2</mn></msup></mfrac>') },
+    ],
+    params: [
+      { name: L('Files', 'Archivos'), value: L('DSD64 (2.8224 MHz): 1 kHz sine at 25 % modulation, 1 s mono; CC0 piano excerpt, 2 s stereo; each as DSF and DFF', 'DSD64 (2,8224 MHz): seno de 1 kHz al 25 % de modulación, 1 s mono; fragmento de piano CC0, 2 s estéreo; cada uno en DSF y DFF') },
+      { name: L('Conversion', 'Conversión'), value: L('Kaiser FIR, β = 14.5: 321 taps ÷8, 85 taps ÷2 (0–3 times), 371-tap 25 kHz low-pass; output 88.2 kHz; 0 dB DSD (50 % modulation) → −12 dBFS', 'FIR de Kaiser, β = 14,5: 321 coeficientes ÷8, 85 coeficientes ÷2 (0–3 veces), pasa bajos de 371 coeficientes a 25 kHz; salida de 88,2 kHz; 0 dB DSD (50 % de modulación) → −12 dBFS') },
+      { name: L('Spectrum', 'Espectro'), value: L('Hann window, first 262,144 bits; noise rise = mean power 100–500 kHz over 2–20 kHz', 'Ventana de Hann, primeros 262.144 bits; aumento del ruido = potencia media 100–500 kHz sobre 2–20 kHz') },
+    ],
+    verify: [
+      { path: 'tests/unit/dsd-parsers.test.ts', what: L('DSF/DFF headers, bit order and padding; DSF and DFF identical bit for bit', 'Cabeceras DSF/DFF, orden de bits y relleno; DSF y DFF idénticos bit a bit') },
+      { path: 'tests/unit/dsd-dsp.test.ts', what: L('Filter passband ≤ 0.05 dB, stopband ≤ −140 dB vs SciPy; 1 kHz amplitude and frequency; ultrasonic rejection', 'Banda de paso ≤ 0,05 dB, banda de rechazo ≤ −140 dB frente a SciPy; amplitud y frecuencia de 1 kHz; rechazo ultrasónico') },
+      { path: 'tests/unit/dsd-room.test.ts', what: L('Density equals (1 + level)/2 for both modulators; noise rise measured on the real file', 'La densidad es igual a (1 + nivel)/2 en ambos moduladores; aumento del ruido medido en el archivo real') },
+    ],
+    limits: { en: ['The files use an educational second-order modulator; commercial DSD is fifth order or higher, with a far lower in-band noise floor.', 'Browsers play PCM only: native DSD and DoP output are not possible here.', 'DST-compressed DFF and the 48 kHz-family DSD rates are not supported.'], es: ['Los archivos usan un modulador educativo de segundo orden; el DSD comercial es de quinto orden o más, con un piso de ruido mucho más bajo en la banda de audio.', 'Los navegadores solo reproducen PCM: aquí no es posible la salida DSD nativa ni DoP.', 'No se admiten DFF comprimidos con DST ni las frecuencias DSD de la familia de 48 kHz.'] },
+  },
+  mastering: {
+    equations: [
+      { label: L('Compressor static curve (threshold T, ratio R, knee K; x = level − T)', 'Curva estática del compresor (umbral T, relación R, rodilla K; x = nivel − T)'), mathml: m('<mi>G</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><mrow><mo>{</mo><mtable><mtr><mtd><mn>0</mn></mtd><mtd><mi>x</mi><mo>≤</mo><mo>−</mo><mi>K</mi><mo>/</mo><mn>2</mn></mtd></mtr><mtr><mtd><mo>(</mo><mn>1</mn><mo>/</mo><mi>R</mi><mo>−</mo><mn>1</mn><mo>)</mo><mfrac><msup><mrow><mo>(</mo><mi>x</mi><mo>+</mo><mi>K</mi><mo>/</mo><mn>2</mn><mo>)</mo></mrow><mn>2</mn></msup><mrow><mn>2</mn><mi>K</mi></mrow></mfrac></mtd><mtd><mo>|</mo><mi>x</mi><mo>|</mo><mo>&lt;</mo><mi>K</mi><mo>/</mo><mn>2</mn></mtd></mtr><mtr><mtd><mo>(</mo><mn>1</mn><mo>/</mo><mi>R</mi><mo>−</mo><mn>1</mn><mo>)</mo><mi>x</mi></mtd><mtd><mi>x</mi><mo>≥</mo><mi>K</mi><mo>/</mo><mn>2</mn></mtd></mtr></mtable></mrow>') },
+      { label: L('Peak-to-loudness ratio', 'Relación pico/sonoridad'), mathml: m('<mi>PLR</mi><mo>=</mo><msub><mi>L</mi><mtext>TP</mtext></msub><mo>−</mo><msub><mi>L</mi><mtext>I</mtext></msub>') },
+    ],
+    params: [
+      { name: L('Chain (fixed order)', 'Cadena (orden fijo)'), value: L('low shelf 100 Hz → peaking 3 kHz (Q 1) → high shelf 10 kHz → RMS compressor (10 ms / 150 ms, knee 6 dB, no make-up) → drive gain → clipper → true-peak limiter (5 ms look-ahead, 50 ms release)', 'estante de graves 100 Hz → pico 3 kHz (Q 1) → estante de agudos 10 kHz → compresor RMS (10 ms / 150 ms, rodilla 6 dB, sin compensación) → ganancia de empuje → recortador → limitador de pico verdadero (5 ms de anticipación, 50 ms de liberación)') },
+      { name: L('Comparison', 'Comparación'), value: L('BS.1770-5 loudness match to the original with −1 dBTP ceiling; match re-measured, shown only if ≤ 0.1 LU', 'igualación de sonoridad BS.1770-5 con el original y techo de −1 dBTP; igualación medida de nuevo, solo se muestra si es ≤ 0,1 LU') },
+      { name: L('Spectrum', 'Espectro'), value: L('mid signal, Hann N = 4096, 50 % overlap, power average', 'señal media, Hann N = 4096, 50 % de solapamiento, promedio de potencia') },
+    ],
+    verify: [
+      { path: 'tests/unit/mastering-eq.test.ts', what: L('EQ at DC, centre and Nyquist against closed-form gains', 'Ecualizador en DC, centro y Nyquist frente a ganancias en forma cerrada') },
+      { path: 'tests/unit/mastering-compressor.test.ts', what: L('RMS compression against the quadratic knee and slope; peak steps', 'Compresión RMS frente a la rodilla cuadrática y la pendiente; escalones de pico') },
+      { path: 'tests/unit/mastering-limiter.test.ts', what: L('Rendered true peak at or below the ceiling', 'Pico verdadero procesado en el techo o por debajo') },
+      { path: 'tests/unit/mastering-studio.test.ts', what: L('Chain order and bypass; long-term spectrum reads a −6 dBFS sine at −6 dB', 'Orden de la cadena y desvío; el espectro a largo plazo marca −6 dB para una senoidal de −6 dBFS') },
+    ],
+    limits: { en: ['A fixed-order teaching chain, not a professional mastering tool.', 'Processed audio plays only as labelled Experimental playback.', 'Loudness matching removes the level difference, not every bias in a sighted comparison.'], es: ['Una cadena didáctica de orden fijo, no una herramienta profesional de masterización.', 'El audio procesado solo suena como reproducción Experimental etiquetada.', 'Igualar la sonoridad quita la diferencia de nivel, no todos los sesgos de una comparación a la vista.'] },
+  },
   hardware: {
     equations: [
       { label: L('Voltage for a target level, sensitivity in dB SPL/mW', 'Voltaje para un nivel deseado, sensibilidad en dB SPL/mW'), mathml: m('<mi>P</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>(</mo><mi>L</mi><mo>−</mo><mi>S</mi><mo>)</mo><mo>/</mo><mn>10</mn></mrow></msup><mtext> mW</mtext><mo>,</mo><mspace width="1em"/><mi>V</mi><mo>=</mo><msqrt><mrow><mi>P</mi><mi>Z</mi></mrow></msqrt>') },

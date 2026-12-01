@@ -119,15 +119,19 @@ latency alone on the tested tagged files. LabSound now removes the remaining
 all 24 built-ins. The earlier review also measured zero lag on the MP3 128
 built-in in WebKit CI. [Browser review](../review/BROWSER_COMPAT.md)
 
-The application checks the native-rate output length against candidate
-head/tail edits using the file's timing metadata. A single resulting slice
-establishes the output interval. If two different slices fit, the decoder
-keeps the original Web Audio buffer and reports `delayRemoved: false`.
+LabSound checks the native-rate output length against the candidate
+head and tail edits implied by the measured Chromium and Firefox
+conventions above. A unique candidate under those conventions determines
+the slice. If two different slices fit, LabSound keeps the original Web
+Audio buffer and reports `delayRemoved: false`.
 For example, when `P - S = S`, either a synthesis-only head skip or a
-padding-only tail discard accounts for a deficit of 529 frames. The flag
-is true when positive, declared encoder priming is confirmed removed by
-Web Audio, LabSound, or both. It is false for unknown timing and when the
-file declares zero encoder delay.
+padding-only tail discard accounts for a deficit of 529 frames. Different
+decoder conventions can also yield the same length. Applying the literal
+fields `E` and `P` yields `R - E - P` frames with a sample origin `S`
+frames earlier than the synthesis-adjusted interval. Under the measured
+conventions, `delayRemoved: true` indicates that Web Audio, LabSound, or
+both accounted for positive declared priming. Unknown timing and a declared
+encoder delay of zero leave the flag false.
 
 The [fixture manifest](../../fixtures/media/mp3-matrix/manifest.json) covers
 44.1 and 48 kHz, CBR and VBR, and short (997 source frames) and long (two
@@ -139,9 +143,8 @@ eight untagged fixtures retained priming and padding on both browsers.
 The generator records the tag bytes, coded frame counts derived from
 FFprobe packet durations, stream start time and packet skip/discard metadata.
 The extra ambiguous fixture exercises the conservative fallback in Firefox.
-These results cover the tested
-LAME-style metadata and builds. Other encoders, MPEG sample-rate families
-and platform decoders can produce different output.
+Raw WebKit sample origins, Xing/Info frames without usable timing, files
+from a second encoder, and MPEG-2 sample rates remain untested.
 
 Regenerate with `node scripts/make-mp3-matrix.mjs`. Run
 `node scripts/make-mp3-matrix.browser.mjs firefox` or use `chromium`

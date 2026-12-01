@@ -1,4 +1,5 @@
 import { kaiserSinc, sincDot } from './sinc.ts';
+import { guardBytes } from '../audio/pcm';
 
 interface PolyphaseFilter {
   radius: number;
@@ -9,6 +10,14 @@ interface PolyphaseFilter {
 const filterCache = new Map<string, PolyphaseFilter>();
 const maxBankCoefficients = 2 ** 18;
 
+interface ResamplePlan {
+  length: number;
+  down: number;
+  up: number;
+  radius: number;
+  capacity: number;
+}
+
 function gcd(a: number, b: number): number {
   while (b !== 0) {
     const remainder = a % b;
@@ -18,17 +27,45 @@ function gcd(a: number, b: number): number {
   return a;
 }
 
-function filterFor(down: number, up: number, high: boolean): PolyphaseFilter {
+/** Validate the rate pair and peak buffer sizes without allocating sample or filter data. */
+export function planResample(
+  frames: number,
+  fromRate: number,
+  toRate: number,
+  { channels = 1, liveBytes = frames * channels * 4, quality = 'high' }:
+  { channels?: number; liveBytes?: number; quality?: 'high' | 'medium' } = {},
+): ResamplePlan {
+  if (!Number.isSafeInteger(fromRate) || !Number.isSafeInteger(toRate) || fromRate <= 0 || toRate <= 0) {
+    throw new RangeError('Resampling rates must be positive integers');
+  }
+  if (!Number.isSafeInteger(frames) || frames < 0 || !Number.isSafeInteger(channels) || channels < 1) {
+    throw new RangeError('Invalid resampling dimensions');
+  }
+  guardBytes(liveBytes);
+  const length = Math.round(frames * toRate / fromRate);
+  const sampleBytes = liveBytes + length * channels * 4;
+  guardBytes(sampleBytes);
+  if (fromRate === toRate) return { length, down: 1, up: 1, radius: 0, capacity: 1 };
+
+  const divisor = gcd(fromRate, toRate);
+  const down = fromRate / divisor, up = toRate / divisor;
+  const scale = Math.min(1, up / down);
+  const radius = Math.ceil((quality === 'high' ? 92 : 40) / scale);
+  const taps = 2 * radius + 1;
+  const capacity = Math.min(1024, Math.floor(maxBankCoefficients / taps));
+  if (capacity < 2 && up > capacity) throw new RangeError('Resampling ratio requires too many taps');
+  if (length > 0) guardBytes(sampleBytes + Math.min(up, capacity) * taps * 8);
+  return { length, down, up, radius, capacity };
+}
+
+function filterFor({ down, up, radius, capacity }: ResamplePlan, high: boolean): PolyphaseFilter {
   const key = `${down}/${up}/${high}`;
   const cached = filterCache.get(key);
   if (cached) return cached;
 
   const scale = Math.min(1, up / down);
-  const radius = Math.ceil((high ? 92 : 40) / scale);
   const cutoff = (high ? 0.475 : 0.45) * scale;
   const beta = high ? 11.5 : 7.5;
-  const capacity = Math.min(1024, Math.floor(maxBankCoefficients / (2 * radius + 1)));
-  if (capacity < 2 && up > capacity) throw new RangeError('Resampling ratio requires too many taps');
   const interpolated = up > capacity;
   const phaseCount = interpolated ? capacity - 1 : up;
   const phases = Array.from({ length: interpolated ? capacity : phaseCount }, (_, i) =>
@@ -49,17 +86,13 @@ export function resample(
   toRate: number,
   opts?: { quality?: 'high' | 'medium' },
 ): Float32Array {
-  if (!Number.isSafeInteger(fromRate) || !Number.isSafeInteger(toRate) || fromRate <= 0 || toRate <= 0) {
-    throw new RangeError('Resampling rates must be positive integers');
-  }
+  const plan = planResample(x.length, fromRate, toRate, opts);
   if (fromRate === toRate) return x.slice();
-  const output = new Float32Array(Math.round(x.length * toRate / fromRate));
+  const { down, up, length } = plan;
+  const output = new Float32Array(length);
   if (output.length === 0) return output;
 
-  const divisor = gcd(fromRate, toRate);
-  const down = fromRate / divisor;
-  const up = toRate / divisor;
-  const { radius, phases, interpolated } = filterFor(down, up, opts?.quality !== 'medium');
+  const { radius, phases, interpolated } = filterFor(plan, opts?.quality !== 'medium');
   const step = Math.floor(down / up);
   const remainder = down % up;
   let position = 0;

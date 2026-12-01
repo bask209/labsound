@@ -54,7 +54,11 @@ export default function Microscope({ locale }: { locale: Locale }) {
     const q = quantizationStats(x, bits, { dither, seed: 11 });
     let ps = 0; for (let i = 0; i < n; i++) ps += x[i] * x[i];
     const measured = 10 * Math.log10(ps / n / Math.max(1e-30, q.variance ?? 1e-30));
-    return { q, measured };
+    // Theory for THIS tone and condition: 6.02b + 1.76 dB is for a unit-peak sine without dither; correct for the
+    // tone's actual peak and for TPDF (error variance Δ²/4 instead of Δ²/12 → −4.77 dB). Astra A2.
+    const peakDb = 20 * Math.log10(full);
+    const theory = snrIdeal(bits) + peakDb - (dither === 'tpdf' ? 10 * Math.log10(3) : 0);
+    return { q, measured, peakDb, theory };
   }, [bits, dither, fs]);
 
   useEffect(() => {
@@ -120,7 +124,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
             <button type="button" aria-pressed={dither === 'none'} onClick={() => setDither('none')}>{t('microscope.ditherNone')}</button>
             <button type="button" aria-pressed={dither === 'tpdf'} onClick={() => setDither('tpdf')}>{t('microscope.ditherTpdf')}</button>
           </div>
-          <p class="readout-line" aria-live="polite">{t('microscope.snr', { db: formatFixed(snrIdeal(bits), 1, locale), meas: formatFixed(qstats.measured, 1, locale) })}</p>
+          <p class="readout-line" aria-live="polite">{t(dither === 'tpdf' ? 'microscope.snrTpdf' : 'microscope.snr', { db: formatFixed(qstats.theory, 1, locale), pk: formatFixed(qstats.peakDb, 2, locale), meas: formatFixed(qstats.measured, 1, locale) })}</p>
           <button type="button" class="btn" aria-pressed={playing} onClick={toggle}>{playing ? t('waves.stop') : t('microscope.hear', { bits })}</button>
           <p class="small note note--safety">{t('microscope.hearNote')} {t('safety.short')}</p>
         </div>

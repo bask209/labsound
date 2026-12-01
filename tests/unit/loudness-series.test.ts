@@ -39,4 +39,10 @@ describe('limit', () => {
     expect(after.integratedLufs!).toBeGreaterThan(before.integratedLufs! + 3);
     expect(after.loudnessRangeLu!).toBeLessThan(before.loudnessRangeLu!);
   });
+  it('below the ceiling the limiter applies no gain reduction: output = input × drive (Astra A3)', () => {
+    const fs = 48000, x = Float32Array.from({ length: fs }, (_, i) => 0.3 * Math.sin(i / 11));
+    const [y] = limit([x], fs, 1, -1), g = 10 ** (1 / 20);
+    for (let i = 0; i < x.length; i += 97) expect(Math.abs(y[i] - x[i] * g)).toBeLessThanOrEqual(1e-6);
+  });
 });
+

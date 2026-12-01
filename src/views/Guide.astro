@@ -31,7 +31,7 @@ const crumbs = [{ href: pathFor('guides', locale), label: d.guide.title }, { lab
         {g.measuredTable && i === 1 && (
           <figure class="guide__table">
             <figcaption>{d.guide.tableTitle}</figcaption>
-            <div class="table-wrap"><table class="data">
+            <div class="table-wrap" role="region" tabindex="0" aria-label={d.guide.tableTitle}><table class="data">
               <thead><tr><th scope="col">{d.guide.recording}</th>{COLS.map((c) => <th scope="col">{COL_LABEL[c]}</th>)}</tr></thead>
               <tbody>{Object.entries(MEASURED_PAIRS).map(([clip, row]) => (
                 <tr><th scope="row">{(d.samples as Record<string, string>)[clip]}</th>{COLS.map((c) => { const v = row[c]; return <td>{!v || v.status === 'refused' || v.residualDb === null ? d.guide.refused : formatFixed(v.residualDb, 1, locale)}</td>; })}</tr>

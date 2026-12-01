@@ -30,6 +30,8 @@ interface UserFile { name: string; audio: FileAudio }
 /** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
 import { setPreset } from '../../lib/state/journey';
 
+const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an answer is accepted
+
 export default function AbxTest({ locale, files }: { locale: Locale; files?: [UserFile, UserFile] }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
@@ -46,6 +48,13 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<ExperimentResult | null>(null);
   const [invalidReason, setInvalidReason] = useState<string | null>(null);
+  // Confirmed listening: answers unlock only after the worklet has RENDERED at least X_MIN_S of X in this trial
+  // (measured from its position reports, not from button presses). Nothing here reveals which slot X is.
+  const [xHeard, setXHeard] = useState(false);
+  // frames of X credited only between two CONSECUTIVE reports with X active and no user action in between
+  const xTrack = useRef<{ session: AbxSession | null; trial: number; frames: number; last: number | null }>({ session: null, trial: -1, frames: 0, last: null });
+  const resetGate = () => { xTrack.current = { session: null, trial: -1, frames: 0, last: null }; answering.current = false; setXHeard(false); };
+  const answering = useRef(false);
   const cmp = useRef<Comparison | null>(null);
   const session = useRef<AbxSession | null>(null);
   const unsub = useRef<(() => void) | null>(null);
@@ -86,8 +95,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     if (!f) return;
     setErr(null); setFileBusy((b) => (i === 0 ? [true, b[1]] : [b[0], true]) as [boolean, boolean]);
     try {
-      const { decodeFile } = await import('../../lib/audio/decode');
-      const audio = await decodeFile(new Uint8Array(await f.arrayBuffer()));
+      const { decodeLocalFile } = await import('../../lib/audio/decode');
+      const audio = await decodeLocalFile(f);
       setUserFiles((u) => { const n = [...u] as [UserFile | null, UserFile | null]; n[i] = { name: f.name, audio }; return n; });
     } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); }
     finally { setFileBusy((b) => (i === 0 ? [false, b[1]] : [b[0], false]) as [boolean, boolean]); }
@@ -130,8 +139,17 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       setPlaying(s.status === 'playing');
       const sess = session.current;
       if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
-      if (ev?.type === 'route-change') invalidate('reasonDevice');
-      if (ev?.type === 'interrupted') invalidate('reasonInterrupted');
+      if (ev?.type === 'route-change') { invalidate('reasonDevice'); return; }
+      if (ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
+      if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
+      const x = xTrack.current, trial = sess.current();
+      if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: null }; setXHeard(false); return; }
+      if (s.status === 'playing' && s.activeSlot === sess.xAlias()) {
+        const d = x.last === null ? 0 : s.positionFrames - x.last;
+        if (d > 0 && d < s.contextRate) x.frames += d; // ignore seeks and loop wraps
+        x.last = s.positionFrames;
+        if (x.frames >= X_MIN_S * s.contextRate) setXHeard(true);
+      } else x.last = null;
     });
     return engine;
   }
@@ -150,7 +168,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       if (!r.meta.fileHashes || h[0] !== r.meta.fileHashes[0] || h[1] !== r.meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
     await loadEngine();
-    session.current = restoreAbx(r.snap);
+    resetGate(); session.current = restoreAbx(r.snap);
     setTrialIndex(r.snap.index); setResume(null); setPhase('trial');
   }
 
@@ -164,23 +182,29 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
       createdAt: new Date().toISOString(),
     });
-    setTrialIndex(0); setPhase('trial'); persist();
+    resetGate(); setTrialIndex(0); setPhase('trial'); persist();
   }
 
   async function play(slot: 'A' | 'B' | 'X') {
     const sess = session.current; if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
     const engine = await getEngine();
+    xTrack.current.last = null;
     engine.switchTo(sess.route(slot));
     if (!playing) await engine.play();
   }
-  async function pause() { (await getEngine()).pause(); }
+  async function pause() { xTrack.current.last = null; (await getEngine()).pause(); }
 
   async function answer(a: 'A' | 'B') {
-    const sess = session.current!;
-    sess.answer(a);
-    const engine = await getEngine();
-    engine.pause(); engine.seek(0); engine.switchTo('A');
-    if (sess.state === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
+    const sess = session.current;
+    if (!sess || sess.state === 'completed' || sess.state === 'invalid' || !xHeard || answering.current) return;
+    answering.current = true; setXHeard(false);
+    try {
+      sess.answer(a);
+      const engine = await getEngine();
+      engine.pause(); engine.seek(0); engine.switchTo('A');
+      xTrack.current = { session: sess, trial: sess.current(), frames: 0, last: null };
+      if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
+    } finally { answering.current = false; }
   }
 
   function finish() {
@@ -200,12 +224,12 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     if (!confirm(t('abx.abortConfirm'))) return;
     invalidate('abort');
   }
-  function restart() { clearResume(); setResume(null); session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+  function restart() { resetGate(); clearResume(); setResume(null); session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
 
   useEffect(() => {
     if (phase !== 'trial') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
       const k = e.key.toLowerCase();
       if (k === 'a') play('A'); else if (k === 'b') play('B'); else if (k === 'x') play('X');
       else if (k === '1') answer('A'); else if (k === '2') answer('B');
@@ -213,7 +237,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, playing]);
+  }, [phase, playing, xHeard]);
 
   /* ---------------- render ---------------- */
   if (phase === 'resume' && resume) return (
@@ -325,9 +349,10 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       </div>
       <p class="abx__prompt">{t('abx.answerPrompt')}</p>
       <div class="abx__answers">
-        <button type="button" class="btn btn--solid abx__answer" onClick={() => answer('A')}>{t('abx.answerA')}</button>
-        <button type="button" class="btn btn--solid abx__answer" onClick={() => answer('B')}>{t('abx.answerB')}</button>
+        <button type="button" class="btn btn--solid abx__answer" disabled={!xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}</button>
+        <button type="button" class="btn btn--solid abx__answer" disabled={!xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}</button>
       </div>
+      <p id="abx-gate" class="small" aria-live="polite">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
       <p class="small">{t('abx.keys')}</p>
       <p class="small">{t('abx.noFeedback')}</p>
       <button type="button" class="btn btn--small abx__abort" onClick={abort}>{t('abx.abort')}</button>

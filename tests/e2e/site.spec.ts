@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
 
 const PAIRS: [string, string][] = [
@@ -60,8 +61,8 @@ test.describe('bilingual routes and SEO metadata', () => {
     });
   }
 
-  test('unbuilt rooms are not published', async ({ page }) => {
-    const res = await page.goto('/en/museum/dsd');
+  test('unknown routes are not published', async ({ page }) => {
+    const res = await page.goto('/en/museum/not-a-room');
     expect(res?.status()).toBe(404);
   });
 });
@@ -244,14 +245,18 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
   for (const box of await page.locator('.abx__checks input').all()) await box.check();
   await page.getByRole('button', { name: 'Begin test' }).click();
-  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'X is A' }).click(); }
+  // answers stay locked until X has actually been rendered in this trial (Astra A1 P0)
+  await expect(page.getByRole('button', { name: 'X is A' })).toBeDisabled();
+  await page.keyboard.press('1');
+  await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Play X' }).click(); await page.getByRole('button', { name: 'X is A' }).click(); }
   await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
   await page.locator('[data-lang-switch]').click();
   await expect(page).toHaveURL(/\/es\/retos\/abx$/);
   await expect(page.getByRole('heading', { name: 'Continúa tu prueba a ciegas' })).toBeVisible();
   await page.getByRole('button', { name: 'Continuar la prueba' }).click();
   await expect(page.getByRole('heading', { name: 'Ensayo 4 de 10' })).toBeVisible({ timeout: 45_000 });
-  for (let i = 3; i < 10; i++) await page.getByRole('button', { name: 'X es B' }).click();
+  for (let i = 3; i < 10; i++) { await page.getByRole('button', { name: 'Reproducir X' }).click(); await page.getByRole('button', { name: 'X es B' }).click(); }
   await expect(page.getByRole('heading', { name: 'Prueba terminada' })).toBeVisible();
   await page.getByText('Ensayo por ensayo').click();
   const answers = await page.locator('.abx table tbody tr td:nth-child(3)').allInnerTexts();
@@ -526,12 +531,14 @@ test('Loudness war: limiter raises measured loudness; normalisation matches both
   expect(gap).toBeGreaterThan(3);
   await lw.getByLabel('Loudness normalisation (match both by measured loudness)').check();
   await expect(lw.locator('.lw__verdict')).toContainText('same loudness', { timeout: 60_000 });
-  const r = Number((await lw.locator('.lw__verdict').innerText()).match(/measured difference ([\d.]+) LU/)![1]);
+  const r = Number((await lw.locator('.lw__verdict').innerText()).match(/re-measured difference ([\d.]+) LU/)![1]);
   expect(r).toBeLessThanOrEqual(0.1);
   const lufs = await lw.locator('.lw__nums dd').allInnerTexts();
   expect(lufs[0]).toBe(lufs[4]); // integrated loudness of both versions at playback level
   await lw.getByRole('button', { name: 'Listen' }).first().click();
   await expect(lw.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await lw.locator('#lw-drive').fill('0');
+  await expect(lw.locator('.lw__verdict')).toContainText('the limiter does nothing', { timeout: 60_000 });
 });
 
 test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers it', async ({ page }) => {
@@ -561,6 +568,70 @@ test('Perception masking map: probe moves by pointer and keyboard, marks are dra
   await mm.getByRole('button', { name: 'I can’t hear it here' }).click();
   await expect(mm.locator('canvas')).toHaveAttribute('aria-label', /2 marks \(1 heard\)/);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain('mm');
+});
+
+test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, DSF = DFF, converted audio plays', async ({ page }) => {
+  await page.goto('/en/museum/dsd');
+  const room = page.locator('.dsd'); await room.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('dsd-density')).toContainText('ones out of 4,096 bits', { timeout: 30_000 });
+  const rise = Number((await page.getByTestId('dsd-rise').innerText({ timeout: 30_000 })).match(/([\d.]+) dB/)![1]);
+  expect(rise).toBeGreaterThan(30);
+  await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
+  const made = Number((await page.getByTestId('dsd-made').innerText()).match(/: ([\d.]+) %/)![1]);
+  expect(Math.abs(made - 62.5)).toBeLessThan(0.1);
+  await page.getByLabel('first order').check();
+  await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
+  await page.getByRole('button', { name: 'Convert DSD to PCM' }).click();
+  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits', { timeout: 60_000 });
+  const listen = page.locator('section[aria-labelledby="dsd-listen"]');
+  await listen.getByRole('button', { name: 'Play the converted DSD' }).click();
+  await expect(listen.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await listen.getByRole('button', { name: 'Play the original PCM' }).click();
+  await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
+  await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
+  await page.goto('/en/museum/mastering');
+  const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();
+  await ms.getByRole('button', { name: 'Loud', exact: true }).click();
+  await expect(page.getByTestId('ms-status')).toContainText('same measured loudness', { timeout: 60_000 });
+  const r = Number((await page.getByTestId('ms-status').innerText()).match(/re-measured difference ([\d.]+) LU/)![1]);
+  expect(r).toBeLessThanOrEqual(0.1);
+  const cells = await page.getByTestId('ms-table').locator('tbody tr').first().locator('td').allInnerTexts();
+  const lufs = cells.map((c) => Number(c.replace('−', '-').replace(/[^\d.-]/g, '')));
+  expect(lufs[1]).toBeGreaterThan(lufs[0] + 3);
+  await expect(ms.locator('.ms__prov summary')).toContainText(/\((\d+) active stages\)/);
+  await ms.getByRole('button', { name: 'Play your master' }).click();
+  await expect(ms.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await ms.getByRole('button', { name: 'Untouched' }).click();
+  await expect(ms.locator('.ms__prov summary')).toContainText('(0 active stages)', { timeout: 60_000 });
+  await ms.getByLabel('Match loudness (BS.1770) before comparing').uncheck();
+  await expect(page.getByTestId('ms-status')).toContainText('measures 0.0 LU', { timeout: 60_000 });
+});
+
+test('Audio Lab provenance: runs locally on a lossless file, answers with one of three honest statuses, sends nothing', async ({ page }) => {
+  const bad = auditNetwork(page);
+  await page.goto('/en/lab');
+  const flac = readFileSync('public/audio/jazz-trio/master.flac');
+  await page.locator('input[type=file]').setInputFiles({ name: 'my-master.flac', mimeType: 'audio/flac', buffer: flac });
+  const prov = page.locator('.prov');
+  await prov.getByRole('button', { name: 'Check for signs of past lossy encoding' }).click({ timeout: 45_000 });
+  await expect(page.getByTestId('prov-verdict')).toContainText(/Consistent with a past lossy encoding|No evidence of past lossy encoding|Inconclusive/, { timeout: 30_000 });
+  await expect(prov).toContainText('wrongly flagged 18 of 120');
+  expect(bad).toEqual([]);
+});
+
+test('Audio Lab accepts a DSF file: converted locally to 88.2 kHz PCM with the one-bit facts kept', async ({ page }) => {
+  const bad = auditNetwork(page);
+  await page.goto('/en/lab');
+  await page.locator('input[type=file]').setInputFiles({ name: 'my-dsd.dsf', mimeType: 'application/octet-stream', buffer: readFileSync('public/audio/dsd/piano-nocturne.dsf') });
+  const table = page.locator('.lab__table');
+  await expect(table).toContainText('88.2 kHz PCM, converted in your browser', { timeout: 45_000 });
+  await expect(table).toContainText('DSF');
+  await expect(table).toContainText('dsd');
+  await expect(page.locator('.lab .readouts').first()).toContainText('LUFS');
+  expect(bad).toEqual([]);
 });
 
 test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; home carries WebSite', async ({ page }) => {
