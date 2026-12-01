@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import catalog from '../../public/audio/manifest.json';
 import matrix from '../../fixtures/media/mp3-matrix/manifest.json';
 import { decodeFile } from '../../src/lib/audio/decode';
@@ -148,6 +148,82 @@ it.each([
       value: 1024, evidence: 'unverified', noteKey: 'audio.note.conflictingAacTiming',
     });
   });
+
+const jazzOpus = 'public/audio/jazz-trio/opus-128.opus';
+const jazzFrames = 576000;
+
+describe.each([
+  ['AAC', jazzAac, 1024, 512],
+  ['Opus', jazzOpus, 312, 648],
+] as const)('%s decoder endpoint trims', (_codec, file, head, tail) => {
+  let bytes: Buffer;
+  let raw: Float32Array[];
+
+  beforeAll(() => {
+    bytes = readFileSync(file);
+    raw = ffmpegPcm(file, 2, true);
+    expect(raw[0]).toHaveLength(jazzFrames + head + tail);
+  });
+
+  it.each([
+    { name: 'raw', headApplied: false, tailApplied: false },
+    { name: 'head-only', headApplied: true, tailApplied: false },
+    { name: 'tail-only', headApplied: false, tailApplied: true },
+    { name: 'fully trimmed', headApplied: true, tailApplied: true },
+  ])('recovers the same endpoints from $name PCM', async ({ headApplied, tailApplied }) => {
+    const decoderPcm = slicePcm(raw, headApplied ? head : 0, raw[0].length - (tailApplied ? tail : 0));
+    const audio = await mockDecode(bytes, 48000, decoderPcm);
+    expect(audio.frames).toBe(jazzFrames);
+    expect(audio.descriptor.delayRemoved).toBe(true);
+    expectPcm(audio.float, slicePcm(raw, head, head + jazzFrames));
+  });
+});
+
+function equalTrimAac(): Buffer {
+  const bytes = readFileSync(jazzAac);
+  const trak = mp4Box(bytes, 'trak', mp4Box(bytes, 'moov'));
+  const elst = mp4Box(bytes, 'elst', mp4Box(bytes, 'edts', trak));
+  // 577,536 coded frames minus the 576,000-frame edit leaves 768 per end.
+  bytes.writeUInt32BE(768, elst + 20);
+  return bytes;
+}
+
+function equalTrimOpus(): Buffer {
+  // Three 960-frame packets: 2,256 source frames plus 312 at each end.
+  return execFileSync('ffmpeg', [
+    '-v', 'error', '-nostdin', '-cpucount', '1', '-threads', '1', '-filter_threads', '1',
+    '-f', 'lavfi', '-i', 'sine=frequency=997:sample_rate=48000', '-af', 'atrim=end_sample=2256',
+    '-ac', '2', '-c:a', 'libopus', '-frame_duration', '20', '-f', 'opus', 'pipe:1',
+  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+describe.each([
+  ['AAC', 'equal.m4a', equalTrimAac, jazzFrames, 768],
+  ['Opus', 'equal.opus', equalTrimOpus, 2256, 312],
+] as const)('%s equal end deficits', (_codec, file, makeBytes, frames, trim) => {
+  let bytes: Buffer;
+  let raw: Float32Array[];
+
+  beforeAll(() => {
+    bytes = makeBytes();
+    const reference = ffmpegReference(bytes, file);
+    raw = reference.raw;
+    expect(raw[0]).toHaveLength(frames + 2 * trim);
+    expect(probeLossy(bytes)).toMatchObject({ encoderDelay: trim, encoderPadding: trim });
+  });
+
+  it.each([
+    { name: 'head-only', headApplied: true },
+    { name: 'tail-only', headApplied: false },
+  ])('preserves $name PCM when either end explains its length', async ({ headApplied }) => {
+    const start = headApplied ? trim : 0;
+    const decoderPcm = slicePcm(raw, start, start + frames + trim);
+    const audio = await mockDecode(bytes, 48000, decoderPcm);
+    expect(audio.frames).toBe(frames + trim);
+    expect(audio.descriptor.delayRemoved).toBe(false);
+    expectPcm(audio.float, decoderPcm);
+  });
+});
 
 const builtins = catalog.clips.flatMap(({ source, variants }) => variants
   .filter((variant) => variant.codec === 'mp3')
