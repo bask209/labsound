@@ -65,6 +65,10 @@ export class GpuWorker {
         worker.addEventListener('error', error);
         worker.addEventListener('messageerror', decodeError);
         combined.addEventListener('abort', abort, { once: true });
+        if (combined.aborted) {
+          abort();
+          return;
+        }
         try {
           worker.postMessage(request);
         } catch (cause) {
@@ -113,4 +117,3 @@ export class GpuWorker {
     this.#terminate();
   }
 }
-

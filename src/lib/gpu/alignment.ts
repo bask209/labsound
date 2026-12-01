@@ -75,7 +75,7 @@ function moments(x: Float32Array, mean: number, scale: number) {
 }
 
 export async function gpuEstimateLag(
-  gpu: GpuDevice, ref: Float32Array, cand: Float32Array, sampleRate: number, range: Range,
+  gpu: Pick<GpuDevice, 'transform'>, ref: Float32Array, cand: Float32Array, sampleRate: number, range: Range,
   plan: NonNullable<ReturnType<typeof correlationPlan>>, metrics: GpuMetrics, signal?: AbortSignal, measure = false,
 ): Promise<AlignmentResult> {
   const fallback = () => { throw new CpuRequired('Correlation needs Float64 peak adjudication'); };

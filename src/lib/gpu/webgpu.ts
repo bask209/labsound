@@ -51,8 +51,15 @@ export interface Device {
   popErrorScope(): Promise<{ message: string } | null>;
   destroy(): void;
 }
+export interface AdapterInfo {
+  architecture?: string;
+  device?: string;
+  vendor?: string;
+  description?: string;
+  isFallbackAdapter?: boolean;
+}
 interface Adapter {
-  readonly info?: { architecture?: string; device?: string; vendor?: string; description?: string; isFallbackAdapter?: boolean };
+  readonly info?: AdapterInfo;
   requestDevice(): Promise<Device>;
 }
 export interface BrowserGpu {

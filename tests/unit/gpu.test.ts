@@ -1,0 +1,156 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { AnalysisConfig } from '../../src/contracts/index.ts';
+import { correlationPlan, gpuEstimateLag, lagRange } from '../../src/lib/gpu/alignment.ts';
+import { type GpuMetrics, GpuCompute } from '../../src/lib/gpu/index.ts';
+
+describe('GPU compute CPU fallback', () => {
+  const engine = new GpuCompute();
+  const rect: AnalysisConfig = {
+    fftSize: 8, hopSize: 4, window: 'rectangular', scaling: 'amplitude', center: true, dbFloor: -180,
+  };
+
+  it('detects the absence of a secure adapter and preserves FFT signs, scale and input', async () => {
+    expect(await engine.gpuAvailable()).toBe(false);
+    const n = 256;
+    const samples = Float64Array.from({ length: 2 * n }, (_, i) =>
+      i < n ? Math.sin(2 * Math.PI * ((11 * i) % n) / n) : Number(i === n + 3));
+    const input = samples.slice();
+    let backend;
+    const { re, im } = await engine.fftRealBatch(samples, n, {
+      backend: 'gpu', onMetrics: (metrics) => { backend = metrics.backend; },
+    });
+    expect(backend).toBe('cpu');
+    expect(im[11]).toBeCloseTo(-n / 2, 12);
+    expect(im[n - 11]).toBeCloseTo(n / 2, 12);
+    expect(re[11]).toBeCloseTo(0, 12);
+    expect(re[n + 11]).toBeCloseTo(Math.cos(2 * Math.PI * 3 * 11 / n), 13);
+    expect(im[n + 11]).toBeCloseTo(-Math.sin(2 * Math.PI * 3 * 11 / n), 13);
+    expect(samples).toEqual(input);
+  });
+
+  it('preserves centered frames, edges, floor and PSD units on fallback', async () => {
+    const rate = 80;
+    const x = new Float32Array(8).fill(1);
+    const centered = await engine.stft(x, rate, rect, { backend: 'gpu' });
+    expect(Array.from(centered.frameCentres)).toEqual([0, 4, 8]);
+    expect(centered.db[0]).toBeCloseTo(20 * Math.log10(0.5), 5);
+    expect(centered.db[centered.bins]).toEqual(0);
+    expect(centered.db[centered.bins + 1]).toEqual(rect.dbFloor);
+    expect(centered.db[2 * centered.bins]).toEqual(centered.db[0]);
+
+    const alternating = Float32Array.from({ length: 8 }, (_, i) => (-1) ** i);
+    const psd = await engine.stft(alternating, rate, { ...rect, center: false, scaling: 'psd' });
+    expect(Array.from(psd.frameCentres)).toEqual([4]);
+    expect(psd.db[4]).toBeCloseTo(10 * Math.log10(8 / rate), 6);
+    expect(psd.db[0]).toEqual(rect.dbFloor);
+    expect((await engine.stft(x.subarray(0, 7), rate, { ...rect, center: false })).frames).toBe(0);
+    const empty = await engine.stft(new Float32Array(0), rate, rect);
+    expect(empty.frames).toBe(1);
+    expect(Array.from(empty.db)).toEqual(Array(5).fill(rect.dbFloor));
+  });
+
+  it('returns the signed Pearson lag of a known affine copy', async () => {
+    const ref = Float32Array.from({ length: 384 }, (_, i) => ((i * i * 29 + i * 31) % 251 - 125) / 128);
+    const lag = 17;
+    const cand = new Float32Array(ref.length + lag);
+    cand.fill(0.25);
+    cand.set(ref.map((sample) => 0.25 - 0.5 * sample), lag);
+    const result = await engine.estimateLag(ref, cand, 48000, { backend: 'gpu', maxLagSamples: 30 });
+    expect(result.coarseLag).toBe(lag);
+    expect(result.fineLag).toBe(lag);
+    expect(result.peakCorrelation).toBeCloseTo(-1, 12);
+    expect(result.polarityInverted).toBe(true);
+    expect(result.overlap).toEqual({ start: 0, end: ref.length, sampleRate: 48000 });
+  });
+
+  it('forgets a lost device and explicitly disposes of each acquired session', async () => {
+    const devices: { lost: Promise<void>; destroy: () => void }[] = [];
+    const requestDevice = vi.fn(async () => {
+      let lose!: () => void;
+      const lost = new Promise<void>((resolve) => { lose = resolve; });
+      const pass = { setPipeline() {}, dispatchWorkgroups() {}, end() {} };
+      const device = {
+        lost,
+        destroy: vi.fn(lose),
+        limits: {
+          maxBufferSize: 2 ** 26, maxStorageBufferBindingSize: 2 ** 26, maxComputeWorkgroupsPerDimension: 65535,
+          maxComputeInvocationsPerWorkgroup: 256, maxComputeWorkgroupSizeX: 256, maxComputeWorkgroupStorageSize: 16384,
+        },
+        createShaderModule() {}, createComputePipelineAsync: async () => ({}),
+        createCommandEncoder: () => ({ beginComputePass: () => pass, finish: () => ({}) }),
+        queue: { submit() {}, onSubmittedWorkDone: async () => undefined },
+      };
+      devices.push(device);
+      return device;
+    });
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({ requestDevice }) } });
+    const compute = new GpuCompute();
+    try {
+      expect(await compute.gpuAvailable()).toBe(true);
+      expect(requestDevice).toHaveBeenCalledTimes(1);
+      devices[0].destroy();
+      await devices[0].lost;
+      expect(await compute.gpuAvailable()).toBe(true);
+      expect(requestDevice).toHaveBeenCalledTimes(2);
+      compute.dispose();
+      await devices[1].lost;
+      expect(devices[1].destroy).toHaveBeenCalledOnce();
+      expect(await compute.gpuAvailable()).toBe(true);
+      expect(requestDevice).toHaveBeenCalledTimes(3);
+    } finally {
+      compute.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects invalid shapes and cancellation before and during a CPU batch', async () => {
+    await expect(engine.fftRealBatch(new Float32Array(257), 256)).rejects.toThrow(/partial transform/);
+    await expect(engine.stft(new Float32Array(), 0, rect)).rejects.toThrow(/sample rate/);
+    await expect(engine.estimateLag(new Float32Array(), new Float32Array(), 80, { maxLagSamples: -1 }))
+      .rejects.toThrow(/maximum lag/);
+    const controller = new AbortController();
+    const input = new Float32Array(128 * 2048);
+    const result = engine.fftRealBatch(input, 2048, { backend: 'cpu', signal: controller.signal });
+    setTimeout(() => controller.abort(), 0);
+    await expect(result).rejects.toHaveProperty('name', 'AbortError');
+    await expect(engine.fftReal(input, { signal: controller.signal })).rejects.toHaveProperty('name', 'AbortError');
+  });
+});
+
+
+it('tiles long alignment inputs and scores the overlap using independent direct dot products', async () => {
+  let state = 42;
+  const ref = Float32Array.from({ length: 17800 }, () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return ((state >>> 24) - 128) / 256;
+  });
+  for (const shift of [-13, 19]) {
+    const cand = Float32Array.from({ length: 17643 }, (_, i) => 0.25 - 0.5 * (ref[i - shift] ?? 0));
+    const range = lagRange(ref, cand, 48000, 31);
+    const plan = correlationPlan(ref, cand, range)!;
+    expect(plan.tiles).toBe(3);
+    const metrics: GpuMetrics = {
+      backend: 'cpu', init: 0, compile: 0, alloc: 0, upload: 0, compute: 0, readback: 0, cleanup: 0, cpu: 0, total: 0,
+    };
+    // Exercise only the host's tile packing and adjudication here. The oracle
+    // sums overlapping time-domain samples without FFT or circular wraparound.
+    const transform = vi.fn(async (n, input, operation) => {
+      const dots = new Float32Array(operation.count * 2);
+      for (let i = 0; i < operation.count; i++) {
+        const lag = operation.first + i;
+        let sum = 0;
+        for (let j = Math.max(0, -lag); j < Math.min(n, n - lag); j++) {
+          sum += input[2 * j] * input[2 * (j + lag) + 1];
+        }
+        dots[2 * i] = sum;
+      }
+      return dots;
+    });
+    const result = await gpuEstimateLag({ transform }, ref, cand, 48000, range, plan, metrics);
+    expect(transform).toHaveBeenCalledTimes(3);
+    expect(result.fineLag).toBe(shift);
+    expect(result.peakCorrelation).toBeCloseTo(-1, 12);
+    expect(result.overlap).toEqual({ start: Math.max(0, -shift), end: cand.length - shift, sampleRate: 48000 });
+  }
+});

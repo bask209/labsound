@@ -82,16 +82,20 @@ export class GpuCompute {
         }
       });
       this.#queue = job.catch(() => undefined);
-      try {
-        const result = await untilAborted(job, signal);
+      const selected = await untilAborted(job, signal).then(
+        (result) => ({ used: true as const, result }),
+        (error: unknown) => {
+          signal?.throwIfAborted();
+          metrics.fallback = error instanceof Error ? error.message : String(error);
+          return { used: false as const };
+        },
+      );
+      if (selected.used) {
         signal?.throwIfAborted();
         metrics.backend = 'gpu';
         metrics.total = performance.now() - started;
         onMetrics?.(metrics);
-        return result;
-      } catch (error) {
-        signal?.throwIfAborted();
-        metrics.fallback = error instanceof Error ? error.message : String(error);
+        return selected.result;
       }
     } else if (backend === 'gpu' && !work) {
       metrics.fallback = 'Workload outside GPU limits';
@@ -115,6 +119,7 @@ export class GpuCompute {
     validateSize(n);
     if (input.length % n !== 0) throw new RangeError('FFT batch contains a partial transform');
     const { signal, onMetrics } = options;
+    signal?.throwIfAborted();
     const result = { re: new Float64Array(input.length), im: new Float64Array(input.length) };
     return this.#run(gpuSize(n) ? input.length * Math.log2(n) : 0, options, async () => {
       for (let offset = 0; offset < input.length; offset += n) {
@@ -155,7 +160,7 @@ export class GpuCompute {
     if (!Number.isSafeInteger(hop) || hop <= 0) throw new RangeError('Invalid STFT hop size');
     validateSize(n);
     if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw new RangeError('Invalid sample rate');
-    const w = makeWindow(window, n);
+    signal?.throwIfAborted();
     const frames = Math.max(0, 1 + Math.floor((x.length - (center ? 0 : n)) / hop));
     const half = Math.floor(n / 2);
     const bins = half + 1;
@@ -172,6 +177,7 @@ export class GpuCompute {
       }
       return result;
     }, async (gpu, metrics) => {
+      const w = makeWindow(window, n);
       let sum = 0;
       let squares = 0;
       for (const value of w) {

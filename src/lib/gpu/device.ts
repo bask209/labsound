@@ -1,5 +1,5 @@
 import { kernels } from './shaders.ts';
-import { browserGpu, usage, type Buffer, type Device } from './webgpu.ts';
+import { browserGpu, usage, type AdapterInfo, type Buffer, type Device } from './webgpu.ts';
 import { untilAborted, type GpuMetrics } from './options.ts';
 
 const entries = ['initial', 'stage', 'spectrum', 'cross', 'correlation'] as const;
@@ -25,7 +25,7 @@ export class GpuDevice {
   readonly adapter: string;
   readonly softwareAdapter: boolean;
 
-  private constructor(readonly device: Device, info: NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof browserGpu>>['requestAdapter']>>>['info']) {
+  private constructor(readonly device: Device, info?: AdapterInfo) {
     this.adapter = [info?.vendor, info?.architecture, info?.device, info?.description].filter(Boolean).join(' ') || 'unidentified';
     this.softwareAdapter = Boolean(info?.isFallbackAdapter) || /swiftshader|llvmpipe|lavapipe|software|warp/i.test(this.adapter);
   }
@@ -42,7 +42,23 @@ export class GpuDevice {
       device.destroy();
       return;
     }
-    return new GpuDevice(device, adapter.info);
+    // Some software configurations advertise a device but lose it on the
+    // first submission. Confirm that the queue can actually execute work.
+    try {
+      const module = device.createShaderModule({ code: '@compute @workgroup_size(1) fn probe() {}' });
+      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'probe' } });
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.dispatchWorkgroups(1, 1);
+      pass.end();
+      device.queue.submit([encoder.finish()]);
+      await device.queue.onSubmittedWorkDone();
+      return new GpuDevice(device, adapter.info);
+    } catch {
+      device.destroy();
+      return;
+    }
   }
 
   tileBatches(n: number): number {
