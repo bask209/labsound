@@ -22,3 +22,13 @@ describe('_headers', () => {
     expect(h['referrer-policy']).toMatch(/no-referrer|strict-origin/);
   });
 });
+
+describe('_headers caching', () => {
+  it('library manifest revalidates (it describes files whose names are not content-hashed); hashed assets are immutable', () => {
+    const rule = (path: string) => { const m = raw.split(/\n(?=\S)/).find((b) => b.startsWith(path + '\n')); return m?.split('\n').find((l) => /^\s*cache-control/i.test(l))?.split(':')[1].trim(); };
+    expect(rule('/audio/manifest.json')).toBe('public, max-age=0, must-revalidate');
+    expect(rule('/_assets/*')).toMatch(/immutable/);
+    // the more specific rule must detach the inherited /audio/* value, or Cloudflare merges both
+    expect(raw).toMatch(/\/audio\/manifest\.json\n  ! Cache-Control\n/);
+  });
+});

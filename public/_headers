@@ -13,3 +13,6 @@
   Cache-Control: public, max-age=86400
 /worklets/*
   Cache-Control: public, max-age=3600
+/audio/manifest.json
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
