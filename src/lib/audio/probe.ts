@@ -19,6 +19,8 @@ export interface LossyProbe {
   trimNoteKey?: 'audio.note.conflictingAacTiming';
   /** MPEG synthesis adds latency before the first encoded PCM sample. */
   decoderDelay?: number;
+  /** End of the verified MPEG byte prefix, excluding trailing metadata. */
+  verifiedEnd?: number;
 }
 
 const MP3_RATES = [44100, 48000, 32000];
@@ -48,7 +50,8 @@ function probeMp3(bytes: Uint8Array): LossyProbe {
   let padding: number | null = null;
   let count = 0;
   let hasXing = false;
-  for (let pos = start; pos < bytes.length;) {
+  let pos = start;
+  while (pos < bytes.length) {
     if ((bytes.length - pos === 128 && tag(bytes, pos, 'TAG')) || tag(bytes, pos, 'APETAGEX')) break;
     if (bytes.length - pos < 4) throw new LabSoundError('E_TRUNCATED');
     if (!isMp3Header(bytes, pos) || ((bytes[pos + 1] >> 3) & 3) !== version ||
@@ -85,7 +88,10 @@ function probeMp3(bytes: Uint8Array): LossyProbe {
   if (!frameCount || (declaredFrames && declaredFrames !== frameCount)) invalid();
   const rawFrames = frameCount * samples;
   if ((delay ?? 0) + (padding ?? 0) >= rawFrames) invalid();
-  return { codec: 'mp3', sampleRate, channels, rawFrames, encoderDelay: delay, encoderPadding: padding, decoderDelay: 529 };
+  return {
+    codec: 'mp3', sampleRate, channels, rawFrames, encoderDelay: delay,
+    encoderPadding: padding, decoderDelay: 529, verifiedEnd: pos,
+  };
 }
 
 function opusPacketDuration(toc: number, second: number, length: number): number {
@@ -96,6 +102,22 @@ function opusPacketDuration(toc: number, second: number, length: number): number
   const count = code === 0 ? 1 : code === 3 ? (length >= 2 ? second & 63 : 0) : 2;
   if (!count || count * unit > 5760) invalid();
   return count * unit;
+}
+
+const oggCrcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  let crc = value << 24;
+  for (let bit = 0; bit < 8; bit++) crc = (crc << 1) ^ (crc < 0 ? 0x04c11db7 : 0);
+  return crc;
+});
+
+function oggPageCrc(bytes: Uint8Array, start: number, end: number): number {
+  let crc = 0;
+  for (let i = start; i < end; i++) {
+    // The on-disk checksum field is treated as zero.
+    const byte = i >= start + 22 && i < start + 26 ? 0 : bytes[i];
+    crc = (crc << 8) ^ oggCrcTable[(crc >>> 24) ^ byte];
+  }
+  return crc >>> 0;
 }
 
 function probeOgg(bytes: Uint8Array): LossyProbe {
@@ -118,6 +140,11 @@ function probeOgg(bytes: Uint8Array): LossyProbe {
   for (let pos = 0; pos < bytes.length;) {
     const table = boundedEnd(pos, 27, bytes.length);
     if (!tag(bytes, pos, 'OggS') || bytes[pos + 4] !== 0) invalid();
+    const body = boundedEnd(table, bytes[pos + 26], bytes.length);
+    let bodySize = 0;
+    for (let i = table; i < body; i++) bodySize += bytes[i];
+    const pageEnd = boundedEnd(body, bodySize, bytes.length);
+    if (oggPageCrc(bytes, pos, pageEnd) !== view.getUint32(pos + 22, true)) invalid();
     const flags = bytes[pos + 5];
     const pageSerial = view.getUint32(pos + 14, true);
     if (serial === undefined) serial = pageSerial;
@@ -127,12 +154,11 @@ function probeOgg(bytes: Uint8Array): LossyProbe {
         view.getUint32(pos + 18, true) !== sequence++) invalid();
     eos = Boolean(flags & 4);
     const position = view.getBigUint64(pos + 6, true);
-    const segments = bytes[pos + 26];
-    let start = boundedEnd(table, segments, bytes.length);
+    let start = body;
     const firstPacket = packet;
-    for (let i = table; i < table + segments; i++) {
+    for (let i = table; i < body; i++) {
       const size = bytes[i];
-      const end = boundedEnd(start, size, bytes.length);
+      const end = start + size;
       if (packetLength < prefix.length) {
         prefix.set(bytes.subarray(start, Math.min(end, start + prefix.length - packetLength)), packetLength);
       }
@@ -184,18 +210,22 @@ function probeOgg(bytes: Uint8Array): LossyProbe {
       packet++;
       packetLength = 0;
     }
-    if (position !== 0xffffffffffffffffn) {
+    const hasPosition = position !== 0xffffffffffffffffn;
+    const completedPacket = packet !== firstPacket;
+    const completedAudio = codec === 'opus' && completedPacket && packet > 2;
+    if (codec === 'opus' && (hasPosition !== completedPacket || (eos && !completedAudio))) invalid();
+    if (hasPosition) {
       const frame = Number(position);
       guardBytes(frame * Math.max(1, channels) * 4);
       if (frame < granule) invalid();
-      if (codec === 'opus' && packet > 2 && packet !== firstPacket) {
+      if (completedAudio) {
         firstGranuleOffset ??= Math.max(0, frame - decodedFrames);
         const calculated = firstGranuleOffset + decodedFrames;
         if (frame > calculated || (eos ? calculated - frame > lastPacketFrames : frame !== calculated)) invalid();
       }
       granule = frame;
     } else if (eos) invalid();
-    pos = start;
+    pos = pageEnd;
   }
   if (!eos || packetLength || !codec || packet < (codec === 'opus' ? 3 : 4)) {
     throw new LabSoundError('E_TRUNCATED');
@@ -206,7 +236,7 @@ function probeOgg(bytes: Uint8Array): LossyProbe {
     return { codec, channels, sampleRate, rawFrames: granule, maxDecodedFrames, encoderDelay: null, encoderPadding: null };
   }
   const padding = decodedFrames + (firstGranuleOffset ?? 0) - granule;
-  if (preSkip + padding >= decodedFrames) invalid();
+  if (padding < 0 || preSkip + padding >= decodedFrames) invalid();
   return { codec, channels, sampleRate, rawFrames: decodedFrames, encoderDelay: preSkip, encoderPadding: padding };
 }
 

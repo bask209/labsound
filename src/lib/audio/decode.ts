@@ -83,8 +83,8 @@ function trimPlan(probe: LossyProbe, frames: number): { start: number; end: numb
 }
 
 async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext) {
-  const { sampleRate, rawFrames, channels } = probe;
-  guardBytes(bytes.length * 2 + (Math.max(rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * channels * 8);
+  const { sampleRate, rawFrames, channels, verifiedEnd = bytes.length } = probe;
+  guardBytes(bytes.length + verifiedEnd + (Math.max(rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * channels * 8);
   const globals = globalThis as typeof globalThis & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
   const Offline = globals.OfflineAudioContext ?? globals.webkitOfflineAudioContext;
   if (!Offline) throw new LabSoundError('E_NO_AUDIO_CONTEXT');
@@ -96,8 +96,8 @@ async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudio
     throw new LabSoundError('E_NO_AUDIO_CONTEXT', { sampleRate });
   }
   if (context.sampleRate !== sampleRate) throw new LabSoundError('E_DECODE_FAILED');
-  const input = new Uint8Array(bytes.length);
-  input.set(bytes); // decodeAudioData detaches its argument.
+  const input = new Uint8Array(verifiedEnd);
+  input.set(bytes.subarray(0, verifiedEnd)); // decodeAudioData detaches its argument.
   let buffer: AudioBuffer;
   try {
     buffer = await context.decodeAudioData(input.buffer);
