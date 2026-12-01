@@ -146,10 +146,9 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
             {[0, 1, 2, 3, 4].map((o) => {
               const v = perOrder?.[o];
               return (
-                <button type="button" class="ll__bar" aria-pressed={order === o} onClick={() => setOrder(o)}
-                  aria-label={`${t('lossless.orderN', { n: o })}: ${v == null ? '—' : formatFixed(v, 2, locale)} ${t('lossless.bitsPerSample')}`}>
+                <button type="button" class="ll__bar" aria-pressed={order === o} onClick={() => setOrder(o)}>
                   <span class="ll__fill" ref={(el) => { if (el) el.style.height = `${v == null ? 0 : Math.max(3, (v / pcm.bits) * 100)}%`; }} />
-                  <strong>{v == null ? '—' : formatFixed(v, 1, locale)}</strong>
+                  <strong>{v == null ? '—' : formatFixed(v, 1, locale)}<span class="visually-hidden"> {t('lossless.bitsPerSample')},</span></strong>
                   <span>{t('lossless.orderN', { n: o })}{o === best && ' ★'}</span>
                 </button>
               );

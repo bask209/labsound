@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const ROUTES = ['/en', '/es', '/en/museum', '/es/museo/fourier', '/en/museum/waves', '/es/museo/percepcion', '/es/museo/equipos', '/es/museo/ilusion-de-sonoridad', '/es/museo/universo-de-frecuencias',
+const ROUTES = ['/en', '/es', '/en/museum', '/es/museo/fourier', '/en/museum/waves', '/en/museum/digital-microscope', '/es/museo/microscopio-digital', '/en/museum/stereo', '/es/museo/estereo', '/en/museum/lossless', '/es/museo/sin-perdida', '/es/museo/percepcion', '/es/museo/equipos', '/es/museo/ilusion-de-sonoridad', '/es/museo/universo-de-frecuencias',
   '/en/museum/lossy', '/es/retos/abx', '/en/lab', '/es/calidad-de-audio', '/es/retos', '/en/challenges/guess-the-codec', '/es/retos/memoria-auditiva', '/en/challenges/frequency-hunter', '/es/laboratorio', '/en/my-results', '/es/glosario', '/en/open-science', '/'];
 
 for (const scheme of ['light', 'dark'] as const) {

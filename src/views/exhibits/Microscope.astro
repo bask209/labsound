@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
 import Microscope from '../../components/microscope/Microscope';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
@@ -20,4 +21,5 @@ const refs = [
   <section class="room-section explain" data-glossary-scope>
     <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
   </section>
+  <MethodCard locale={locale} room="microscope" />
 </ExhibitShell>

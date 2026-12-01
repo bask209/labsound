@@ -140,5 +140,49 @@ export const METHODS: Record<string, MethodCard> = {
     verify: [{ path: 'tests/unit/hardware.test.ts', what: L('Hand-computed voltage/power cases', 'Casos de voltaje y potencia calculados a mano') }],
     limits: { en: ['Browsers cannot observe the OS mixer, connection codec, DAC or amplifier.'], es: ['Los navegadores no pueden observar el mezclador del sistema, el códec de la conexión, el DAC ni el amplificador.'] },
   },
+  microscope: {
+    equations: [
+      { label: L('Whittaker–Shannon reconstruction (windowed, half-width K)', 'Reconstrucción de Whittaker–Shannon (con ventana, semiancho K)'), mathml: m('<mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>≈</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mo>⌊</mo><mi>t</mi><msub><mi>f</mi><mi>s</mi></msub><mo>⌋</mo><mo>−</mo><mi>K</mi></mrow><mrow><mo>⌊</mo><mi>t</mi><msub><mi>f</mi><mi>s</mi></msub><mo>⌋</mo><mo>+</mo><mi>K</mi></mrow></munderover><mi>x</mi><mo>[</mo><mi>n</mi><mo>]</mo><mspace width="0.2em"/><mi>sinc</mi><mo>(</mo><mi>t</mi><msub><mi>f</mi><mi>s</mi></msub><mo>−</mo><mi>n</mi><mo>)</mo><mspace width="0.2em"/><mi>w</mi><mo>(</mo><mi>t</mi><msub><mi>f</mi><mi>s</mi></msub><mo>−</mo><mi>n</mi><mo>)</mo>') },
+      { label: L('Apparent (aliased) frequency', 'Frecuencia aparente (con aliasing)'), mathml: m('<msub><mi>f</mi><mi>a</mi></msub><mo>=</mo><mo>|</mo><mi>f</mi><mo>−</mo><msub><mi>f</mi><mi>s</mi></msub><mspace width="0.2em"/><mi>round</mi><mo>(</mo><mi>f</mi><mo>/</mo><msub><mi>f</mi><mi>s</mi></msub><mo>)</mo><mo>|</mo>') },
+      { label: L('Ideal SNR, full-scale sine, b bits (no dither)', 'SNR ideal, senoidal a escala completa, b bits (sin dither)'), mathml: m('<mi>SNR</mi><mo>=</mo><mn>6.02</mn><mi>b</mi><mo>+</mo><mn>1.76</mn><mtext> dB</mtext><mo>,</mo><mspace width="1em"/><msubsup><mi>σ</mi><mi>e</mi><mn>2</mn></msubsup><mo>=</mo><mfrac><msup><mi>Δ</mi><mn>2</mn></msup><mn>12</mn></mfrac><mspace width="0.5em"/><mtext>(TPDF: </mtext><mfrac><msup><mi>Δ</mi><mn>2</mn></msup><mn>4</mn></mfrac><mtext>)</mtext>') },
+    ],
+    params: [
+      { name: L('Reconstruction kernel', 'Núcleo de reconstrucción'), value: L('Kaiser-windowed sinc, β = 8.6, half-width 32 samples', 'sinc con ventana de Kaiser, β = 8,6, semiancho de 32 muestras') },
+      { name: L('Quantizer', 'Cuantizador'), value: L('mid-tread rounding with clipping; seeded TPDF dither of ±1 LSB peak', 'redondeo de escalón centrado con recorte; dither TPDF con semilla, ±1 LSB de pico') },
+      { name: L('SNR measurement', 'Medición de SNR'), value: L('997.3 Hz full-scale sine, 8192 samples, signal power / error variance', 'senoidal de 997,3 Hz a escala completa, 8192 muestras, potencia de señal / varianza del error') },
+    ],
+    verify: [{ path: 'tests/unit/sampling.test.ts', what: L('Alias table, reconstruction error < 1e-3 for a band-limited multitone, error variance Δ²/12 and Δ²/4 (TPDF), SNR within 0.5 dB of theory', 'Tabla de aliasing, error de reconstrucción < 1e-3 para un multitono de banda limitada, varianza del error Δ²/12 y Δ²/4 (TPDF), SNR a menos de 0,5 dB de la teoría') }],
+    limits: { en: ['The view is computed, not measured from a DAC. Truncating the sinc to ±32 samples leaves a small error at the edges of the window.'], es: ['La vista está calculada, no medida en un DAC. Truncar la sinc a ±32 muestras deja un pequeño error en los bordes de la ventana.'] },
+  },
+  lossless: {
+    equations: [
+      { label: L('Fixed predictors (FLAC orders 0–4)', 'Predictores fijos (órdenes 0–4 de FLAC)'), mathml: m('<msub><mover><mi>x</mi><mo>^</mo></mover><mn>2</mn></msub><mo>[</mo><mi>n</mi><mo>]</mo><mo>=</mo><mn>2</mn><mi>x</mi><mo>[</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo>]</mo><mo>−</mo><mi>x</mi><mo>[</mo><mi>n</mi><mo>−</mo><mn>2</mn><mo>]</mo><mo>,</mo><mspace width="1em"/><mi>e</mi><mo>[</mo><mi>n</mi><mo>]</mo><mo>=</mo><mi>x</mi><mo>[</mo><mi>n</mi><mo>]</mo><mo>−</mo><mover><mi>x</mi><mo>^</mo></mover><mo>[</mo><mi>n</mi><mo>]</mo>') },
+      { label: L('Rice code length for parameter k (zigzag u ≥ 0)', 'Longitud del código Rice con parámetro k (zigzag u ≥ 0)'), mathml: m('<mi>ℓ</mi><mo>(</mo><mi>u</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>+</mo><mi>k</mi><mo>+</mo><mo>⌊</mo><mi>u</mi><mo>/</mo><msup><mn>2</mn><mi>k</mi></msup><mo>⌋</mo><mo>,</mo><mspace width="1em"/><mi>u</mi><mo>=</mo><mrow><mo>{</mo><mtable><mtr><mtd><mn>2</mn><mi>e</mi></mtd><mtd><mi>e</mi><mo>≥</mo><mn>0</mn></mtd></mtr><mtr><mtd><mo>−</mo><mn>2</mn><mi>e</mi><mo>−</mo><mn>1</mn></mtd><mtd><mi>e</mi><mo>&lt;</mo><mn>0</mn></mtd></mtr></mtable></mrow>') },
+    ],
+    params: [
+      { name: L('Excerpt', 'Fragmento'), value: L('4096 samples of the left channel, 1 s into the 24-bit master', '4096 muestras del canal izquierdo, a 1 s del inicio del máster de 24 bits') },
+      { name: L('Block', 'Bloque'), value: L('1024 samples; best k in 0–30 per block (+5 bits for k)', '1024 muestras; mejor k entre 0 y 30 por bloque (+5 bits para k)') },
+      { name: L('Equality proof', 'Prueba de igualdad'), value: L('every sample compared, plus SHA-256 of the Int32 sample arrays', 'se compara cada muestra, más SHA-256 de los arreglos de muestras Int32') },
+    ],
+    verify: [
+      { path: 'tests/unit/lossless-toy.test.ts', what: L('Exact round trip for random, extreme, silent and sine inputs; size accounting equals the bitstream length', 'Ida y vuelta exacta con entradas aleatorias, extremas, silenciosas y senoidales; el conteo de tamaño coincide con el flujo de bits') },
+      { path: 'tests/unit/lossless-flac-stats.test.ts', what: L('FLAC frame statistics agree with independent fixtures', 'Las estadísticas de cuadros FLAC coinciden con fixtures independientes') },
+    ],
+    limits: { en: ['The educational coder has no LPC or stereo decorrelation, so it compresses less than real FLAC.'], es: ['El codificador educativo no tiene LPC ni decorrelación estéreo, así que comprime menos que FLAC real.'] },
+  },
+  stereo: {
+    equations: [
+      { label: L('Width via mid/side', 'Anchura mediante medio/lateral'), mathml: m('<msup><mi>L</mi><mo>′</mo></msup><mo>=</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>L</mi><mo>+</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>R</mi><mo>,</mo><mspace width="1em"/><msup><mi>R</mi><mo>′</mo></msup><mo>=</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>L</mi><mo>+</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>R</mi>') },
+      { label: L('Correlation (Pearson)', 'Correlación (Pearson)'), mathml: m('<mi>r</mi><mo>=</mo><mfrac><mrow><mo>∑</mo><mo>(</mo><msub><mi>L</mi><mi>i</mi></msub><mo>−</mo><mover><mi>L</mi><mo>¯</mo></mover><mo>)</mo><mo>(</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mover><mi>R</mi><mo>¯</mo></mover><mo>)</mo></mrow><msqrt><mrow><mo>∑</mo><msup><mrow><mo>(</mo><msub><mi>L</mi><mi>i</mi></msub><mo>−</mo><mover><mi>L</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup><mo>∑</mo><msup><mrow><mo>(</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mover><mi>R</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup></mrow></msqrt></mfrac>') },
+      { label: L('Mono compatibility', 'Compatibilidad con mono'), mathml: m('<msub><mi>M</mi><mi>dB</mi></msub><mo>=</mo><mn>20</mn><msub><mi>log</mi><mn>10</mn></msub><mfrac><mrow><mi>rms</mi><mo>(</mo><mo>(</mo><mi>L</mi><mo>+</mo><mi>R</mi><mo>)</mo><mo>/</mo><mn>2</mn><mo>)</mo></mrow><msqrt><mrow><mi>rms</mi><msup><mo>(</mo><mn>2</mn></msup><mi>L</mi><mo>)</mo><mo>+</mo><mi>rms</mi><msup><mo>(</mo><mn>2</mn></msup><mi>R</mi><mo>)</mo></mrow></msqrt></mfrac>') },
+    ],
+    params: [
+      { name: L('Live meters', 'Medidores en vivo'), value: L('AnalyserNode on the processed output, 2048-sample windows', 'AnalyserNode sobre la salida procesada, ventanas de 2048 muestras') },
+      { name: L('Balance', 'Balance'), value: L('gL = min(1, 1 − b), gR = min(1, 1 + b)', 'gL = mín(1, 1 − b), gR = mín(1, 1 + b)') },
+      { name: L('Level', 'Nivel'), value: '−18 dB' },
+    ],
+    verify: [{ path: 'tests/unit/stereo.test.ts', what: L('Mono → r = 1, inverted → r = −1, independent noise ≈ 0, pan-law identities, exact M/S round trip', 'Mono → r = 1, invertido → r = −1, ruido independiente ≈ 0, identidades de leyes de paneo, ida y vuelta M/S exacta') }],
+    limits: { en: ['Correlation and mono level describe the signal, not where you will hear the sound in your room.'], es: ['La correlación y el nivel en mono describen la señal, no dónde oirás el sonido en tu habitación.'] },
+  },
 };
 export const methodUrl = (p: string) => REPO + p;
