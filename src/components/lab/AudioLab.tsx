@@ -23,6 +23,7 @@ import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
+import ProvenancePanel from './ProvenancePanel';
 
 import { averageSpectrum } from '../../lib/dsp/avgspec';
 const MAX_FILE = 512 * 1024 * 1024;
@@ -251,6 +252,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               </tbody></table>
             </section>
           </div>
+          <ProvenancePanel locale={locale} audio={current.audio} />
         </div>
       )}
 

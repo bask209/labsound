@@ -51,7 +51,9 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   // Confirmed listening: answers unlock only after the worklet has RENDERED at least X_MIN_S of X in this trial
   // (measured from its position reports, not from button presses). Nothing here reveals which slot X is.
   const [xHeard, setXHeard] = useState(false);
-  const xTrack = useRef<{ trial: number; frames: number; last: number | null }>({ trial: -1, frames: 0, last: null });
+  // frames of X credited only between two CONSECUTIVE reports with X active and no user action in between
+  const xTrack = useRef<{ session: AbxSession | null; trial: number; frames: number; last: number | null }>({ session: null, trial: -1, frames: 0, last: null });
+  const resetGate = () => { xTrack.current = { session: null, trial: -1, frames: 0, last: null }; answering.current = false; setXHeard(false); };
   const answering = useRef(false);
   const cmp = useRef<Comparison | null>(null);
   const session = useRef<AbxSession | null>(null);
@@ -141,8 +143,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       if (ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
       if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
-      if (x.trial !== trial) { x.trial = trial; x.frames = 0; x.last = null; }
-      if (s.status === 'playing' && s.activeSlot === sess.route('X')) {
+      if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: null }; setXHeard(false); return; }
+      if (s.status === 'playing' && s.activeSlot === sess.xAlias()) {
         const d = x.last === null ? 0 : s.positionFrames - x.last;
         if (d > 0 && d < s.contextRate) x.frames += d; // ignore seeks and loop wraps
         x.last = s.positionFrames;
@@ -166,7 +168,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       if (!r.meta.fileHashes || h[0] !== r.meta.fileHashes[0] || h[1] !== r.meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
     await loadEngine();
-    session.current = restoreAbx(r.snap);
+    resetGate(); session.current = restoreAbx(r.snap);
     setTrialIndex(r.snap.index); setResume(null); setPhase('trial');
   }
 
@@ -180,16 +182,17 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
       createdAt: new Date().toISOString(),
     });
-    setTrialIndex(0); setPhase('trial'); persist();
+    resetGate(); setTrialIndex(0); setPhase('trial'); persist();
   }
 
   async function play(slot: 'A' | 'B' | 'X') {
     const sess = session.current; if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
     const engine = await getEngine();
+    xTrack.current.last = null;
     engine.switchTo(sess.route(slot));
     if (!playing) await engine.play();
   }
-  async function pause() { (await getEngine()).pause(); }
+  async function pause() { xTrack.current.last = null; (await getEngine()).pause(); }
 
   async function answer(a: 'A' | 'B') {
     const sess = session.current;
@@ -199,7 +202,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       sess.answer(a);
       const engine = await getEngine();
       engine.pause(); engine.seek(0); engine.switchTo('A');
-      xTrack.current = { trial: sess.current(), frames: 0, last: null };
+      xTrack.current = { session: sess, trial: sess.current(), frames: 0, last: null };
       if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
     } finally { answering.current = false; }
   }
@@ -221,7 +224,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     if (!confirm(t('abx.abortConfirm'))) return;
     invalidate('abort');
   }
-  function restart() { clearResume(); setResume(null); session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+  function restart() { resetGate(); clearResume(); setResume(null); session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
 
   useEffect(() => {
     if (phase !== 'trial') return;

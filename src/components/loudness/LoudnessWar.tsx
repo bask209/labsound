@@ -44,7 +44,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
   const [norm, setNorm] = useState(false);
   const [gains, setGains] = useState<{ M: number; C: number; norm: boolean; att: number; ok: boolean }>({ M: 0, C: 0, norm: false, att: 0, ok: false });
   // Integrated loudness RE-MEASURED on the exact scaled samples sent to playback (not pre-gain loudness + gain).
-  const [played, setPlayed] = useState<{ M: number | null; C: number | null; same: boolean } | null>(null);
+  const [played, setPlayed] = useState<{ M: number | null; C: number | null; same: boolean; unlimited: boolean } | null>(null);
   const [residual, setResidual] = useState<number | null>(null);
   const [busy, setBusy] = useState(true);
   const [now, setNow] = useState<Ver | null>(null);
@@ -103,7 +103,9 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
       const a = measureLoudness(pm, rate).integratedLufs, b = measureLoudness(pc, rate).integratedLufs;
       if (id !== job.current) return;
       const same = master.ch.every((c, k) => c.every((v, i) => v === crushed.ch[k][i]));
-      setPlayed({ M: a, C: b, same });
+      // no gain reduction anywhere: the output is the input times the drive gain (to float32 rounding)
+      const gd = 10 ** (drive / 20), unlimited = !same && master.ch.every((c, k) => c.every((v, i) => Math.abs(crushed.ch[k][i] - v * gd) <= 1e-6 * Math.max(1, Math.abs(v * gd))));
+      setPlayed({ M: a, C: b, same, unlimited });
       setResidual(a !== null && b !== null ? Math.abs(a - b) : null);
       try {
         const engine = await getEngine(); if (id !== job.current) return;
@@ -196,7 +198,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
         {busy || gains.norm !== norm ? <p>{t('loudness.warMeasuring')}</p>
           : played?.same ? <p class="lw__big">{t('loudness.warInactive')}</p>
           : gains.norm ? (matched
-            ? <p class="lw__big">{t('loudness.warMatched', { r: formatFixed(residual!, 2, locale), crest: crestLost !== null ? formatFixed(crestLost, 1, locale) : '—' })}</p>
+            ? <p class="lw__big">{played?.unlimited ? t('loudness.warUnlimited') : t('loudness.warMatched', { r: formatFixed(residual!, 2, locale), crest: crestLost !== null ? formatFixed(crestLost, 1, locale) : '—' })}</p>
             : <p class="lw__big">{t('loudness.warNoMatch')}</p>)
           : gap !== null && <p class="lw__big">{t('loudness.warGap', { gap: formatFixed(gap, 1, locale) })}</p>}
         {!busy && gains.att > 0.05 && <p class="small">{t('loudness.warCeiling', { db: formatFixed(gains.att, 1, locale) })}</p>}

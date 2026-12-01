@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
 
 const PAIRS: [string, string][] = [
@@ -607,6 +608,18 @@ test('Mastering Studio: loud preset raises measured loudness, matched comparison
   await expect(ms.locator('.ms__prov summary')).toContainText('(0 active stages)', { timeout: 60_000 });
   await ms.getByLabel('Match loudness (BS.1770) before comparing').uncheck();
   await expect(page.getByTestId('ms-status')).toContainText('measures 0.0 LU', { timeout: 60_000 });
+});
+
+test('Audio Lab provenance: runs locally on a lossless file, answers with one of three honest statuses, sends nothing', async ({ page }) => {
+  const bad = auditNetwork(page);
+  await page.goto('/en/lab');
+  const flac = readFileSync('public/audio/jazz-trio/master.flac');
+  await page.locator('input[type=file]').setInputFiles({ name: 'my-master.flac', mimeType: 'audio/flac', buffer: flac });
+  const prov = page.locator('.prov');
+  await prov.getByRole('button', { name: 'Check for signs of past lossy encoding' }).click({ timeout: 45_000 });
+  await expect(page.getByTestId('prov-verdict')).toContainText(/Consistent with a past lossy encoding|No evidence of past lossy encoding|Inconclusive/, { timeout: 30_000 });
+  await expect(prov).toContainText('wrongly flagged 18 of 120');
+  expect(bad).toEqual([]);
 });
 
 test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; home carries WebSite', async ({ page }) => {
