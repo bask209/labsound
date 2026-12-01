@@ -27,7 +27,7 @@ One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the 
   - **Missing:** DSD World and Mastering Studio, both waiting on Sol's engines.
 - **Homepage first-discovery sound pad** with an optional 60-second guide.
 - **Connected journeys:** room ⇄ Audio Lab ⇄ blind ABX.
-- **Challenges:** formal ABX (with null test and resume across language switch), Spot the compressed version, Guess the codec, Frequency hunter, Audio memory. That is 5 of the 11 in the spec.
+- **Challenges (all 11 types in the spec):** formal ABX (null test, resume across language switch, own files), Spot the compressed version (bitrate ladder = progressive difficulty), Guess the codec, Codec detective, Frequency hunter, Audio memory, Volume illusion, Stereo detective, Beyond CD.
 - **Audio Lab:** workflows A and C. Workflow B (browser encoders) is not built yet.
 - **Other:** method cards in 10 rooms, equipment profiles, settings, guides, inline glossary.
 - **Cloudflare Web Analytics:** narrow CSP exception and bilingual disclosure (ADR-006, owner addendum OD-2026-11-30).
@@ -51,7 +51,7 @@ Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 - ALAC, WavPack and DSD formats.
 - Firefox MP3 delay (S-10).
 - Real-recording public library (9 recordings fetched for local training only, pending licence audit).
-- Six games.
+
 - Astra's phase-2 audit.
 
 ## Needs the owner
