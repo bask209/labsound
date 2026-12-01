@@ -1,5 +1,6 @@
 import { createEncoder } from 'wasm-media-encoders';
 import { LabSoundError } from '../contracts';
+import { flacSession } from '../lib/encode/flac';
 import type { CodecCapability, EncodeSession, WorkerReply, WorkerRequest } from '../lib/encode/types';
 import { nativeCapability, webCodecsSession } from '../lib/encode/webcodecs';
 import { wasmSession, type WasmCodec } from '../lib/encode/wasm';
@@ -23,7 +24,7 @@ async function probe(): Promise<CodecCapability[]> {
     { codec: 'mp3', supported: typeof WebAssembly !== 'undefined', backend: 'wasm' },
     { codec: 'vorbis', supported: typeof WebAssembly !== 'undefined', backend: 'wasm' },
     ...native,
-    { codec: 'flac', supported: false, backend: 'typescript', reason: 'config-unsupported' },
+    { codec: 'flac', supported: true, backend: 'typescript' },
   ];
 }
 
@@ -39,6 +40,8 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
           session = wasmSession(await wasmEncoder(spec.codec), format, spec);
         } else if (spec.codec === 'opus' || spec.codec === 'aac') {
           session = await webCodecsSession(format, { ...spec, codec: spec.codec });
+        } else if (spec.codec === 'flac') {
+          session = flacSession(format, spec);
         } else {
           throw new LabSoundError('E_UNSUPPORTED_CODEC', { codec: spec.codec });
         }

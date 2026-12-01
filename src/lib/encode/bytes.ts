@@ -20,9 +20,12 @@ export class ByteCollector {
     }
   }
 
-  finish(): Uint8Array {
-    const result = new Uint8Array(this.length);
-    let offset = 0;
+  finish(prefix = new Uint8Array(0)): Uint8Array {
+    const length = prefix.length + this.length;
+    if (length > MAX_ENCODE_BYTES) throw new LabSoundError('E_TOO_LARGE');
+    const result = new Uint8Array(length);
+    result.set(prefix);
+    let offset = prefix.length;
     for (const slab of this.slabs) {
       const count = Math.min(slab.length, result.length - offset);
       result.set(slab.subarray(0, count), offset);
