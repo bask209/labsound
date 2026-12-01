@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Spectrogram } from '../../src/contracts';
 import { differenceReadout, differenceSpectrogram, poolSpectroPixel } from '../../src/components/spectro/difference';
+import { frameAtTime, framesInPixel, plotExtent, visibleBin } from '../../src/components/spectro/coordinates';
 
 function spectrum(levels: number[]): Spectrogram {
   return {
@@ -36,5 +37,46 @@ describe('spectral differences', () => {
       expect(poolSpectroPixel(spectrum(values), 0, 0, 0, values.length - 1, true)).toBe(expected);
     }
     expect(poolSpectroPixel(spectrum([-24, 0, 1]), 0, 0, 0, 2, false)).toBe(1);
+  });
+});
+
+describe('spectrogram coordinates', () => {
+  const spec = {
+    ...spectrum([0, 0, 0]),
+    frames: 3, frameCentres: Float64Array.of(0, 512, 1024),
+    db: Float32Array.of(-100, -100, -100, -100, -12, -100, -100, -100, -100),
+  };
+  const duration = 1500 / 48_000;
+
+  it('shows an isolated transient under the cursor and pools across its centre boundary', () => {
+    const extent = plotExtent(spec, duration);
+    const boundary = 256 / 48_000;
+    expect(frameAtTime(spec, boundary - 1e-9)).toBe(0);
+    expect(frameAtTime(spec, boundary)).toBe(1);
+    expect(framesInPixel(spec, 16, 100, extent)).toEqual([0, 0]);
+    expect(framesInPixel(spec, 17, 100, extent)).toEqual([0, 1]);
+    const [first, last] = framesInPixel(spec, 30, 100, extent);
+    expect([first, last]).toEqual([1, 1]);
+    expect(frameAtTime(spec, 30.5 / 100 * extent)).toBe(1);
+    expect(poolSpectroPixel(spec, first, last, 1, 1, false)).toBe(-12);
+    expect(framesInPixel(spec, 0, 3, 3 * boundary)).toEqual([0, 0]);
+  });
+
+  it('extends the final frame to the source end and gives a lone frame finite extent', () => {
+    expect(plotExtent(spec, duration)).toBe(0.03125);
+    expect(framesInPixel(spec, 99, 100, duration)).toEqual([2, 2]);
+    expect(frameAtTime(spec, duration)).toBe(2);
+    const lone = spectrum([-12]);
+    const loneExtent = plotExtent(lone, 300 / 48_000);
+    expect(loneExtent).toBe(0.00625);
+    expect(frameAtTime(lone, loneExtent)).toBe(0);
+    expect(plotExtent(lone, 0)).toBeGreaterThan(0);
+  });
+
+  it('selects bin 1 at the lower log edge and allows DC on the linear axis', () => {
+    const bins = { ...spec, bins: 129 };
+    expect(visibleBin(bins, 20, true)).toBe(1);
+    expect(visibleBin(bins, 20, false)).toBe(0);
+    expect(visibleBin(bins, 187.5, true)).toBe(1);
   });
 });

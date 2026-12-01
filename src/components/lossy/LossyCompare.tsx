@@ -114,6 +114,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
 
   // Spectrograms on identical settings and scale (spec 09: paired graphs share ranges)
   const settings = DEFAULT_SPECTRO;
+  const sourceDuration = cmp ? cmp.overlap.frames / cmp.sampleRate : 0;
   const specA = useMemo(() => (cmp ? computeSpectro(mid(cmp.ref.map((c) => c)), cmp.sampleRate, settings) : null), [cmp]);
   const specB = useMemo(() => {
     if (!cmp) return null;
@@ -193,10 +194,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                   <div class="lc__wipe-stage" ref={wipeBox}
                     onPointerMove={(e) => { if (!dragWipe.current || !wipeBox.current) return; const r = wipeBox.current.getBoundingClientRect(); setWipe(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); }}
                     onPointerUp={() => { dragWipe.current = false; }} onPointerCancel={() => { dragWipe.current = false; }}>
-                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
                     {/* Same component, settings and colour scale; clipped so only the right part shows the encoded version. CSSOM (CSP-safe). */}
                     <div class="lc__wipe-top" ref={(el) => { if (el) { el.inert = true; el.style.clipPath = `inset(0 0 0 ${wipe}%)`; } }}>
-                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
                     </div>
                     <span class="lc__wipe-line" aria-hidden="true" ref={(el) => { if (el) el.style.left = `${wipe}%`; }}
                       onPointerDown={(e) => { dragWipe.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}>
@@ -212,12 +213,12 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                 </figure>
               ) : (
                 <>
-                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
-                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
                 </>
               )}
-              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} />
-              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
+              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
             </div>
           ) : <p class="note">{t('lossy.noAlign')}</p>}
 
