@@ -83,12 +83,32 @@ class BitReader {
   }
 }
 
-function residuals(reader: BitReader, output: Float64Array, frames: number, order: number): void {
+export interface FlacSubframeStats {
+  type: 'constant' | 'verbatim' | 'fixed' | 'lpc';
+  order: number | null;
+  wastedBits: number;
+  ricePartitionOrder: number | null;
+}
+
+export interface FlacFrameStats {
+  /** Audio samples per channel in this frame. */
+  blockSize: number;
+  /** The raw channel assignment code from the frame header. */
+  channelAssignment: number;
+  /** Subframes in encoded order, before stereo decorrelation is reversed. */
+  subframes: FlacSubframeStats[];
+  byteOffset: number;
+  /** Encoded frame length, including its header and CRC. */
+  frameBytes: number;
+}
+
+function residuals(reader: BitReader, output: Float64Array, frames: number, order: number): number {
   const method = reader.read(2);
   if (method > 1) corrupt();
   const parameterBits = 4 + method;
   const escape = 2 ** parameterBits - 1;
-  const partitions = 2 ** reader.read(4);
+  const partitionOrder = reader.read(4);
+  const partitions = 2 ** partitionOrder;
   const length = frames / partitions;
   if (!Number.isInteger(length) || length < order) corrupt();
   let pos = order;
@@ -107,15 +127,20 @@ function residuals(reader: BitReader, output: Float64Array, frames: number, orde
       }
     }
   }
+  return partitionOrder;
 }
 
 const FIXED = [[], [1], [2, -1], [3, -3, 1], [4, -6, 4, -1]];
 
-function subframe(reader: BitReader, output: Float64Array, frames: number, depth: number): void {
+function subframe(
+  reader: BitReader, output: Float64Array, frames: number, depth: number, stats?: FlacSubframeStats[],
+): void {
   if (reader.read(1)) corrupt();
   const type = reader.read(6);
   const wasted = reader.read(1) ? 1 + reader.unary(depth - 2) : 0;
   const bits = depth - wasted;
+  let order: number | null = null;
+  let ricePartitionOrder: number | null = null;
   if (type === 0) {
     output.fill(reader.signed(bits), 0, frames);
   } else if (type === 1) {
@@ -123,7 +148,7 @@ function subframe(reader: BitReader, output: Float64Array, frames: number, depth
   } else {
     const lpc = type >= 32;
     if (!lpc && (type < 8 || type > 12)) corrupt();
-    const order = lpc ? type - 31 : type - 8;
+    order = lpc ? type - 31 : type - 8;
     if (order >= frames) corrupt();
     for (let i = 0; i < order; i++) output[i] = reader.signed(bits);
     let coefficients = FIXED[order];
@@ -136,7 +161,7 @@ function subframe(reader: BitReader, output: Float64Array, frames: number, depth
       divisor = 2 ** shift;
       coefficients = Array.from({ length: order }, () => reader.signed(precision));
     }
-    residuals(reader, output, frames, order);
+    ricePartitionOrder = residuals(reader, output, frames, order);
     const halfRange = 2 ** (bits - 1);
     for (let i = order; i < frames; i++) {
       let sum = 0;
@@ -149,6 +174,12 @@ function subframe(reader: BitReader, output: Float64Array, frames: number, depth
   if (wasted) {
     const multiplier = 2 ** wasted;
     for (let i = 0; i < frames; i++) output[i] *= multiplier;
+  }
+  if (stats) {
+    stats.push({
+      type: type === 0 ? 'constant' : type === 1 ? 'verbatim' : type < 32 ? 'fixed' : 'lpc',
+      order, wastedBits: wasted, ricePartitionOrder,
+    });
   }
 }
 
@@ -204,7 +235,10 @@ function readHeader(reader: BitReader, stream: StreamInfo) {
   return { variable, number, frames, assignment };
 }
 
-export function decodeFlac(bytes: Uint8Array): NativeAudio {
+export function decodeFlac(bytes: Uint8Array): NativeAudio;
+export function decodeFlac(bytes: Uint8Array, opts: { stats: true }): NativeAudio & { stats: FlacFrameStats[] };
+export function decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean }): NativeAudio & { stats?: FlacFrameStats[] };
+export function decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean }): NativeAudio & { stats?: FlacFrameStats[] } {
   guardBytes(bytes.length);
   if (bytes.length < 4) throw new LabSoundError('E_TRUNCATED');
   if (!tag(bytes, 0, 'fLaC')) corrupt();
@@ -239,6 +273,7 @@ export function decodeFlac(bytes: Uint8Array): NativeAudio {
   const reader = new BitReader(bytes, start);
   const work = Array.from({ length: channels }, () => new Float64Array(maxBlock));
   const chunks: Int32Array[][] = [];
+  const stats: FlacFrameStats[] | undefined = opts?.stats ? [] : undefined;
   let total = 0;
   let strategy: boolean | undefined;
   let previousSize = 0;
@@ -252,10 +287,11 @@ export function decodeFlac(bytes: Uint8Array): NativeAudio {
         (chunks.length > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
         (stream.frames && frames > stream.frames - total)) corrupt();
     guardBytes(bytes.length + scratchBytes + (total + frames) * channels * 12 +
-      (chunks.length + 1) * (128 + channels * 128));
+      (chunks.length + 1) * (128 + channels * 128 + (stats ? 128 + channels * 64 : 0)));
+    const subframes: FlacSubframeStats[] | undefined = stats ? [] : undefined;
     for (let c = 0; c < channels; c++) {
       const side = (assignment === 9 && c === 0) || ((assignment === 8 || assignment === 10) && c === 1);
-      subframe(reader, work[c], frames, bits + Number(side));
+      subframe(reader, work[c], frames, bits + Number(side), subframes);
     }
     const pad = (8 - reader.bit % 8) % 8;
     if (reader.read(pad)) corrupt();
@@ -290,6 +326,15 @@ export function decodeFlac(bytes: Uint8Array): NativeAudio {
       }
     }
     chunks.push(chunk);
+    if (stats && subframes) {
+      stats.push({
+        blockSize: frames,
+        channelAssignment: assignment,
+        subframes,
+        byteOffset: frameStart,
+        frameBytes: reader.bit / 8 - frameStart,
+      });
+    }
     total += frames;
     previousSize = frames;
     strategy = variable;
@@ -307,5 +352,6 @@ export function decodeFlac(bytes: Uint8Array): NativeAudio {
     }
     offset += chunk[0].length;
   }
-  return nativeAudio(bytes, 'flac', rate, bits, float, int);
+  const audio = nativeAudio(bytes, 'flac', rate, bits, float, int);
+  return stats ? Object.assign(audio, { stats }) : audio;
 }

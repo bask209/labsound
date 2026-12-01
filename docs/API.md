@@ -62,3 +62,34 @@ edit the other's paths. Changing a signature requires an ADR and Opus approval.
 - `load(slot: string, audio: DecodedAudio, gainDb?: number): Promise<void>` — resamples once with `resample()` to context rate if needed and records a ProcessingRecord.
 - `play()`, `pause()`, `stop()`, `seek(frame)`, `setLoop(range|null)`, `switchTo(slot)` — switch is sample-synchronous: same position, fixed symmetric 5 ms equal-power crossfade for every switch.
 - `setVolumeDb(db)` (default −18 dB, max 0), `diagnostics(): DeviceDiagnostic`, `onState(cb)`, `dispose()`.
+
+## Wave 2 API
+
+The sampling and stereo routines accept `Float32Array | Float64Array` for audio buffers unless a narrower type is listed. They produce Float64 analysis data and preserve their inputs. See [room engine methods](science/rooms-engine.md) for conventions, limits and independent validation.
+
+### `src/lib/dsp/sampling.ts`
+
+- `aliasFrequency(f: number, fs: number): number` folds a real tone in Hz into the closed interval `[0, fs/2]`.
+- `sampleAnalytic(fn: (t: number) => number, fs: number, t0: number, n: number): Float64Array` evaluates `fn` at `t0 + i/fs` seconds.
+- `reconstructSinc(samples, fs: number, tPoints: ArrayLike<number>, opts?: ReconstructionOptions): { values: Float64Array; errorEstimate: Float64Array }` interpolates a zero-extended grid starting at time zero. `ReconstructionOptions` has `kernel: 'ideal-truncated' | 'kaiser'` and positive integer `halfWidth` in samples. The default is Kaiser with half-width 32 and β = 8.6. Each estimated error is the absolute difference from a second kernel width.
+- `zeroOrderHold(samples, fs: number, tPoints: ArrayLike<number>): Float64Array` holds a value over each half-open sample interval and returns zero outside the covered intervals. This is the staircase comparison. A DAC's band-limited output follows a reconstruction filter.
+- `quantizationStats(x: Float64Array, bits: number, dither: QuantizationDither | { dither: QuantizationDither; seed?: number })` returns `codes: Int32Array`, `y: Float64Array`, `mean` and population `variance` (null for empty input), `histogram: { edges: Float64Array; counts: Float64Array; underflow: number; overflow: number }`, and `spectrum: { freqs: Float64Array; db: Float64Array }`. Error is `y - x`. The histogram uses 32 half-open bins from −2 to +2 LSB. The one-sided amplitude spectrum is in dBFS with frequencies in cycles/sample. `QuantizationDither` is `'none' | 'tpdf'` and the default seed is 0.
+- `snrIdeal(bits: number): number` gives `6.02 * bits + 1.76` dB for the undithered full-scale sine model.
+
+### `src/lib/lossless/toy.ts`
+
+- `encode(samples: Int32Array, bits: number, blockSize: number): Uint8Array` and `decode(bytes: Uint8Array): Int32Array` round-trip one signed PCM channel, 1–32 bits, with block sizes 1–65,535. The educational bitstream uses fixed-order prediction and one Rice parameter per block.
+- `analyze(samples: Int32Array, bits: number, blockSize: number): ToyAnalysis` returns `bitsPerSample`, `blockSize`, `sampleCount`, `blocks: ToyBlockStats[]` and `totals`. Each block reports `start`, `sampleCount`, chosen `order` and `riceK`, `headerBits`, `riceParameterBits`, `warmupBits`, `residualBits`, `totalBits`, and `entropyByOrder` in bits per residual for orders 0–4 (null for an unavailable order). Totals include `pcmBits`, the stream and block `headerBits`, `riceParameterBits`, `warmupBits`, `residualBits`, `paddingBits` and byte-aligned `totalBits`.
+
+### `src/lib/audio/flac.ts`
+
+- `decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean })` accepts `{ stats: true }` to add `stats: FlacFrameStats[]` to the decoded audio. The property is absent when omitted or false. The decoder keeps its existing PCM and integrity checks in both modes.
+- `FlacFrameStats` has `blockSize` in samples per channel, raw header `channelAssignment`, `byteOffset` from the input start, `frameBytes` including header and CRC, and `subframes: FlacSubframeStats[]` in encoded order. Each subframe reports `type: 'constant' | 'verbatim' | 'fixed' | 'lpc'`, `order: number | null`, `wastedBits: number` and `ricePartitionOrder: number | null`. Order and partition order are null for constant and verbatim subframes.
+
+### `src/lib/dsp/stereo.ts`
+
+- `midSide(left, right): { mid: Float64Array; side: Float64Array }` uses `(L+R)/2` and `(L-R)/2`. `fromMidSide(mid, side): { left: Float64Array; right: Float64Array }` inverts that matrix.
+- `correlation(left, right, window?: { start: number; end: number }): number | null` returns Pearson r over a half-open sample range, or over the whole buffer by default. Empty and zero-variance windows return null. `runningCorrelation(left, right, window: number): Float64Array` reports trailing full windows of the given sample count, with NaN for undefined values or incomplete leading windows.
+- `vectorscopePoints(left, right, maxPoints: number): { x: Float64Array; y: Float64Array }` uniformly selects up to `maxPoints` input frames and rotates them to `x=(L-R)/√2`, `y=(L+R)/√2`.
+- `panGains(p: number, law: PanLaw): { left: number; right: number }` maps `p ∈ [-1, 1]` from hard left to hard right. `PanLaw` is `'linear' | 'constant-power' | '-4.5dB'`. The −4.5 dB channel gains are the geometric mean of the linear and constant-power laws.
+- `monoFold(left, right): Float64Array` gives `(L+R)/2`. `monoCompatibilityDb(left, right): number | null` returns the mono RMS level in dB relative to the root-sum-square of the stereo channel RMS levels. Exact cancellation with nonzero stereo energy gives −∞ dB. Zero stereo energy gives null.
