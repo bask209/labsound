@@ -120,3 +120,40 @@ Import from `src/lib/mastering/index.ts`. `StereoAudio` carries a positive integ
 - `measureGainStaging(audio): GainStagingMeasurement` returns the existing `LoudnessReport` plus `plrDb` (true peak minus integrated LUFS, null if integrated LUFS is unavailable) and `clippedSampleCount` (samples with magnitude strictly greater than 1 across both channels).
 
 Use rendered masters only in labeled Experimental playback. For stage equations, measurement conventions and validation, see [Mastering methods](science/mastering.md).
+
+## GPU compute API
+
+`src/lib/gpu/index.ts` exports async versions of the CPU analysis functions. It
+also exports `GpuCompute` for callers that want independent device lifetimes,
+and `src/lib/gpu/worker.ts` exports `GpuWorker` with the same analysis methods.
+
+- `gpuAvailable(): Promise<boolean>` checks the secure context, adapter, device,
+  limits and completion of a compute probe.
+- `fftReal(input, options?): Promise<{ re: Float64Array; im: Float64Array }>`
+  returns the full unnormalised DFT. GPU calculations use Float32. The CPU
+  handles FFT sizes outside the GPU range of 256–16,384.
+- `fftRealBatch(input, fftSize, options?)` does the same for consecutive
+  complete transforms in a flat input array. Each output is in batch order.
+- `stft(input, sampleRate, config, options?): Promise<Spectrogram>` preserves
+  CPU window, bin, endpoint and frame-centre conventions for amplitude and
+  PSD. The result contains frame-major dB values.
+- `estimateLag(ref, cand, sampleRate, options?): Promise<AlignmentResult>`
+  accepts `maxLagSamples` alongside the execution options and uses the CPU
+  sign convention `cand[n + lag] ≈ ref[n]`. The GPU path uses tiled FFT
+  correlation and Float64 peak refinement. Wide searches and ill-conditioned
+  scores use the CPU reference.
+- `options.backend` is `'auto'` by default. Use `'cpu'` for the reference or
+  `'gpu'` to try WebGPU regardless of the threshold. Unavailable devices,
+  unsuitable inputs and failed GPU jobs fall back to CPU. Use
+  `options.onMetrics` to identify the actual backend, fallback reason and
+  measured phase latencies in milliseconds.
+- Pass `options.signal` to cancel. `disposeGpu()` or `GpuCompute.dispose()`
+  releases the cached device. Device loss also drops the cache, so later
+  requests can acquire a new device.
+- `new GpuWorker({ autoWork? })` runs the same operations in a dedicated
+  module worker. Inputs stay owned by the caller. Array results transfer back
+  from the worker. Canceling an active request releases its worker and the
+  next request starts a fresh one. `GpuWorker.dispose()` is terminal.
+
+See [WebGPU compute evidence](science/gpu.md) for the workload policy,
+numerical tolerances and validation.
