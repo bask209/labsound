@@ -1,46 +1,66 @@
-# LabSound — live status (owner-facing)
+# LabSound: live status (owner-facing)
 
-_Last updated: 2026-11-30 10:55 · Milestone: **M1 done, M2/M3 in progress**. Live: https://labsound.org (auto-deployed from `main` by GitHub Actions)._
+_Last updated: 2026-11-30 20:35. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
 |---|---|---|---|
-| Supervisor / product, UX, i18n, integration | Claude Opus 5.5 | this session | design system, 3 prototypes + choice, all UI/content EN+ES, integration, CI/CD, docs |
-| Astra (architecture, independent validation) | `gpt-6.2-astra` via Codex CLI 0.172.0, xhigh | `codex exec` in worktree `wp/astra-ref` | independent NumPy/SciPy/FFmpeg golden fixtures + reference tests, architecture review (7 findings), ADR-003 |
-| Sol (audio/DSP engine) | `gpt-6.2-sol` via Codex, xhigh | worktree `wp/sol-engine` | FFT, windows, STFT, Kaiser SRC, BS.1770-5, alignment, ABX/stats + 59 tests |
-| Sol (media/playback) | `gpt-6.2-sol` via Codex, xhigh | worktree `wp/sol-media` | WAV/AIFF/FLAC decoders, lossy probes, worklet engine, sample library + 47 tests |
+| Supervisor, creative director, integration | Claude Opus 5.5 | this session | design system, every room UI, content EN+ES, journeys, analytics/privacy, Cloudflare configuration, CI, docs |
+| Astra (independent architecture/science) | `gpt-6.2-astra` (Codex CLI 0.172.0, xhigh, read-only) | `codex exec` | earlier: reference fixtures, architecture review, ADR-003. **Phase-2 audit queued**: Codex usage-locked until 00:16, verified by a live call. |
+| Sol (engine) | `gpt-6.2-sol` (Codex, xhigh, workspace-write) | `.worktrees/` per work package | earlier: DSP/media engine. **W2a (sampling, stereo, lossless, FLAC stats) finished 19:24 and merged.** WP-FX, DSD, Mastering, W2b queued for 00:16; encoders, ML/provenance and GPU follow. |
+| Claude subagents | general-purpose | Agent tool | recording-licence research; Cloudflare Free documentation research |
 
-Astra's tests were written without access to Sol's code; Sol's code passed all of them on first integration.
+One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the reset time from Codex's own error and waits until then. Wave 2 starts only after Opus has merged wave 1.
 
-## Shipped and verified
-- **Deployed** to Cloudflare Workers Static Assets (free plan, no Worker script) via GitHub Actions on every green `main`; public repo https://github.com/bask209/labsound.
-- Rooms live (EN+ES): Wave Room, Fourier Factory, Frequency Universe, Lossy Compression, Loudness Illusion, Human Perception, Hardware Room (7 of 12). Challenges: formal ABX + casual "Spot the compressed version". Your Hearing hub, My Results (IndexedDB, export/validated import/delete), Audio Lab, Audio Quality Center with live format matrix.
-- Quality gates: 296 unit/reference tests; 64 Playwright checks incl. 34 axe WCAG 2.2 AA scans (light+dark), privacy network audit, no-autoplay, ABX no-clue, 390/768 px overflow sweep over all routes, OG/sitemap/hreflang.
+## Implemented on `integration` (tested; not yet in production)
+- **Rooms (10 of 12):**
+  - Wave Room with the **interference field**.
+  - Fourier Factory.
+  - Frequency Universe.
+  - **Digital Microscope** (new).
+  - **Lossless Compression** (new).
+  - Lossy Compression with the **reveal wipe**.
+  - Loudness Illusion.
+  - Human Perception.
+  - **Stereo Space** (new).
+  - Hardware Room.
+  - **Missing:** DSD World and Mastering Studio, both waiting on Sol's engines.
+- **Homepage first-discovery sound pad** with an optional 60-second guide.
+- **Connected journeys:** room ⇄ Audio Lab ⇄ blind ABX.
+- **Challenges:** formal ABX (with null test and resume across language switch), Spot the compressed version, Guess the codec, Frequency hunter, Audio memory. That is 5 of the 11 in the spec.
+- **Audio Lab:** workflows A and C. Workflow B (browser encoders) is not built yet.
+- **Other:** method cards in 10 rooms, equipment profiles, settings, guides, inline glossary.
+- **Cloudflare Web Analytics:** narrow CSP exception and bilingual disclosure (ADR-006, owner addendum OD-2026-11-30).
+- **Tests:** 343 unit/reference tests; 122 Chromium e2e, including 56 axe WCAG 2.2 AA scans and privacy network audits with the analytics allowlist; Firefox and WebKit cross-browser suite in CI.
 
-## Earlier slice details
-- Bilingual static site, 12 route pairs, `/` bilingual entry, 404. `npm run check:i18n`: 480 messages in parity.
-- Fourier Factory, Frequency Universe (2D + lazy 3D WebGPU/WebGL), Lossy Compression comparison, formal ABX, Audio Lab, Audio Quality Center, Open Science, Glossary (30 terms), Privacy.
-- Tests: **287 unit/reference tests passing**, **18 Playwright e2e passing** (routes/SEO, no-autoplay, privacy network audit, ABX no-clue, language switch state, real lossy pipeline).
-- Static build: 137 files, 26.9 MiB, largest 2.63 MiB; homepage JS 32.7 KiB gzip.
+## Applied to the live Cloudflare zone (infrastructure only, reversible)
+- Always Use HTTPS.
+- Minimum TLS 1.2.
+- `www` → apex 301.
+- DNSSEC (pending DS publication).
 
-## Decisions made autonomously (ADRs)
-ADR-001 stack/hosting (Astro + Preact, Workers Static Assets), ADR-002 visual direction, ADR-003 DSP conventions (Astra), ADR-004 linear crossfade (from Astra's review: equal-power would add a +3 dB cue in ABX).
+Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 
-## Paused: Codex usage limit (owner rule: wait and retry)
-- 10:12: usage limit for `gpt-6.2-astra` and `gpt-6.2-sol`; relaunched at 14:15.
-- 14:22: limit hit again mid-run; next reset reported as 19:15. Partial Sol work is preserved uncommitted in worktrees `wp/sol-w2a` (sampling, stereo, lossless, FLAC stats) and `wp/sol-w2b` (worker pipeline, memory budgets).
-- Scheduled: `labsound-wt/prompts/relaunch2.sh` at 19:16 resumes both Sol runs (instructed to finish their partial work, not restart) and runs Astra's integration review #1 and the new UX/IA review requested by the owner; each retries every 10 min while limited. Vitest in the Codex sandbox now uses `--configLoader native` (the default loader failed with EROFS on the read-only shared node_modules).
+## Not done (honest)
+- DSD and Mastering rooms.
+- Browser-side encoding.
+- CPU-trained ML.
+- Lossless provenance analyzer.
+- WebGPU compute.
+- Worker pipeline.
+- ALAC, WavPack and DSD formats.
+- Firefox MP3 delay (S-10).
+- Real-recording public library (9 recordings fetched for local training only, pending licence audit).
+- Six games.
+- Astra's phase-2 audit.
 
-## In progress / next (planned order)
-1. After Codex reset (14:15): merge Sol W2a → wire Digital Microscope, Lossless, Stereo rooms (content ready); merge Sol W2b → move decode/STFT/compare into the worker; act on Astra review #1 (incl. residual-level plausibility check).
-2. Sol wave 3: DSD parser + validated decimation (DSD World), Mastering DSP (EQ/compressor/limiter, experimental mode isolation), WebCodecs path.
-3. M4 (Sol + Astra): CPU-trained alignment-confidence and lossy-provenance models with source-level splits, held-out validation, model cards; ship only if they beat the deterministic baseline.
-4. Firefox/WebKit e2e, end-to-end captured null test through the playback path, independent Spanish editorial review, SBOM, `npm audit` gate.
-
-## Blocked / needs owner
-- Custom domain labsound.org: attached (Workers Custom Domains, free), live.
-- Physical DAC/headphone/mobile device tests: need real hardware and owner approval.
-- AAC sample distribution patent question: docs/LICENSING.md.
+## Needs the owner
+- Approve or decline deploying `integration` (PR #1).
+- Physical DAC/device validation (procedure in docs/review/RELEASE_READINESS.md).
+- Licence decisions for the real-recording library after Astra's audit.
 
 ## Known limitations (also shown in the app)
-Browser cannot verify bit-perfect output, OS mixer state or volume; lossy decode depends on the visitor's browser; samples are synthetic originals; no physical measurements yet.
+- The browser cannot verify bit-perfect output, the OS mixer state or the volume.
+- Lossy decoding depends on the visitor's browser.
+- The public samples are still synthetic originals.
+- There are no physical measurements yet.
