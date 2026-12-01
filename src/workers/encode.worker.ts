@@ -1,6 +1,7 @@
 import { createEncoder } from 'wasm-media-encoders';
 import { LabSoundError } from '../contracts';
 import type { CodecCapability, EncodeSession, WorkerReply, WorkerRequest } from '../lib/encode/types';
+import { nativeCapability, webCodecsSession } from '../lib/encode/webcodecs';
 import { wasmSession, type WasmCodec } from '../lib/encode/wasm';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -16,12 +17,12 @@ async function wasmEncoder(codec: WasmCodec) {
   return createEncoder(codec === 'mp3' ? 'audio/mpeg' : 'audio/ogg', await response.arrayBuffer());
 }
 
-function probe(): CodecCapability[] {
+async function probe(): Promise<CodecCapability[]> {
+  const native = await Promise.all([nativeCapability('opus'), nativeCapability('aac')]);
   return [
     { codec: 'mp3', supported: typeof WebAssembly !== 'undefined', backend: 'wasm' },
     { codec: 'vorbis', supported: typeof WebAssembly !== 'undefined', backend: 'wasm' },
-    { codec: 'opus', supported: false, backend: 'webcodecs', reason: 'config-unsupported' },
-    { codec: 'aac', supported: false, backend: 'webcodecs', reason: 'config-unsupported' },
+    ...native,
     { codec: 'flac', supported: false, backend: 'typescript', reason: 'config-unsupported' },
   ];
 }
@@ -30,14 +31,17 @@ scope.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
   try {
     switch (data.kind) {
       case 'probe':
-        reply({ kind: 'capabilities', codecs: probe() });
+        reply({ kind: 'capabilities', codecs: await probe() });
         break;
       case 'start': {
         const { spec, format } = data;
-        if (spec.codec !== 'mp3' && spec.codec !== 'vorbis') {
+        if (spec.codec === 'mp3' || spec.codec === 'vorbis') {
+          session = wasmSession(await wasmEncoder(spec.codec), format, spec);
+        } else if (spec.codec === 'opus' || spec.codec === 'aac') {
+          session = await webCodecsSession(format, { ...spec, codec: spec.codec });
+        } else {
           throw new LabSoundError('E_UNSUPPORTED_CODEC', { codec: spec.codec });
         }
-        session = wasmSession(await wasmEncoder(spec.codec), format, spec);
         reply({ kind: 'ready' });
         break;
       }

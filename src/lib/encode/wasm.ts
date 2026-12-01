@@ -11,7 +11,7 @@ const MP3_SAMPLE_RATES = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100,
 export function wasmSession(encoder: WasmMediaEncoder<'audio/mpeg' | 'audio/ogg'>, format: EncodeFormat, spec: EncodeSpec): EncodeSession {
   const { sampleRate, channels, frames } = format;
   const { codec } = spec;
-  if (channels > 2) throw new LabSoundError('E_UNSUPPORTED_LAYOUT', { channels });
+  if (channels !== 1 && channels !== 2) throw new LabSoundError('E_UNSUPPORTED_LAYOUT', { channels });
   if (codec === 'mp3' && !MP3_SAMPLE_RATES.includes(sampleRate)) {
     throw new LabSoundError('E_UNSUPPORTED_CODEC', { codec, sampleRate });
   }
@@ -28,7 +28,8 @@ export function wasmSession(encoder: WasmMediaEncoder<'audio/mpeg' | 'audio/ogg'
     throw new LabSoundError('E_UNSUPPORTED_CODEC', { codec });
   }
   try {
-    encoder.configure({ sampleRate, channels, bitrate, vbrQuality });
+    type Mp3Bitrate = Parameters<WasmMediaEncoder<'audio/mpeg'>['configure']>[0]['bitrate'];
+    encoder.configure({ sampleRate, channels, bitrate: bitrate as Mp3Bitrate, vbrQuality });
   } catch {
     throw new LabSoundError('E_UNSUPPORTED_CODEC', { codec, sampleRate, channels });
   }
