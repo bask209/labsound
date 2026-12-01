@@ -528,3 +528,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .dv__eff { background: var(--room); }
 @media (prefers-reduced-motion: reduce) { .dv__full, .dv__eff { transition: none; } }
 .dv__fig { margin: 0; display: grid; gap: var(--s-2); }
+/* Masking map */
+.mm { display: grid; gap: var(--s-4); }
+.mm__stage { position: relative; touch-action: none; cursor: crosshair; }
+.mm__plot { height: clamp(260px, 42vw, 420px); }
+.mm__probe { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 3px solid #fff; background: #1A0B47; color: var(--lemon); font: 800 1.1rem/1 var(--font-display); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: grab; }
+.mm__readout { margin: 0; font-variant-numeric: tabular-nums; }

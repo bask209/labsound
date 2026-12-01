@@ -546,3 +546,19 @@ test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers i
   await dv.getByRole('button', { name: 'Listen: volume in software' }).click();
   await expect(dv.getByRole('button', { name: 'Stop' })).toBeVisible();
 });
+
+test('Perception masking map: probe moves by pointer and keyboard, marks are drawn, nothing is stored', async ({ page }) => {
+  await page.goto('/en/museum/perception');
+  const mm = page.locator('.mm'); await mm.scrollIntoViewIfNeeded();
+  await mm.getByRole('button', { name: 'Play noise and tone' }).click();
+  await expect(mm.getByRole('button', { name: 'Stop' })).toBeVisible();
+  const box = (await mm.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.3);
+  const before = await mm.locator('.mm__readout').innerText();
+  await mm.locator('.mm__probe').focus(); await page.keyboard.press('ArrowUp');
+  await expect(mm.locator('.mm__readout')).not.toHaveText(before);
+  await mm.getByRole('button', { name: 'I hear the tone here' }).click();
+  await mm.getByRole('button', { name: 'I can’t hear it here' }).click();
+  await expect(mm.locator('canvas')).toHaveAttribute('aria-label', /2 marks \(1 heard\)/);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain('mm');
+});

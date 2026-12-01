@@ -21,7 +21,7 @@ One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the 
   - **Lossless Compression** (new).
   - Lossy Compression with the **reveal wipe**.
   - Loudness Illusion with the **loudness war** (browser limiter + measured normalisation, matched ≤ 0.1 LU).
-  - Human Perception.
+  - Human Perception with the **masking map** (live noise band + draggable probe tone, own marks vs illustrative Schroeder model).
   - **Stereo Space** (new).
   - Hardware Room with **digital volume vs bit depth** (measured SNR, 16/24-bit, dither).
   - **Missing:** DSD World and Mastering Studio, both waiting on Sol's engines.
