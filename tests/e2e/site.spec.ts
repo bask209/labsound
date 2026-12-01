@@ -5,7 +5,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /**
@@ -411,4 +411,19 @@ test('Stereo Space: flipping one channel shows negative correlation and mono can
   await expect(page.locator('.st').getByRole('button', { name: 'Stop' })).toBeVisible();
   await page.locator('.st').getByRole('button', { name: 'Stop' }).click();
   await expect(page.locator('.st').getByRole('button', { name: 'Play in stereo' })).toBeVisible();
+});
+
+test('Lossless room: real recording round-trips exactly; noise barely compresses', async ({ page }) => {
+  await page.goto('/en/museum/lossless');
+  await page.getByRole('button', { name: 'Verify the round trip' }).click();
+  const res = page.locator('.ll__result');
+  await expect(res).toContainText('0 differences');
+  const hashes = await res.locator('code').allInnerTexts();
+  expect(hashes[0]).toBe(hashes[1]);
+  const pct = async () => Number(/(\d+(?:\.\d+)?)% of the original/.exec(await page.locator('.ll__verify .readout-line').innerText())![1]);
+  const clip = await pct();
+  await page.getByRole('button', { name: 'White noise' }).click();
+  await expect.poll(pct).toBeGreaterThan(clip);
+  expect(await pct()).toBeGreaterThan(85); // uniform noise is near-incompressible
+  await expect(page.locator('.ll__real')).toHaveCount(0);
 });
