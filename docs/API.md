@@ -120,3 +120,15 @@ Import from `src/lib/mastering/index.ts`. `StereoAudio` carries a positive integ
 - `measureGainStaging(audio): GainStagingMeasurement` returns the existing `LoudnessReport` plus `plrDb` (true peak minus integrated LUFS, null if integrated LUFS is unavailable) and `clippedSampleCount` (samples with magnitude strictly greater than 1 across both channels).
 
 Use rendered masters only in labeled Experimental playback. For stage equations, measurement conventions and validation, see [Mastering methods](science/mastering.md).
+
+## Encoders API
+
+Import `encodeVariant`, `capabilities` and their types from `src/lib/encode/index.ts`.
+
+- `encodeVariant(input: EncodeInput, spec: EncodeSpec, options?: EncodeOptions): Promise<EncodedVariant>` takes `{ channels: Float32Array[], sampleRate: number }` with nonempty, finite, equal-length PCM and an integer rate in Hz. It processes audio locally in a worker and leaves the input buffers attached. Treat them as read-only until the promise settles. Input PCM and encoded output are each capped at 256 MiB.
+- `EncodeSpec` is `{ codec, bitrateKbps?, vbrQuality?, mode? }` for `'mp3' | 'vorbis' | 'opus' | 'aac' | 'flac'`. MP3 accepts `'cbr'` with a valid MPEG bitrate (default 128 kbps) or `'vbr'` with LAME quality in [0, 10), default 4 in VBR mode. Supplying only `vbrQuality` selects VBR. Vorbis accepts `'vbr'` with quality from −1 to 10 (default 3). Opus and AAC accept `'cbr'` or `'vbr'` with `bitrateKbps` (default 128), subject to WebCodecs support for the requested configuration. Opus defaults to VBR and AAC to CBR. FLAC accepts `'16-bit'` or `'24-bit'` (default). Only FLAC accepts more than two channels (up to eight).
+- `EncodeOptions` is `{ signal?: AbortSignal, onProgress?: (fraction: number) => void }`. Progress is the fraction of input accepted, with 1 reserved for a finished file. Aborting terminates the worker and rejects with `E_CANCELLED`. Unsupported codec settings reject with `E_UNSUPPORTED_CODEC`.
+- `EncodedVariant` carries `{ bytes: Uint8Array, mime, container, encoder: { name, version, settings }, expectedDelay?, padding? }`. When available, the timing fields describe the stream's declared priming and end padding in samples per channel at the decode rate (48 kHz for Opus). Use `decodeFile(bytes)` to interpret the container timing, then measure any residual lag with the existing comparison pipeline.
+- `capabilities(): Promise<CodecCapability[]>` returns entries with `codec`, `supported`, `backend` (`'wasm' | 'webcodecs' | 'typescript'`) and an optional reason. WebCodecs entries probe the default stereo configuration at 48 kHz. `encodeVariant` separately checks the requested configuration. The probe does not download the WASM binaries.
+
+See [Encoders](science/encoders.md) for codec versions, settings, timing evidence and third-party notices.
