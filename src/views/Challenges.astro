@@ -13,7 +13,7 @@ const games = [
   { id: 'challenge.volume', title: d.volume.title, body: d.volume.lede, color: 'pink', glyph: '±1 dB' },
   { id: 'challenge.stereo', title: d.sdet.title, body: d.sdet.lede, color: 'sky', glyph: 'L⇄R' },
   { id: 'challenge.beyondcd', title: d.bcd.title, body: d.bcd.lede, color: 'mint', glyph: '16/44' },
-  { id: 'challenge.detective', title: d.cdet.title, body: d.cdet.lede, color: 'lemon', glyph: 'kHz?' },
+  { id: 'challenge.detective', title: d.cdet.title, body: d.cdet.lede, color: 'lilac', glyph: 'kHz?' },
 ] as const;
 ---
 <Base locale={locale} routeId={routeId} title={d.challenges.metaTitle} description={d.challenges.lede} room="challenges">
@@ -48,7 +48,7 @@ const games = [
   .games a { display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 240px; }
   .games a:hover { transform: translateY(-4px) rotate(-.5deg); }
   .games [data-c='pink'] a { background: var(--pink); } .games [data-c='mint'] a { background: var(--mint); }
-  .games [data-c='sky'] a { background: var(--sky); } .games [data-c='tangerine'] a { background: var(--tangerine); }
+  .games [data-c='sky'] a { background: var(--sky); } .games [data-c='tangerine'] a { background: var(--tangerine); } .games [data-c='lemon'] a { background: var(--lemon); } .games [data-c='lilac'] a { background: var(--lilac, #C9B6FF); }
   .games__glyph { font: 800 var(--step-3)/1 var(--font-display); letter-spacing: -.04em; margin-bottom: var(--s-4); }
   .games strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
   .games span:last-child { font-weight: 500; }
