@@ -12,8 +12,9 @@ LABSOUND_REPO=/home/vicnas/labsound
 LABSOUND_PYTHON="$LABSOUND_REPO/fixtures/.venv/bin/python"
 LABSOUND_REAL="$LABSOUND_REPO/fixtures/datasets/real"
 "$LABSOUND_PYTHON" ml/train_matching.py --dataset "$LABSOUND_REAL"
+"$LABSOUND_PYTHON" ml/train_provenance.py --dataset "$LABSOUND_REAL"
 "$LABSOUND_PYTHON" ml/fixtures.py
-npx vitest run --configLoader native --no-cache --maxWorkers 4 tests/unit/ml-matching.test.ts
+npx vitest run --configLoader native --no-cache --maxWorkers 4 tests/unit/ml-matching.test.ts tests/unit/provenance.test.ts
 ```
 
 The real dataset must already exist locally with its audit manifest and excerpt
@@ -34,3 +35,7 @@ GOMAXPROCS=1 node ml/benchmark.mjs \
 Matching took 66.85 s end-to-end on the recorded CPU, including 66.14 s
 of pair preparation, feature extraction and native baseline evaluation.
 [Detailed results](../docs/ml/evaluation-matching.json)
+
+Provenance took 126.04 s end-to-end, including 125.66 s for transformations,
+FLAC round trips and feature generation.
+[Detailed results](../docs/ml/evaluation-provenance.json)

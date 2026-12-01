@@ -1,6 +1,8 @@
 import type { DecodedAudio } from '../src/contracts/index.ts';
 import { analyzeMatching, matchingModel } from '../src/lib/ml/index.ts';
 import { predictProbability } from '../src/lib/ml/evaluator.ts';
+import { analyzeProvenance, provenanceModel } from '../src/lib/provenance/index.ts';
+import { extractProvenanceFeatures } from '../src/lib/provenance/features.ts';
 
 function signal(rate: number, lag = 0): DecodedAudio {
   const frames = rate * 4;
@@ -35,10 +37,25 @@ export function benchmark() {
     throw new Error('Browser matching smoke check failed');
   }
   const features = matchingModel.same.features.map((_, i) => i / 4);
+  const samples = signal(48000);
+  const pcm: DecodedAudio = {
+    ...samples,
+    bitsPerSample: 24,
+    int: [Int32Array.from(samples.float[0], (sample) => sample * 2 ** 23)],
+  };
+  const clues = analyzeProvenance(pcm);
+  const provenanceFeatures = extractProvenanceFeatures(pcm)?.features;
+  if (!provenanceFeatures || !clues.evidence || clues.evidence.highBandSpectrogram.powerDbfs.length !== 128) {
+    throw new Error('Browser provenance smoke check failed');
+  }
   return {
     matching: {
       endToEnd: measure(() => analyzeMatching(a, b).sameRecordingProbability!, 21, 1),
       estimator: measure(() => predictProbability(matchingModel.same, features), 21, 5000),
+    },
+    provenance: {
+      endToEnd: measure(() => analyzeProvenance(pcm).evidence?.effectiveBits ?? NaN, 21, 1),
+      estimator: measure(() => predictProbability(provenanceModel.predictor, provenanceFeatures), 21, 5000),
     },
   };
 }

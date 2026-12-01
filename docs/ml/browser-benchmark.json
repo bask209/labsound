@@ -6,14 +6,28 @@
     "endToEnd": {
       "iterations": 21,
       "repeat": 1,
-      "medianMs": 41.09999990463257,
-      "p95Ms": 80.70000004768372
+      "medianMs": 37.799999952316284,
+      "p95Ms": 71
     },
     "estimator": {
       "iterations": 21,
       "repeat": 5000,
-      "medianMs": 0.0010599999904632568,
-      "p95Ms": 0.0011399999618530274
+      "medianMs": 0.0011199999809265136,
+      "p95Ms": 0.0012400000095367431
+    }
+  },
+  "provenance": {
+    "endToEnd": {
+      "iterations": 21,
+      "repeat": 1,
+      "medianMs": 16.299999952316284,
+      "p95Ms": 62.700000047683716
+    },
+    "estimator": {
+      "iterations": 21,
+      "repeat": 5000,
+      "medianMs": 0.0025799999713897706,
+      "p95Ms": 0.0029
     }
   }
 }

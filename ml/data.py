@@ -76,9 +76,10 @@ def ffmpeg(args, pcm=None):
     return subprocess.run(command + args, input=pcm, check=True, stdout=subprocess.PIPE).stdout
 
 
-def codecs(pcm, rate, directory):
+def codecs(pcm, rate, directory, only=None):
     for name, encoder, extension, bitrate in CODECS:
-        if rate != RATE and name == "opus":
+        variant = f"{name}-{bitrate}"
+        if (rate != RATE and name == "opus") or (only is not None and variant not in only):
             continue
         output = directory / f"variant.{extension}"
         ffmpeg(["-y", "-f", "f32le", "-ar", str(rate), "-ac", str(pcm.shape[1]), "-i", "pipe:0",
@@ -88,7 +89,7 @@ def codecs(pcm, rate, directory):
         decoded = np.frombuffer(raw, "<f4").reshape(-1, pcm.shape[1])
         if len(decoded) < len(pcm):
             raise RuntimeError(f"Unexpected short decode for {name}: {len(decoded)} < {len(pcm)}")
-        yield f"{name}-{bitrate}", decoded[:len(pcm)]
+        yield variant, decoded[:len(pcm)]
 
 
 def filter_low(pcm, rate, cutoff, order):

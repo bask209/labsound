@@ -48,6 +48,31 @@ def evaluator_fixture():
     ])
 
 
+def provenance_fixture():
+    from provenance import provenance_features
+    from scipy.signal import firwin
+
+    result = []
+    for rate, bits, channels, seed, filtered in [(44100, 16, 1, 17, False), (48000, 24, 2, 41, False),
+                                                  (48000, 16, 1, 0, False), (48000, 24, 1, 31, True)]:
+        frames = rate * 4
+        quantum = 256 if bits == 24 else 1
+        values = np.stack([signal(frames, seed + i) if seed else np.zeros(frames) for i in range(channels)], axis=1)
+        if filtered:
+            kernel = firwin(129, .55, window="hann", scale=False)
+            values = np.apply_along_axis(lambda x: np.convolve(x, kernel, mode="same"), 0, values)
+        codes = np.floor(values.astype(float) * 2**(bits-1) / quantum).astype(np.int32) * quantum
+        pcm = (codes.astype(np.float32) / 2**(bits-1)).astype(np.float32)
+        features, edge, spectrogram, sufficient = provenance_features(pcm, codes, rate, bits)
+        result.append(dict(rate=rate, bits=bits, channels=channels, seed=seed, filtered=filtered, features=features,
+                           cutoff=edge, sufficient=sufficient, bandProbes=[
+                               dict(frame=i, band=j, db=spectrogram[i, j])
+                               for i in (0, 14, 53, 127) for j in (0, 3, 12, spectrogram.shape[1]-1)
+                           ]))
+    return result
+
+
 if __name__ == "__main__":
     write_json(ROOT / "ml/parity-matching.json", matching_fixture(), compact=True)
     write_json(ROOT / "ml/parity-evaluator.json", evaluator_fixture(), compact=True)
+    write_json(ROOT / "ml/parity-provenance.json", provenance_fixture(), compact=True)

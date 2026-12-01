@@ -62,9 +62,9 @@ feature ablation. Reliability bins and Brier scores are in the evaluation.
 The mastering classifier on the 110 known constant-lag positives had 78.95%
 precision (95% cluster interval 72.22–88.24%) and 65.22% recall (56.52–73.91%)
 at the 0.8 threshold, before the runtime identity and ambiguity gates.
-Selected weights for all three classifiers occupy 25,598 bytes uncompressed.
+Selected weights for all three classifiers occupy 25,599 bytes uncompressed.
 The training/evaluation command took 66.85 s. Warm synthetic browser PCM
-inference was 41.1 ms median end-to-end and 1.06 μs for one evaluator call.
+inference was 37.8 ms median end-to-end and 1.12 μs for one evaluator call.
 [Browser benchmark](browser-benchmark.json)
 
 ## Limitations / Límites
