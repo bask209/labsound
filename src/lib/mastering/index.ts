@@ -1,6 +1,6 @@
 import type { LoudnessReport, ProcessingRecord } from '../../contracts/index.ts';
 import { measureLoudness } from '../loudness/bs1770.ts';
-import { validateStereo, type StereoAudio } from './audio.ts';
+import { toFiniteFloat32, validateStereo, type StereoAudio } from './audio.ts';
 import { applyClipper, type ClipperOptions } from './clipper.ts';
 import { applyCompressor, DEFAULT_RMS_WINDOW_MS, type CompressorOptions } from './compressor.ts';
 import { applyEq, type BiquadOptions } from './eq.ts';
@@ -38,11 +38,7 @@ export function applyGain(audio: StereoAudio, gainDb: number): StereoAudio {
   const gain = 10 ** (gainDb / 20);
   if (!Number.isFinite(gain) || gain === 0) throw new RangeError('Linear gain must be finite and positive');
   if (gainDb === 0) return audio;
-  const scale = (channel: Float32Array) => channel.map(sample => {
-    const scaled = Math.fround(sample * gain);
-    if (!Number.isFinite(scaled)) throw new RangeError('Gain exceeds the Float32 sample range');
-    return scaled;
-  });
+  const scale = (channel: Float32Array) => channel.map(sample => toFiniteFloat32(sample * gain));
   return { sampleRate: audio.sampleRate, channels: [scale(audio.channels[0]), scale(audio.channels[1])] };
 }
 

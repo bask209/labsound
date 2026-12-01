@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCompressor } from '../../src/lib/mastering/compressor.ts';
+import { applyCompressor } from '../../src/lib/mastering/index.ts';
 
 describe('linked stereo compressor', () => {
   it.each([
@@ -28,6 +28,24 @@ describe('linked stereo compressor', () => {
     expect(quiet.every((sample, i) => sample === loud[i] / 4)).toBe(true);
   });
 
+  it.each([23, 28])('retains the RMS level of a 2^-%i tail after a loud passage', exponent => {
+    const sampleRate = 48_000;
+    const windowFrames = 480;
+    const tail = 2 ** -exponent;
+    const left = new Float32Array(windowFrames + 12_000).fill(tail);
+    left.fill(1, 0, windowFrames);
+    const output = applyCompressor({ sampleRate, channels: [left, new Float32Array(left.length)] }, {
+      detector: 'rms', thresholdDb: 20 * Math.log10(tail) - 12, ratio: 4, kneeDb: 0,
+      attackMs: 0, releaseMs: 0, makeupDb: 0, rmsWindowMs: 10,
+    });
+    // A full tail window has RMS = tail and sits 12 dB above the threshold.
+    const expectedGainDb = 12 / 4 - 12;
+    for (const frame of [2 * windowFrames - 1, left.length - 1]) {
+      const gainDb = 20 * Math.log10(output.channels[0][frame] / tail);
+      expect(Math.abs(gainDb - expectedGainDb)).toBeLessThan(1e-5);
+    }
+  });
+
   it('maps the peak of a steady sine through a hard knee with makeup', () => {
     // A sine at fs/4 with phase pi/4 has constant absolute sample magnitude.
     const sampleRate = 32_000;
@@ -39,6 +57,16 @@ describe('linked stereo compressor', () => {
     });
     // A 4× over-threshold input becomes 2× over threshold, then makeup doubles it.
     expect(output.channels[0]).toEqual(right);
+  });
+
+  it.each([0, 1] as const)('rejects makeup gain outside the Float32 sample range in channel %i', channel => {
+    const channels = [new Float32Array(64), new Float32Array(64)] as const;
+    channels[channel].fill(channel === 0 ? 2 ** 127 : -(2 ** 127));
+    // Unity ratio leaves only the +12 dB boost, which exceeds 2×.
+    expect(() => applyCompressor({ sampleRate: 48_000, channels }, {
+      detector: 'peak', thresholdDb: 0, ratio: 1, kneeDb: 0,
+      attackMs: 0, releaseMs: 0, makeupDb: 12,
+    })).toThrowError(new RangeError('Gain exceeds the Float32 sample range'));
   });
 
   it.each([8_000, 48_000])('reaches the 63.2 percent attack and release points at %s Hz', sampleRate => {
