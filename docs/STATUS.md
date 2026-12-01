@@ -23,7 +23,7 @@ One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the 
   - Loudness Illusion with the **loudness war** (browser limiter + measured normalisation, matched ≤ 0.1 LU).
   - Human Perception.
   - **Stereo Space** (new).
-  - Hardware Room.
+  - Hardware Room with **digital volume vs bit depth** (measured SNR, 16/24-bit, dither).
   - **Missing:** DSD World and Mastering Studio, both waiting on Sol's engines.
 - **Homepage first-discovery sound pad** with an optional 60-second guide.
 - **Connected journeys:** room ⇄ Audio Lab ⇄ blind ABX.

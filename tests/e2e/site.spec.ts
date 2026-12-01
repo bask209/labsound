@@ -533,3 +533,16 @@ test('Loudness war: limiter raises measured loudness; normalisation matches both
   await lw.getByRole('button', { name: 'Listen' }).first().click();
   await expect(lw.getByRole('button', { name: 'Stop' })).toBeVisible();
 });
+
+test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers it', async ({ page }) => {
+  await page.goto('/en/museum/hardware');
+  const dv = page.locator('.dv'); await dv.scrollIntoViewIfNeeded();
+  await expect(dv.getByRole('status')).toContainText('8.0 bits', { timeout: 30_000 });
+  const snr = async () => Number((await dv.locator('.dv__nums dd').nth(1).innerText()).replace(/[^\d.]/g, ''));
+  const s16 = await snr();
+  await dv.getByLabel('24-bit').check();
+  await expect(dv.getByRole('status')).toContainText('more than a CD', { timeout: 30_000 });
+  expect(await snr()).toBeGreaterThan(s16 + 40);
+  await dv.getByRole('button', { name: 'Listen: volume in software' }).click();
+  await expect(dv.getByRole('button', { name: 'Stop' })).toBeVisible();
+});
