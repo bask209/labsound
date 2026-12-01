@@ -32,6 +32,7 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
   'challenge.codec': { en: 'challenges/guess-the-codec', es: 'retos/adivina-el-codec' },
   'challenge.pitch': { en: 'challenges/frequency-hunter', es: 'retos/cazador-de-frecuencias' },
   'challenge.memory': { en: 'challenges/audio-memory', es: 'retos/memoria-auditiva' },
+  'challenge.volume': { en: 'challenges/volume-illusion', es: 'retos/ilusion-de-volumen' },
   guides: { en: 'guides', es: 'guias' },
   'guide.flacmp3': { en: 'guides/flac-vs-mp3', es: 'guias/flac-vs-mp3' },
   'guide.abx': { en: 'guides/blind-abx-test', es: 'guias/prueba-abx-a-ciegas' },
@@ -45,7 +46,7 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
  */
 export const LIVE_ROUTES = new Set<RouteId>([
   'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'science', 'glossary', 'privacy',
-  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
 ]);
 
 export function pathFor(id: RouteId, locale: Locale): string {
