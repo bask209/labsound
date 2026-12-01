@@ -372,3 +372,16 @@ test('analytics exception is narrow: official beacon path runs, any other extern
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
 });
+
+test('Wave Room interference field: keyboard-movable listener finds a cancellation', async ({ page }) => {
+  await page.goto('/en/museum/waves');
+  const ear = page.getByRole('button', { name: /^Listener:/ });
+  await ear.focus();
+  // Opposite polarity: the axis of symmetry (y = 2.5 m) is a line of exact cancellation.
+  await page.getByLabel('Speaker 2 in opposite polarity').check();
+  await expect(page.locator('.if .readouts')).toContainText('Cancellation');
+  await expect(page.locator('.if .stamp')).toBeVisible();
+  await ear.focus();
+  await page.keyboard.press('ArrowUp'); await page.keyboard.press('Shift+ArrowUp');
+  await expect(page.locator('.if .readouts')).not.toContainText('Cancellation');
+});
