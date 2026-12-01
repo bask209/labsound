@@ -90,3 +90,64 @@ The unit transport runs in Node. Real-browser AudioWorklet output,
 codec support and gapless behavior, device routing, and underruns under
 rendering or inference load remain unverified. Headless Chromium exited at
 launch in the workspace sandbox with `shutdown: Operation not permitted`.
+
+## MP3 timing in Firefox and Chromium
+
+Let `R` be the PCM frame count carried by the MPEG audio frames, excluding
+the Xing/Info metadata frame. Let `E` and `P` be the encoder delay and padding
+from the LAME-style timing fields, in PCM frames at the native rate. MPEG
+synthesis in the FFmpeg reference introduces a delay `S` of 529 frames.
+The source interval therefore starts at `E + S` in the raw decode and ends
+before its last `P - S` frames. Its length is `R - E - P`. FFprobe reports
+`E + S` as the leading skip and `P - S` as the trailing discard.
+
+| Headless Linux browser | Web Audio output with the tested Xing/Info and LAME-style timing tags | Output with the metadata frame omitted |
+| --- | --- | --- |
+| Chromium 159.0.8154.6 | Skips `E + S` at the head and discards `P - S` at the tail, returning `R - E - P` frames. | Returns all `R` coded frames. |
+| Firefox 159.0 | Skips `S` at the head and keeps the full tail, returning `R - S` frames. | Returns all `R` coded frames. |
+
+The catalog's 24 built-in MP3 variants have `R = 577152`, `E = 576` and
+`P = 576`, derived from the master length and the manifest's FFprobe
+skip/discard values. Firefox returned 576623 frames. The previously measured
+576-frame lag places Firefox's first sample at raw index
+`1105 - 576 = 529`. Together the measured length and
+origin account for the full tail. This is consistent with the Firefox MP3
+demux/decode path excluding the Xing/Info frame and compensating synthesis
+latency alone on the tested tagged files. LabSound now removes the remaining
+576 head frames and 47 tail frames from that output. Both browsers delivered
+576000 LabSound frames at zero lag against the FFmpeg gapless reference on
+all 24 built-ins. The earlier review also measured zero lag on the MP3 128
+built-in in WebKit CI. [Browser review](../review/BROWSER_COMPAT.md)
+
+The application checks the native-rate output length against candidate
+head/tail edits using the file's timing metadata. A single resulting slice
+establishes the output interval. If two different slices fit, the decoder
+keeps the original Web Audio buffer and reports `delayRemoved: false`.
+For example, when `P - S = S`, either a synthesis-only head skip or a
+padding-only tail discard accounts for a deficit of 529 frames. The flag
+is true when positive, declared encoder priming is confirmed removed by
+Web Audio, LabSound, or both. It is false for unknown timing and when the
+file declares zero encoder delay.
+
+The [fixture manifest](../../fixtures/media/mp3-matrix/manifest.json) covers
+44.1 and 48 kHz, CBR and VBR, and short (997 source frames) and long (two
+seconds plus 353 frames) stereo encodes from FFmpeg 7.0.2/libmp3lame.
+Each tagged file has the same coded audio frames as its untagged
+`-write_xing 0` counterpart, verified by SHA-256. All eight ordinary tagged
+fixtures followed the same browser conventions across those settings. The
+eight untagged fixtures retained priming and padding on both browsers.
+The generator records the tag bytes, coded frame counts derived from
+FFprobe packet durations, stream start time and packet skip/discard metadata.
+The extra ambiguous fixture exercises the conservative fallback in Firefox.
+These results cover the tested
+LAME-style metadata and builds. Other encoders, MPEG sample-rate families
+and platform decoders can produce different output.
+
+Regenerate with `node scripts/make-mp3-matrix.mjs`. Run
+`node scripts/make-mp3-matrix.browser.mjs firefox` or use `chromium`
+as the final argument to verify frame counts and PCM offsets on the 41
+files. The browser check uses the first channel and a normalized
+correlation threshold of 0.999 against the FFmpeg raw decode, searching
+for the integer-frame offset. The unit tests check exact Float32 equality
+on both channels against the independent FFmpeg reference when trim is
+identifiable.
