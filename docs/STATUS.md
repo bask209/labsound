@@ -20,7 +20,7 @@ One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the 
   - **Digital Microscope** (new).
   - **Lossless Compression** (new).
   - Lossy Compression with the **reveal wipe**.
-  - Loudness Illusion.
+  - Loudness Illusion with the **loudness war** (browser limiter + measured normalisation, matched ≤ 0.1 LU).
   - Human Perception.
   - **Stereo Space** (new).
   - Hardware Room.

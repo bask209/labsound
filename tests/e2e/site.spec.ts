@@ -517,3 +517,19 @@ test('Audio Quality Center: library-rate row is labelled inferred and OS rate as
   await expect(row).toContainText('Inferred');
   await expect(page.locator('.qc__table tr', { hasText: 'Operating-system / device output rate' })).toContainText('Not available');
 });
+
+test('Loudness war: limiter raises measured loudness; normalisation matches both within 0.1 LU', async ({ page }) => {
+  await page.goto('/en/museum/loudness-illusion');
+  const lw = page.locator('.lw'); await lw.scrollIntoViewIfNeeded();
+  await expect(lw.locator('.lw__verdict')).toContainText(/plays [\d.]+ LU louder/, { timeout: 60_000 });
+  const gap = Number((await lw.locator('.lw__verdict').innerText()).match(/plays ([\d.]+) LU/)![1]);
+  expect(gap).toBeGreaterThan(3);
+  await lw.getByLabel('Loudness normalisation (match both by measured loudness)').check();
+  await expect(lw.locator('.lw__verdict')).toContainText('same loudness', { timeout: 60_000 });
+  const r = Number((await lw.locator('.lw__verdict').innerText()).match(/measured difference ([\d.]+) LU/)![1]);
+  expect(r).toBeLessThanOrEqual(0.1);
+  const lufs = await lw.locator('.lw__nums dd').allInnerTexts();
+  expect(lufs[0]).toBe(lufs[4]); // integrated loudness of both versions at playback level
+  await lw.getByRole('button', { name: 'Listen' }).first().click();
+  await expect(lw.getByRole('button', { name: 'Stop' })).toBeVisible();
+});

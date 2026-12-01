@@ -10,7 +10,7 @@ const radius = 32;
 const peakFilters = [4, 8].map(factor =>
   Array.from({ length: factor - 1 }, (_, i) => kaiserSinc(radius, 0.5, 8.6, (i + 1) / factor)));
 
-function kWeighting(sampleRate: number): [Biquad, Biquad] {
+export function kWeighting(sampleRate: number): [Biquad, Biquad] {
   // Bilinear transform with prewarped pole frequencies, as in libebur128.
   const shelfK = Math.tan(Math.PI * 1681.974450955533 / sampleRate);
   const shelfQ = 0.7071752369554196;
