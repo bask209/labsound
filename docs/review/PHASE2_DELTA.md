@@ -12,7 +12,7 @@ Baseline checked at the start (not assumed): `main` = 26e4aed (production); `int
 | Bilingual privacy disclosure of analytics | ✓ | ✓ | – | – | – | src/content/privacy.ts |
 | Network audit allowlist + private-marker checks | ✓ | ✓ | ✓ (test executes real CSP) | – | – | tests/e2e/site.spec.ts |
 | Cloudflare Free inventory + cost risk | ✓ | ✓ | partial (official docs read 2026-11-30; Astra review queued) | n/a | n/a | docs/infrastructure/CLOUDFLARE_FREE.md |
-| Zone: Always Use HTTPS, TLS ≥ 1.2, www→apex 301, DNSSEC | ✓ | n/a | ✓ (curl / dig checks) | ✓ | **✓ live** (zone settings, not app code) | CLOUDFLARE_FREE.md; DNSSEC pending DS publication |
+| Zone: Always Use HTTPS, TLS ≥ 1.2, www→apex 301, DNSSEC | ✓ | n/a | ✓ (curl / dig checks) | ✓ | **✓ live** (zone settings, not app code) | CLOUDFLARE_FREE.md; DNSSEC verified 2026-12-01 12:00 (DS 2371/13/2 published, `delv` fully validated) |
 | Manifest revalidation (`_headers`) | ✓ | ✓ | ✓ (unit test + emulator) | – | – | tests/unit/headers.test.ts |
 | Sol W2a engine (sampling, stereo, lossless toy, FLAC stats) | ✓ | ✓ | partial (independent closed-form/fixture tests by Sol; Astra audit queued) | – | – | 342 → 343 unit tests |
 | **Digital Microscope room** | ✓ | ✓ | partial (e2e checks 30 kHz→18 kHz alias and SNR 98.0 vs 98.1 dB theory) | – | – | e2e |

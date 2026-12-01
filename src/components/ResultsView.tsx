@@ -77,7 +77,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         <div class="results__empty"><p>{t('results.empty')}</p><a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></div>
       ) : (
         <>
-          <div class="table-wrap"><table class="data">
+          <div class="table-wrap" role="region" tabIndex={0} aria-label={t('results.title')}><table class="data">
             <thead><tr><th scope="col">{t('results.colDate')}</th><th scope="col">{t('results.colMaterial')}</th><th scope="col">{t('results.colSetup')}</th><th scope="col">{t('results.colScore')}</th><th scope="col">{t('results.colP')}</th><th scope="col">{t('results.colStatus')}</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr>

@@ -61,7 +61,7 @@ Expected cost: **$0/month**. Worst case with the current configuration: **$0** (
 `node scripts/check-analytics.mjs https://labsound.org` (payload privacy) · `curl -sI http://labsound.org/en` → 301 · `curl -s --tls-max 1.1 https://labsound.org` fails · `curl -sI https://www.labsound.org/x` → 301 to the apex · `dig +short DS labsound.org` returns a DS record · response headers: HTML `max-age=0, must-revalidate`, `/_assets/*` immutable, FLAC with no content-encoding.
 
 ## Open items
-- DNSSEC: confirm the DS record is published (`dig DS`), then that status is `active`.
+- DNSSEC: **verified 2026-12-01 12:00** — DS `2371 13 2 124C…868E` published (1.1.1.1 and 8.8.8.8 agree); `delv @1.1.1.1 labsound.org A` → fully validated.
 - HSTS: enable one week after the HTTPS redirect, with max-age 15552000, no includeSubDomains or preload (Astra to review).
 - `manifest.json` cache: was 24 h; now revalidates on `integration` (`_headers` rule detaches the `/audio/*` value). Ships with the next approved deploy.
 - RUM EEA/GB/CH exclusion is Cloudflare's Free default. Keep it unless the owner decides otherwise; the privacy page describes what is collected, not the regional filter.

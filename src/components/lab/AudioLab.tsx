@@ -64,8 +64,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     setSel(key);
     try {
       if (size > MAX_FILE) throw { code: 'E_TOO_LARGE' };
-      const { decodeFile } = await import('../../lib/audio/decode');
-      const audio = await decodeFile(new Uint8Array(await bytesP));
+      const bytes = new Uint8Array(await bytesP);
+      const { isDsd, decodeDsdFile } = await import('../../lib/dsd/file');
+      const dsd = isDsd(bytes);
+      const audio = dsd ? await decodeDsdFile(bytes, dsd) : await (await import('../../lib/audio/decode')).decodeFile(bytes);
       let loud: LoudnessReport | null = null;
       try { loud = audio.sampleRate > 3400 ? measureLoudness(audio.float, audio.sampleRate) : null; } catch { loud = null; }
       update(key, { status: 'ready', audio, loud });
@@ -239,13 +241,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   const d = current.audio!.descriptor, lossy = d.bitsPerSample === null;
                   const rows: [string, string, string][] = [
                     [t('lab.container'), d.container.toUpperCase(), 'measured'], [t('lab.codec'), d.codec, 'measured'],
-                    [t('lab.rate'), `${formatRate(d.sampleRate, locale)} — ${t('lab.nativeRate')}`, 'measured'],
+                    [t('lab.rate'), d.codec === 'dsd' ? `${formatRate(d.sampleRate, locale)} — ${t('lab.dsdRate')}` : `${formatRate(d.sampleRate, locale)} — ${t('lab.nativeRate')}`, 'measured'],
                     [t('lab.bits'), lossy ? t('lab.bitsLossy') : `${d.bitsPerSample}`, lossy ? 'unavailable' : 'measured'],
                     [t('lab.channels'), String(d.channels), 'measured'], [t('lab.duration'), `${formatFixed(d.durationSeconds, 3, locale)} s`, 'measured'],
                     [t('lab.size'), formatBytes(d.byteLength, locale), 'measured'],
                     [t('lab.avgBitrate'), `${formatNumber(Math.round((d.byteLength * 8) / d.durationSeconds / 1000), locale)} kbps`, 'measured'],
-                    [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, 'reported'],
+                    [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, d.decoder.path === 'ts-native' ? 'measured' : 'reported'],
                   ];
+                  if (d.codec === 'dsd') rows.push([t('lab.dsdConverted'), t('lab.dsdConvertedValue'), 'measured']);
                   if (d.codec === 'flac') rows.push([t('lab.integrity'), d.valid ? t('lab.md5ok') : t('lab.md5none'), d.valid ? 'measured' : 'unverified']);
                   return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);
                 })()}

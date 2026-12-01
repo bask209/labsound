@@ -86,7 +86,7 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
 
       <section class="panel" aria-labelledby="bt-t">
         <h3 id="bt-t">{t('hardware.btTitle')}</h3>
-        <div class="table-wrap"><table class="data hw__bt"><thead><tr><th scope="col">Codec</th><th scope="col">kbps</th><th scope="col">{t('hardware.btCond')}</th></tr></thead>
+        <div class="table-wrap" role="region" tabIndex={0} aria-labelledby="bt-t"><table class="data hw__bt"><thead><tr><th scope="col">Codec</th><th scope="col">kbps</th><th scope="col">{t('hardware.btCond')}</th></tr></thead>
           <tbody>{BT.map((b) => <tr><td>{b.codec}</td><td>{b.kbps}</td><td>{t(`hardware.bt.${b.note}`)}</td></tr>)}</tbody></table></div>
         <p class="small">{t('hardware.btNote')}</p>
       </section>

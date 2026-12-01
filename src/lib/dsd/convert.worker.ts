@@ -1,21 +1,30 @@
 /// <reference lib="webworker" />
 /**
  * DSD → PCM conversion off the main thread (the decimator does ~10^8 multiply-adds per second of audio).
- * Input: { url, rate }. Output: { ok, rate, channels (transferred), info } or { ok: false, code }.
- * Same-origin fixtures only; nothing about the visitor is read or sent.
+ * Input: { url, rate } for same-origin fixtures, or { bytes, container, rate } for a visitor's own file (copied in). Output: { ok, rate, channels (transferred), info } or { ok: false, code }.
+ * Runs entirely on the device: a visitor's file is processed here and nothing is sent anywhere.
  */
 import { parseDff, parseDsf, decimateToPcm, type DsdPcmRate } from './index.ts';
 
-self.onmessage = async (e: MessageEvent<{ url: string; rate: DsdPcmRate }>) => {
+self.onmessage = async (e: MessageEvent<{ url?: string; bytes?: Uint8Array; container?: 'dsf' | 'dff'; rate: DsdPcmRate }>) => {
   const { url, rate } = e.data;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('fetch');
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    const d = url.endsWith('.dff') ? parseDff(bytes) : parseDsf(bytes);
+    let bytes = e.data.bytes;
+    if (!bytes) {
+      const res = await fetch(url!);
+      if (!res.ok) throw new Error('fetch');
+      bytes = new Uint8Array(await res.arrayBuffer());
+    }
+    const dff = e.data.container ? e.data.container === 'dff' : !!url?.endsWith('.dff');
+    const d = dff ? parseDff(bytes) : parseDsf(bytes);
     const t0 = performance.now();
     const channels: Float32Array[] = [];
-    for (let c = 0; c < d.channels; c++) channels.push(decimateToPcm(d.channelBits(c), d.sampleRate, rate));
+    const total = Math.ceil((d.sampleCount * rate) / d.sampleRate), CHUNK = 2 ** 22; // decimateToPcm returns ≤ 2^22 frames per call
+    for (let c = 0; c < d.channels; c++) {
+      const out = new Float32Array(total), bits = d.channelBits(c);
+      for (let start = 0; start < total; start += CHUNK) out.set(decimateToPcm(bits, d.sampleRate, rate, { startFrame: start, frameCount: Math.min(CHUNK, total - start) }), start);
+      channels.push(out);
+    }
     const ms = performance.now() - t0;
     (self as unknown as Worker).postMessage({ ok: true, rate, channels, ms }, channels.map((c) => c.buffer));
   } catch (err: any) {

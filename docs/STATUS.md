@@ -38,7 +38,7 @@ One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the 
 - Always Use HTTPS.
 - Minimum TLS 1.2.
 - `www` → apex 301.
-- DNSSEC (pending DS publication).
+- DNSSEC: **active**, DS published and validated by `delv` (2026-12-01 12:00).
 
 Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 

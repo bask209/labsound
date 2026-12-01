@@ -622,6 +622,18 @@ test('Audio Lab provenance: runs locally on a lossless file, answers with one of
   expect(bad).toEqual([]);
 });
 
+test('Audio Lab accepts a DSF file: converted locally to 88.2 kHz PCM with the one-bit facts kept', async ({ page }) => {
+  const bad = auditNetwork(page);
+  await page.goto('/en/lab');
+  await page.locator('input[type=file]').setInputFiles({ name: 'my-dsd.dsf', mimeType: 'application/octet-stream', buffer: readFileSync('public/audio/dsd/piano-nocturne.dsf') });
+  const table = page.locator('.lab__table');
+  await expect(table).toContainText('88.2 kHz PCM, converted in your browser', { timeout: 45_000 });
+  await expect(table).toContainText('DSF');
+  await expect(table).toContainText('dsd');
+  await expect(page.locator('.lab .readouts').first()).toContainText('LUFS');
+  expect(bad).toEqual([]);
+});
+
 test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; home carries WebSite', async ({ page }) => {
   for (const [route, types] of [['/en/museum/stereo', ['LearningResource', 'BreadcrumbList']], ['/es/museo/sin-perdida', ['LearningResource', 'BreadcrumbList']], ['/en', ['WebSite']]] as const) {
     await page.goto(route);
