@@ -440,3 +440,15 @@ test('homepage sound pad: keyboard-only first minute completes and links onward'
   await expect(page.locator('.pad__win')).toContainText('Fourier synthesis');
   await expect(page.locator('.pad__win a').first()).toHaveAttribute('href', '/en/museum/fourier');
 });
+
+test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side still available', async ({ page }) => {
+  await page.goto('/en/museum/lossy');
+  await page.locator('.lc').scrollIntoViewIfNeeded();
+  const range = page.getByLabel('Move the divider between the master (left) and the encoded version (right)');
+  await expect(range).toBeVisible({ timeout: 45_000 });
+  await range.focus(); await page.keyboard.press('Home');
+  await expect(page.locator('.lc__wipe-top')).toHaveCSS('clip-path', 'inset(0px 0px 0px 0%)');
+  await expect(range).toHaveAttribute('aria-valuetext', '0% master, 100% encoded');
+  await page.getByRole('button', { name: 'Side by side' }).click();
+  await expect(page.locator('.lc__wipe')).toHaveCount(0);
+});

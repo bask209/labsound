@@ -27,6 +27,21 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const [cmp, setCmp] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [wipe, setWipe] = useState(55); // % of width showing the master (left); encoded on the right
+  const [layout, setLayout] = useState<'wipe' | 'side'>('wipe');
+  const wipeBox = useRef<HTMLDivElement>(null);
+  const dragWipe = useRef(false);
+  // Keep the divider and tags on the plot itself (measured from the bottom layer's canvas).
+  useEffect(() => {
+    const box = wipeBox.current; if (!box) return;
+    const place = () => {
+      const c = box.querySelector('canvas'); if (!c) return;
+      const br = box.getBoundingClientRect(), cr = c.getBoundingClientRect(); const top = cr.top - br.top, h = cr.height;
+      box.querySelectorAll<HTMLElement>('.lc__wipe-line').forEach((el) => { el.style.top = `${top}px`; el.style.height = `${h}px`; el.style.bottom = 'auto'; });
+      box.querySelectorAll<HTMLElement>('.lc__wipe-tag').forEach((el) => { el.style.top = `${top + 8}px`; });
+    };
+    place(); const ro = new ResizeObserver(place); ro.observe(box); return () => ro.disconnect();
+  }, [layout, cmp]);
   const [slot, setSlot] = useState<Slot>('A');
   const [st, setSt] = useState<PlaybackState | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
@@ -174,8 +189,38 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           {cmp.residualRelDb !== null && cmp.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
           {cmp.eligible ? (
             <div class="lc__spectra">
-              <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
-              <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+              <div class="seg lc__layout" role="group" aria-label={t('lossy.layout')}>
+                <button type="button" aria-pressed={layout === 'wipe'} onClick={() => setLayout('wipe')}>{t('lossy.layoutWipe')}</button>
+                <button type="button" aria-pressed={layout === 'side'} onClick={() => setLayout('side')}>{t('lossy.layoutSide')}</button>
+              </div>
+              {layout === 'wipe' ? (
+                <figure class="lc__wipe">
+                  <div class="lc__wipe-stage" ref={wipeBox}
+                    onPointerMove={(e) => { if (!dragWipe.current || !wipeBox.current) return; const r = wipeBox.current.getBoundingClientRect(); setWipe(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); }}
+                    onPointerUp={() => { dragWipe.current = false; }} onPointerCancel={() => { dragWipe.current = false; }}>
+                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                    {/* Same component, settings and colour scale; clipped so only the right part shows the encoded version. CSSOM (CSP-safe). */}
+                    <div class="lc__wipe-top" ref={(el) => { if (el) { el.inert = true; el.style.clipPath = `inset(0 0 0 ${wipe}%)`; } }}>
+                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                    </div>
+                    <span class="lc__wipe-line" aria-hidden="true" ref={(el) => { if (el) el.style.left = `${wipe}%`; }}
+                      onPointerDown={(e) => { dragWipe.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}>
+                      <span class="lc__wipe-knob">⟷</span>
+                    </span>
+                    <span class="lc__wipe-tag lc__wipe-tag--a" aria-hidden="true">{t('lossy.spectroA')}</span>
+                    <span class="lc__wipe-tag lc__wipe-tag--b" aria-hidden="true">{t('lossy.spectroB')}</span>
+                  </div>
+                  <label class="field lc__wipe-range"><span class="label">{t('lossy.wipeLabel')}</span>
+                    <input type="range" min={0} max={100} step={1} value={wipe} onInput={(e) => setWipe(+(e.target as HTMLInputElement).value)}
+                      aria-valuetext={t('lossy.wipeValue', { a: Math.round(wipe), b: 100 - Math.round(wipe) })} /></label>
+                  <figcaption class="small">{t('lossy.wipeNote')}</figcaption>
+                </figure>
+              ) : (
+                <>
+                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                </>
+              )}
               <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} diverging />
               <p class="small lc__diffnote">{t('lossy.spectroDiffNote')}</p>
               {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
