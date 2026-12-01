@@ -13,7 +13,7 @@
 import type { AlignmentResult, DecodedAudio, GainDecision, LoudnessReport, ProcessingRecord } from '../../contracts';
 import { estimateLag } from '../alignment/xcorr';
 import { measureLoudness, decideGain } from '../loudness/bs1770';
-import { resample } from '../dsp/resample';
+import { planResample, resample } from '../dsp/resample';
 
 export const PIPELINE_METHOD = 'labsound.compare@1';
 
@@ -60,6 +60,10 @@ export function compare(refA: DecodedAudio, candA: DecodedAudio): Comparison {
   const sr = refA.sampleRate;
   let cand = candA.float;
   if (candA.sampleRate !== sr) {
+    const liveBytes = [...refA.float, ...cand, ...(refA.int ?? []), ...(candA.int ?? [])]
+      .reduce((sum, channel) => sum + channel.byteLength, 0);
+    const longest = cand.reduce((length, channel) => Math.max(length, channel.length), 0);
+    planResample(longest, candA.sampleRate, sr, { channels: cand.length, liveBytes });
     cand = cand.map((c) => resample(c, candA.sampleRate, sr, { quality: 'high' }));
     processing.push({ kind: 'resample', params: { from: candA.sampleRate, to: sr }, method: 'labsound.resample.kaiser@1', appliedTo: 'both', mode: 'scientific' });
   }
