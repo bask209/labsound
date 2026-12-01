@@ -22,7 +22,7 @@ Baseline checked at the start (not assumed): `main` = 26e4aed (production); `int
 | Homepage first-discovery pad | ✓ | ✓ | – | – | – | e2e (keyboard-only completion) |
 | Method cards for the 3 new rooms; axe 56/56 | ✓ | ✓ | ✓ (axe) | – | – | a11y.spec.ts |
 | Real-recording training set (9 items) | ✓ | script only | – (licence audit queued) | n/a | n/a | fixtures/datasets/real (git-ignored) |
-| Firefox MP3 576-sample delay (S-10) | – | – | – | – | – | Sol WP-FX queued (00:16) |
+| Firefox MP3 576-sample delay (S-10) | Sol | ✓ (merge, gate 392 unit + 131 e2e) | Sol: Firefox 159 + Chromium 41/41 matrix; Astra re-audit pending | – | – | WebKit via CI; ambiguous fixture intentionally left untrimmed |
 | Astra independent audit | – | – | – | – | – | queued (00:16) |
 | DSD, Mastering engines | – | – | – | – | – | Sol queued after WP-FX |
 | Browser encoders, ML + provenance, WebGPU compute | – | – | – | – | – | Sol wave 2 (after merges) |
@@ -33,7 +33,7 @@ P0-3 transport, P0-4 layout, S-1/S-5/S-6/S-8 science fixes, Firefox/WebKit CI, 3
 ## Still open (honest)
 - **Rooms:** DSD and Mastering are not built (10 of 12 rooms exist).
 - **Missing features:** no browser encoders, ML, provenance analyzer or GPU compute yet.
-- **Firefox MP3 timing:** still wrong (S-10).
+- **Firefox MP3 timing:** fixed on integration (Sol WP-FX, df2cf65); trim is derived from declared delay/padding and the native frame count; ambiguous cases are left untouched and reported `delayRemoved: false`.
 - **No independent Astra review** of anything in phase 2 yet.
 - **Library:** still 8 synthetic clips publicly.
 - **Production:** still the pre-review build. Nothing in the app has been deployed, and deploying needs owner approval.

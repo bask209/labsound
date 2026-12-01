@@ -1,6 +1,6 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-11-30 20:35. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-01 00:35. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
@@ -29,6 +29,7 @@ One scheduler (`.worktrees/prompts/queue.sh`) runs all Codex work. It reads the 
 - **Connected journeys:** room ⇄ Audio Lab ⇄ blind ABX.
 - **Challenges (all 11 types in the spec):** formal ABX (null test, resume across language switch, own files), Spot the compressed version (bitrate ladder = progressive difficulty), Guess the codec, Codec detective, Frequency hunter, Audio memory, Volume illusion, Stereo detective, Beyond CD.
 - **Audio Lab:** workflows A and C. Workflow B (browser encoders) is not built yet.
+- **Firefox MP3 timing (S-10) fixed:** 17-file LAME matrix, zero lag vs FFmpeg in Firefox 159 and Chromium (Sol).
 - **Other:** method cards in 10 rooms, equipment profiles, settings, guides, inline glossary.
 - **Cloudflare Web Analytics:** narrow CSP exception and bilingual disclosure (ADR-006, owner addendum OD-2026-11-30).
 - **Tests:** 343 unit/reference tests; 122 Chromium e2e, including 56 axe WCAG 2.2 AA scans and privacy network audits with the analytics allowlist; Firefox and WebKit cross-browser suite in CI.
@@ -49,7 +50,6 @@ Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 - WebGPU compute.
 - Worker pipeline.
 - ALAC, WavPack and DSD formats.
-- Firefox MP3 delay (S-10).
 - Real-recording public library (9 recordings fetched for local training only, pending licence audit).
 - Astra's phase-2 audit.
 
