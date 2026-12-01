@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEq, designBiquad } from '../../src/lib/mastering/eq.ts';
+import { applyEq, designBiquad } from '../../src/lib/mastering/index.ts';
 
 describe('RBJ EQ', () => {
   it('matches the simplified peaking coefficients at one-quarter of the sample rate', () => {
@@ -47,5 +47,13 @@ describe('RBJ EQ', () => {
       expect(right.every(sample => sample === 0)).toBe(true);
       expect(input[0]).toBe(0.125);
     }
+  });
+
+  it('rejects a shelf result outside the Float32 sample range', () => {
+    const input = new Float32Array(64).fill(2 ** 127);
+    // The +12 dB shelf's DC gain exceeds 2×, which takes this input above 2^128.
+    expect(() => applyEq({ sampleRate: 48_000, channels: [input, new Float32Array(64)] }, {
+      type: 'low-shelf', frequencyHz: 1_000, gainDb: 12,
+    })).toThrowError(new RangeError('Gain exceeds the Float32 sample range'));
   });
 });

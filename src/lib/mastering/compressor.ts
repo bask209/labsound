@@ -1,4 +1,4 @@
-import { onePoleWeight, validateStereo, type StereoAudio } from './audio.ts';
+import { onePoleWeight, toFiniteFloat32, validateStereo, type StereoAudio } from './audio.ts';
 
 export const DEFAULT_RMS_WINDOW_MS = 10;
 
@@ -86,8 +86,8 @@ export function applyCompressor(audio: StereoAudio, options: CompressorOptions):
     const weight = targetDb < smoothedDb ? attack : release;
     smoothedDb += (targetDb - smoothedDb) * weight;
     const gain = 10 ** ((smoothedDb + makeupDb) / 20);
-    outLeft[i] = l * gain;
-    outRight[i] = r * gain;
+    outLeft[i] = toFiniteFloat32(l * gain);
+    outRight[i] = toFiniteFloat32(r * gain);
   }
   return { sampleRate, channels: [outLeft, outRight] };
 }

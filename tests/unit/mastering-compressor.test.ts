@@ -59,6 +59,16 @@ describe('linked stereo compressor', () => {
     expect(output.channels[0]).toEqual(right);
   });
 
+  it.each([0, 1] as const)('rejects makeup gain outside the Float32 sample range in channel %i', channel => {
+    const channels = [new Float32Array(64), new Float32Array(64)] as const;
+    channels[channel].fill(channel === 0 ? 2 ** 127 : -(2 ** 127));
+    // Unity ratio leaves only the +12 dB boost, which exceeds 2×.
+    expect(() => applyCompressor({ sampleRate: 48_000, channels }, {
+      detector: 'peak', thresholdDb: 0, ratio: 1, kneeDb: 0,
+      attackMs: 0, releaseMs: 0, makeupDb: 12,
+    })).toThrowError(new RangeError('Gain exceeds the Float32 sample range'));
+  });
+
   it.each([8_000, 48_000])('reaches the 63.2 percent attack and release points at %s Hz', sampleRate => {
     const attackFrames = sampleRate / 100;
     const releaseFrames = sampleRate / 50;

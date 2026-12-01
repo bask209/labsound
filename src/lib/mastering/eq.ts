@@ -1,4 +1,4 @@
-import { validateSampleRate, validateStereo, type StereoAudio } from './audio.ts';
+import { toFiniteFloat32, validateSampleRate, validateStereo, type StereoAudio } from './audio.ts';
 
 interface Band {
   frequencyHz: number;
@@ -75,7 +75,7 @@ function filter(input: Float32Array, [b0, b1, b2, a1, a2]: BiquadCoefficients): 
     const filtered = b0 * sample + z1;
     z1 = b1 * sample - a1 * filtered + z2;
     z2 = b2 * sample - a2 * filtered;
-    output[i] = filtered;
+    output[i] = toFiniteFloat32(filtered);
   }
   return output;
 }

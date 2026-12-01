@@ -17,6 +17,12 @@ export function validateStereo(audio: StereoAudio): void {
   }
 }
 
+export function toFiniteFloat32(sample: number): number {
+  const rounded = Math.fround(sample);
+  if (!Number.isFinite(rounded)) throw new RangeError('Gain exceeds the Float32 sample range');
+  return rounded;
+}
+
 export function onePoleWeight(milliseconds: number, sampleRate: number): number {
   return milliseconds === 0 ? 1 : -Math.expm1(-1 / (milliseconds / 1000 * sampleRate));
 }
