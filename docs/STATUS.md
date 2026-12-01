@@ -51,7 +51,6 @@ Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 - ALAC, WavPack and DSD formats.
 - Firefox MP3 delay (S-10).
 - Real-recording public library (9 recordings fetched for local training only, pending licence audit).
-
 - Astra's phase-2 audit.
 
 ## Needs the owner
