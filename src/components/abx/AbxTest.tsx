@@ -93,8 +93,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     if (!f) return;
     setErr(null); setFileBusy((b) => (i === 0 ? [true, b[1]] : [b[0], true]) as [boolean, boolean]);
     try {
-      const { decodeFile } = await import('../../lib/audio/decode');
-      const audio = await decodeFile(new Uint8Array(await f.arrayBuffer()));
+      const { decodeLocalFile } = await import('../../lib/audio/decode');
+      const audio = await decodeLocalFile(f);
       setUserFiles((u) => { const n = [...u] as [UserFile | null, UserFile | null]; n[i] = { name: f.name, audio }; return n; });
     } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); }
     finally { setFileBusy((b) => (i === 0 ? [false, b[1]] : [b[0], false]) as [boolean, boolean]); }
