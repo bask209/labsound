@@ -27,17 +27,25 @@ Baseline checked at the start (not assumed): `main` = 26e4aed (production); `int
 | **Digital volume vs bit depth** (Hardware room signature) | ✓ | ✓ 5fb3be6 | partial (unit: TPDF SNR = 6.02N + 1.76 − 4.77 dB; 1 dB attenuation = 1 dB SNR) | – | – | render race found by repeated e2e runs, fixed |
 | **Masking map** (Perception room signature) | ✓ | ✓ bfb0f67 | partial (unit: Bark values, Schroeder slopes; model labelled illustrative) | – | – | marks never stored |
 | SEO: JSON-LD on exhibits and home, og:locale | ✓ | ✓ 26acc74 | ✓ (e2e parses JSON-LD) | – | – | sitemap with hreflang alternates already present |
-| Astra independent audit | running | – | – | – | – | started 00:16, hit the Codex limit mid-run; resumes 05:18 |
-| DSD, Mastering engines | – | – | – | – | – | Sol queued after WP-FX |
-| Browser encoders, ML + provenance, WebGPU compute | – | – | – | – | – | Sol wave 2 (after merges) |
+| **Astra audit A1** (fidelity, listening tests) | ✓ | ✓ docs/review/ASTRA_A1.md | n/a (is the independent check) | – | – | 2 P0, 9 P1; scoped queue finished in one window |
+| A1 P0: AAC conflicting timing double-trim | Sol | ✓ (merge wp/sol-aac) | Sol reproduced both Astra cases vs FFmpeg endpoints, fixed; Astra re-check queued (A3) | – | – | PCM preserved, `delayRemoved: false` |
+| A1 P0: ABX completes without hearing X | ✓ | ✓ eb07c31 | e2e: answers locked until ≥0.5 s of X rendered; Astra re-check queued (A3) | – | – | error events invalidate; key repeat ignored |
+| A1 P1s (loudness war, digital volume, null rule) | ✓ | ✓ eb07c31 | e2e + unit (+∞ for identical samples) | – | – | EN/ES |
+| **Astra audit A2** (claims, spectra, parsers, XSS) | ✓ | ✓ docs/review/ASTRA_A2.md | n/a | – | – | 7 P1, 17 P2; all 5 HTML sinks clear |
+| A2 numerical claims (Item 1) | ✓ | pending commit | unit (staircase bound) | – | – | voltage formula, BT rates, Fourier/noise/microscope wording, 16 kHz scope |
+| A2 spectra + parsers (Items 2–3) | Sol running | – | – | – | – | wp/sol-a2fix |
+| **DSD engine** (DSF/DFF, decimation) | Sol | ✓ bb6b7eb | partial (Sol: SciPy kernels, FFmpeg decode agreement); Astra A3 queued | – | – | educational order-2 modulator, labelled |
+| **DSD World room** (flagship) | ✓ | ✓ 7f1fe5d | partial (unit: density = (1+x)/2, real-file sine phase, noise rise; e2e: DSF = DFF all 11,289,600 bits) | – | – | room 11 of 12 |
+| **Mastering DSP** (EQ, compressor, TP limiter, clippers) | Sol | ✓ 7e65057 | partial (Sol unit tests); Astra A3 queued | – | – | UI (Mastering Studio) not built yet |
+| Browser encoders, ML + provenance, WebGPU compute | ML: Sol running | – | – | – | – | encoders: Opus next; GPU: Sol after ML |
 
 ## Previous findings now resolved (on integration)
 P0-3 transport, P0-4 layout, S-1/S-5/S-6/S-8 science fixes, Firefox/WebKit CI, 3 of the 5 missing rooms, the analytics CSP conflict (P0-1, now *enable* rather than *disable*), the HTTPS redirect gap, www duplicate content.
 
 ## Still open (honest)
-- **Rooms:** DSD and Mastering are not built (10 of 12 rooms exist).
+- **Rooms:** Mastering Studio UI is not built (11 of 12 rooms exist; DSD World added).
 - **Missing features:** no browser encoders, ML, provenance analyzer or GPU compute yet.
 - **Firefox MP3 timing:** fixed on integration (Sol WP-FX, df2cf65); trim is derived from declared delay/padding and the native frame count; ambiguous cases are left untouched and reported `delayRemoved: false`.
-- **No independent Astra review** of anything in phase 2 yet.
+- **Independent review:** Astra A1 and A2 complete (findings above); A3 (DSD, mastering, re-check of A1 fixes) running.
 - **Library:** still 8 synthetic clips publicly.
 - **Production:** still the pre-review build. Nothing in the app has been deployed, and deploying needs owner approval.

@@ -60,8 +60,8 @@ test.describe('bilingual routes and SEO metadata', () => {
     });
   }
 
-  test('unbuilt rooms are not published', async ({ page }) => {
-    const res = await page.goto('/en/museum/mastering');
+  test('unknown routes are not published', async ({ page }) => {
+    const res = await page.goto('/en/museum/not-a-room');
     expect(res?.status()).toBe(404);
   });
 });
@@ -588,6 +588,25 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   await listen.getByRole('button', { name: 'Play the original PCM' }).click();
   await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
   await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
+  await page.goto('/en/museum/mastering');
+  const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();
+  await ms.getByRole('button', { name: 'Loud', exact: true }).click();
+  await expect(page.getByTestId('ms-status')).toContainText('same measured loudness', { timeout: 60_000 });
+  const r = Number((await page.getByTestId('ms-status').innerText()).match(/re-measured difference ([\d.]+) LU/)![1]);
+  expect(r).toBeLessThanOrEqual(0.1);
+  const cells = await page.getByTestId('ms-table').locator('tbody tr').first().locator('td').allInnerTexts();
+  const lufs = cells.map((c) => Number(c.replace('−', '-').replace(/[^\d.-]/g, '')));
+  expect(lufs[1]).toBeGreaterThan(lufs[0] + 3);
+  await expect(ms.locator('.ms__prov summary')).toContainText(/\((\d+) active stages\)/);
+  await ms.getByRole('button', { name: 'Play your master' }).click();
+  await expect(ms.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await ms.getByRole('button', { name: 'Untouched' }).click();
+  await expect(ms.locator('.ms__prov summary')).toContainText('(0 active stages)', { timeout: 60_000 });
+  await ms.getByLabel('Match loudness (BS.1770) before comparing').uncheck();
+  await expect(page.getByTestId('ms-status')).toContainText('measures 0.0 LU', { timeout: 60_000 });
 });
 
 test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; home carries WebSite', async ({ page }) => {
