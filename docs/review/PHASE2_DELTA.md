@@ -23,7 +23,11 @@ Baseline checked at the start (not assumed): `main` = 26e4aed (production); `int
 | Method cards for the 3 new rooms; axe 56/56 | ✓ | ✓ | ✓ (axe) | – | – | a11y.spec.ts |
 | Real-recording training set (9 items) | ✓ | script only | – (licence audit queued) | n/a | n/a | fixtures/datasets/real (git-ignored) |
 | Firefox MP3 576-sample delay (S-10) | Sol | ✓ (merge, gate 392 unit + 131 e2e) | Sol: Firefox 159 + Chromium 41/41 matrix; Astra re-audit pending | – | – | WebKit via CI; ambiguous fixture intentionally left untrimmed |
-| Astra independent audit | – | – | – | – | – | queued (00:16) |
+| **Loudness war** (Loudness room signature) | ✓ | ✓ a219cf9 | partial (unit: EBU 3341 short-term −23.0 LUFS, agrees with reference meter; e2e: gap > 3 LU, matched ≤ 0.1 LU by re-measurement) | – | – | normalisation also verified in browser at 0.00 LU |
+| **Digital volume vs bit depth** (Hardware room signature) | ✓ | ✓ 5fb3be6 | partial (unit: TPDF SNR = 6.02N + 1.76 − 4.77 dB; 1 dB attenuation = 1 dB SNR) | – | – | render race found by repeated e2e runs, fixed |
+| **Masking map** (Perception room signature) | ✓ | ✓ bfb0f67 | partial (unit: Bark values, Schroeder slopes; model labelled illustrative) | – | – | marks never stored |
+| SEO: JSON-LD on exhibits and home, og:locale | ✓ | ✓ 26acc74 | ✓ (e2e parses JSON-LD) | – | – | sitemap with hreflang alternates already present |
+| Astra independent audit | running | – | – | – | – | started 00:16, hit the Codex limit mid-run; resumes 05:18 |
 | DSD, Mastering engines | – | – | – | – | – | Sol queued after WP-FX |
 | Browser encoders, ML + provenance, WebGPU compute | – | – | – | – | – | Sol wave 2 (after merges) |
 
