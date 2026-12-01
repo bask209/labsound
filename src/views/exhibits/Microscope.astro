@@ -1,0 +1,23 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import Microscope from '../../components/microscope/Microscope';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).microscope;
+const refs = [
+  { label: 'C. E. Shannon, “Communication in the presence of noise,” Proc. IRE 37(1), 1949, pp. 10–21.', href: 'https://doi.org/10.1109/JRPROC.1949.232969' },
+  { label: 'J. F. Kaiser, “Nonrecursive digital filter design using the I0-sinh window function,” Proc. IEEE ISCAS, 1974.' },
+  { label: 'S. P. Lipshitz, R. A. Wannamaker & J. Vanderkooy, “Quantization and dither: a theoretical survey,” J. Audio Eng. Soc. 40(5), 1992, pp. 355–375.' },
+  { label: 'Xiph.Org, “Digital Show & Tell”.', href: 'https://xiph.org/video/vid2.shtml' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.microscope" room="microscope" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.fourier', 'exhibit.lossless', 'exhibit.dsd', 'exhibit.waves']}>
+  <section class="room-section" aria-label={f.title}><Microscope client:load locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope>
+    <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
+  </section>
+</ExhibitShell>

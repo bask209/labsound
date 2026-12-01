@@ -5,7 +5,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /**
@@ -384,4 +384,15 @@ test('Wave Room interference field: keyboard-movable listener finds a cancellati
   await ear.focus();
   await page.keyboard.press('ArrowUp'); await page.keyboard.press('Shift+ArrowUp');
   await expect(page.locator('.if .readouts')).not.toContainText('Cancellation');
+});
+
+test('Digital Microscope: aliasing readout and measured SNR match theory', async ({ page }) => {
+  await page.goto('/en/museum/digital-microscope');
+  await page.locator('.mic__controls input[type=range]').fill('30000');
+  await expect(page.locator('.mic__alias')).toContainText('appears at 18,000 Hz'); // 48 kHz − 30 kHz, closed form
+  // 16-bit undithered full-scale sine: 6.02·16 + 1.76 = 98.1 dB; measured must be within 0.5 dB
+  const txt = await page.locator('.mic__qctl .readout-line').innerText();
+  const [, theo, meas] = /([\d.]+) dB · measured: ([\d.]+) dB/.exec(txt)!;
+  expect(theo).toBe('98.1');
+  expect(Math.abs(Number(meas) - 98.08)).toBeLessThan(0.5);
 });
