@@ -29,7 +29,7 @@ Divide all coefficients by `a[0]` and apply the resulting biquad in transposed d
 
 ## Linked feed-forward compressor
 
-Peak mode uses the larger absolute sample across the two channels. RMS mode uses the larger of the two channel RMS levels over a trailing rectangular window. The window defaults to 10 ms, rounds to frames with a minimum of one, and counts the missing startup samples as zero. Both detectors read the input to the stage. The same gain is applied to both channels.
+Peak mode uses the larger absolute sample across the two channels. RMS mode uses the larger of the two channel RMS levels over a trailing rectangular window. The window defaults to 10 ms, rounds to frames with a minimum of one, and counts the missing startup samples as zero. Each channel uses a Neumaier-compensated sum of squared samples, adding incoming power and subtracting expired power separately to retain quiet samples as louder ones leave the window. Both detectors read the input to the stage. The same gain is applied to both channels.
 
 Let `x` be the detector level in dBFS minus threshold, `R >= 1` the finite ratio, and `K >= 0` the knee width in dB. The target gain reduction is
 

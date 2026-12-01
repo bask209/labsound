@@ -14,6 +14,24 @@ export interface CompressorOptions {
   rmsWindowMs?: number;
 }
 
+class CompensatedSum {
+  private sum = 0;
+  private correction = 0;
+
+  add(value: number): void {
+    const next = this.sum + value;
+    // Neumaier summation also handles terms larger than the running sum.
+    this.correction += Math.abs(this.sum) >= Math.abs(value)
+      ? (this.sum - next) + value
+      : (value - next) + this.sum;
+    this.sum = next;
+  }
+
+  get total(): number {
+    return this.sum + this.correction;
+  }
+}
+
 function reductionDb(levelDb: number, thresholdDb: number, slope: number, kneeDb: number): number {
   const over = levelDb - thresholdDb;
   const halfKnee = kneeDb / 2;
@@ -44,8 +62,8 @@ export function applyCompressor(audio: StereoAudio, options: CompressorOptions):
   const slope = 1 / ratio - 1;
   const outLeft = new Float32Array(left.length);
   const outRight = new Float32Array(right.length);
-  let leftEnergy = 0;
-  let rightEnergy = 0;
+  const leftEnergy = new CompensatedSum();
+  const rightEnergy = new CompensatedSum();
   let smoothedDb = 0;
   for (let i = 0; i < left.length; i++) {
     const l = left[i];
@@ -53,9 +71,14 @@ export function applyCompressor(audio: StereoAudio, options: CompressorOptions):
     let levelDb: number;
     if (rms) {
       const expired = i - windowFrames;
-      leftEnergy += l * l - (expired < 0 ? 0 : left[expired] ** 2);
-      rightEnergy += r * r - (expired < 0 ? 0 : right[expired] ** 2);
-      levelDb = 10 * Math.log10(Math.max(0, leftEnergy, rightEnergy) / windowFrames);
+      // Accumulate arrivals and evictions separately so their difference cannot erase a quiet sample.
+      leftEnergy.add(l * l);
+      rightEnergy.add(r * r);
+      if (expired >= 0) {
+        leftEnergy.add(-(left[expired] ** 2));
+        rightEnergy.add(-(right[expired] ** 2));
+      }
+      levelDb = 10 * Math.log10(Math.max(0, leftEnergy.total, rightEnergy.total) / windowFrames);
     } else {
       levelDb = 20 * Math.log10(Math.max(Math.abs(l), Math.abs(r)));
     }
