@@ -93,3 +93,16 @@ The sampling and stereo routines accept `Float32Array | Float64Array` for audio 
 - `vectorscopePoints(left, right, maxPoints: number): { x: Float64Array; y: Float64Array }` uniformly selects up to `maxPoints` input frames and rotates them to `x=(L-R)/√2`, `y=(L+R)/√2`.
 - `panGains(p: number, law: PanLaw): { left: number; right: number }` maps `p ∈ [-1, 1]` from hard left to hard right. `PanLaw` is `'linear' | 'constant-power' | '-4.5dB'`. The −4.5 dB channel gains are the geometric mean of the linear and constant-power laws.
 - `monoFold(left, right): Float64Array` gives `(L+R)/2`. `monoCompatibilityDb(left, right): number | null` returns the mono RMS level in dB relative to the root-sum-square of the stereo channel RMS levels. Exact cancellation with nonzero stereo energy gives −∞ dB. Zero stereo energy gives null.
+
+## DSD API
+
+Import these functions and types from `src/lib/dsd/index.ts`.
+
+- `parseDsf(bytes: Uint8Array): ParsedDsd` and `parseDff(bytes: Uint8Array): ParsedDsd` return the container, version, native `sampleRate`, channel count and ordered `channelIds`, `blockSize` in bytes per channel, `bitOrder`, per-channel `sampleCount`, `durationSeconds`, `dataByteLength` and `metadataOffset`. `DsdRate` is `2822400 | 5644800 | 11289600 | 22579200`. Input bytes must remain available and unchanged for subsequent reads.
+- `ParsedDsd.bitsAt(channel: number, startBit: number, count: number): Uint8Array` uses zero-based indices and returns at most `2^20` one-byte 0 or 1 values. `channelBits(channel: number): DsdBitSource` returns a bounded reader with `length` and `readBits(startBit, count)`. `DsdBits` accepts a `DsdBitSource` or a `Uint8Array` of unpacked 0 or 1 values.
+- `densityTrace(bits: DsdBits, window: number): Float32Array` returns up to `2^20` fractions of ones over successive windows, including any partial final window.
+- `deltaSigma(x: ArrayLike<number>, order: 1 | 2, osr: number): Uint8Array` returns up to `2^20` pedagogical one-bit samples. Inputs must be finite and within ±0.5. `createDeltaSigma(order: 1 | 2): (sample: number) => 0 | 1` creates a stateful model that accepts one input per tick of the one-bit clock.
+- `dsdSpectrum(bits: DsdBits, fs: number, fftSize: number): { freqs: Float64Array; db: Float64Array }` uses the first `fftSize` bits, where `fftSize` is a power of two from 4 to 262144. The result is a one-sided Hann amplitude spectrum in Hz and dB relative to bipolar peak amplitude 1.0.
+- `decimateToPcm(bits: DsdBits, fsDsd: number, targetRate: DsdPcmRate, opts?: DsdDecimationOptions): Float32Array` returns filtered, time-aligned mono PCM. Supported `targetRate` values are `88200 | 176400 | 352800`. Options are `startFrame`, `frameCount`, `headroomDb` and `signal`. The default range starts at frame zero and ends at `ceil(bits.length × targetRate / fsDsd)`. Each call returns at most `2^22` frames. Default headroom is 12 dB below PCM full scale for a 0 dB DSD tone at 50% modulation. Output above −1 dBFS sample peak raises `E_DECODE_FAILED`. Run long conversions in a worker.
+
+The filter response, gain convention, format limits and fixture measurements are documented in [DSD World engine](science/dsd.md).
