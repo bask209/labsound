@@ -562,3 +562,13 @@ test('Perception masking map: probe moves by pointer and keyboard, marks are dra
   await expect(mm.locator('canvas')).toHaveAttribute('aria-label', /2 marks \(1 heard\)/);
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain('mm');
 });
+
+test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; home carries WebSite', async ({ page }) => {
+  for (const [route, types] of [['/en/museum/stereo', ['LearningResource', 'BreadcrumbList']], ['/es/museo/sin-perdida', ['LearningResource', 'BreadcrumbList']], ['/en', ['WebSite']]] as const) {
+    await page.goto(route);
+    const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+    const found = blocks.flatMap((b) => [JSON.parse(b)].flat()).map((x) => x['@type']);
+    for (const t of types) expect(found).toContain(t);
+  }
+  await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'en_US');
+});

@@ -54,8 +54,8 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:locale" content={locale === 'en' ? 'en' : 'es_419'} />
-    <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en'} />
+    <meta property="og:locale" content={locale === 'en' ? 'en_US' : 'es_419'} />
+    <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en_US'} />
     <meta property="og:image" content={new URL(`/og/${locale}.png`, site).href} />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />

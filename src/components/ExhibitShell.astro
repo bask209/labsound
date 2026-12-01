@@ -15,12 +15,24 @@ interface Props {
 const p = Astro.props;
 const d = dict(p.locale);
 const crumbs = [{ href: pathFor('museum', p.locale), label: d.nav.museum }, { label: p.title }];
+const site = Astro.site!;
+const url = new URL(pathFor(p.routeId, p.locale), site).href;
+const ld = JSON.stringify([
+  { '@context': 'https://schema.org', '@type': 'LearningResource', name: p.title, headline: p.question, description: p.metaDescription, inLanguage: p.locale, url,
+    learningResourceType: 'interactive exhibit', interactivityType: 'active', isAccessibleForFree: true, license: 'https://www.apache.org/licenses/LICENSE-2.0',
+    citation: p.refs.map((r) => r.label), isPartOf: { '@type': 'WebSite', name: 'LabSound', url: new URL(pathFor('home', p.locale), site).href },
+    publisher: { '@type': 'Organization', name: 'LabSound' } },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: d.nav.museum, item: new URL(pathFor('museum', p.locale), site).href },
+    { '@type': 'ListItem', position: 2, name: p.title, item: url } ] },
+]);
 const related = p.related.map((id) => {
   const key = ROOM_KEY[id] as keyof typeof d.museum.rooms;
   return { id, key, live: LIVE_ROUTES.has(id as RouteId), ...d.museum.rooms[key] };
 });
 ---
 <Base locale={p.locale} routeId={p.routeId} title={p.metaTitle} description={p.metaDescription} room={p.room} crumbs={crumbs}>
+  <script slot="head" type="application/ld+json" set:html={ld} />
   <header class="room-intro">
     <div class="wrap room-intro__inner">
       <div class="room-intro__text">

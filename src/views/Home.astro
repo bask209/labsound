@@ -16,6 +16,7 @@ const questions = [
 ];
 ---
 <Base locale={locale} routeId={routeId} title={d.home.title} description={d.meta.description}>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'LabSound', url: new URL(pathFor('home', locale), Astro.site!).href, description: d.meta.description, inLanguage: locale, isAccessibleForFree: true, license: 'https://www.apache.org/licenses/LICENSE-2.0', publisher: { '@type': 'Organization', name: 'LabSound', url: 'https://labsound.org/' } })} />
   <section class="hero" data-room="fourier">
     <div class="wrap hero__inner">
       <div class="hero__top">
