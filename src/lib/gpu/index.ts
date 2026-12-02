@@ -141,7 +141,7 @@ export class GpuCompute {
           }
           data[2 * i] = sample;
         }
-        const tile = await gpu.transform(n, data, { kind: 'fft', batches: length / n }, metrics, signal, Boolean(onMetrics));
+        const tile = await gpu.transform(n, data, { kind: 'fft', batches: length / n }, metrics, signal, options.measurePhases ?? Boolean(onMetrics));
         for (let i = 0; i < length; i++) {
           result.re[offset + i] = tile[2 * i];
           result.im[offset + i] = tile[2 * i + 1];
@@ -197,7 +197,7 @@ export class GpuCompute {
           scales[f] = scale * scale;
           for (let i = 0; i < n; i++) data[2 * (f * n + i)] = ((x[start + i] ?? 0) / scale) * w[i];
         }
-        const tile = await gpu.transform(n, data, { kind: 'stft', batches: count }, metrics, signal, Boolean(onMetrics));
+        const tile = await gpu.transform(n, data, { kind: 'stft', batches: count }, metrics, signal, options.measurePhases ?? Boolean(onMetrics));
         for (let i = 0; i < bins * count; i++) {
           const bin = i % bins;
           const scale = bin === 0 || bin === half ? edge : interior;
@@ -217,7 +217,7 @@ export class GpuCompute {
     const work = plan ? 2 * plan.tiles * plan.size * Math.log2(plan.size) : 0;
     return this.#run(work, options,
       async () => cpuEstimateLag(ref, cand, sampleRate, { maxLagSamples: range.requested }),
-      (gpu, metrics) => gpuEstimateLag(gpu, ref, cand, sampleRate, range, plan!, metrics, options.signal, Boolean(options.onMetrics)));
+      (gpu, metrics) => gpuEstimateLag(gpu, ref, cand, sampleRate, range, plan!, metrics, options.signal, options.measurePhases ?? Boolean(options.onMetrics)));
   }
 }
 

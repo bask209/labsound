@@ -83,6 +83,7 @@ export class GpuSelector {
     const deadline = AbortSignal.timeout(this.timeoutMs);
     const signal = AbortSignal.any([caller, deadline]);
     const previous = this.#evidence;
+    const attempted = this.#attempted;
     let observed = cpuEvidence('unprobed');
     let session: Session | undefined;
     try {
@@ -112,6 +113,7 @@ export class GpuSelector {
       if (caller.aborted) {
         // A cancelled selection leaves the previous session verdict available for the next job.
         this.#evidence = previous;
+        this.#attempted = attempted;
         if (previous.reason === 'device-lost') this.#retriedLoss = false;
         caller.throwIfAborted();
       }

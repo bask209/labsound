@@ -1,6 +1,8 @@
 import type { AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogram } from '../../contracts';
 import type { FileAudio } from '../audio/decode';
 import type { Comparison } from '../compare/pipeline';
+import type { DisplayRequest, DisplayResult, DisplayStatusRequest } from '../gpu/display';
+import type { BackendEvidence } from '../gpu/select';
 import type { AveragedSpectrum } from '../dsp/avgspec';
 import type { measureLoudness } from '../loudness/bs1770';
 
@@ -12,6 +14,8 @@ export type LoudnessConfig = NonNullable<Parameters<typeof measureLoudness>[2]>;
 interface Operations {
   decode: { payload: { bytes: Uint8Array; workspaceBytes?: number }; result: FileAudio };
   stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig }; result: Spectrogram };
+  displayStft: { payload: DisplayRequest; result: DisplayResult };
+  displayStatus: { payload: DisplayStatusRequest; result: BackendEvidence };
   averageSpectrum: { payload: { input: Float32Array; sampleRate: number }; result: AveragedSpectrum | null };
   compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number }; result: Comparison };
   loudness: {
