@@ -515,6 +515,7 @@ const en = {
     comparing: 'Aligning, matching levels and measuring the difference…',
     compareHint: 'Load two versions of the same recording to align them, match levels and compare.',
     compareTooLarge: 'These files exceed the available memory for comparison. Remove other files or use shorter excerpts.',
+    compareRetry: 'Retry comparison',
     compareCancelled: 'The comparison was cancelled.',
     compareUncertain: 'The Audio Lab could not align these recordings confidently.',
     compareLayout: 'Compare files with the same channel layout.',

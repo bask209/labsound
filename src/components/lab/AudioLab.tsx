@@ -35,7 +35,7 @@ import { PlaybackEngine } from '../../lib/playback/engine';
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
 type ComparisonReadout = Pick<Comparison, 'integerLag' | 'alignment' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
-type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string };
+type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string; attemptedBytes: number };
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; error?: string };
 const DISPLAY_COLUMNS = 1024;
 // One grid on screen and room for a replacement, including FFT and plot scratch.
@@ -67,6 +67,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const setSel = (selected: string | null) => changeWorkspace((ws) => ({ ...ws, selected }));
   const [drag, setDrag] = useState(false);
   const [comparison, setComparison] = useState<ComparisonState | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [retentionChange, setRetentionChange] = useState(0);
   const [abxPair, setAbxPair] = useState<string | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
@@ -83,6 +85,15 @@ export default function AudioLab({ locale }: { locale: Locale }) {
 
   const workspaceBytes = () => retainedLabPcmBytes(liveWorkspace.current.items) +
     [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + PlaybackEngine.sharedPcmBytes() + DISPLAY_BYTES;
+
+  useEffect(() => PlaybackEngine.onSharedPcmRelease(() => setRetentionChange((n) => n + 1)), []);
+
+  function recordDownload(key: string, bytes: number) {
+    const previous = downloads.current.get(key) ?? 0;
+    if (bytes) downloads.current.set(key, bytes);
+    else downloads.current.delete(key);
+    if (bytes < previous) setRetentionChange((n) => n + 1);
+  }
 
   // Serialize allocations across file reads, encoding, and the analysis worker.
   function runJob<T>(signal: AbortSignal, work: (client: AnalysisClient) => Promise<T>): Promise<T> {
@@ -284,20 +295,32 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     draw(); const ro = new ResizeObserver(draw); ro.observe(c); return () => ro.disconnect();
   }, [interval?.spec, locale]);
 
-  useLayoutEffect(() => {
+  useLayoutEffect(() => { setComparison(null); setAbxPair(null); }, [pairKey]);
+
+  function retryComparison() {
     setComparison(null);
-    setAbxPair(null);
+    setRetryCount((n) => n + 1);
+  }
+
+  useEffect(() => {
+    if (pairState && 'error' in pairState && pairState.error === 'E_TOO_LARGE' &&
+        workspaceBytes() < pairState.attemptedBytes) retryComparison();
+  }, [pairState, items, retentionChange]);
+
+  useLayoutEffect(() => {
     if (!pair || !pairKey) return;
     const ac = new AbortController();
+    let attemptedBytes = 0;
     void runJob(ac.signal, async (client) => {
+      attemptedBytes = workspaceBytes();
       const { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } =
-        await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: workspaceBytes() });
+        await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: attemptedBytes });
       if (!ac.signal.aborted) setComparison({ key: pairKey, result: { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } });
     }).catch((error) => {
-      if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error) });
+      if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error), attemptedBytes });
     });
     return () => ac.abort();
-  }, [pairKey]);
+  }, [pairKey, retryCount]);
 
   const exportJson = () => {
     if (!current?.audio || !interval) return;
@@ -395,7 +418,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           </div>
           {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
             runJob={runJob} workspaceBytes={workspaceBytes}
-            onDownloadSize={(bytes) => { if (bytes) downloads.current.set(makeSrc.key, bytes); else downloads.current.delete(makeSrc.key); }} />}
+            onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />}
           <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
           {display?.key === current.key && display.spec && <SpectroView locale={locale} signal={null} spectrogram={display.spec} sourceDuration={current.audio.frames / sr} sampleRate={sr} settings={{ ...DEFAULT_SPECTRO, hop: display.spec.config.hopSize }} title={label(current)} linkTransport />}
           {display?.key === current.key && display.error && <p class="error" role="alert">{t(display.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
@@ -453,6 +476,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lab.compareUncertain')}</dd></div>
             </dl>
           ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
+          {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
           {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {pair && (
             <div class="lab__abx">

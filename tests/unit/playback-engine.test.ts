@@ -191,12 +191,15 @@ describe('PlaybackEngine browser boundary', () => {
     expect(admit).toHaveBeenCalledExactlyOnceWith(32);
     const old = Worklet.latest!;
     await engine.play();
+    const released = vi.fn();
+    const unsubscribe = PlaybackEngine.onSharedPcmRelease(released);
     expect(first.release()).toBe(true);
     expect(first.release()).toBe(false);
     expect(old.commands.slice(-3)).toMatchObject([
       { type: 'stop' }, { type: 'loop', range: null }, { type: 'load', slot: 'A', channels: [new Float32Array(0)] },
     ]);
     expect(PlaybackEngine.sharedPcmBytes()).toBe(32);
+    expect(released).not.toHaveBeenCalled();
     await expect(engine.load('A', first.audio)).rejects.toMatchObject({ code: 'E_CANCELLED' });
 
     const stereo = source();
@@ -212,6 +215,8 @@ describe('PlaybackEngine browser boundary', () => {
     expect(old.disconnect).toHaveBeenCalledOnce();
     expect(old.port.close).toHaveBeenCalledOnce();
     expect(PlaybackEngine.sharedPcmBytes()).toBe(16);
+    expect(released).toHaveBeenCalledOnce();
+    unsubscribe();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'playing' }));
     await engine.dispose();

@@ -516,6 +516,7 @@ const es: Dict = {
     comparing: 'Alineando, igualando niveles y midiendo la diferencia…',
     compareHint: 'Carga dos versiones de la misma grabación para alinearlas, igualar niveles y compararlas.',
     compareTooLarge: 'Estos archivos superan la memoria disponible para compararlos. Quita otros archivos o usa fragmentos más cortos.',
+    compareRetry: 'Reintentar comparación',
     compareCancelled: 'Se canceló la comparación.',
     compareUncertain: 'El Laboratorio de audio no pudo alinear estas grabaciones con suficiente confianza.',
     compareLayout: 'Compara archivos con la misma configuración de canales.',

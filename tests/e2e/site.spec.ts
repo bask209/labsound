@@ -847,7 +847,7 @@ test.describe('docked player on a phone', () => {
 });
 
 test.describe('Audio Lab A6', () => {
-  function wav(name: string, frames: number, channels = 1) {
+  function wav(name: string, frames: number, channels = 1, broadband = false) {
     const rate = 48000, frameBytes = channels * 2, dataBytes = frames * frameBytes;
     const buffer = Buffer.alloc(44 + dataBytes);
     buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + dataBytes, 4); buffer.write('WAVEfmt ', 8);
@@ -855,8 +855,10 @@ test.describe('Audio Lab A6', () => {
     buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * frameBytes, 28);
     buffer.writeUInt16LE(frameBytes, 32); buffer.writeUInt16LE(16, 34);
     buffer.write('data', 36); buffer.writeUInt32LE(dataBytes, 40);
+    let seed = 53;
     for (let i = 0; i < frames; i++) {
-      const sample = Math.round(8000 * Math.sin(2 * Math.PI * 997 * i / rate));
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const sample = broadband ? (seed >>> 18) - 8192 : Math.round(8000 * Math.sin(2 * Math.PI * 997 * i / rate));
       for (let ch = 0; ch < channels; ch++) buffer.writeInt16LE(sample, 44 + i * frameBytes + ch * 2);
     }
     return { name, mimeType: 'audio/wav', buffer };
@@ -910,4 +912,54 @@ test.describe('Audio Lab A6', () => {
       ]);
     });
   }
+
+  test('retries a memory-refused comparison and keeps the successful pair', async ({ page }) => {
+    await page.route('**/*analysis.worker*.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });\n${await response.text()}` });
+    });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });
+      const attempts: number[] = [];
+      Object.assign(window, { labComparisonAttempts: attempts });
+      window.Worker = class extends Worker {
+        postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op === 'compare' && message.payload.ref.frames === 512000 && message.payload.cand.frames === 512000) {
+            attempts.push(message.payload.workspaceBytes);
+          }
+          super.postMessage(message, transfer as Transferable[]);
+        }
+      };
+    });
+    const attempts = () => page.evaluate(() => (window as unknown as { labComparisonAttempts: number[] }).labComparisonAttempts);
+    await page.goto('/en/lab');
+    await page.getByRole('button', { name: /Make versions of your file/ }).click();
+    await page.locator('.lab input[type=file]').first().setInputFiles([
+      wav('large-unrelated.wav', 1600000), wav('small-unrelated.wav', 16000), wav('source.wav', 512000, 1, true),
+    ]);
+    const make = page.locator('.lab__make');
+    await make.getByLabel('Format').selectOption('flac-16');
+    await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+    const compare = page.locator('.lab__compare');
+    const retry = compare.getByRole('button', { name: 'Retry comparison' });
+    await expect(retry).toBeVisible({ timeout: 30_000 });
+    const [initial] = await attempts();
+    expect(initial).toBeGreaterThan(0);
+    await retry.click();
+    await expect.poll(attempts).toEqual([initial, initial]);
+    await expect(retry).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    const readout = compare.locator('dl');
+    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout).toContainText('r = 1.0000');
+    expect(await attempts()).toEqual([initial, initial, initial - 1600000 * 8]);
+    await expect(retry).toHaveCount(0);
+
+    const result = await readout.innerText();
+    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await expect(page.locator('.lab__pick')).toHaveCount(2);
+    await expect(readout).toHaveText(result, { useInnerText: true });
+    expect(await attempts()).toHaveLength(3);
+  });
 });

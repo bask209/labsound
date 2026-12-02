@@ -33,6 +33,7 @@ function latency(value: number | undefined): Datum<number> {
 
 export class PlaybackEngine {
   private static shared: PlaybackEngine | undefined;
+  private static readonly pcmReleaseListeners = new Set<() => void>();
   private readonly listeners = new Set<StateListener>();
   private readonly slots = new Map<string, { channels: number; frames: number; gainDb: number; records: ProcessingRecord[]; scope?: SourceScope }>();
   private pendingPcm: { node: AudioWorkletNode; revision: number; bytes: number }[] = [];
@@ -116,6 +117,11 @@ export class PlaybackEngine {
     for (const { channels, frames } of engine.slots.values()) bytes += channels * frames * 4;
     for (const pending of engine.pendingPcm) bytes += pending.bytes;
     return bytes;
+  }
+
+  static onSharedPcmRelease(listener: () => void): () => void {
+    PlaybackEngine.pcmReleaseListeners.add(listener);
+    return () => PlaybackEngine.pcmReleaseListeners.delete(listener);
   }
 
   load(slot: string, audio: DecodedAudio, gainDb = 0): Promise<void> {
@@ -350,8 +356,12 @@ export class PlaybackEngine {
     }
     node.port.onmessage = ({ data }: MessageEvent<WorkletReport>) => {
       if (this.disposed) return;
-      if (data.type === 'state') {
+      if (data.type === 'state' && this.pendingPcm.length) {
+        const pendingCount = this.pendingPcm.length;
         this.pendingPcm = this.pendingPcm.filter((pending) => pending.node !== node || pending.revision > data.revision);
+        if (this === PlaybackEngine.shared && this.pendingPcm.length < pendingCount) {
+          for (const listener of PlaybackEngine.pcmReleaseListeners) listener();
+        }
         if (node !== this.node && !this.pendingPcm.some((pending) => pending.node === node)) {
           node.disconnect();
           node.port.close();
