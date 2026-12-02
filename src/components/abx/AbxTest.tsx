@@ -15,7 +15,8 @@ import {
   discardAbxResume, protectAbxResume, readAbxResume, RESUME_LOST, saveAbxResume,
   type AbxResume, type ResumeMeta, type ResumeProtection,
 } from '../../lib/experiments/abx-resume';
-import { getEngine, claim } from '../../lib/state/session';
+import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { getAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
 import { saveResult, getActiveProfile } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
@@ -126,9 +127,14 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase('configure'); }
   }
 
+  /** Output channels the browser reports (0 = unknown). Recorded with results; a known mono route is disclosed in setup. */
+  const outChannels = useRef(0);
+  const [monoRoute, setMonoRoute] = useState(false);
   async function loadEngine() {
     const c = cmp.current!;
     const engine = await getEngine();
+    try { outChannels.current = (await getAudioContext()).destination.maxChannelCount; } catch { outChannels.current = 0; }
+    setMonoRoute(outChannels.current === 1 && c.ref.length > 1);
     claim('abx');
     engine.stop();
     const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'abx', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
@@ -141,6 +147,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     engine.switchTo('A');
     unsub.current?.();
     unsub.current = engine.onState((s: PlaybackState, ev) => {
+      if (currentOwner() !== 'abx') { setPlaying(false); xTrack.current.last = null; return; } // another player's transport
       setPlaying(s.status === 'playing');
       const sess = session.current;
       if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
@@ -202,7 +209,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
 
   async function play(slot: 'A' | 'B' | 'X') {
     const sess = session.current; if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
-    const engine = await getEngine();
+    // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
+    const engine = currentOwner() === 'abx' ? await getEngine() : await loadEngine();
     xTrack.current.last = null;
     engine.switchTo(sess.route(slot));
     if (!playing) await engine.play();
@@ -232,6 +240,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     const context = meta ?? { source, clipId, variantId, checks };
     void saveResult({ ...r,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
+      output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
     });
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
@@ -346,6 +355,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
           <label><input type="checkbox" checked={checks[i]} onChange={(e) => { const c = [...checks]; c[i] = (e.target as HTMLInputElement).checked; setChecks(c); }} /> {t(`abx.${k}`)}</label>
         ))}
       </fieldset>
+      {monoRoute && <p class="note note--safety small" role="note">{t('abx.monoRoute')}</p>}
       <p class="small note">{t('abx.checkNote')}</p>
       <p class="small">{getActiveProfile() ? t('results.abxSetup', { name: getActiveProfile()!.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
       <p class="note note--safety small">{t('safety.short')}</p>

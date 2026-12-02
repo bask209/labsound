@@ -403,6 +403,7 @@ const en = {
     check1: 'I chose my headphones or speakers and will not change device during the test.',
     check2: 'I set a comfortable volume and will not change it during the test.',
     check3: 'I turned off optional sound effects (spatial audio, equalizers, “enhancements”) where I could.',
+    monoRoute: 'Your browser reports a single-channel (mono) output. Stereo files are folded to mono before you hear them, so left/right differences can cancel or disappear. The output layout is recorded with your result.',
     checkNote: 'LabSound cannot see your system volume, effects or headphones. These confirmations are recorded with your result as conditions you declared.',
     volumeTest: 'Play a short sample to set volume',
     begin: 'Begin test',

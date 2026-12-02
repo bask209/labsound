@@ -42,7 +42,7 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         { key: 'quality.osRate', value: t('quality.osRateValue'), evidence: 'unavailable' },
         { key: 'quality.baseLatency', value: ms(ctx.baseLatency), evidence: typeof ctx.baseLatency === 'number' ? 'reported' : 'unavailable' },
         { key: 'quality.outputLatency', value: ms((ctx as any).outputLatency), evidence: typeof (ctx as any).outputLatency === 'number' && (ctx as any).outputLatency > 0 ? 'reported' : 'unavailable' },
-        { key: 'quality.channelsOut', value: String(ctx.destination.maxChannelCount), evidence: 'reported' },
+        { key: 'quality.channelsOut', value: ctx.destination.maxChannelCount > 0 ? String(ctx.destination.maxChannelCount) : '—', evidence: ctx.destination.maxChannelCount > 0 ? 'reported' : 'unavailable' },
         { key: 'quality.sinkSupport', value: sinkSupported ? t('quality.sinkSupported') : t('quality.sinkUnsupported'), evidence: 'reported' },
         { key: 'quality.device', value: device ?? t('quality.deviceDefault'), evidence: device ? 'user-confirmed' : 'unverified' },
         { key: 'quality.appProcessing', value: t('quality.appProcessingNone'), evidence: 'measured' },

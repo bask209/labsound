@@ -404,6 +404,7 @@ const es: Dict = {
     check1: 'Elegí mis audífonos o parlantes y no cambiaré de dispositivo durante la prueba.',
     check2: 'Ajusté un volumen cómodo y no lo cambiaré durante la prueba.',
     check3: 'Desactivé los efectos de sonido opcionales (audio espacial, ecualizadores, «mejoras») donde pude.',
+    monoRoute: 'Tu navegador informa una salida de un solo canal (mono). Los archivos estéreo se mezclan a mono antes de que los escuches, así que las diferencias entre izquierda y derecha pueden cancelarse o desaparecer. La configuración de salida se guarda con tu resultado.',
     checkNote: 'LabSound no puede ver el volumen de tu sistema, los efectos ni tus audífonos. Estas confirmaciones se guardan con tu resultado como condiciones declaradas por ti.',
     volumeTest: 'Reproducir un fragmento corto para ajustar el volumen',
     begin: 'Comenzar la prueba',

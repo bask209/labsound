@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale, PlaybackState } from '../contracts';
 import { translate, formatFixed } from '../lib/i18n';
-import { getEngine, claim } from '../lib/state/session';
+import { getEngine, claim, onOwnerChange } from '../lib/state/session';
 import { publishPosition, onSeekRequest } from '../lib/state/transport';
 
 interface Props { locale: Locale; audio: DecodedAudio; label: string; gainDb?: number; /** Loop interval in source seconds (sample-exact loop in the worklet). */ loopSec?: [number, number] | null }
@@ -24,6 +24,12 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
   const [pinned, setPinned] = useState(false);
 
   useEffect(() => () => { unsub.current?.(); }, []);
+  // Another island (e.g. an ABX trial) took the shared engine: this player no longer reflects or commands what plays,
+  // so drop its state and dock. Its own Play button reclaims the engine deliberately.
+  useEffect(() => onOwnerChange((o) => {
+    if (o === id.current) return;
+    unsub.current?.(); unsub.current = null; loadedFor.current = null; setSt(null); setPinned(false);
+  }), []);
   // Publish position for linked views; accept seek requests from them (e.g. clicking a spectrogram).
   useEffect(() => {
     if (!st || loadedFor.current !== audio) return;
@@ -94,6 +100,18 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
 
   const docked = offscreen && (playing || pinned);
   useEffect(() => { document.documentElement.classList.toggle('has-clip-dock', docked); return () => document.documentElement.classList.remove('has-clip-dock'); }, [docked]);
+  // Keyboard focus never lands hidden behind the dock (scroll-padding covers most browsers; this catches the rest).
+  useEffect(() => {
+    if (!docked) return;
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null, dock = document.querySelector('.clip-dock');
+      if (!el?.getBoundingClientRect || !dock || dock.contains(el)) return;
+      const r = el.getBoundingClientRect(), top = dock.getBoundingClientRect().top;
+      if (r.bottom > top - 8 && r.top < innerHeight) scrollBy({ top: r.bottom - top + 16, behavior: 'auto' });
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, [docked]);
   const back = () => { root.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); root.current?.querySelector<HTMLButtonElement>('.clip-player__play')?.focus({ preventScroll: true }); };
 
   return (
@@ -110,7 +128,7 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </div>
     {docked && (
-      <div class="clip-dock" role="group" aria-label={t('player.docked', { label })}>
+      <div class="clip-dock" role="group" aria-label={t('player.docked', { label })} onFocusIn={() => setPinned(true)}>
         <button type="button" class="clip-dock__pause" onClick={() => { setPinned(true); toggle(); }} disabled={busy} aria-pressed={playing}>{playing ? t('common.pause') : t('common.play')}</button>
         <button type="button" class="clip-dock__back" onClick={back}>
           <span class="clip-dock__label">{label}</span>

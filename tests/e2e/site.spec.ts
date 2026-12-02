@@ -19,27 +19,48 @@ const PAIRS: [string, string][] = [
 const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
 const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
 /** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
-const NAME_MARKERS = ['private-recording-name', 'zq-private'];
+const NAME_MARKERS = ['private-recording-name', 'zq-private', 'queued-',
+  ...['another', 'mine-a', 'mine-b', 'my-dsd', 'my-master', 'phone', 'secret-take', 'source', 'x', 'y'].map((n) => `/${n}.`),
+  ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
+/** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
+const DIGEST = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/;
+const ROUTE = /^\/(en|es)(\/[a-z0-9-]+)*\/?$/;
+/** Analytics bodies the audit accepted, keyed by the audit's violation list. */
+const RUM_SEEN = new WeakMap<string[], any[]>();
 function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
+  const rum: any[] = [];
+  RUM_SEEN.set(bad, rum);
   page.on('request', (r: Request) => {
     const u = new URL(r.url());
     if (u.protocol === 'data:' || u.protocol === 'blob:') return;
     const fullUrl = decodeURIComponent(r.url()).toLowerCase();
     for (const m of NAME_MARKERS) if (fullUrl.includes(m)) bad.push(`private file name in request URL ${r.url()}`);
+    if (u.host === origin && DIGEST.test(u.pathname)) bad.push(`digest in request path ${r.url()}`);
+    if (r.postData() && DIGEST.test(r.postData()!)) bad.push(`digest in request body to ${r.url()}`);
     if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
     if (r.url().startsWith(BEACON_PREFIX) && r.method() === 'GET' && !r.postData()) return;
     if (u.host === origin && u.pathname === '/cdn-cgi/rum' && r.method() === 'POST') {
       const raw = r.postData() || '';
       let j: any;
       try { j = JSON.parse(raw); } catch { bad.push('non-JSON analytics body'); return; }
+      if (!j || typeof j !== 'object' || Array.isArray(j)) { bad.push('analytics body is not a JSON object'); return; }
       const body = raw.toLowerCase();
       for (const m of NAME_MARKERS) if (body.includes(m)) bad.push(`private file name in analytics body`);
       // location/referrer legitimately carry route words such as "abx"; every other field is checked for all markers
       const { location, referrer, ...rest } = j ?? {};
       const scrubbed = JSON.stringify(rest).toLowerCase();
       for (const m of PRIVATE_MARKERS) if (scrubbed.includes(m)) bad.push(`private marker "${m}" in analytics body`);
-      for (const loc of [location, referrer]) if (typeof loc === 'string' && loc && /[?#]/.test(loc)) bad.push(`query/hash in analytics ${loc}`);
+      for (const loc of [location, referrer]) {
+        if (loc === undefined || loc === '') continue;
+        try {
+          const lu = new URL(String(loc));
+          if (lu.search || lu.hash || /[?#]/.test(String(loc))) bad.push(`query/hash in analytics ${loc}`);
+          if (lu.host === origin && !ROUTE.test(lu.pathname)) bad.push(`non-canonical analytics location ${loc}`);
+          if (lu.host !== origin && loc === location) bad.push(`foreign analytics location ${loc}`);
+        } catch { bad.push(`unparseable analytics location ${loc}`); }
+      }
+      rum.push(j);
       return;
     }
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
@@ -494,7 +515,7 @@ test('analytics exception is narrow: official beacon path runs, any other extern
   await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
   // Stand-ins for Cloudflare's edge: inject the beacon tag the way Cloudflare does, and a second, unauthorised script.
   await page.route('https://static.cloudflareinsights.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' },
-    body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum?', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, firstPaint: 1 }) }) : 0;` }));
+    body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, pageloadId: 'test', firstPaint: 1 }) }) : 0;` }));
   await page.route('https://evil.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.__beaconRan("evil")' }));
   await page.route('**/cdn-cgi/rum*', (r) => r.fulfill({ status: 204 }));
   await page.route('**/en/lab', async (r) => {
@@ -512,6 +533,9 @@ test('analytics exception is narrow: official beacon path runs, any other extern
   await expect.poll(() => page.evaluate(() => (window as any).__csp as string[])).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
+  // the beacon's report actually reached the same-origin endpoint and was audited (not merely allowed to run)
+  await expect.poll(() => RUM_SEEN.get(bad)!.length).toBeGreaterThan(0);
+  expect(RUM_SEEN.get(bad)![0]).toMatchObject({ eventType: 1, pageloadId: 'test' });
 });
 
 test('Wave Room interference field: keyboard-movable listener finds a cancellation', async ({ page }) => {
@@ -843,5 +867,112 @@ test.describe('docked player on a phone', () => {
     await dock.locator('.clip-dock__back').click();
     await expect(page.locator('.clip-dock')).toHaveCount(0);
     await expect(play).toBeInViewport();
+  });
+});
+
+test.describe('A6 regressions (Opus)', () => {
+  test('sound pad: a start still waiting on the audio context never sounds after release or blur', async ({ page }) => {
+    // Hold AudioContext.resume() until the test releases it (a slow audio device).
+    await page.addInitScript(() => {
+      const w = window as any; const orig = AudioContext.prototype.resume;
+      const stateGet = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+      // Until released, the context reports itself suspended so the app must wait on resume().
+      w.__held = []; w.__suspended = true;
+      Object.defineProperty(BaseAudioContext.prototype, 'state', { configurable: true, get() { return w.__suspended ? 'suspended' : stateGet.call(this); } });
+      AudioContext.prototype.resume = function (this: AudioContext) { return new Promise((res) => w.__held.push(() => { w.__suspended = false; orig.call(this).then(res); })); };
+    });
+    await page.goto('/en');
+    const pad = page.getByRole('application', { name: /Sound pad/ });
+    await pad.scrollIntoViewIfNeeded();
+    const box = (await pad.boundingBox())!;
+    // pointer: press, release before audio is ready, then let audio start
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down(); await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => (window as any).__held.length)).toBeGreaterThan(0);
+    await page.evaluate(() => (window as any).__held.splice(0).forEach((f: () => void) => f()));
+    await page.waitForTimeout(400);
+    await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    // keyboard: Space, then focus leaves before audio is ready
+    await page.evaluate(() => { (window as any).__suspended = true; });
+    await pad.focus(); await page.keyboard.press('Space'); await page.keyboard.press('Tab');
+    await page.evaluate(() => (window as any).__held.splice(0).forEach((f: () => void) => f()));
+    await page.waitForTimeout(400);
+    await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    // a deliberate new press still plays
+    await page.evaluate(() => { (window as any).__suspended = true; });
+    await pad.focus(); await page.keyboard.press('Space');
+    await page.evaluate(() => (window as any).__held.splice(0).forEach((f: () => void) => f()));
+    await expect(pad).toHaveAttribute('aria-label', /Playing\./);
+    await page.keyboard.press('Space');
+    await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
+  });
+
+  test('a Lab player gives up its dock and transport when the in-page ABX test takes the engine', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    const play = page.locator('.lab .clip-player__play').first();
+    await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
+    const vol = page.getByRole('button', { name: 'Play a volume check' }).or(page.locator('.abx--setup .cluster .btn').first());
+    await vol.click();
+    await expect(vol).toHaveAttribute('aria-pressed', 'true');
+    // scroll the Lab player well out of view (where a dock would appear for its own playback)
+    await page.evaluate(() => { const r = document.querySelector('.lab .clip-player')!.getBoundingClientRect(); scrollBy(0, r.bottom + 200); });
+    await page.waitForTimeout(400);
+    expect(await page.locator('.lab .clip-player').first().evaluate((el) => el.getBoundingClientRect().bottom < 0)).toBe(true);
+    // immediate reads while the ABX sample still plays (an auto-retrying assertion would pass once it ended)
+    expect(await vol.getAttribute('aria-pressed')).toBe('true');
+    expect(await page.locator('.clip-dock').count()).toBe(0); // the ABX test's playback is not the Lab clip's
+    expect(await play.getAttribute('aria-pressed')).toBe('false');
+    await page.locator('[data-stop-all]').click();
+  });
+
+  test('docked player: focus is never hidden behind it and survives the end of playback', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/museo/universo-de-frecuencias');
+    await page.locator('.fu').scrollIntoViewIfNeeded();
+    const play = page.locator('.clip-player__play').first();
+    await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    const dock = page.locator('.clip-dock');
+    await expect(dock).toBeVisible();
+    // Tab through footer links: each focused control stays clear of the dock
+    const dockTop = (await dock.boundingBox())!.y;
+    const links = page.locator('footer a');
+    const count = Math.min(await links.count(), 6);
+    for (let i = 0; i < count; i++) {
+      await links.nth(i).focus();
+      await page.waitForTimeout(50);
+      const r = (await links.nth(i).boundingBox())!;
+      expect(r.y + r.height, `footer link ${i} hidden behind the dock`).toBeLessThanOrEqual((await dock.boundingBox())!.y + 1);
+    }
+    expect(dockTop).toBeGreaterThan(0);
+    // focus the dock's pause control and let the clip end on its own: focus must not fall to <body>
+    const pause = dock.getByRole('button', { name: 'Pausa' });
+    await pause.focus();
+    await page.evaluate(() => document.dispatchEvent(new Event('labsound:test-noop')));
+    await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+    await expect(dock).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.closest('.clip-dock') !== null)).toBe(true);
+  });
+
+  test('phone header: the active Stop control keeps a 44 × 44 target', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/museo/universo-de-frecuencias');
+    await page.locator('.fu').scrollIntoViewIfNeeded();
+    await page.locator('.clip-player__play').first().click();
+    const stop = page.locator('[data-stop-all]');
+    await expect(stop).toBeVisible();
+    const r = (await stop.boundingBox())!;
+    expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(44);
+    await stop.click();
   });
 });
