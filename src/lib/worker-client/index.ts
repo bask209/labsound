@@ -1,0 +1,245 @@
+import { LabSoundError, type AnalysisConfig, type DecodedAudio } from '../../contracts';
+import { guardBytes } from '../audio/pcm';
+import { checkCancelled } from './checkpoint';
+import { runAnalysis } from './operations';
+import {
+  ANALYSIS_VERSION, MAIN_THREAD_AUDIO_REASON,
+  type AnalysisReply, type AnalysisRequest, type AnalysisResult, type AnalysisTask, type LoudnessConfig,
+} from './protocol';
+
+export type { AnalysisReply, AnalysisRequest, LoudnessConfig } from './protocol';
+
+export interface AnalysisOptions {
+  signal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
+}
+
+export type LoudnessOptions = AnalysisOptions & LoudnessConfig;
+
+export interface AnalysisClientOptions {
+  workerFactory?: () => Worker;
+}
+
+class WorkerUnavailable extends Error {}
+
+function copyAudio(audio: DecodedAudio) {
+  const { sourceId, sampleRate, channels, frames, float, int, bitsPerSample } = audio;
+  return {
+    sourceId, sampleRate, channels, frames, bitsPerSample,
+    float: float.map(channel => new Float32Array(channel)),
+    ...(int && { int: int.map(channel => new Int32Array(channel)) }),
+  };
+}
+
+function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: ArrayBuffer[] } {
+  switch (task.op) {
+    case 'decode': {
+      guardBytes(task.payload.bytes.byteLength * 2);
+      const bytes = new Uint8Array(task.payload.bytes);
+      return { task: { op: 'decode', payload: { bytes } }, buffers: [bytes.buffer] };
+    }
+    case 'stft': {
+      guardBytes(task.payload.input.byteLength * 2);
+      const input = new Float32Array(task.payload.input);
+      return { task: { ...task, payload: { ...task.payload, input } }, buffers: [input.buffer] };
+    }
+    case 'compare': {
+      const { ref: inputRef, cand: inputCand } = task.payload;
+      const views = [...inputRef.float, ...inputCand.float, ...(inputRef.int ?? []), ...(inputCand.int ?? [])];
+      guardBytes(views.reduce((sum, view) => sum + view.byteLength * 2, 0));
+      const ref = copyAudio(inputRef);
+      const cand = copyAudio(inputCand);
+      const buffers = [...ref.float, ...cand.float, ...(ref.int ?? []), ...(cand.int ?? [])]
+        .map(channel => channel.buffer);
+      return { task: { op: 'compare', payload: { ref, cand } }, buffers };
+    }
+    case 'loudness': {
+      guardBytes(task.payload.channels.reduce((sum, channel) => sum + channel.byteLength * 2, 0));
+      const channels = task.payload.channels.map(channel => new Float32Array(channel));
+      return { task: { ...task, payload: { ...task.payload, channels } }, buffers: channels.map(channel => channel.buffer) };
+    }
+  }
+}
+
+export class AnalysisClient {
+  #worker?: Worker;
+  #workerStarted = false;
+  #workerUnavailable = false;
+  #nextId = 1;
+  #queue: Promise<unknown> = Promise.resolve();
+  #lifetime = new AbortController();
+
+  constructor(private readonly options: AnalysisClientOptions = {}) {}
+
+  decode(bytes: Uint8Array, options: AnalysisOptions = {}): Promise<AnalysisResult<'decode'>> {
+    return this.#request({ op: 'decode', payload: { bytes } }, options);
+  }
+
+  stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: AnalysisOptions = {}): Promise<AnalysisResult<'stft'>> {
+    return this.#request({ op: 'stft', payload: { input, sampleRate, config: { ...config } } }, options);
+  }
+
+  compare(ref: DecodedAudio, cand: DecodedAudio, options: AnalysisOptions = {}): Promise<AnalysisResult<'compare'>> {
+    return this.#request({ op: 'compare', payload: { ref, cand } }, options);
+  }
+
+  loudness(channels: Float32Array[], sampleRate: number, options: LoudnessOptions = {}): Promise<AnalysisResult<'loudness'>> {
+    const { range, channelWeights } = options;
+    const config = { range: range && { ...range }, channelWeights: channelWeights?.slice() };
+    return this.#request({ op: 'loudness', payload: { channels, sampleRate, config } }, options);
+  }
+
+  dispose(): void {
+    this.#lifetime.abort();
+    this.#terminate();
+  }
+
+  #terminate(): void {
+    this.#worker?.terminate();
+    this.#worker = undefined;
+    this.#workerStarted = false;
+  }
+
+  #getWorker(): Worker {
+    if (!this.#worker) {
+      try {
+        this.#worker = this.options.workerFactory?.()
+          ?? new Worker(new URL('../../workers/analysis.worker.ts', import.meta.url), { type: 'module' });
+      } catch {
+        this.#workerUnavailable = true;
+        throw new WorkerUnavailable();
+      }
+    }
+    return this.#worker;
+  }
+
+  #request<T extends AnalysisTask>(task: T, options: AnalysisOptions): Promise<AnalysisResult<T['op']>> {
+    const { signal: caller, onProgress } = options;
+    const lifetime = this.#lifetime.signal;
+    const signal = caller ? AbortSignal.any([lifetime, caller]) : lifetime;
+    if (signal.aborted) return Promise.reject(new LabSoundError('E_CANCELLED'));
+
+    let lastProgress = -1;
+    const progress = (fraction: number) => {
+      if (signal.aborted || !Number.isFinite(fraction) || fraction < 0 || fraction > 1 || fraction <= lastProgress) return;
+      lastProgress = fraction;
+      onProgress?.(fraction);
+    };
+    const run = this.#queue.then(async () => {
+      checkCancelled(signal);
+      return await this.#run(task, signal, progress) as AnalysisResult<T['op']>;
+    });
+    // Keep one live execution per client even if its public promise was cancelled.
+    this.#queue = run.then(() => undefined, () => undefined);
+    // A queued request can reject immediately without waiting for its turn.
+    return new Promise((resolve, reject) => {
+      const abort = () => reject(new LabSoundError('E_CANCELLED'));
+      signal.addEventListener('abort', abort, { once: true });
+      void run.then(
+        (result) => {
+          signal.removeEventListener('abort', abort);
+          resolve(result);
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', abort);
+          reject(error);
+        },
+      );
+    });
+  }
+
+  async #run(task: AnalysisTask, signal: AbortSignal, progress: (fraction: number) => void): Promise<AnalysisResult> {
+    if (!this.#workerUnavailable) {
+      try {
+        const result = await this.#runWorker(task, signal, progress);
+        checkCancelled(signal);
+        return result;
+      } catch (error) {
+        checkCancelled(signal);
+        if (error instanceof RangeError) throw new LabSoundError('E_TOO_LARGE');
+        const needsWebAudio = task.op === 'decode' && error instanceof LabSoundError &&
+          error.code === 'E_UNSUPPORTED_CODEC' && error.params.reason === MAIN_THREAD_AUDIO_REASON;
+        if (!(error instanceof WorkerUnavailable) && !needsWebAudio) throw error;
+      }
+    }
+    // Comparison returns overlapping views. Give those results their own PCM on both paths.
+    try {
+      if (task.op === 'compare') task = transferableTask(task).task;
+    } catch (error) {
+      if (error instanceof RangeError) throw new LabSoundError('E_TOO_LARGE');
+      throw error;
+    }
+    try {
+      return await runAnalysis(task, signal, progress, false);
+    } catch (error) {
+      throw error instanceof LabSoundError ? error : new LabSoundError('E_INTERNAL');
+    }
+  }
+
+  #runWorker(task: AnalysisTask, signal: AbortSignal, progress: (fraction: number) => void): Promise<AnalysisResult> {
+    const worker = this.#getWorker();
+    const id = this.#nextId++;
+    const transfer = transferableTask(task);
+    const request: AnalysisRequest = { v: ANALYSIS_VERSION, id, ...transfer.task };
+
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        worker.removeEventListener('message', receive);
+        worker.removeEventListener('error', workerError);
+        worker.removeEventListener('messageerror', messageError);
+        signal.removeEventListener('abort', cancel);
+      };
+      const failWorker = (error: unknown) => {
+        cleanup();
+        this.#terminate();
+        reject(error);
+      };
+      const receive = ({ data }: MessageEvent<AnalysisReply>) => {
+        if (data?.v !== ANALYSIS_VERSION || data.id !== id) return;
+        this.#workerStarted = true;
+        if (data.type === 'progress') {
+          try {
+            progress(data.fraction);
+          } catch {
+            failWorker(new LabSoundError('E_INTERNAL'));
+          }
+          return;
+        }
+        if (data.type === 'result' || data.type === 'error') {
+          cleanup();
+          if (data.type === 'result') resolve(data.result);
+          else reject(new LabSoundError(data.code, data.params));
+        }
+      };
+      const workerError = (event: ErrorEvent) => {
+        event.preventDefault();
+        const started = this.#workerStarted;
+        if (!started) this.#workerUnavailable = true;
+        failWorker(started ? new LabSoundError('E_INTERNAL') : new WorkerUnavailable());
+      };
+      const messageError = () => failWorker(new LabSoundError('E_INTERNAL', { reason: 'worker-message' }));
+      const cancel = () => {
+        if (this.#lifetime.signal.aborted) {
+          failWorker(new LabSoundError('E_CANCELLED'));
+          return;
+        }
+        try {
+          const request: AnalysisRequest = { v: ANALYSIS_VERSION, id, op: 'cancel', payload: null };
+          worker.postMessage(request);
+        } catch {
+          failWorker(new LabSoundError('E_CANCELLED'));
+        }
+      };
+
+      worker.addEventListener('message', receive);
+      worker.addEventListener('error', workerError);
+      worker.addEventListener('messageerror', messageError);
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        worker.postMessage(request, transfer.buffers);
+      } catch {
+        failWorker(new LabSoundError('E_INTERNAL', { reason: 'worker-post' }));
+      }
+    });
+  }
+}
