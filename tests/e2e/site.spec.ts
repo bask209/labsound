@@ -876,9 +876,10 @@ test.describe('Audio Lab A6', () => {
             const node = { outputs: options?.outputChannelCount?.[0] ?? 0, release: 0, playing: false, released: false };
             observed.push(node);
             const send = this.port.postMessage.bind(this.port);
-            this.port.postMessage = (message, transfer: Transferable[] = []) => {
+            this.port.postMessage = (message, options?: Transferable[] | StructuredSerializeOptions) => {
               if (message.type === 'load' && message.channels.every((ch: Float32Array) => ch.length === 0)) node.release = message.revision;
-              send(message, transfer);
+              if (Array.isArray(options)) send(message, options);
+              else send(message, options);
             };
             this.port.addEventListener('message', ({ data }) => {
               if (data.type !== 'state') return;
@@ -961,5 +962,64 @@ test.describe('Audio Lab A6', () => {
     await expect(page.locator('.lab__pick')).toHaveCount(2);
     await expect(readout).toHaveText(result, { useInnerText: true });
     expect(await attempts()).toHaveLength(3);
+  });
+
+  test('gates JSON export until current analysis finishes and records a failed field', async ({ page }) => {
+    await page.addInitScript(() => {
+      const gate = { requests: 0, finish: (_fail: boolean) => {} };
+      Object.assign(window, { labSpectrumGate: gate });
+      window.Worker = class extends Worker {
+        postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op !== 'averageSpectrum') {
+            super.postMessage(message, transfer as Transferable[]);
+            return;
+          }
+          gate.requests++;
+          gate.finish = (fail: boolean) => {
+            if (fail) {
+              this.dispatchEvent(new MessageEvent('message', { data: { v: message.v, id: message.id, type: 'error', code: 'E_INTERNAL', params: {} } }));
+            } else super.postMessage(message, transfer as Transferable[]);
+          };
+        }
+      };
+    });
+    type InstrumentedWindow = Window & { labSpectrumGate: { requests: number; finish: (fail: boolean) => void } };
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles(wav('exportable.wav', 48000));
+    const json = page.getByRole('button', { name: 'Export analysis (JSON)' });
+    const pending = page.getByRole('status').filter({ hasText: 'Analysis is in progress' });
+    async function finishAndExport(requests: number, fail: boolean) {
+      await expect.poll(() => page.evaluate(() => (window as unknown as InstrumentedWindow).labSpectrumGate.requests)).toBe(requests);
+      await expect(json).toBeDisabled();
+      await expect(pending).toBeVisible();
+      await page.evaluate((simulatedFailure) => (window as unknown as InstrumentedWindow).labSpectrumGate.finish(simulatedFailure), fail);
+      await expect(json).toBeEnabled();
+      await expect(pending).toBeHidden();
+      const downloaded = page.waitForEvent('download');
+      await json.click();
+      return JSON.parse(readFileSync((await (await downloaded).path())!, 'utf8'));
+    }
+
+    const whole = await finishAndExport(1, false);
+    expect(whole.interval).toEqual({ startSample: 0, endSample: 48000, sampleRateHz: 48000 });
+    expect(whole.analysisStatus).toEqual({ loudness: 'complete', averageSpectrum: 'complete', comparison: 'unavailable' });
+    // 1 + floor((48,000 - 4,096) / 1,024) Hann windows and 4,096 / 2 + 1 real FFT bins.
+    expect(whole.averageSpectrum).toMatchObject({ frames: 43, bins: 2049 });
+
+    const waveform = page.locator('.wov__canvas');
+    await waveform.scrollIntoViewIfNeeded();
+    const { x, y, width } = (await waveform.boundingBox())!;
+    await page.mouse.move(x + width * 0.2, y + 40);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.8, y + 40);
+    await page.mouse.up();
+    await expect(page.getByRole('heading', { name: 'Selected interval' })).toBeVisible();
+    const selected = await finishAndExport(2, true);
+    await expect(page.getByRole('alert').filter({ hasText: 'Average spectrum could not be measured.' })).toBeVisible();
+    expect(selected.interval.startSample).toBeGreaterThan(0);
+    expect(selected.interval.endSample).toBeLessThan(48000);
+    expect(selected.analysisStatus).toEqual({ loudness: 'complete', averageSpectrum: 'failed', comparison: 'unavailable' });
+    expect(selected.averageSpectrum).toBeNull();
+    expect(selected.loudness).toMatchObject({ range: { start: 0, end: selected.interval.endSample - selected.interval.startSample, sampleRate: 48000 } });
   });
 });
