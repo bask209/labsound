@@ -976,3 +976,181 @@ test.describe('A6 regressions (Opus)', () => {
     await stop.click();
   });
 });
+
+test.describe('Audio Lab A6', () => {
+  function wav(name: string, frames: number, channels = 1, broadband = false) {
+    const rate = 48000, frameBytes = channels * 2, dataBytes = frames * frameBytes;
+    const buffer = Buffer.alloc(44 + dataBytes);
+    buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + dataBytes, 4); buffer.write('WAVEfmt ', 8);
+    buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(channels, 22);
+    buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * frameBytes, 28);
+    buffer.writeUInt16LE(frameBytes, 32); buffer.writeUInt16LE(16, 34);
+    buffer.write('data', 36); buffer.writeUInt32LE(dataBytes, 40);
+    let seed = 53;
+    for (let i = 0; i < frames; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const sample = broadband ? (seed >>> 18) - 8192 : Math.round(8000 * Math.sin(2 * Math.PI * 997 * i / rate));
+      for (let ch = 0; ch < channels; ch++) buffer.writeInt16LE(sample, 44 + i * frameBytes + ch * 2);
+    }
+    return { name, mimeType: 'audio/wav', buffer };
+  }
+
+  for (const action of ['clear', 'remove', 'replace'] as const) {
+    test(`releases the playing worklet slot on ${action}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const observed: { outputs: number; release: number; playing: boolean; released: boolean }[] = [];
+        Object.assign(window, { labWorklets: observed });
+        window.AudioWorkletNode = class extends AudioWorkletNode {
+          constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+            super(context, name, options);
+            if (name !== 'labsound-transport') return;
+            const node = { outputs: options?.outputChannelCount?.[0] ?? 0, release: 0, playing: false, released: false };
+            observed.push(node);
+            const send = this.port.postMessage.bind(this.port);
+            this.port.postMessage = (message, options?: Transferable[] | StructuredSerializeOptions) => {
+              if (message.type === 'load' && message.channels.every((ch: Float32Array) => ch.length === 0)) node.release = message.revision;
+              if (Array.isArray(options)) send(message, options);
+              else send(message, options);
+            };
+            this.port.addEventListener('message', ({ data }) => {
+              if (data.type !== 'state') return;
+              if (data.status === 'playing' && data.positionFrames > 0) node.playing = true;
+              if (node.release && data.revision >= node.release && data.status !== 'playing' && data.positionFrames === 0) node.released = true;
+            });
+          }
+        };
+      });
+      const worklets = () => page.evaluate(() => (window as unknown as { labWorklets: unknown[] }).labWorklets);
+      await page.goto('/en/lab');
+      const input = page.locator('.lab input[type=file]').first();
+      const mono = wav('playing-mono.wav', 10 * 48000);
+      const stereo = wav('replacement-stereo.wav', 10 * 48000, 2);
+      await input.setInputFiles(action === 'remove' ? [stereo, mono] : mono);
+      expect(await input.evaluate((el: HTMLInputElement) => [el.value, el.files?.length])).toEqual(['', 0]);
+      await page.locator('.clip-player__play').click();
+      await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: false }]);
+      await expect(page.locator('[data-stop-all]')).toBeVisible();
+
+      if (action === 'clear') await page.getByRole('button', { name: 'Clear all files' }).click();
+      if (action === 'remove') await page.getByRole('button', { name: 'Remove #2', exact: true }).click();
+      if (action === 'replace') await input.setInputFiles(stereo);
+      await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: true }]);
+      await expect(page.locator('[data-stop-all]')).toBeHidden();
+      await expect(page.locator('.lab__pick')).toHaveCount(action === 'clear' ? 0 : action === 'remove' ? 1 : 2);
+      if (action === 'clear') await input.setInputFiles(mono);
+      await page.locator('.clip-player__play').click();
+      await expect.poll(worklets).toMatchObject([
+        { outputs: 1, released: true }, { outputs: action === 'clear' ? 1 : 2, playing: true },
+      ]);
+    });
+  }
+
+  test('retries a memory-refused comparison and keeps the successful pair', async ({ page }) => {
+    await page.route('**/*analysis.worker*.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });\n${await response.text()}` });
+    });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });
+      const attempts: number[] = [];
+      Object.assign(window, { labComparisonAttempts: attempts });
+      window.Worker = class extends Worker {
+        postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op === 'compare' && message.payload.ref.frames === 512000 && message.payload.cand.frames === 512000) {
+            attempts.push(message.payload.workspaceBytes);
+          }
+          super.postMessage(message, transfer as Transferable[]);
+        }
+      };
+    });
+    const attempts = () => page.evaluate(() => (window as unknown as { labComparisonAttempts: number[] }).labComparisonAttempts);
+    await page.goto('/en/lab');
+    await page.getByRole('button', { name: /Make versions of your file/ }).click();
+    await page.locator('.lab input[type=file]').first().setInputFiles([
+      wav('large-unrelated.wav', 1600000), wav('small-unrelated.wav', 16000), wav('source.wav', 512000, 1, true),
+    ]);
+    const make = page.locator('.lab__make');
+    await make.getByLabel('Format').selectOption('flac-16');
+    await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+    const compare = page.locator('.lab__compare');
+    const retry = compare.getByRole('button', { name: 'Retry comparison' });
+    await expect(retry).toBeVisible({ timeout: 30_000 });
+    const [initial] = await attempts();
+    expect(initial).toBeGreaterThan(0);
+    await retry.click();
+    await expect.poll(attempts).toEqual([initial, initial]);
+    await expect(retry).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    const readout = compare.locator('dl');
+    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout).toContainText('r = 1.0000');
+    expect(await attempts()).toEqual([initial, initial, initial - 1600000 * 8]);
+    await expect(retry).toHaveCount(0);
+
+    const result = await readout.innerText();
+    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await expect(page.locator('.lab__pick')).toHaveCount(2);
+    await expect(readout).toHaveText(result, { useInnerText: true });
+    expect(await attempts()).toHaveLength(3);
+  });
+
+  test('gates JSON export until current analysis finishes and records a failed field', async ({ page }) => {
+    await page.addInitScript(() => {
+      const gate = { requests: 0, finish: (_fail: boolean) => {} };
+      Object.assign(window, { labSpectrumGate: gate });
+      window.Worker = class extends Worker {
+        postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op !== 'averageSpectrum') {
+            super.postMessage(message, transfer as Transferable[]);
+            return;
+          }
+          gate.requests++;
+          gate.finish = (fail: boolean) => {
+            if (fail) {
+              this.dispatchEvent(new MessageEvent('message', { data: { v: message.v, id: message.id, type: 'error', code: 'E_INTERNAL', params: {} } }));
+            } else super.postMessage(message, transfer as Transferable[]);
+          };
+        }
+      };
+    });
+    type InstrumentedWindow = Window & { labSpectrumGate: { requests: number; finish: (fail: boolean) => void } };
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles(wav('exportable.wav', 48000));
+    const json = page.getByRole('button', { name: 'Export analysis (JSON)' });
+    const pending = page.getByRole('status').filter({ hasText: 'Analysis is in progress' });
+    async function finishAndExport(requests: number, fail: boolean) {
+      await expect.poll(() => page.evaluate(() => (window as unknown as InstrumentedWindow).labSpectrumGate.requests)).toBe(requests);
+      await expect(json).toBeDisabled();
+      await expect(pending).toBeVisible();
+      await page.evaluate((simulatedFailure) => (window as unknown as InstrumentedWindow).labSpectrumGate.finish(simulatedFailure), fail);
+      await expect(json).toBeEnabled();
+      await expect(pending).toBeHidden();
+      const downloaded = page.waitForEvent('download');
+      await json.click();
+      return JSON.parse(readFileSync((await (await downloaded).path())!, 'utf8'));
+    }
+
+    const whole = await finishAndExport(1, false);
+    expect(whole.interval).toEqual({ startSample: 0, endSample: 48000, sampleRateHz: 48000 });
+    expect(whole.analysisStatus).toEqual({ loudness: 'complete', averageSpectrum: 'complete', comparison: 'unavailable' });
+    // 1 + floor((48,000 - 4,096) / 1,024) Hann windows and 4,096 / 2 + 1 real FFT bins.
+    expect(whole.averageSpectrum).toMatchObject({ frames: 43, bins: 2049 });
+
+    const waveform = page.locator('.wov__canvas');
+    await waveform.scrollIntoViewIfNeeded();
+    const { x, y, width } = (await waveform.boundingBox())!;
+    await page.mouse.move(x + width * 0.2, y + 40);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.8, y + 40);
+    await page.mouse.up();
+    await expect(page.getByRole('heading', { name: 'Selected interval' })).toBeVisible();
+    const selected = await finishAndExport(2, true);
+    await expect(page.getByRole('alert').filter({ hasText: 'Average spectrum could not be measured.' })).toBeVisible();
+    expect(selected.interval.startSample).toBeGreaterThan(0);
+    expect(selected.interval.endSample).toBeLessThan(48000);
+    expect(selected.analysisStatus).toEqual({ loudness: 'complete', averageSpectrum: 'failed', comparison: 'unavailable' });
+    expect(selected.averageSpectrum).toBeNull();
+    expect(selected.loudness).toMatchObject({ range: { start: 0, end: selected.interval.endSample - selected.interval.startSample, sampleRate: 48000 } });
+  });
+});

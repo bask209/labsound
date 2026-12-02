@@ -246,7 +246,11 @@ describe('AnalysisClient', { timeout: 8_000 }, () => {
     expect(progress.at(-1)).toBe(1);
     expect(progress.every((fraction, i) => i === 0 || fraction > progress[i - 1])).toBe(true);
     vi.stubGlobal('Worker', undefined);
-    expect(await fallback.compare(ref, cand)).toEqual(comparison);
+    await expect(fallback.compare(ref, cand, { workspaceBytes: 512 * 2 ** 20 })).rejects.toMatchObject({ code: 'E_TOO_LARGE' });
+    const retried = await fallback.compare(ref, cand, { workspaceBytes: 0 });
+    expect(retried).toMatchObject({ eligible: true, integerLag: lag, overlap: { refStart: 0, candStart: lag, frames: 3600 } });
+    expect(retried.residual?.[0]).toEqual(new Float32Array(3600));
+    expect(retried).toEqual(comparison);
     expect(comparison.ref[0].buffer).not.toBe(source.buffer);
 
     const workerStft = await client.stft(source, rate, fft);
