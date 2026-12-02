@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { emittedInventory, sha256 } from './inventory.mjs';
+import { dist, emittedInventory, root, sha256 } from './inventory.mjs';
 
 function packageNotice({ name, version, license, dir }) {
   const files = readdirSync(dir).sort();
@@ -50,8 +50,32 @@ const codecLibraries = {
 const codecArchives = ['lame-3.100-wme-98db548.tar.gz', 'wasm-media-encoders-0.7.0-src.tar.gz'];
 const heading = ({ name, version, license }) => `${name} ${version} — ${license}`;
 
-export function renderNotices() {
-  const inventory = emittedInventory();
+function archiveNotices(rootDirectory, distDirectory, codecs) {
+  const source = join(rootDirectory, 'public/sources');
+  const deployed = join(distDirectory, 'sources');
+  if (!codecs.size && !existsSync(source) && !existsSync(deployed)) return [];
+
+  // The published source README is the independent digest manifest.
+  const readme = readFileSync(join(source, 'README.txt'), 'utf8');
+  const lines = readme.split(/\r?\n/);
+  const archives = codecArchives.map((archive) => {
+    const line = lines.indexOf(archive);
+    const hash = line >= 0 && lines[line + 1]?.match(/^\s+sha256 ([a-f0-9]{64})$/)?.[1];
+    if (!hash) throw new Error(`Missing published SHA-256 for ${archive}`);
+    for (const directory of [deployed, source]) {
+      const path = join(directory, archive);
+      if (sha256(readFileSync(path)) !== hash) throw new Error(`${path} differs from its published SHA-256`);
+    }
+    return { archive, hash };
+  });
+  if (readFileSync(join(deployed, 'README.txt'), 'utf8') !== readme) {
+    throw new Error('The distributed sources/README.txt differs from its published source');
+  }
+  return archives;
+}
+
+export function renderNotices({ rootDirectory = root, distDirectory = dist, ...trace } = {}) {
+  const inventory = emittedInventory({ rootDirectory, distDirectory, ...trace });
   const components = inventory.packages.map(packageNotice);
   const wrapper = inventory.packages.find(({ name }) => name === 'wasm-media-encoders');
   for (const binary of inventory.codecs) {
@@ -60,19 +84,14 @@ export function renderNotices() {
       throw new Error(`Update corresponding source and notices for ${binary} in wasm-media-encoders ${wrapper?.version}`);
     }
     for (const { name, version, license, credit, file } of libraries) {
-      const licenseText = readFileSync(join('scripts/notices', file), 'utf8')
+      const licenseText = readFileSync(join(rootDirectory, 'scripts/notices', file), 'utf8')
         .replaceAll('\t', '    ').replace(/[ \t]+$/gm, '').trim();
       components.push({ name, version, license, text: `Included in ${binary}. ${credit}\n\n${licenseText}` });
     }
   }
   components.sort((a, b) => heading(a).localeCompare(heading(b), 'en'));
 
-  const archiveNotes = inventory.codecs.size
-    ? codecArchives.map((archive) => {
-      const hash = sha256(readFileSync(join('public/sources', archive)));
-      return { archive, hash };
-    })
-    : [];
+  const archiveNotes = archiveNotices(rootDirectory, distDirectory, inventory.codecs);
   const markdown = [
     '# Third-party notices',
     'LabSound is licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE), published on the site as [/LICENSE.txt](https://labsound.org/LICENSE.txt) and [/NOTICE.txt](https://labsound.org/NOTICE.txt).',

@@ -16,6 +16,14 @@ export interface LabItem {
 
 export interface LabWorkspace { items: LabItem[]; selected: string | null }
 
+export type LabAnalysisStatus = 'pending' | 'complete' | 'failed' | 'unavailable';
+
+export function labAnalysisStatus(value: unknown, error?: string): LabAnalysisStatus {
+  if (error) return 'failed';
+  if (value === undefined) return 'pending';
+  return value === null ? 'unavailable' : 'complete';
+}
+
 export function retainedLabPcmBytes(items: LabItem[]): number {
   const buffers = new Set<ArrayBufferLike>();
   for (const { audio } of items) {

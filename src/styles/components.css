@@ -166,6 +166,7 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .clip-dock__label { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clip-dock__time { font-size: var(--step--1); font-variant-numeric: tabular-nums; opacity: .85; }
 .has-clip-dock body { padding-bottom: 96px; } /* the dock never hides the end of the page */
+.has-clip-dock { scroll-padding-bottom: 112px; } /* …nor a control that keyboard focus scrolls to */
 .clip-dock :focus-visible { outline: 3px solid var(--lemon); outline-offset: 2px; }
 .clip-dock__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: color-mix(in srgb, var(--wall) 20%, transparent); }
 .clip-dock__bar i { display: block; height: 100%; background: var(--pink); transform-origin: left; }

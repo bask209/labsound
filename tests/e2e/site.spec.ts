@@ -19,27 +19,48 @@ const PAIRS: [string, string][] = [
 const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
 const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
 /** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
-const NAME_MARKERS = ['private-recording-name', 'zq-private'];
+const NAME_MARKERS = ['private-recording-name', 'zq-private', 'queued-',
+  ...['another', 'mine-a', 'mine-b', 'my-dsd', 'my-master', 'phone', 'secret-take', 'source', 'x', 'y'].map((n) => `/${n}.`),
+  ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
+/** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
+const DIGEST = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/;
+const ROUTE = /^\/(en|es)(\/[a-z0-9-]+)*\/?$/;
+/** Analytics bodies the audit accepted, keyed by the audit's violation list. */
+const RUM_SEEN = new WeakMap<string[], any[]>();
 function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
+  const rum: any[] = [];
+  RUM_SEEN.set(bad, rum);
   page.on('request', (r: Request) => {
     const u = new URL(r.url());
     if (u.protocol === 'data:' || u.protocol === 'blob:') return;
     const fullUrl = decodeURIComponent(r.url()).toLowerCase();
     for (const m of NAME_MARKERS) if (fullUrl.includes(m)) bad.push(`private file name in request URL ${r.url()}`);
+    if (u.host === origin && DIGEST.test(u.pathname)) bad.push(`digest in request path ${r.url()}`);
+    if (r.postData() && DIGEST.test(r.postData()!)) bad.push(`digest in request body to ${r.url()}`);
     if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
     if (r.url().startsWith(BEACON_PREFIX) && r.method() === 'GET' && !r.postData()) return;
     if (u.host === origin && u.pathname === '/cdn-cgi/rum' && r.method() === 'POST') {
       const raw = r.postData() || '';
       let j: any;
       try { j = JSON.parse(raw); } catch { bad.push('non-JSON analytics body'); return; }
+      if (!j || typeof j !== 'object' || Array.isArray(j)) { bad.push('analytics body is not a JSON object'); return; }
       const body = raw.toLowerCase();
       for (const m of NAME_MARKERS) if (body.includes(m)) bad.push(`private file name in analytics body`);
       // location/referrer legitimately carry route words such as "abx"; every other field is checked for all markers
       const { location, referrer, ...rest } = j ?? {};
       const scrubbed = JSON.stringify(rest).toLowerCase();
       for (const m of PRIVATE_MARKERS) if (scrubbed.includes(m)) bad.push(`private marker "${m}" in analytics body`);
-      for (const loc of [location, referrer]) if (typeof loc === 'string' && loc && /[?#]/.test(loc)) bad.push(`query/hash in analytics ${loc}`);
+      for (const loc of [location, referrer]) {
+        if (loc === undefined || loc === '') continue;
+        try {
+          const lu = new URL(String(loc));
+          if (lu.search || lu.hash || /[?#]/.test(String(loc))) bad.push(`query/hash in analytics ${loc}`);
+          if (lu.host === origin && !ROUTE.test(lu.pathname)) bad.push(`non-canonical analytics location ${loc}`);
+          if (lu.host !== origin && loc === location) bad.push(`foreign analytics location ${loc}`);
+        } catch { bad.push(`unparseable analytics location ${loc}`); }
+      }
+      rum.push(j);
       return;
     }
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
@@ -494,7 +515,7 @@ test('analytics exception is narrow: official beacon path runs, any other extern
   await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
   // Stand-ins for Cloudflare's edge: inject the beacon tag the way Cloudflare does, and a second, unauthorised script.
   await page.route('https://static.cloudflareinsights.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' },
-    body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum?', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, firstPaint: 1 }) }) : 0;` }));
+    body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, pageloadId: 'test', firstPaint: 1 }) }) : 0;` }));
   await page.route('https://evil.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.__beaconRan("evil")' }));
   await page.route('**/cdn-cgi/rum*', (r) => r.fulfill({ status: 204 }));
   await page.route('**/en/lab', async (r) => {
@@ -512,6 +533,9 @@ test('analytics exception is narrow: official beacon path runs, any other extern
   await expect.poll(() => page.evaluate(() => (window as any).__csp as string[])).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
+  // the beacon's report actually reached the same-origin endpoint and was audited (not merely allowed to run)
+  await expect.poll(() => RUM_SEEN.get(bad)!.length).toBeGreaterThan(0);
+  expect(RUM_SEEN.get(bad)![0]).toMatchObject({ eventType: 1, pageloadId: 'test' });
 });
 
 test('Wave Room interference field: keyboard-movable listener finds a cancellation', async ({ page }) => {
@@ -843,5 +867,290 @@ test.describe('docked player on a phone', () => {
     await dock.locator('.clip-dock__back').click();
     await expect(page.locator('.clip-dock')).toHaveCount(0);
     await expect(play).toBeInViewport();
+  });
+});
+
+test.describe('A6 regressions (Opus)', () => {
+  test('sound pad: a start still waiting on the audio context never sounds after release or blur', async ({ page }) => {
+    // Hold AudioContext.resume() until the test releases it (a slow audio device).
+    await page.addInitScript(() => {
+      const w = window as any; const orig = AudioContext.prototype.resume;
+      const stateGet = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+      // Until released, the context reports itself suspended so the app must wait on resume().
+      w.__held = []; w.__suspended = true;
+      Object.defineProperty(BaseAudioContext.prototype, 'state', { configurable: true, get() { return w.__suspended ? 'suspended' : stateGet.call(this); } });
+      AudioContext.prototype.resume = function (this: AudioContext) { return new Promise((res) => w.__held.push(() => { w.__suspended = false; orig.call(this).then(res); })); };
+    });
+    await page.goto('/en');
+    const pad = page.getByRole('application', { name: /Sound pad/ });
+    await pad.scrollIntoViewIfNeeded();
+    const box = (await pad.boundingBox())!;
+    // pointer: press, release before audio is ready, then let audio start
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down(); await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => (window as any).__held.length)).toBeGreaterThan(0);
+    await page.evaluate(() => (window as any).__held.splice(0).forEach((f: () => void) => f()));
+    await page.waitForTimeout(400);
+    await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    // keyboard: Space, then focus leaves before audio is ready
+    await page.evaluate(() => { (window as any).__suspended = true; });
+    await pad.focus(); await page.keyboard.press('Space'); await page.keyboard.press('Tab');
+    await page.evaluate(() => (window as any).__held.splice(0).forEach((f: () => void) => f()));
+    await page.waitForTimeout(400);
+    await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    // a deliberate new press still plays
+    await page.evaluate(() => { (window as any).__suspended = true; });
+    await pad.focus(); await page.keyboard.press('Space');
+    await page.evaluate(() => (window as any).__held.splice(0).forEach((f: () => void) => f()));
+    await expect(pad).toHaveAttribute('aria-label', /Playing\./);
+    await page.keyboard.press('Space');
+    await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
+  });
+
+  test('a Lab player gives up its dock and transport when the in-page ABX test takes the engine', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    const play = page.locator('.lab .clip-player__play').first();
+    await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
+    const vol = page.getByRole('button', { name: 'Play a volume check' }).or(page.locator('.abx--setup .cluster .btn').first());
+    await vol.click();
+    await expect(vol).toHaveAttribute('aria-pressed', 'true');
+    // scroll the Lab player well out of view (where a dock would appear for its own playback)
+    await page.evaluate(() => { const r = document.querySelector('.lab .clip-player')!.getBoundingClientRect(); scrollBy(0, r.bottom + 200); });
+    await page.waitForTimeout(400);
+    expect(await page.locator('.lab .clip-player').first().evaluate((el) => el.getBoundingClientRect().bottom < 0)).toBe(true);
+    // immediate reads while the ABX sample still plays (an auto-retrying assertion would pass once it ended)
+    expect(await vol.getAttribute('aria-pressed')).toBe('true');
+    expect(await page.locator('.clip-dock').count()).toBe(0); // the ABX test's playback is not the Lab clip's
+    expect(await play.getAttribute('aria-pressed')).toBe('false');
+    await page.locator('[data-stop-all]').click();
+  });
+
+  test('docked player: focus is never hidden behind it and survives the end of playback', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/museo/universo-de-frecuencias');
+    await page.locator('.fu').scrollIntoViewIfNeeded();
+    const play = page.locator('.clip-player__play').first();
+    await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    const dock = page.locator('.clip-dock');
+    await expect(dock).toBeVisible();
+    // Tab through footer links: each focused control stays clear of the dock
+    const dockTop = (await dock.boundingBox())!.y;
+    const links = page.locator('footer a');
+    const count = Math.min(await links.count(), 6);
+    for (let i = 0; i < count; i++) {
+      await links.nth(i).focus();
+      await page.waitForTimeout(50);
+      const r = (await links.nth(i).boundingBox())!;
+      expect(r.y + r.height, `footer link ${i} hidden behind the dock`).toBeLessThanOrEqual((await dock.boundingBox())!.y + 1);
+    }
+    expect(dockTop).toBeGreaterThan(0);
+    // focus the dock's pause control and let the clip end on its own: focus must not fall to <body>
+    const pause = dock.getByRole('button', { name: 'Pausa' });
+    await pause.focus();
+    await page.evaluate(() => document.dispatchEvent(new Event('labsound:test-noop')));
+    await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+    await expect(dock).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.closest('.clip-dock') !== null)).toBe(true);
+  });
+
+  test('phone header: the active Stop control keeps a 44 × 44 target', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/museo/universo-de-frecuencias');
+    await page.locator('.fu').scrollIntoViewIfNeeded();
+    await page.locator('.clip-player__play').first().click();
+    const stop = page.locator('[data-stop-all]');
+    await expect(stop).toBeVisible();
+    const r = (await stop.boundingBox())!;
+    expect(r.width).toBeGreaterThanOrEqual(44); expect(r.height).toBeGreaterThanOrEqual(44);
+    await stop.click();
+  });
+});
+
+test.describe('Audio Lab A6', () => {
+  function wav(name: string, frames: number, channels = 1, broadband = false) {
+    const rate = 48000, frameBytes = channels * 2, dataBytes = frames * frameBytes;
+    const buffer = Buffer.alloc(44 + dataBytes);
+    buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + dataBytes, 4); buffer.write('WAVEfmt ', 8);
+    buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(channels, 22);
+    buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * frameBytes, 28);
+    buffer.writeUInt16LE(frameBytes, 32); buffer.writeUInt16LE(16, 34);
+    buffer.write('data', 36); buffer.writeUInt32LE(dataBytes, 40);
+    let seed = 53;
+    for (let i = 0; i < frames; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const sample = broadband ? (seed >>> 18) - 8192 : Math.round(8000 * Math.sin(2 * Math.PI * 997 * i / rate));
+      for (let ch = 0; ch < channels; ch++) buffer.writeInt16LE(sample, 44 + i * frameBytes + ch * 2);
+    }
+    return { name, mimeType: 'audio/wav', buffer };
+  }
+
+  for (const action of ['clear', 'remove', 'replace'] as const) {
+    test(`releases the playing worklet slot on ${action}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const observed: { outputs: number; release: number; playing: boolean; released: boolean }[] = [];
+        Object.assign(window, { labWorklets: observed });
+        window.AudioWorkletNode = class extends AudioWorkletNode {
+          constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+            super(context, name, options);
+            if (name !== 'labsound-transport') return;
+            const node = { outputs: options?.outputChannelCount?.[0] ?? 0, release: 0, playing: false, released: false };
+            observed.push(node);
+            const send = this.port.postMessage.bind(this.port);
+            this.port.postMessage = (message, options?: Transferable[] | StructuredSerializeOptions) => {
+              if (message.type === 'load' && message.channels.every((ch: Float32Array) => ch.length === 0)) node.release = message.revision;
+              if (Array.isArray(options)) send(message, options);
+              else send(message, options);
+            };
+            this.port.addEventListener('message', ({ data }) => {
+              if (data.type !== 'state') return;
+              if (data.status === 'playing' && data.positionFrames > 0) node.playing = true;
+              if (node.release && data.revision >= node.release && data.status !== 'playing' && data.positionFrames === 0) node.released = true;
+            });
+          }
+        };
+      });
+      const worklets = () => page.evaluate(() => (window as unknown as { labWorklets: unknown[] }).labWorklets);
+      await page.goto('/en/lab');
+      const input = page.locator('.lab input[type=file]').first();
+      const mono = wav('playing-mono.wav', 10 * 48000);
+      const stereo = wav('replacement-stereo.wav', 10 * 48000, 2);
+      await input.setInputFiles(action === 'remove' ? [stereo, mono] : mono);
+      expect(await input.evaluate((el: HTMLInputElement) => [el.value, el.files?.length])).toEqual(['', 0]);
+      await page.locator('.clip-player__play').click();
+      await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: false }]);
+      await expect(page.locator('[data-stop-all]')).toBeVisible();
+
+      if (action === 'clear') await page.getByRole('button', { name: 'Clear all files' }).click();
+      if (action === 'remove') await page.getByRole('button', { name: 'Remove #2', exact: true }).click();
+      if (action === 'replace') await input.setInputFiles(stereo);
+      await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: true }]);
+      await expect(page.locator('[data-stop-all]')).toBeHidden();
+      await expect(page.locator('.lab__pick')).toHaveCount(action === 'clear' ? 0 : action === 'remove' ? 1 : 2);
+      if (action === 'clear') await input.setInputFiles(mono);
+      await page.locator('.clip-player__play').click();
+      await expect.poll(worklets).toMatchObject([
+        { outputs: 1, released: true }, { outputs: action === 'clear' ? 1 : 2, playing: true },
+      ]);
+    });
+  }
+
+  test('retries a memory-refused comparison and keeps the successful pair', async ({ page }) => {
+    await page.route('**/*analysis.worker*.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });\n${await response.text()}` });
+    });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });
+      const attempts: number[] = [];
+      Object.assign(window, { labComparisonAttempts: attempts });
+      window.Worker = class extends Worker {
+        postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op === 'compare' && message.payload.ref.frames === 512000 && message.payload.cand.frames === 512000) {
+            attempts.push(message.payload.workspaceBytes);
+          }
+          super.postMessage(message, transfer as Transferable[]);
+        }
+      };
+    });
+    const attempts = () => page.evaluate(() => (window as unknown as { labComparisonAttempts: number[] }).labComparisonAttempts);
+    await page.goto('/en/lab');
+    await page.getByRole('button', { name: /Make versions of your file/ }).click();
+    await page.locator('.lab input[type=file]').first().setInputFiles([
+      wav('large-unrelated.wav', 1600000), wav('small-unrelated.wav', 16000), wav('source.wav', 512000, 1, true),
+    ]);
+    const make = page.locator('.lab__make');
+    await make.getByLabel('Format').selectOption('flac-16');
+    await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+    const compare = page.locator('.lab__compare');
+    const retry = compare.getByRole('button', { name: 'Retry comparison' });
+    await expect(retry).toBeVisible({ timeout: 30_000 });
+    const [initial] = await attempts();
+    expect(initial).toBeGreaterThan(0);
+    await retry.click();
+    await expect.poll(attempts).toEqual([initial, initial]);
+    await expect(retry).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    const readout = compare.locator('dl');
+    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout).toContainText('r = 1.0000');
+    expect(await attempts()).toEqual([initial, initial, initial - 1600000 * 8]);
+    await expect(retry).toHaveCount(0);
+
+    const result = await readout.innerText();
+    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await expect(page.locator('.lab__pick')).toHaveCount(2);
+    await expect(readout).toHaveText(result, { useInnerText: true });
+    expect(await attempts()).toHaveLength(3);
+  });
+
+  test('gates JSON export until current analysis finishes and records a failed field', async ({ page }) => {
+    await page.addInitScript(() => {
+      const gate = { requests: 0, finish: (_fail: boolean) => {} };
+      Object.assign(window, { labSpectrumGate: gate });
+      window.Worker = class extends Worker {
+        postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op !== 'averageSpectrum') {
+            super.postMessage(message, transfer as Transferable[]);
+            return;
+          }
+          gate.requests++;
+          gate.finish = (fail: boolean) => {
+            if (fail) {
+              this.dispatchEvent(new MessageEvent('message', { data: { v: message.v, id: message.id, type: 'error', code: 'E_INTERNAL', params: {} } }));
+            } else super.postMessage(message, transfer as Transferable[]);
+          };
+        }
+      };
+    });
+    type InstrumentedWindow = Window & { labSpectrumGate: { requests: number; finish: (fail: boolean) => void } };
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles(wav('exportable.wav', 48000));
+    const json = page.getByRole('button', { name: 'Export analysis (JSON)' });
+    const pending = page.getByRole('status').filter({ hasText: 'Analysis is in progress' });
+    async function finishAndExport(requests: number, fail: boolean) {
+      await expect.poll(() => page.evaluate(() => (window as unknown as InstrumentedWindow).labSpectrumGate.requests)).toBe(requests);
+      await expect(json).toBeDisabled();
+      await expect(pending).toBeVisible();
+      await page.evaluate((simulatedFailure) => (window as unknown as InstrumentedWindow).labSpectrumGate.finish(simulatedFailure), fail);
+      await expect(json).toBeEnabled();
+      await expect(pending).toBeHidden();
+      const downloaded = page.waitForEvent('download');
+      await json.click();
+      return JSON.parse(readFileSync((await (await downloaded).path())!, 'utf8'));
+    }
+
+    const whole = await finishAndExport(1, false);
+    expect(whole.interval).toEqual({ startSample: 0, endSample: 48000, sampleRateHz: 48000 });
+    expect(whole.analysisStatus).toEqual({ loudness: 'complete', averageSpectrum: 'complete', comparison: 'unavailable' });
+    // 1 + floor((48,000 - 4,096) / 1,024) Hann windows and 4,096 / 2 + 1 real FFT bins.
+    expect(whole.averageSpectrum).toMatchObject({ frames: 43, bins: 2049 });
+
+    const waveform = page.locator('.wov__canvas');
+    await waveform.scrollIntoViewIfNeeded();
+    const { x, y, width } = (await waveform.boundingBox())!;
+    await page.mouse.move(x + width * 0.2, y + 40);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.8, y + 40);
+    await page.mouse.up();
+    await expect(page.getByRole('heading', { name: 'Selected interval' })).toBeVisible();
+    const selected = await finishAndExport(2, true);
+    await expect(page.getByRole('alert').filter({ hasText: 'Average spectrum could not be measured.' })).toBeVisible();
+    expect(selected.interval.startSample).toBeGreaterThan(0);
+    expect(selected.interval.endSample).toBeLessThan(48000);
+    expect(selected.analysisStatus).toEqual({ loudness: 'complete', averageSpectrum: 'failed', comparison: 'unavailable' });
+    expect(selected.averageSpectrum).toBeNull();
+    expect(selected.loudness).toMatchObject({ range: { start: 0, end: selected.interval.endSample - selected.interval.startSample, sampleRate: 48000 } });
   });
 });

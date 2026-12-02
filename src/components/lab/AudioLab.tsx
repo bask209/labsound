@@ -9,12 +9,12 @@
  * spectrogram; analysis of the selected interval (BS.1770 loudness, average spectrum);
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, type Spectrogram } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
 import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
-import { addLabVersion, currentLabItem, encodeSource, labComparisonError, labComparisonPair, labItemLabel, retainedLabPcmBytes, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
+import { addLabVersion, currentLabItem, encodeSource, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, retainedLabPcmBytes, type LabAnalysisStatus, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { averageSpectrumScratchBytes, type AveragedSpectrum } from '../../lib/dsp/avgspec';
 import { estimateStftBytes, requireBudget } from '../../lib/memory/budget';
@@ -29,12 +29,14 @@ import WaveformOverview from './WaveformOverview';
 import ProvenancePanel from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
+import { publishPosition } from '../../lib/state/transport';
+import { PlaybackEngine } from '../../lib/playback/engine';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
 type ComparisonReadout = Pick<Comparison, 'integerLag' | 'alignment' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
-type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string };
-type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; error?: string };
+type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string; attemptedBytes: number };
+type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
 const DISPLAY_COLUMNS = 1024;
 // One grid on screen and room for a replacement, including FFT and plot scratch.
 const DISPLAY_BYTES = 10 * 2 ** 20;
@@ -65,6 +67,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const setSel = (selected: string | null) => changeWorkspace((ws) => ({ ...ws, selected }));
   const [drag, setDrag] = useState(false);
   const [comparison, setComparison] = useState<ComparisonState | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const [retentionChange, setRetentionChange] = useState(0);
   const [abxPair, setAbxPair] = useState<string | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
@@ -80,7 +84,16 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const downloads = useRef(new Map<string, number>());
 
   const workspaceBytes = () => retainedLabPcmBytes(liveWorkspace.current.items) +
-    [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + DISPLAY_BYTES;
+    [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + PlaybackEngine.sharedPcmBytes() + DISPLAY_BYTES;
+
+  useEffect(() => PlaybackEngine.onSharedPcmRelease(() => setRetentionChange((n) => n + 1)), []);
+
+  function recordDownload(key: string, bytes: number) {
+    const previous = downloads.current.get(key) ?? 0;
+    if (bytes) downloads.current.set(key, bytes);
+    else downloads.current.delete(key);
+    if (bytes < previous) setRetentionChange((n) => n + 1);
+  }
 
   // Serialize allocations across file reads, encoding, and the analysis worker.
   function runJob<T>(signal: AbortSignal, work: (client: AnalysisClient) => Promise<T>): Promise<T> {
@@ -138,10 +151,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     }).finally(() => files.current.delete(key));
   }
 
-  function onFiles(list: FileList | null) {
-    if (!list) return;
+  function onFiles(list: File[]) {
+    if (!list.length) return;
     setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
-    for (const file of Array.from(list)) loadItem(file.name, true, async (client, signal) => {
+    for (const file of list) loadItem(file.name, true, async (client, signal) => {
       const [{ decodeLocalFile }, { isDsd, decodeDsdFileWithinBudget }] = await Promise.all([
         import('../../lib/audio/decode'), import('../../lib/dsd/file'),
       ]);
@@ -206,7 +219,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const makeSrc = encodeSource(workspace);
   function onMade(v: MadeVersion) {
     const key = `f${++counter}`;
-    const added = changeWorkspace((ws) => addLabVersion(ws, v.sourceId, { key, name: v.format, status: 'ready', audio: v.audio, loud: null, made: v.format }));
+    const added = changeWorkspace((ws) => addLabVersion(ws, v.sourceId, { key, name: v.format, status: 'ready', audio: v.audio, made: v.format }));
     if (!added) return false;
     const ac = new AbortController();
     files.current.set(key, ac);
@@ -221,14 +234,24 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
   const audio = current?.audio;
+  const playback = useMemo(() => audio && PlaybackEngine.scopeSource(audio, (bytes) => requireBudget(workspaceBytes() + bytes)), [audio]);
+  useLayoutEffect(() => () => {
+    if (playback?.release()) publishPosition(0, false);
+  }, [playback]);
   const sr = audio?.sampleRate ?? 0;
   const s0 = selection ? Math.max(0, Math.floor(selection[0] * sr)) : 0;
   const s1 = selection ? Math.min(audio?.frames ?? 0, Math.ceil(selection[1] * sr)) : audio?.frames ?? 0;
-  const intervalKey = audio && `${current.key}/${s0}/${s1}`;
+  const intervalKey = audio && `${current.key}/${s0}/${s1}/${selection ? 'selection' : 'whole'}`;
   const measured = intervalResult?.key === intervalKey ? intervalResult : null;
-  const interval = audio && { s0, s1, sr, spec: measured?.spec ?? null,
-    loud: selection ? measured?.loud ?? null : current.loud ?? null };
-  const intervalError = measured?.error ?? (!selection ? current?.loudError : undefined);
+  const spec = measured?.spec;
+  const loud = selection ? measured?.loud : current?.loud;
+  const loudError = selection ? measured?.loudError : current?.loudError;
+  const analysisStatus = {
+    loudness: labAnalysisStatus(loud, loudError),
+    averageSpectrum: labAnalysisStatus(spec, measured?.specError),
+    comparison: labAnalysisStatus(pair ? cmp ?? undefined : null, cmpError ?? undefined),
+  };
+  const analysisPending = Object.values(analysisStatus).includes('pending');
 
   useLayoutEffect(() => {
     if (!audio || !intervalKey) return;
@@ -236,19 +259,27 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const measureInterval = selection !== null;
     void runJob(ac.signal, async (client) => {
       const count = s1 - s0;
-      let spec: AveragedSpectrum | null = null;
+      const result: IntervalResult = { key: intervalKey, spec: null, loud: null };
       if (count >= 4096) {
-        requireBudget(workspaceBytes() + count * (audio.channels > 1 ? 8 : 4) + averageSpectrumScratchBytes);
-        const mono = midSignal(audio, s0, s1);
-        spec = await client.averageSpectrum(mono, sr, { signal: ac.signal });
+        try {
+          requireBudget(workspaceBytes() + count * (audio.channels > 1 ? 8 : 4) + averageSpectrumScratchBytes);
+          result.spec = await client.averageSpectrum(midSignal(audio, s0, s1), sr, { signal: ac.signal });
+        } catch (error) { result.specError = errorCode(error); }
       }
-      const loud = measureInterval ? await measureOff(client, audio, ac.signal, s0, s1) : null;
-      if (!ac.signal.aborted) setIntervalResult({ key: intervalKey, spec, loud });
+      checkCancelled(ac.signal);
+      if (measureInterval) {
+        try { result.loud = await measureOff(client, audio, ac.signal, s0, s1); }
+        catch (error) { result.loudError = errorCode(error); }
+      }
+      if (!ac.signal.aborted) setIntervalResult(result);
     }).catch((error) => {
-      if (!ac.signal.aborted) setIntervalResult({ key: intervalKey, spec: null, loud: null, error: errorCode(error) });
+      if (!ac.signal.aborted) {
+        const code = errorCode(error);
+        setIntervalResult({ key: intervalKey, spec: null, loud: null, specError: code, loudError: measureInterval ? code : undefined });
+      }
     });
     return () => ac.abort();
-  }, [intervalKey, selection !== null]);
+  }, [intervalKey]);
 
   useLayoutEffect(() => {
     if (!audio || !current) return;
@@ -270,46 +301,66 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }, [current?.key, audio]);
 
   useEffect(() => {
-    const c = specCanvas.current; if (!c || !interval?.spec) return;
+    const c = specCanvas.current; if (!c || !spec) return;
     const draw = () => {
-      const f = setupPlot(c, { min: 20, max: interval.sr / 2, scale: 'log', label: t('spectro.axisFreq'), format: formatHz }, { min: -140, max: 0, label: t('spectro.axisLevel') });
-      drawSeries(f, interval.spec!.freqs.subarray(1), interval.spec!.db.subarray(1), f.colors.room, 1.6);
+      const f = setupPlot(c, { min: 20, max: sr / 2, scale: 'log', label: t('spectro.axisFreq'), format: formatHz }, { min: -140, max: 0, label: t('spectro.axisLevel') });
+      drawSeries(f, spec.freqs.subarray(1), spec.db.subarray(1), f.colors.room, 1.6);
     };
     draw(); const ro = new ResizeObserver(draw); ro.observe(c); return () => ro.disconnect();
-  }, [interval?.spec, locale]);
+  }, [spec, sr, locale]);
+
+  useLayoutEffect(() => { setComparison(null); setAbxPair(null); }, [pairKey]);
+
+  function retryComparison() {
+    setComparison(null);
+    setRetryCount((n) => n + 1);
+  }
+
+  useEffect(() => {
+    if (pairState && 'error' in pairState && pairState.error === 'E_TOO_LARGE' &&
+        workspaceBytes() < pairState.attemptedBytes) retryComparison();
+  }, [pairState, items, retentionChange]);
 
   useLayoutEffect(() => {
-    setComparison(null);
-    setAbxPair(null);
     if (!pair || !pairKey) return;
     const ac = new AbortController();
+    let attemptedBytes = 0;
     void runJob(ac.signal, async (client) => {
+      attemptedBytes = workspaceBytes();
       const { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } =
-        await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: workspaceBytes() });
+        await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: attemptedBytes });
       if (!ac.signal.aborted) setComparison({ key: pairKey, result: { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } });
     }).catch((error) => {
-      if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error) });
+      if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error), attemptedBytes });
     });
     return () => ac.abort();
-  }, [pairKey]);
+  }, [pairKey, retryCount]);
 
   const exportJson = () => {
-    if (!current?.audio || !interval) return;
+    if (!current?.audio || analysisPending) return;
     const d = current.audio.descriptor;
     downloadText('labsound-analysis.json', JSON.stringify({
       tool: 'LabSound Audio Lab', exportedAt: new Date().toISOString(),
       source: { name: showNames || current.builtin ? current.name : '(hidden)', container: d.container, codec: d.codec, sampleRateHz: d.sampleRate, channels: d.channels, bitsPerSample: d.bitsPerSample, frames: d.frames, durationS: d.durationSeconds, bytes: d.byteLength, sha256: d.sha256, decoder: d.decoder, delayRemoved: d.delayRemoved },
-      interval: { startSample: interval.s0, endSample: interval.s1, sampleRateHz: interval.sr },
-      loudness: interval.loud, averageSpectrum: interval.spec && { method: 'power-averaged STFT', window: 'hann (periodic)', fftSize: 4096, hop: 1024, channel: 'mid (L+R)/2', scaling: 'amplitude dBFS (full-scale sine = 0 dBFS)', frames: interval.spec.frames, bins: interval.spec.freqs.length },
+      interval: { startSample: s0, endSample: s1, sampleRateHz: sr },
+      analysisStatus,
+      loudness: loud ?? null, averageSpectrum: spec ? { method: 'power-averaged STFT', window: 'hann (periodic)', fftSize: 4096, hop: 1024, channel: 'mid (L+R)/2', scaling: 'amplitude dBFS (full-scale sine = 0 dBFS)', frames: spec.frames, bins: spec.freqs.length } : null,
       comparison: cmp ? { lagSamples: cmp.integerLag, peakCorrelation: cmp.alignment.peakCorrelation, status: cmp.alignment.status, gainsDb: cmp.gain.gainsDb, residualRelDb: cmp.residualRelDb, method: cmp.method } : null,
     }, null, 2));
   };
   const exportCsv = () => {
-    if (!interval?.spec) return;
+    if (!spec) return;
     const rows = ['frequency_hz,level_dbfs'];
-    interval.spec.freqs.forEach((f, i) => rows.push(`${f.toFixed(4)},${interval.spec!.db[i].toFixed(4)}`));
+    spec.freqs.forEach((f, i) => rows.push(`${f.toFixed(4)},${spec.db[i].toFixed(4)}`));
     downloadText('labsound-average-spectrum.csv', rows.join('\n'), 'text/csv');
   };
+
+  function measurementMessage(labelKey: string, status: LabAnalysisStatus, error?: string) {
+    const params = { measurement: t(labelKey) };
+    if (status === 'failed') return <p class="error" role="alert">{t(error === 'E_TOO_LARGE' ? 'lab.measurementMemory' : 'lab.measurementFailed', params)}</p>;
+    if (status === 'unavailable') return <p class="small">{t('lab.measurementUnavailable', params)}</p>;
+    return null;
+  }
 
   return (
     <div class="lab">
@@ -345,13 +396,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {(workflow === 'files' || workflow === 'make') && (
         <div class={`lab__drop${drag ? ' is-drag' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer?.files ?? null); }}>
+          onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
           <button type="button" class="btn btn--solid" onClick={() => input.current?.click()}>{t('lab.open')}</button>
           <span>{t('lab.drop')}</span>
           <span class="small">{t('lab.accepted')}</span>
         </div>
       )}
-      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => onFiles((e.target as HTMLInputElement).files)} />
+      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
+        const files = Array.from(e.currentTarget.files ?? []);
+        e.currentTarget.value = '';
+        onFiles(files);
+      }} />
 
       {items.length > 0 && (
         <div class="lab__files">
@@ -377,7 +432,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {current?.audio && (
         <div class="lab__ws">
           <div class="lab__transport">
-            <ClipPlayer locale={locale} audio={current.audio} label={label(current)} loopSec={loop ? selection : null} />
+            {playback && <ClipPlayer key={current.key} locale={locale} audio={playback.audio} label={label(current)} loopSec={loop ? selection : null} />}
             <div class="cluster">
               <button type="button" class="btn btn--small" aria-pressed={loop} disabled={!selection} onClick={() => setLoop(!loop)}>{t('lab.playSelection')}</button>
               <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
@@ -385,7 +440,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           </div>
           {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
             runJob={runJob} workspaceBytes={workspaceBytes}
-            onDownloadSize={(bytes) => { if (bytes) downloads.current.set(makeSrc.key, bytes); else downloads.current.delete(makeSrc.key); }} />}
+            onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />}
           <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
           {display?.key === current.key && display.spec && <SpectroView locale={locale} signal={null} spectrogram={display.spec} sourceDuration={current.audio.frames / sr} sampleRate={sr} settings={{ ...DEFAULT_SPECTRO, hop: display.spec.config.hopSize }} title={label(current)} linkTransport />}
           {display?.key === current.key && display.error && <p class="error" role="alert">{t(display.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
@@ -393,19 +448,21 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           <div class="lab__cols">
             <section class="panel">
               <div class="section-row"><h3>{selection ? t('lab.selAnalysis') : t('lab.wholeFile')}</h3>
-                <div class="cluster"><button type="button" class="btn btn--small" onClick={exportJson}>{t('lab.exportJson')}</button><button type="button" class="btn btn--small" onClick={exportCsv} disabled={!interval?.spec}>{t('lab.exportCsv')}</button></div></div>
-              {interval?.loud && (
+                <div class="cluster"><button type="button" class="btn btn--small" onClick={exportJson} disabled={analysisPending} aria-describedby={analysisPending ? 'lab-export-pending' : undefined}>{t('lab.exportJson')}</button><button type="button" class="btn btn--small" onClick={exportCsv} disabled={!spec}>{t('lab.exportCsv')}</button></div></div>
+              {analysisPending && <p id="lab-export-pending" class="small" role="status">{t('lab.exportPending')}</p>}
+              {loud && (
                 <dl class="readouts">
-                  <div><dt>{t('lab.loudness')}</dt><dd>{formatDb(interval.loud.integratedLufs, 'LUFS', locale)}</dd></div>
-                  <div><dt>{t('lab.truePeak')}</dt><dd>{formatDb(interval.loud.truePeakDbtp, 'dBTP', locale)}</dd></div>
-                  <div><dt>{t('lab.lra')}</dt><dd>{formatDb(interval.loud.loudnessRangeLu, 'LU', locale, 1, false)}</dd></div>
-                  <div><dt>{t('lab.crest')}</dt><dd>{formatDb(interval.loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
+                  <div><dt>{t('lab.loudness')}</dt><dd>{formatDb(loud.integratedLufs, 'LUFS', locale)}</dd></div>
+                  <div><dt>{t('lab.truePeak')}</dt><dd>{formatDb(loud.truePeakDbtp, 'dBTP', locale)}</dd></div>
+                  <div><dt>{t('lab.lra')}</dt><dd>{formatDb(loud.loudnessRangeLu, 'LU', locale, 1, false)}</dd></div>
+                  <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
                 </dl>
               )}
+              {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
               <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>
-              {interval?.spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
-              {intervalError && <p class="error" role="alert">{t(intervalError === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
-              <p class="small">{t('lab.avgSpectrumNote')} {interval?.spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
+              {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
+              {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
+              <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
             </section>
             <section class="panel">
               <h3>{t('lab.inspect')}</h3>
@@ -443,6 +500,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lab.compareUncertain')}</dd></div>
             </dl>
           ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
+          {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
           {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {pair && (
             <div class="lab__abx">

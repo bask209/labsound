@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLabVersion, labComparisonError, labComparisonPair, labItemLabel, labVersionLabel, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
+import { addLabVersion, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, labVersionLabel, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
 
 const original: LabItem = { key: 'original', name: 'original.wav', status: 'ready' };
 const other: LabItem = { key: 'other', name: 'other.wav', status: 'ready' };
@@ -46,4 +46,16 @@ it('derives the version label from the current filename setting', () => {
     expect(labItemLabel(made, items, show)).toBe(expected);
     expect(labVersionLabel(labItemLabel(original, items, show), version.name)).toBe(expected);
   }
+});
+
+describe('analysis export status', () => {
+  it.each([
+    [undefined, undefined, 'pending'],
+    [undefined, 'E_TOO_LARGE', 'failed'],
+    [null, 'E_INTERNAL', 'failed'],
+    [null, undefined, 'unavailable'],
+    [0, undefined, 'complete'],
+  ])('reports measurement %s with error %s as %s', (value, error, status) => {
+    expect(labAnalysisStatus(value, error)).toBe(status);
+  });
 });

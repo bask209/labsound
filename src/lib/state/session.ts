@@ -37,6 +37,10 @@ export async function getEngine(): Promise<PlaybackEngine> {
 export function claim(id: string): boolean {
   const changed = owner !== id;
   owner = id;
+  if (changed) for (const fn of [...ownerListeners]) fn(id);
   return changed;
 }
+const ownerListeners = new Set<(owner: string) => void>();
+/** Notified when another island takes the engine, so a player that lost it stops showing (and commanding) its transport. */
+export function onOwnerChange(fn: (owner: string) => void): () => void { ownerListeners.add(fn); return () => { ownerListeners.delete(fn); }; }
 export function currentOwner() { return owner; }
