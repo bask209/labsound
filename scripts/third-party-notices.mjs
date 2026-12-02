@@ -10,3 +10,4 @@ writeFileSync(join(dist, 'third-party-licenses.txt'), plainText);
 for (const name of ['LICENSE', 'NOTICE']) {
   copyFileSync(name, join(dist, `${name}.txt`));
 }
+copyFileSync('scripts/notices/model-licenses.txt', join(dist, 'models/LICENSES.txt'));

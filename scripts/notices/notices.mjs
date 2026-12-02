@@ -77,6 +77,7 @@ export function renderNotices() {
     '# Third-party notices',
     'LabSound is licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE), published on the site as [/LICENSE.txt](https://labsound.org/LICENSE.txt) and [/NOTICE.txt](https://labsound.org/NOTICE.txt).',
     'This inventory covers third-party code and fonts shipped by the production build. See the [sample credits](docs/SAMPLES.md) for the CC0-1.0 audio.',
+    'See the [model weights, model cards and training-source credits](scripts/notices/model-licenses.txt).',
     ...(archiveNotes.length ? [
       'See the [codec source and rebuild instructions](public/sources/README.txt).',
       archiveNotes.map(({ archive, hash }) => `- [${archive}](public/sources/${archive}) (SHA-256 \`${hash}\`)`).join('\n'),
@@ -87,6 +88,7 @@ export function renderNotices() {
     'LabSound third-party notices',
     'LabSound is licensed under Apache-2.0. See /LICENSE.txt and /NOTICE.txt.',
     'This inventory covers third-party code and fonts shipped by the production build.\nSample credits (CC0-1.0): https://github.com/bask209/labsound/blob/integration/docs/SAMPLES.md',
+    'Model weights, model cards and training-source credits: /models/LICENSES.txt',
     ...(archiveNotes.length ? [
       'Codec source and rebuild instructions: /sources/README.txt',
       archiveNotes.map(({ archive, hash }) => `/sources/${archive}\nSHA-256 ${hash}`).join('\n\n'),

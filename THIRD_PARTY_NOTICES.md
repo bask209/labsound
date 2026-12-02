@@ -4,6 +4,8 @@ LabSound is licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTIC
 
 This inventory covers third-party code and fonts shipped by the production build. See the [sample credits](docs/SAMPLES.md) for the CC0-1.0 audio.
 
+See the [model weights, model cards and training-source credits](scripts/notices/model-licenses.txt).
+
 See the [codec source and rebuild instructions](public/sources/README.txt).
 
 - [lame-3.100-wme-98db548.tar.gz](public/sources/lame-3.100-wme-98db548.tar.gz) (SHA-256 `ed3a6fa3ff2a9780552fa14c1228d3cd006f2e396128a62212617e387e2af996`)

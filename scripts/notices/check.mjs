@@ -15,4 +15,5 @@ requireContents(join(dist, 'third-party-licenses.txt'), plainText);
 for (const name of ['LICENSE', 'NOTICE']) {
   requireContents(join(dist, `${name}.txt`), readFileSync(name, 'utf8'));
 }
+requireContents(join(dist, 'models/LICENSES.txt'), readFileSync('scripts/notices/model-licenses.txt', 'utf8'));
 console.log(`third-party notices: ${components} components verified against ${chunks} shipped JavaScript chunks and their assets`);
