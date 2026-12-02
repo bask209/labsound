@@ -14,7 +14,7 @@ import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, t
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
 import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
-import { addLabVersion, currentLabItem, encodeSource, retainedLabPcmBytes, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
+import { addLabVersion, currentLabItem, encodeSource, labComparisonError, labComparisonPair, retainedLabPcmBytes, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { averageSpectrumScratchBytes, type AveragedSpectrum } from '../../lib/dsp/avgspec';
 import { estimateStftBytes, requireBudget } from '../../lib/memory/budget';
@@ -33,6 +33,7 @@ import { takePreset } from '../../lib/state/journey';
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
 type ComparisonReadout = Pick<Comparison, 'integerLag' | 'alignment' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
+type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string };
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; error?: string };
 const DISPLAY_COLUMNS = 1024;
 // One grid on screen and room for a replacement, including FFT and plot scratch.
@@ -63,9 +64,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [showNames, setShowNames] = useState(false);
   const setSel = (selected: string | null) => changeWorkspace((ws) => ({ ...ws, selected }));
   const [drag, setDrag] = useState(false);
-  const [cmp, setCmp] = useState<ComparisonReadout | null>(null);
-  const [cmpBusy, setCmpBusy] = useState(false);
-  const [abxOpen, setAbxOpen] = useState(false);
+  const [comparison, setComparison] = useState<ComparisonState | null>(null);
+  const [abxPair, setAbxPair] = useState<string | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
   const [picked, setPicked] = useState<{ key: string; bounds: [number, number] } | null>(null);
@@ -164,7 +164,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function clear() {
     for (const ac of files.current.values()) ac.abort();
     changeWorkspace(() => ({ items: [], selected: null }));
-    setPicked(null); setCmp(null); setAbxOpen(false);
+    setPicked(null);
   }
 
   function loadExamples() {
@@ -189,7 +189,6 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       const remaining = previous.filter((item) => item.key !== key && item.from !== key);
       return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
     });
-    setCmp(null);
   };
 
   const ready = items.filter((x) => x.status === 'ready');
@@ -200,14 +199,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     if (it.from) { const s = items.find((x) => x.key === it.from); return `${s ? label(s, items.indexOf(s)) : '?'} → ${it.made}`; }
     return showNames || it.builtin ? it.name : `#${i + 1}`;
   };
-  // The pair that the comparison and ABX use: a made version with its source, else exactly two ready files.
-  const pair: [Item, Item] | null = (() => {
-    const src = current?.from ? ready.find((x) => x.key === current.from) : undefined;
-    if (current?.status === 'ready' && src) return [src, current];
-    const child = current && !current.from ? [...ready].reverse().find((x) => x.from === current.key) : undefined;
-    if (current?.status === 'ready' && child) return [current, child];
-    return ready.length === 2 ? [ready[0], ready[1]] : null;
-  })();
+  const pair = labComparisonPair(current, ready);
+  const pairKey = pair && `${pair[0].key}/${pair[1].key}`;
+  const pairState = comparison?.key === pairKey ? comparison : null;
+  const cmp = pairState && 'result' in pairState ? pairState.result : null;
+  const cmpError = pairState && 'error' in pairState ? pairState.error : null;
+  const abxOpen = pairKey !== null && abxPair === pairKey;
   // Versions are always made from an original (never from another made version).
   const makeSrc = encodeSource(workspace);
   function onMade(v: MadeVersion) {
@@ -284,19 +281,20 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     draw(); const ro = new ResizeObserver(draw); ro.observe(c); return () => ro.disconnect();
   }, [interval?.spec, locale]);
 
-  useEffect(() => {
-    setCmp(null); setAbxOpen(false); setCmpBusy(false);
-    if (!pair || pair[0].audio!.channels !== pair[1].audio!.channels) return;
-    const ac = new AbortController(); setCmpBusy(true);
-    runJob(ac.signal, async (client) => {
+  useLayoutEffect(() => {
+    setComparison(null);
+    setAbxPair(null);
+    if (!pair || !pairKey) return;
+    const ac = new AbortController();
+    void runJob(ac.signal, async (client) => {
       const { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } =
         await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: workspaceBytes() });
-      if (!ac.signal.aborted) setCmp({ integerLag, alignment, gain, loudness, residualRelDb, eligible, method });
-    })
-      .catch(() => { if (!ac.signal.aborted) setCmp(null); })
-      .finally(() => { if (!ac.signal.aborted) setCmpBusy(false); });
+      if (!ac.signal.aborted) setComparison({ key: pairKey, result: { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } });
+    }).catch((error) => {
+      if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error) });
+    });
     return () => ac.abort();
-  }, [pair?.[0].audio, pair?.[1].audio]);
+  }, [pairKey]);
 
   const exportJson = () => {
     if (!current?.audio || !interval) return;
@@ -445,13 +443,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             <dl class="readouts">
               <div><dt>{t('lossy.alignment')}</dt><dd>{t('common.samples', { count: cmp.integerLag })}</dd><dd class="small">r = {formatFixed(cmp.alignment.peakCorrelation, 4, locale)} · {cmp.alignment.status}</dd></div>
               <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
-              <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lossy.noAlign')}</dd></div>
+              <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lab.compareUncertain')}</dd></div>
             </dl>
-          ) : <p aria-live="polite">{cmpBusy ? t('lab.comparing') : t('lab.compareHint')}</p>}
+          ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
           {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {pair && (
             <div class="lab__abx">
-              <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxOpen(!abxOpen)}>{t('lab.toAbx')}</button>
+              <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxPair(abxOpen ? null : pairKey)}>{t('lab.toAbx')}</button>
               <p class="small">{t('lab.toAbxNote')}</p>
             </div>
           )}

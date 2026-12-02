@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLabVersion, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
+import { addLabVersion, labComparisonError, labComparisonPair, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
 
 const original: LabItem = { key: 'original', name: 'original.wav', status: 'ready' };
 const other: LabItem = { key: 'other', name: 'other.wav', status: 'ready' };
@@ -15,5 +15,26 @@ describe('version completion', () => {
   it.each([[other], [original, other]])('discards a completion after removing or switching sources', (...items) => {
     const workspace: LabWorkspace = { items, selected: other.key };
     expect(addLabVersion(workspace, original.key, version)).toBe(workspace);
+  });
+});
+
+describe('comparison identity', () => {
+  const made = { ...version, from: original.key };
+
+  it('preserves the ordered source IDs after unrelated removal', () => {
+    expect(labComparisonPair(made, [original, other, made])).toEqual([original, made]);
+    expect(labComparisonPair(made, [original, made])).toEqual([original, made]);
+    expect(labComparisonPair(other, [original, other])).toEqual([original, other]);
+    expect(labComparisonPair(made, [made])).toBeNull();
+  });
+
+  it.each([
+    ['E_TOO_LARGE', 'lab.compareTooLarge'],
+    ['E_CANCELLED', 'lab.compareCancelled'],
+    ['E_ALIGNMENT_UNCERTAIN', 'lab.compareUncertain'],
+    ['E_UNSUPPORTED_LAYOUT', 'lab.compareLayout'],
+    ['E_INTERNAL', 'lab.compareFailed'],
+  ])('maps %s to the applicable message', (code, key) => {
+    expect(labComparisonError(code)).toBe(key);
   });
 });

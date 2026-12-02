@@ -240,7 +240,14 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   await make.getByLabel('Format').selectOption('mp3-128');
   await make.getByRole('button', { name: 'Make MP3 128 kbps' }).click();
   await expect(make.getByRole('status')).toContainText('#1 → MP3 128 kbps', { timeout: 60_000 });
-  await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  const comparison = page.locator('.lab__compare');
+  await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  const readout = comparison.locator('dl');
+  await expect(readout).toBeVisible({ timeout: 30_000 });
+  const compared = await readout.innerText();
+  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps');
+  await expect(readout).toHaveText(compared, { useInnerText: true });
   await expect(page.locator('body')).not.toContainText('secret-take');
   expect(bad).toEqual([]);
 });

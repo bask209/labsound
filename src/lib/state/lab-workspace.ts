@@ -41,3 +41,26 @@ export function addLabVersion(workspace: LabWorkspace, sourceId: string, version
   if (encodeSource(workspace)?.key !== sourceId) return workspace;
   return { items: [...workspace.items, { ...version, from: sourceId }], selected: version.key };
 }
+
+export function labComparisonPair(current: LabItem | undefined, ready: LabItem[]): [LabItem, LabItem] | null {
+  if (current?.status === 'ready') {
+    if (current.from) {
+      const source = ready.find((item) => item.key === current.from);
+      if (source) return [source, current];
+    } else {
+      const latest = ready.findLast((item) => item.from === current.key);
+      if (latest) return [current, latest];
+    }
+  }
+  return ready.length === 2 ? [ready[0], ready[1]] : null;
+}
+
+export function labComparisonError(code: string): string {
+  switch (code) {
+    case 'E_TOO_LARGE': return 'lab.compareTooLarge';
+    case 'E_CANCELLED': return 'lab.compareCancelled';
+    case 'E_ALIGNMENT_UNCERTAIN': return 'lab.compareUncertain';
+    case 'E_UNSUPPORTED_LAYOUT': return 'lab.compareLayout';
+    default: return 'lab.compareFailed';
+  }
+}
