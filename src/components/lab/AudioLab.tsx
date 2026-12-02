@@ -14,8 +14,8 @@ import type { Locale, LoudnessReport } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
 import { measureLoudness } from '../../lib/loudness/bs1770';
-import { stft } from '../../lib/dsp/stft';
 import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
+import { addLabVersion, currentLabItem, encodeSource, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { downloadText } from '../../lib/state/depth';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
@@ -28,7 +28,6 @@ import EncodePanel, { type MadeVersion } from './EncodePanel';
 
 import { averageSpectrum } from '../../lib/dsp/avgspec';
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
-interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean; from?: string; made?: string }
 type Workflow = 'examples' | 'files' | 'make';
 let counter = 0;
 // One shared analysis worker for the Lab (Sol's WP-E2 client): decode, loudness and comparison run off the main thread.
@@ -45,9 +44,20 @@ import { takePreset } from '../../lib/state/journey';
 export default function AudioLab({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
-  const [items, setItems] = useState<Item[]>([]);
+  const [workspace, setWorkspace] = useState<LabWorkspace>({ items: [], selected: null });
+  const liveWorkspace = useRef(workspace);
+  const { items } = workspace;
+  function changeWorkspace(update: (previous: LabWorkspace) => LabWorkspace): boolean {
+    const previous = liveWorkspace.current;
+    const next = update(previous);
+    if (next === previous) return false;
+    liveWorkspace.current = next;
+    setWorkspace(next);
+    return true;
+  }
+  const setItems = (update: (previous: Item[]) => Item[]) => changeWorkspace((ws) => ({ ...ws, items: update(ws.items) }));
   const [showNames, setShowNames] = useState(false);
-  const [sel, setSel] = useState<string | null>(null);
+  const setSel = (selected: string | null) => changeWorkspace((ws) => ({ ...ws, selected }));
   const [drag, setDrag] = useState(false);
   const [cmp, setCmp] = useState<Comparison | null>(null);
   const [cmpBusy, setCmpBusy] = useState(false);
@@ -83,7 +93,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }
   async function loadExamples() {
     const clip = clips.find((c) => c.id === ex.clip); if (!clip) return;
-    setItems([]); setSelection(null); setCmp(null); setAbxOpen(false);
+    changeWorkspace(() => ({ items: [], selected: null })); setSelection(null); setCmp(null); setAbxOpen(false);
     for (const vid of [ex.a, ex.b]) {
       const v = clip.variants.find((x) => x.id === vid); if (!v) continue;
       const key = `f${++counter}`, name = `${t(`samples.${clip.id}`)} · ${VERSION_LABEL[vid] ?? vid}`;
@@ -93,10 +103,16 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         .catch((e) => update(key, { status: 'error', error: e?.code ?? 'E_DECODE_FAILED' }));
     }
   }
-  const remove = (key: string) => { setItems((xs) => xs.filter((x) => x.key !== key && x.from !== key)); if (sel === key || items.find((x) => x.key === sel)?.from === key) setSel(null); setCmp(null); setSelection(null); };
+  const remove = (key: string) => {
+    changeWorkspace(({ items: previous, selected }) => {
+      const remaining = previous.filter((item) => item.key !== key && item.from !== key);
+      return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
+    });
+    setCmp(null); setSelection(null);
+  };
 
   const ready = items.filter((x) => x.status === 'ready');
-  const current = items.find((x) => x.key === sel) ?? ready[0];
+  const current = currentLabItem(workspace);
   const signal = useMemo(() => (current?.audio ? analysisChannel(current.audio, 'mid') : null), [current?.audio]);
   const label = (it: Item, i: number): string => {
     if (it.from) { const s = items.find((x) => x.key === it.from); return `${s ? label(s, items.indexOf(s)) : '?'} → ${it.made}`; }
@@ -111,13 +127,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     return ready.length === 2 ? [ready[0], ready[1]] : null;
   })();
   // Versions are always made from an original (never from another made version).
-  const makeSrc = current?.from ? ready.find((x) => x.key === current.from) : current?.builtin ? undefined : current;
+  const makeSrc = encodeSource(workspace);
   function onMade(v: MadeVersion) {
-    const src = makeSrc; if (!src) return;
     const key = `f${++counter}`;
-    setItems((xs) => [...xs, { key, name: v.format, status: 'ready', audio: v.audio, loud: null, from: src.key, made: v.format }]);
-    setSel(key);
+    const added = changeWorkspace((ws) => addLabVersion(ws, v.sourceId, { key, name: v.format, status: 'ready', audio: v.audio, loud: null, made: v.format }));
+    if (!added) return false;
     measureOff(v.audio).then((loud) => update(key, { loud }));
+    return true;
   }
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
@@ -215,7 +231,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         <div class="lab__files">
           <div class="section-row">
             {items.some((x) => !x.builtin) && <label class="fu__check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames((e.target as HTMLInputElement).checked)} /> {t('lab.fileNameShown')}</label>}
-            <button type="button" class="btn btn--small" onClick={() => { setItems([]); setSel(null); setCmp(null); setSelection(null); }}>{t('lab.clearAll')}</button>
+            <button type="button" class="btn btn--small" onClick={() => { changeWorkspace(() => ({ items: [], selected: null })); setCmp(null); setSelection(null); }}>{t('lab.clearAll')}</button>
           </div>
           <ul class="lab__list">
             {items.map((it, i) => (
@@ -241,7 +257,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
             </div>
           </div>
-          {workflow === 'make' && makeSrc?.audio && <EncodePanel locale={locale} source={makeSrc.audio} sourceLabel={label(makeSrc, items.indexOf(makeSrc))} onMade={onMade} />}
+          {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc, items.indexOf(makeSrc))} onMade={onMade} decodeVersion={async (bytes, signal) => (await analysis()).decode(bytes, { signal })} />}
           <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current, items.indexOf(current))} />
           <SpectroView locale={locale} signal={signal} sampleRate={current.audio.sampleRate} settings={DEFAULT_SPECTRO} title={label(current, items.indexOf(current))} linkTransport />
 

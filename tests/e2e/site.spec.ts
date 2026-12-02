@@ -245,6 +245,49 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(bad).toEqual([]);
 });
 
+test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gate = { held: false, cancelled: false, release: () => {} };
+    Object.assign(window, { labDecodeGate: gate });
+    window.Worker = class extends Worker {
+      #versionDecode: number | undefined;
+
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', (event) => {
+          if (event.data.id !== this.#versionDecode || event.data.type !== 'result') return;
+          event.stopImmediatePropagation();
+          gate.held = true;
+          gate.release = () => {
+            this.#versionDecode = undefined;
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+          };
+        });
+      }
+
+      postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+        if (message.op === 'decode' && message.payload.bytes[0] === 0x66) this.#versionDecode = message.id;
+        if (message.op === 'cancel' && message.id === this.#versionDecode) gate.cancelled = true;
+        super.postMessage(message, transfer as Transferable[]);
+      }
+    };
+  });
+  const gate = () => (window as unknown as { labDecodeGate: { held: boolean; cancelled: boolean; release: () => void } }).labDecodeGate;
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'source.wav', mimeType: 'audio/wav', buffer: a });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect.poll(() => page.evaluate(gate).then((state) => state.held)).toBe(true);
+  await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+  await expect.poll(() => page.evaluate(gate).then((state) => state.cancelled)).toBe(true);
+  await page.evaluate(() => (window as unknown as { labDecodeGate: { release: () => void } }).labDecodeGate.release());
+  await expect(page.locator('.lab__list li')).toHaveCount(0);
+  await expect(make).toHaveCount(0);
+});
+
 test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();
