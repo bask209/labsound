@@ -5,6 +5,7 @@ import '../styles/components.css';
 import type { Locale, RouteId } from '../contracts';
 import { dict, pathFor, LIVE_ROUTES } from '../lib/i18n';
 import Logo from '../components/Logo.astro';
+import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
 
 interface Crumb { href?: string; label: string }
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
 }
 const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
+// Public content pages only; private workflows keep the beacon blocked by CSP (ADR-007).
+if (analyticsAllowed(routeId)) Astro.csp.insertScriptResource(BEACON_SOURCE);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
 const canonical = new URL(pathFor(routeId, locale), site).href;

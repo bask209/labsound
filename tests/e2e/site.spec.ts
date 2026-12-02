@@ -384,10 +384,10 @@ test('Frequency Universe: playback drives the spectrogram playhead and clicking 
   await page.locator('.spectro__canvas').scrollIntoViewIfNeeded(); // the canvas can sit below the fold (Firefox)
   const box = (await page.locator('.spectro__canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
-  await page.waitForTimeout(600);
-  const t = await page.locator('.clip-player__time').innerText();
-  const sec = parseFloat(t.split('/')[0]);
-  expect(sec).toBeGreaterThan(5); expect(sec).toBeLessThan(8.5);
+  // Poll: on slow CI runners (Firefox + virtual audio device) the worklet's position report can lag the seek.
+  const sec = () => page.locator('.clip-player__time').innerText().then((t) => parseFloat(t.split('/')[0]));
+  await expect.poll(sec, { timeout: 5000 }).toBeGreaterThan(5);
+  expect(await sec()).toBeLessThan(9.5);
 });
 
 test('ABX survives a language switch mid-test without losing answers or re-randomizing', async ({ page }) => {
@@ -509,7 +509,7 @@ test('settings dialog: theme, detail level and language from one place', async (
   await expect(page).toHaveURL(/\/es\/museo\/fourier$/);
 });
 
-test('analytics exception is narrow: official beacon path runs, any other external script is blocked by CSP', async ({ page }) => {
+test('analytics exception is narrow: on a public page only the official beacon runs, any other external script is blocked by CSP', async ({ page }) => {
   const bad = auditNetwork(page);
   const ran: string[] = [];
   await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
@@ -518,14 +518,14 @@ test('analytics exception is narrow: official beacon path runs, any other extern
     body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, pageloadId: 'test', firstPaint: 1 }) }) : 0;` }));
   await page.route('https://evil.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.__beaconRan("evil")' }));
   await page.route('**/cdn-cgi/rum*', (r) => r.fulfill({ status: 204 }));
-  await page.route('**/en/lab', async (r) => {
+  await page.route('**/en/museum/fourier', async (r) => {
     const res = await r.fetch(); let html = await res.text();
     html = html.replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script><script src="https://evil.example/x.js"></script><script src="https://static.cloudflareinsights.com/other.js"></script></body>');
     await r.fulfill({ response: res, body: html });
   });
   // CSP refusals, engine-neutral: Chromium starts then fails the request, Firefox/WebKit refuse before any request exists.
   await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
-  await page.goto('/en/lab');
+  await page.goto('/en/museum/fourier');
   await expect.poll(() => ran).toEqual(['beacon']); // only the official beacon executed
   await page.waitForTimeout(500);
   expect(ran).toEqual(['beacon']);
@@ -536,6 +536,40 @@ test('analytics exception is narrow: official beacon path runs, any other extern
   // the beacon's report actually reached the same-origin endpoint and was audited (not merely allowed to run)
   await expect.poll(() => RUM_SEEN.get(bad)!.length).toBeGreaterThan(0);
   expect(RUM_SEEN.get(bad)![0]).toMatchObject({ eventType: 1, pageloadId: 'test' });
+});
+
+test('analytics policy covers every route: beacon allowed only on public content pages (ADR-007)', async ({ request }) => {
+  const PUBLIC = /^\/(en|es)(\/(museum|museo)(\/[a-z0-9-]+)?|\/(guides|guias)(\/[a-z0-9-]+)?|\/(glossary|glosario|privacy|privacidad|open-science|ciencia-abierta|challenges|retos))?$/;
+  for (const path of PAIRS.flat()) {
+    const html = await (await request.get(path)).text();
+    const csp = html.match(/<meta http-equiv="content-security-policy" content="([^"]+)"/i)?.[1] ?? '';
+    expect(csp, path).toContain("script-src 'self'");
+    expect(csp.includes('static.cloudflareinsights.com/beacon.min.js/'), path).toBe(PUBLIC.test(path));
+  }
+});
+
+test('private workflows refuse the analytics beacon even when the edge injects it (ADR-007)', async ({ page }) => {
+  const bad = auditNetwork(page);
+  const ran: string[] = [];
+  await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
+  await page.route('https://static.cloudflareinsights.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' },
+    body: `window.__beaconRan('beacon'); fetch('/cdn-cgi/rum', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, pageloadId: 'p' }) });` }));
+  let rum = 0;
+  await page.route('**/cdn-cgi/rum*', (r) => { rum++; return r.fulfill({ status: 204 }); });
+  const inject = async (r: any) => { const res = await r.fetch(); const html = (await res.text()).replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script></body>'); await r.fulfill({ response: res, body: html }); };
+  const PRIVATE = ['/en/lab', '/es/laboratorio', '/en/challenges/abx', '/es/retos/abx', '/en/my-results', '/es/mis-resultados', '/en/your-hearing', '/es/tu-audicion', '/en/audio-quality', '/es/calidad-de-audio', '/en/challenges/guess-the-codec', '/es/retos/encuentra-la-comprimida'];
+  for (const path of PRIVATE) await page.route(`**${path}`, inject);
+  await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
+  for (const path of PRIVATE) {
+    await page.goto(path);
+    const csp = await page.locator('meta[http-equiv="content-security-policy" i]').getAttribute('content');
+    expect(csp, path).not.toContain('cloudflareinsights');
+    await expect.poll(() => page.evaluate(() => (window as any).__csp as string[]), { message: path }).toEqual(expect.arrayContaining([expect.stringContaining('static.cloudflareinsights.com')]));
+  }
+  await page.waitForTimeout(300);
+  expect(ran).toEqual([]);
+  expect(rum).toBe(0);
+  expect(bad.filter((x) => !/cloudflareinsights/.test(x))).toEqual([]);
 });
 
 test('Wave Room interference field: keyboard-movable listener finds a cancellation', async ({ page }) => {

@@ -1,8 +1,11 @@
-// Inspect REAL Cloudflare Web Analytics payloads on a deployed LabSound while a private file is analyzed in the Lab.
+// Inspect REAL Cloudflare Web Analytics behaviour on a deployed LabSound (ADR-006 + ADR-007):
+//  - on a PUBLIC page (/en/museum/fourier) the beacon must load and report only canonical routes;
+//  - on the PRIVATE Lab (/en/lab), while a synthetic private file is analyzed, the beacon must be refused by CSP and
+//    no analytics request may leave at all.
 // Usage: node scripts/check-analytics.mjs [https://labsound.org] [--bypass-csp]   (--bypass-csp only before the CSP change is deployed)
 // Sends a handful of real page-view beacons (test traffic). Owner authorization is required before running it against production.
 //
-// PASS requires positive evidence, not the absence of evidence:
+// PASS requires positive evidence, not the absence of evidence (public page), and a positive refusal (Lab):
 //  - the official beacon script loaded (its versioned URL and any integrity attribute are recorded);
 //  - at least one page-load event AND at least one later event (unload / Web Vitals) were captured for the Lab page;
 //  - every analytics body is JSON, its location/referrer are canonical LabSound routes (no query or hash);
@@ -42,6 +45,15 @@ p.on('request', (r) => {
 p.on('response', (res) => { if (res.url().startsWith(BEACON) && res.ok()) beaconOk.add(res.url()); });
 p.on('response', (res) => { if (res.request().resourceType() === 'document') { const h = res.headers()['content-security-policy']; if (h) csp.add('header: ' + h); } });
 
+const PUBLIC_PAGE = '/en/museum/fourier';
+const violations = [];
+await p.exposeFunction('__cspViolation', (u) => violations.push({ u, page: p.url() }));
+await p.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => window.__cspViolation(e.blockedURI)));
+await p.goto(base + PUBLIC_PAGE, { waitUntil: 'networkidle' });
+await p.waitForTimeout(2000);
+const publicBodies = bodies.length;
+const rumOnLab = [];
+p.on('request', (r) => { if (r.url().startsWith(RUM) && new URL(p.url()).pathname.startsWith('/en/lab')) rumOnLab.push(r.url()); });
 await p.goto(base + '/en/lab', { waitUntil: 'networkidle' });
 for (const m of await p.locator('meta[http-equiv="content-security-policy" i]').evaluateAll((els) => els.map((e) => e.getAttribute('content')))) csp.add('meta: ' + m);
 const integrity = await p.locator(`script[src^="${BEACON}"]`).evaluateAll((els) => els.map((e) => `${e.getAttribute('src')} integrity=${e.getAttribute('integrity') ?? 'none'}`));
@@ -52,8 +64,7 @@ const analyzed = await p.locator('.lab__table').first().waitFor({ timeout: 30000
 if (!analyzed) problems.push('the synthetic file was never analyzed: nothing private was exercised');
 await p.waitForTimeout(2000);
 await p.mouse.click(10, 10);
-const labBodies = bodies.length;
-await p.goto(base + '/es/retos/abx', { waitUntil: 'networkidle' }); // unload of the Lab page flushes its final metrics beacon
+await p.goto(base + PUBLIC_PAGE, { waitUntil: 'networkidle' }); // a second public view; any Lab unload beacon would show here
 await p.waitForTimeout(3000); await p.close(); await ctx.close(); await b.close();
 
 const events = [];
@@ -78,18 +89,23 @@ for (const { url, body, method } of bodies) {
   events.push({ type: j.eventType, location, id: j.pageloadId });
   console.log('event', j.eventType, 'keys:', Object.keys(j).join(','), location ? '| ' + location : '');
 }
-const isLab = (l) => { try { const u = new URL(l); return u.origin === origin && /^\/en\/lab\/?$/.test(u.pathname); } catch { return false; } };
-const labEvents = events.filter((e) => typeof e.location === 'string' && isLab(e.location));
+const at = (re) => (l) => { try { const u = new URL(l); return u.origin === origin && re.test(u.pathname); } catch { return false; } };
+const labEvents = events.filter((e) => typeof e.location === 'string' && at(/^\/en\/lab\/?$/)(e.location));
+const pubEvents = events.filter((e) => typeof e.location === 'string' && at(/^\/en\/museum\/fourier\/?$/)(e.location));
 if (!beaconUrls.size || !beaconOk.size) problems.push('beacon script never loaded successfully (blocked, failed or not injected): nothing was verified');
 if (!events.length) problems.push('no analytics bodies captured: nothing was verified');
-if (!labEvents.some((e) => e.type === 1)) problems.push('no page-load event (eventType 1) captured for /en/lab');
-// A later event must belong to the SAME Lab page view (same pageloadId) as its page-load event.
-const loads = new Set(labEvents.filter((e) => e.type === 1).map((e) => e.id));
-if (!labEvents.some((e) => e.type !== 1 && loads.has(e.id)) || bodies.length <= labBodies) problems.push('no later (unload / Web Vitals) event captured for the same /en/lab page view');
+if (!pubEvents.some((e) => e.type === 1)) problems.push(`no page-load event (eventType 1) captured for the public page ${PUBLIC_PAGE}`);
+if (!publicBodies) problems.push('the public page sent no analytics before the Lab visit: the beacon path was not exercised');
+// The Lab is private: the beacon must be refused there (ADR-007), so nothing about the Lab may ever be reported.
+if (labEvents.length) problems.push(`${labEvents.length} analytics event(s) carry the Lab's address: the beacon ran on a private page`);
+if (rumOnLab.length) problems.push(`analytics request(s) sent while on the Lab: ${rumOnLab.join(' ')}`);
+if (!violations.some((v) => v.u.includes('static.cloudflareinsights.com') && new URL(v.page).pathname.startsWith('/en/lab'))) {
+  problems.push('no CSP refusal of the injected beacon was observed on the Lab (is edge injection active, and the CSP deployed?)');
+}
 
 console.log('beacon:', [...beaconUrls].join(' ') || 'none', integrity.length ? '| ' + integrity.join(' ') : '');
 console.log('effective CSP:\n  ' + ([...csp].join('\n  ') || 'none observed'));
 console.log('hosts:', [...hosts].join(' '));
 console.log('event types:', events.map((e) => e.type).join(',') || 'none');
-console.log(problems.length ? 'FAIL\n' + problems.join('\n') : `PASS: ${events.length} beacon bodies (${labEvents.length} for the Lab), no private markers`);
+console.log(problems.length ? 'FAIL\n' + problems.join('\n') : `PASS: ${events.length} public beacon bodies, beacon refused on the Lab, no private markers`);
 process.exit(problems.length ? 1 : 0);
