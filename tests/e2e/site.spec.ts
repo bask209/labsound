@@ -229,9 +229,14 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'secret-take.wav', mimeType: 'audio/wav', buffer: a });
   const make = page.locator('.lab__make');
   await expect(make).toBeVisible({ timeout: 30_000 });
+  const showNames = page.getByRole('checkbox', { name: 'Show file names' });
+  await showNames.check();
   // Lossless control: FLAC 16-bit of a 16-bit source must align at 0 samples with no residual
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('secret-take.wav → FLAC 16-bit', { timeout: 60_000 });
+  await showNames.uncheck();
+  await expect(page.locator('body')).not.toContainText('secret-take');
   await expect(make.getByRole('status')).toContainText('#1 → FLAC 16-bit', { timeout: 60_000 });
   await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → FLAC 16-bit');
   await expect(page.locator('.lab__compare')).toContainText('0 samples', { timeout: 30_000 });
@@ -248,6 +253,13 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
   await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps');
   await expect(readout).toHaveText(compared, { useInnerText: true });
+  const download = make.getByRole('link', { name: 'Download this version' });
+  const oldUrl = (await download.getAttribute('href'))!;
+  await expect(download).toHaveAttribute('download', 'labsound-version-mp3-128.mp3');
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'another.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(make).toContainText('Encode #3 in this browser');
+  await expect(download).toHaveCount(0);
+  expect(await page.evaluate(async (url) => fetch(url).then(() => true, () => false), oldUrl)).toBe(false);
   await expect(page.locator('body')).not.toContainText('secret-take');
   expect(bad).toEqual([]);
 });

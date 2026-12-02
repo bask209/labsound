@@ -12,6 +12,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import type { CodecCapability, EncodeSpec } from '../../lib/encode';
 import { estimateDecodeBytes, requireBudget } from '../../lib/memory/budget';
 import type { AnalysisClient } from '../../lib/worker-client';
+import { labVersionLabel } from '../../lib/state/lab-workspace';
 
 export interface MadeVersion { sourceId: string; format: string; audio: FileAudio }
 
@@ -43,7 +44,7 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
   const [preset, setPreset] = useState('mp3-128');
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [last, setLast] = useState<{ label: string; url: string; name: string; bytes: number; encoder: string } | null>(null);
+  const [last, setLast] = useState<{ sourceId: string; format: string; url: string; name: string; bytes: number; encoder: string } | null>(null);
   const ctl = useRef<AbortController | null>(null);
   const download = useRef<string | null>(null);
 
@@ -90,12 +91,12 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
         const pcmBytes = [...audio.float, ...(audio.int ?? [])].reduce((sum, channel) => sum + channel.byteLength, 0);
         requireBudget(workspaceBytes() + pcmBytes + encoded.bytes.byteLength * 2);
         if (!onMade({ sourceId, format: p.label, audio }) || !isCurrent()) return;
-        const label = `${sourceLabel} → ${p.label}`;
         const url = URL.createObjectURL(new Blob([encoded.bytes as BlobPart], { type: encoded.mime }));
         if (download.current) URL.revokeObjectURL(download.current);
         download.current = url;
         onDownloadSize(encoded.bytes.byteLength);
-        setLast({ label, url, name: `labsound-version-${p.id}.${p.ext}`, bytes: encoded.bytes.byteLength, encoder: `${encoded.encoder.name} ${encoded.encoder.version}` });
+        setLast({ sourceId, format: p.label, url, name: `labsound-version-${p.id}.${p.ext}`,
+          bytes: encoded.bytes.byteLength, encoder: `${encoded.encoder.name} ${encoded.encoder.version}` });
       });
     } catch (e: any) {
       const code = e?.code ?? 'E_INTERNAL';
@@ -121,8 +122,8 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
       </div>
       {busy && <div class="lab__make-progress"><progress max={1} value={progress ?? 0} aria-label={t('lab.makeProgressLabel')} /><span class="small" aria-live="polite">{t('lab.makeProgress', { pct: formatFixed((progress ?? 0) * 100, 0, locale) })}</span></div>}
       {err && <p class="error" role="alert">{err === 'E_UNSUPPORTED_CODEC' || err === 'E_UNSUPPORTED_LAYOUT' ? t('lab.makeUnsupported', { format: p.label }) : err === 'E_TOO_LARGE' ? t('lab.makeTooLarge') : t('lab.makeFailed')}</p>}
-      {last && !busy && (
-        <p class="small" role="status">{t('lab.makeDone', { label: last.label, size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}</p>
+      {last?.sourceId === sourceId && !busy && (
+        <p class="small" role="status">{t('lab.makeDone', { label: labVersionLabel(sourceLabel, last.format), size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}</p>
       )}
       <p class="small note">{t('lab.makeNote')}</p>
     </section>

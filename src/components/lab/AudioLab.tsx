@@ -14,7 +14,7 @@ import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, t
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
 import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
-import { addLabVersion, currentLabItem, encodeSource, labComparisonError, labComparisonPair, retainedLabPcmBytes, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
+import { addLabVersion, currentLabItem, encodeSource, labComparisonError, labComparisonPair, labItemLabel, retainedLabPcmBytes, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { averageSpectrumScratchBytes, type AveragedSpectrum } from '../../lib/dsp/avgspec';
 import { estimateStftBytes, requireBudget } from '../../lib/memory/budget';
@@ -195,10 +195,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const current = currentLabItem(workspace);
   const selection = picked && picked.key === current?.key ? picked.bounds : null;
   const setSelection = (bounds: [number, number] | null) => setPicked(current && bounds ? { key: current.key, bounds } : null);
-  const label = (it: Item, i: number): string => {
-    if (it.from) { const s = items.find((x) => x.key === it.from); return `${s ? label(s, items.indexOf(s)) : '?'} → ${it.made}`; }
-    return showNames || it.builtin ? it.name : `#${i + 1}`;
-  };
+  const label = (item: Item) => labItemLabel(item, items, showNames);
   const pair = labComparisonPair(current, ready);
   const pairKey = pair && `${pair[0].key}/${pair[1].key}`;
   const pairState = comparison?.key === pairKey ? comparison : null;
@@ -363,13 +360,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             <button type="button" class="btn btn--small" onClick={clear}>{t('lab.clearAll')}</button>
           </div>
           <ul class="lab__list">
-            {items.map((it, i) => (
+            {items.map((it) => (
               <li class={it.key === current?.key ? 'is-current' : ''}>
                 <button type="button" class="lab__pick" onClick={() => setSel(it.key)} aria-pressed={it.key === current?.key}>
-                  <strong>{label(it, i)}</strong>
+                  <strong>{label(it)}</strong>
                   <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
                 </button>
-                <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it, i)}`}>{t('lab.remove')}</button>
+                <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it)}`}>{t('lab.remove')}</button>
               </li>
             ))}
           </ul>
@@ -380,17 +377,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {current?.audio && (
         <div class="lab__ws">
           <div class="lab__transport">
-            <ClipPlayer locale={locale} audio={current.audio} label={label(current, items.indexOf(current))} loopSec={loop ? selection : null} />
+            <ClipPlayer locale={locale} audio={current.audio} label={label(current)} loopSec={loop ? selection : null} />
             <div class="cluster">
               <button type="button" class="btn btn--small" aria-pressed={loop} disabled={!selection} onClick={() => setLoop(!loop)}>{t('lab.playSelection')}</button>
               <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
             </div>
           </div>
-          {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc, items.indexOf(makeSrc))} onMade={onMade}
+          {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
             runJob={runJob} workspaceBytes={workspaceBytes}
             onDownloadSize={(bytes) => { if (bytes) downloads.current.set(makeSrc.key, bytes); else downloads.current.delete(makeSrc.key); }} />}
-          <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current, items.indexOf(current))} />
-          {display?.key === current.key && display.spec && <SpectroView locale={locale} signal={null} spectrogram={display.spec} sourceDuration={current.audio.frames / sr} sampleRate={sr} settings={{ ...DEFAULT_SPECTRO, hop: display.spec.config.hopSize }} title={label(current, items.indexOf(current))} linkTransport />}
+          <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
+          {display?.key === current.key && display.spec && <SpectroView locale={locale} signal={null} spectrogram={display.spec} sourceDuration={current.audio.frames / sr} sampleRate={sr} settings={{ ...DEFAULT_SPECTRO, hop: display.spec.config.hopSize }} title={label(current)} linkTransport />}
           {display?.key === current.key && display.error && <p class="error" role="alert">{t(display.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
 
           <div class="lab__cols">
@@ -438,7 +435,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {ready.length >= 2 && (
         <section class="panel lab__compare">
           <h3>{t('lab.compareTitle')}</h3>
-          {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0], items.indexOf(pair[0])), b: label(pair[1], items.indexOf(pair[1])) })}</p>}
+          {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
           {cmp ? (
             <dl class="readouts">
               <div><dt>{t('lossy.alignment')}</dt><dd>{t('common.samples', { count: cmp.integerLag })}</dd><dd class="small">r = {formatFixed(cmp.alignment.peakCorrelation, 4, locale)} · {cmp.alignment.status}</dd></div>
@@ -455,7 +452,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           )}
         </section>
       )}
-      {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0], items.indexOf(pair[0])), audio: pair[0].audio! }, { name: label(pair[1], items.indexOf(pair[1])), audio: pair[1].audio! }]} />}
+      {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]} />}
     </div>
   );
 }

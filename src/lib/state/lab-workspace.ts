@@ -42,6 +42,17 @@ export function addLabVersion(workspace: LabWorkspace, sourceId: string, version
   return { items: [...workspace.items, { ...version, from: sourceId }], selected: version.key };
 }
 
+export const labVersionLabel = (sourceLabel: string, format: string) => `${sourceLabel} → ${format}`;
+
+export function labItemLabel(item: LabItem, items: LabItem[], showNames: boolean): string {
+  const named = (entry: LabItem) => showNames || entry.builtin ? entry.name : `#${items.indexOf(entry) + 1}`;
+  if (item.from && item.made) {
+    const source = items.find((entry) => entry.key === item.from);
+    return source ? labVersionLabel(named(source), item.made) : item.made;
+  }
+  return named(item);
+}
+
 export function labComparisonPair(current: LabItem | undefined, ready: LabItem[]): [LabItem, LabItem] | null {
   if (current?.status === 'ready') {
     if (current.from) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLabVersion, labComparisonError, labComparisonPair, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
+import { addLabVersion, labComparisonError, labComparisonPair, labItemLabel, labVersionLabel, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
 
 const original: LabItem = { key: 'original', name: 'original.wav', status: 'ready' };
 const other: LabItem = { key: 'other', name: 'other.wav', status: 'ready' };
@@ -37,4 +37,13 @@ describe('comparison identity', () => {
   ])('maps %s to the applicable message', (code, key) => {
     expect(labComparisonError(code)).toBe(key);
   });
+});
+
+it('derives the version label from the current filename setting', () => {
+  const made = { ...version, from: original.key, made: version.name };
+  const items = [original, made];
+  for (const [show, expected] of [[true, 'original.wav → FLAC 16-bit'], [false, '#1 → FLAC 16-bit']] as const) {
+    expect(labItemLabel(made, items, show)).toBe(expected);
+    expect(labVersionLabel(labItemLabel(original, items, show), version.name)).toBe(expected);
+  }
 });
