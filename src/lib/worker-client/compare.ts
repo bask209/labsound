@@ -1,6 +1,7 @@
 import { LabSoundError, type DecodedAudio, type ProcessingRecord } from '../../contracts';
 import { estimateLag } from '../alignment/xcorr';
 import { guardBytes } from '../audio/pcm';
+import { requireBudget } from '../memory/budget';
 import { PIPELINE_METHOD, type Comparison } from '../compare/pipeline';
 import { planResample, resample } from '../dsp/resample';
 import { decideGain, measureLoudness } from '../loudness/bs1770';
@@ -80,7 +81,7 @@ async function subtract(
 
 /** Async orchestration of the same kernels and coordinates as labsound.compare@1. */
 export async function compareInChunks(
-  refA: DecodedAudio, candA: DecodedAudio, checkpoint: Checkpoint,
+  refA: DecodedAudio, candA: DecodedAudio, checkpoint: Checkpoint, workspaceBytes?: number,
 ): Promise<Comparison> {
   const ref = refA.float;
   const sr = refA.sampleRate;
@@ -103,9 +104,11 @@ export async function compareInChunks(
   const lagLimit = Math.min(maxLag, longest - Math.min(shorter, Math.max(32, Math.ceil(shorter / 2))));
   const fftSize = shorter >= 3 ? 2 ** Math.ceil(Math.log2(longest + lagLimit)) : 0;
   // Bound the internal FFT and planar derivatives before starting allocations.
-  guardBytes(liveBytes + (resampling ? candLength * channelCount * 4 : 0) +
+  const estimate = liveBytes + (resampling ? candLength * channelCount * 4 : 0) +
     (channelCount > 1 ? (refLength + candLength) * 4 : 0) +
-    Math.max(fftSize * 32 + (fftSize ? (2 * lagLimit + 1) * 8 : 0), shorter * channelCount * 12));
+    Math.max(fftSize * 32 + (fftSize ? (2 * lagLimit + 1) * 8 : 0), shorter * channelCount * 12);
+  guardBytes(estimate);
+  if (workspaceBytes !== undefined) requireBudget(workspaceBytes + estimate);
 
   const processing: ProcessingRecord[] = [];
   if (resampling) {

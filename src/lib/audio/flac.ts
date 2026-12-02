@@ -235,10 +235,12 @@ function readHeader(reader: BitReader, stream: StreamInfo) {
   return { variable, number, frames, assignment };
 }
 
+interface FlacDecodeOptions { stats?: boolean; checkBytes?: (bytes: number) => void }
 export function decodeFlac(bytes: Uint8Array): NativeAudio;
 export function decodeFlac(bytes: Uint8Array, opts: { stats: true }): NativeAudio & { stats: FlacFrameStats[] };
-export function decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean }): NativeAudio & { stats?: FlacFrameStats[] };
-export function decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean }): NativeAudio & { stats?: FlacFrameStats[] } {
+export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeAudio & { stats?: FlacFrameStats[] };
+export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeAudio & { stats?: FlacFrameStats[] } {
+  const checkBytes = opts?.checkBytes ?? guardBytes;
   guardBytes(bytes.length);
   if (bytes.length < 4) throw new LabSoundError('E_TRUNCATED');
   if (!tag(bytes, 0, 'fLaC')) corrupt();
@@ -256,7 +258,9 @@ export function decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean }): Nativ
   const { rate, channels, bits, minBlock, maxBlock } = stream;
   if (!rate || bits < 4 || minBlock < 16 || maxBlock < minBlock) corrupt();
   const scratchBytes = maxBlock * channels * 8;
-  guardBytes(bytes.length + scratchBytes + stream.frames * channels * 12);
+  // Include the later PCM hash buffers when a workspace budget is in use.
+  const bytesPerSample = opts?.checkBytes ? Math.max(12, 8 + Math.ceil(bits / 8) * 2) : 12;
+  checkBytes(bytes.length + scratchBytes + stream.frames * channels * bytesPerSample);
   const expectedMd5 = bytes.subarray(26, 42);
   const md5 = expectedMd5.some((byte) => byte !== 0) ? new Md5() : undefined;
 
@@ -286,7 +290,7 @@ export function decodeFlac(bytes: Uint8Array, opts?: { stats?: boolean }): Nativ
         number !== (variable ? total : chunks.length) ||
         (chunks.length > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
         (stream.frames && frames > stream.frames - total)) corrupt();
-    guardBytes(bytes.length + scratchBytes + (total + frames) * channels * 12 +
+    checkBytes(bytes.length + scratchBytes + (total + frames) * channels * bytesPerSample +
       (chunks.length + 1) * (128 + channels * 128 + (stats ? 128 + channels * 64 : 0)));
     const subframes: FlacSubframeStats[] | undefined = stats ? [] : undefined;
     for (let c = 0; c < channels; c++) {

@@ -9,7 +9,9 @@
       "source": {
         "frequencyHz": 1000,
         "modulationPeak": 0.25,
-        "durationSeconds": 1
+        "durationSeconds": 1,
+        "attribution": "LabSound contributors",
+        "license": "CC0-1.0"
       },
       "files": [
         {

@@ -1,6 +1,7 @@
 import type { AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogram } from '../../contracts';
 import type { FileAudio } from '../audio/decode';
 import type { Comparison } from '../compare/pipeline';
+import type { AveragedSpectrum } from '../dsp/avgspec';
 import type { measureLoudness } from '../loudness/bs1770';
 
 export const ANALYSIS_VERSION = 1;
@@ -9,9 +10,10 @@ export const MAIN_THREAD_AUDIO_REASON = 'offline-audio-context-required';
 export type LoudnessConfig = NonNullable<Parameters<typeof measureLoudness>[2]>;
 
 interface Operations {
-  decode: { payload: { bytes: Uint8Array }; result: FileAudio };
+  decode: { payload: { bytes: Uint8Array; workspaceBytes?: number }; result: FileAudio };
   stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig }; result: Spectrogram };
-  compare: { payload: { ref: DecodedAudio; cand: DecodedAudio }; result: Comparison };
+  averageSpectrum: { payload: { input: Float32Array; sampleRate: number }; result: AveragedSpectrum | null };
+  compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number }; result: Comparison };
   loudness: {
     payload: { channels: Float32Array[]; sampleRate: number; config?: LoudnessConfig };
     result: LoudnessReport;

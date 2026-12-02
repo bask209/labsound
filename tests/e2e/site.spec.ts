@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const PAIRS: [string, string][] = [
   ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
@@ -17,18 +18,28 @@ const PAIRS: [string, string][] = [
  */
 const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
 const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
-function auditNetwork(page: Page, origin = '127.0.0.1:47831') {
+/** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
+const NAME_MARKERS = ['private-recording-name', 'zq-private'];
+function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
   page.on('request', (r: Request) => {
     const u = new URL(r.url());
     if (u.protocol === 'data:' || u.protocol === 'blob:') return;
+    const fullUrl = decodeURIComponent(r.url()).toLowerCase();
+    for (const m of NAME_MARKERS) if (fullUrl.includes(m)) bad.push(`private file name in request URL ${r.url()}`);
+    if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
     if (r.url().startsWith(BEACON_PREFIX) && r.method() === 'GET' && !r.postData()) return;
     if (u.host === origin && u.pathname === '/cdn-cgi/rum' && r.method() === 'POST') {
-      const body = (r.postData() || '').toLowerCase();
-      // the page URL is reported; only the payload outside "location" is checked for path-like route words
-      const scrubbed = body.replace(/"location":"[^"]*"/, '').replace(/"referrer":"[^"]*"/, '');
+      const raw = r.postData() || '';
+      let j: any;
+      try { j = JSON.parse(raw); } catch { bad.push('non-JSON analytics body'); return; }
+      const body = raw.toLowerCase();
+      for (const m of NAME_MARKERS) if (body.includes(m)) bad.push(`private file name in analytics body`);
+      // location/referrer legitimately carry route words such as "abx"; every other field is checked for all markers
+      const { location, referrer, ...rest } = j ?? {};
+      const scrubbed = JSON.stringify(rest).toLowerCase();
       for (const m of PRIVATE_MARKERS) if (scrubbed.includes(m)) bad.push(`private marker "${m}" in analytics body`);
-      if (/[?#]/.test(new URL(JSON.parse(r.postData() || '{}').location || r.url()).search + new URL(JSON.parse(r.postData() || '{}').location || r.url()).hash)) bad.push('query/hash in analytics location');
+      for (const loc of [location, referrer]) if (typeof loc === 'string' && loc && /[?#]/.test(loc)) bad.push(`query/hash in analytics ${loc}`);
       return;
     }
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
@@ -229,20 +240,115 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'secret-take.wav', mimeType: 'audio/wav', buffer: a });
   const make = page.locator('.lab__make');
   await expect(make).toBeVisible({ timeout: 30_000 });
+  const showNames = page.getByRole('checkbox', { name: 'Show file names' });
+  await showNames.check();
   // Lossless control: FLAC 16-bit of a 16-bit source must align at 0 samples with no residual
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('secret-take.wav → FLAC 16-bit', { timeout: 60_000 });
+  await showNames.uncheck();
+  await expect(page.locator('body')).not.toContainText('secret-take');
   await expect(make.getByRole('status')).toContainText('#1 → FLAC 16-bit', { timeout: 60_000 });
   await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → FLAC 16-bit');
   await expect(page.locator('.lab__compare')).toContainText('0 samples', { timeout: 30_000 });
   // Lossy: MP3 128 kbps from the source (select the source again first)
   await page.locator('.lab__pick').first().click();
   await make.getByLabel('Format').selectOption('mp3-128');
+  await expect(make.getByText(/LAME under the GNU Lesser General Public License/)).toBeVisible();
+  for (const name of ['License and notices', 'Corresponding source']) {
+    const href = (await make.getByRole('link', { name }).getAttribute('href'))!;
+    expect((await page.request.get(href)).ok()).toBe(true);
+  }
   await make.getByRole('button', { name: 'Make MP3 128 kbps' }).click();
   await expect(make.getByRole('status')).toContainText('#1 → MP3 128 kbps', { timeout: 60_000 });
-  await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  const comparison = page.locator('.lab__compare');
+  await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  const readout = comparison.locator('dl');
+  await expect(readout).toBeVisible({ timeout: 30_000 });
+  const compared = await readout.innerText();
+  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps');
+  await expect(readout).toHaveText(compared, { useInnerText: true });
+  const download = make.getByRole('link', { name: 'Download this version' });
+  const oldUrl = (await download.getAttribute('href'))!;
+  await expect(download).toHaveAttribute('download', 'labsound-version-mp3-128.mp3');
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'another.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(make).toContainText('Encode #3 in this browser');
+  await expect(download).toHaveCount(0);
+  expect(await page.evaluate(async (url) => fetch(url).then(() => true, () => false), oldUrl)).toBe(false);
   await expect(page.locator('body')).not.toContainText('secret-take');
   expect(bad).toEqual([]);
+});
+
+test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gate = { held: false, cancelled: false, release: () => {} };
+    Object.assign(window, { labDecodeGate: gate });
+    window.Worker = class extends Worker {
+      #versionDecode: number | undefined;
+
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', (event) => {
+          if (event.data.id !== this.#versionDecode || event.data.type !== 'result') return;
+          event.stopImmediatePropagation();
+          gate.held = true;
+          gate.release = () => {
+            this.#versionDecode = undefined;
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+          };
+        });
+      }
+
+      postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+        if (message.op === 'decode' && message.payload.bytes[0] === 0x66) this.#versionDecode = message.id;
+        if (message.op === 'cancel' && message.id === this.#versionDecode) gate.cancelled = true;
+        super.postMessage(message, transfer as Transferable[]);
+      }
+    };
+  });
+  const gate = () => (window as unknown as { labDecodeGate: { held: boolean; cancelled: boolean; release: () => void } }).labDecodeGate;
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'source.wav', mimeType: 'audio/wav', buffer: a });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect.poll(() => page.evaluate(gate).then((state) => state.held)).toBe(true);
+  await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+  await expect.poll(() => page.evaluate(gate).then((state) => state.cancelled)).toBe(true);
+  await page.evaluate(() => (window as unknown as { labDecodeGate: { release: () => void } }).labDecodeGate.release());
+  await expect(page.locator('.lab__list li')).toHaveCount(0);
+  await expect(make).toHaveCount(0);
+});
+
+test('Audio Lab: clearing the workspace leaves queued files unread', async ({ page }) => {
+  await page.addInitScript(() => {
+    const reads: string[] = [];
+    let release = () => {};
+    Object.assign(window, { labReads: reads, releaseLabRead: () => release() });
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name.startsWith('queued-')) {
+        reads.push(this.name);
+        if (this.name === 'queued-first.wav') await new Promise<void>((resolve) => { release = resolve; });
+      }
+      return read.call(this);
+    };
+  });
+  const reads = () => page.evaluate(() => (window as unknown as { labReads: string[] }).labReads);
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  const input = page.locator('.lab input[type=file]').first();
+  await input.setInputFiles(['first', 'second'].map((name) => ({ name: `queued-${name}.wav`, mimeType: 'audio/wav', buffer: a })));
+  await expect.poll(reads).toEqual(['queued-first.wav']);
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await page.evaluate(() => (window as unknown as { releaseLabRead: () => void }).releaseLabRead());
+  await input.setInputFiles({ name: 'queued-new.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(page.getByRole('heading', { name: 'File details' })).toBeVisible();
+  expect(await reads()).toEqual(['queued-first.wav', 'queued-new.wav']);
+  await expect(page.locator('.lab__list li')).toHaveCount(1);
 });
 
 test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
@@ -254,6 +360,7 @@ test('Frequency Universe: playback drives the spectrogram playhead and clicking 
   await page.waitForTimeout(1200);
   const x1 = await page.locator('.spectro__playhead').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
   expect(x1).toBeGreaterThan(0);
+  await page.locator('.spectro__canvas').scrollIntoViewIfNeeded(); // the canvas can sit below the fold (Firefox)
   const box = (await page.locator('.spectro__canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
   await page.waitForTimeout(600);
@@ -395,13 +502,14 @@ test('analytics exception is narrow: official beacon path runs, any other extern
     html = html.replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script><script src="https://evil.example/x.js"></script><script src="https://static.cloudflareinsights.com/other.js"></script></body>');
     await r.fulfill({ response: res, body: html });
   });
-  const failed: string[] = []; page.on('requestfailed', (r) => failed.push(r.url()));
+  // CSP refusals, engine-neutral: Chromium starts then fails the request, Firefox/WebKit refuse before any request exists.
+  await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
   await page.goto('/en/lab');
   await expect.poll(() => ran).toEqual(['beacon']); // only the official beacon executed
   await page.waitForTimeout(500);
   expect(ran).toEqual(['beacon']);
-  // the unauthorised scripts were attempted and refused by CSP (Chromium reports the attempt, then fails it)
-  expect(failed).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
+  // the unauthorised scripts were refused by CSP
+  await expect.poll(() => page.evaluate(() => (window as any).__csp as string[])).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
 });
@@ -670,4 +778,70 @@ test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; 
     for (const t of types) expect(found).toContain(t);
   }
   await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'en_US');
+});
+
+test.describe('phone width (390 px): A5 layout and naming regressions', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const [lang, lab, abx, menu, trial, play, prepare, begin] of [
+    ['en', '/en/lab', '/en/challenges/abx', 'Menu', 'Trial 1 of', 'Play X', 'Load and check', 'Begin test'],
+    ['es', '/es/laboratorio', '/es/retos/abx', 'Menú', 'Ensayo 1 de', 'Reproducir X', 'Cargar y verificar', 'Comenzar la prueba'],
+  ] as const) {
+    test(`${lang}: menu toggle keeps its name; live ABX trial and loaded Lab inspector fit`, async ({ page }) => {
+      await page.goto(lab);
+      const toggle = page.locator('[data-menu-toggle]');
+      await expect(toggle).toBeVisible();
+      await expect(page.getByRole('button', { name: menu, exact: true })).toBeVisible();
+      // a loaded native-rate WAV fills the inspector's rate explanation
+      const sr = 48000, n = sr / 4; const buf = Buffer.alloc(44 + n * 2);
+      buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+      buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 8000), 44 + i * 2);
+      await page.locator('input[type=file]').first().setInputFiles({ name: 'phone.wav', mimeType: 'audio/wav', buffer: buf });
+      await expect(page.locator('.lab__table').first()).toBeVisible({ timeout: 20_000 });
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+      await page.goto(abx);
+      await page.getByRole('button', { name: prepare }).click();
+      await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 45_000 });
+      for (const box of await page.locator('.abx__checks input').all()) await box.check();
+      await page.getByRole('button', { name: begin }).click();
+      await expect(page.getByRole('heading', { name: new RegExp(trial) })).toBeVisible();
+      await page.getByRole('button', { name: play }).click();
+      for (const el of await page.locator('.abx__pad, .abx__answer').all()) {
+        const box = (await el.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test.describe('docked player on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('playing clip stays controllable after scrolling away; dock pauses, returns and passes axe', async ({ page }) => {
+    await page.goto('/es/museo/universo-de-frecuencias');
+    await page.locator('.fu').scrollIntoViewIfNeeded(); // the exhibit hydrates when visible
+    const play = page.locator('.clip-player__play').first();
+    await play.scrollIntoViewIfNeeded();
+    await page.locator('.spectro__canvas').waitFor();
+    await play.click();
+    await expect(page.locator('.clip-dock')).toHaveCount(0); // player in view: no dock
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const dock = page.locator('.clip-dock');
+    await expect(dock).toBeVisible();
+    const box = (await dock.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390); expect(box.y + box.height).toBeLessThanOrEqual(844);
+    const t0 = await dock.locator('.clip-dock__time').innerText();
+    await page.waitForTimeout(700);
+    expect(await dock.locator('.clip-dock__time').innerText()).not.toBe(t0); // position keeps moving
+    const r = await new AxeBuilder({ page }).include('.clip-dock').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+    await dock.getByRole('button', { name: 'Pausa' }).click();
+    await expect(dock.getByRole('button', { name: 'Reproducir' })).toBeFocused(); // dock stays after use, focus kept
+    await dock.locator('.clip-dock__back').click();
+    await expect(page.locator('.clip-dock')).toHaveCount(0);
+    await expect(play).toBeInViewport();
+  });
 });

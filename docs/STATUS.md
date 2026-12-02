@@ -1,13 +1,13 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-01 17:00. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-02 02:00. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
 |---|---|---|---|
 | Supervisor, creative director, integration | Claude Opus 5.5 | this session | design system, every room UI, content EN+ES, journeys, analytics/privacy, Cloudflare configuration, CI, docs |
-| Astra (independent architecture/science) | `gpt-6.2-astra` (Codex CLI 0.172.0, xhigh, read-only) | `codex exec` | earlier: reference fixtures, architecture review, ADR-003. **Phase-2 audits A1, A2 and A3 (DSD, mastering, re-check of A1 fixes) done**; every A3 finding fixed (Sol: compressor RMS precision, Float32 range; Opus: copy). A4 (today's merges, ABX gate re-check, encoders, GPU) running. |
-| Sol (engine) | `gpt-6.2-sol` (Codex, xhigh, workspace-write) | `.worktrees/` per work package | earlier: DSP/media engine. **Merged: W2a, WP-FX (Firefox MP3), DSD engine, Mastering DSP, AAC timing fix (Astra A1 P0), ML matching + provenance, A2 display/parser fixes, browser encoders, A3 DSP fixes, WebGPU compute (not yet wired to rooms).** Running: analysis worker pipeline (W2b, restarted on current integration). |
+| Astra (independent architecture/science) | `gpt-6.2-astra` (Codex CLI 0.172.0, xhigh, read-only) | `codex exec` | earlier: reference fixtures, architecture review, ADR-003. **Phase-2 audits A1–A5 done.** A4 findings all fixed (ABX blinding + sealed resume, GPU admission/retry, LAME source, DSD descriptor). **A5 (release review: licences, analytics/privacy, Cloudflare fit, EN/ES UX at 390/1366 px): 0 P0, 6 P1, 6 P2** — Opus items fixed (phone menu name, ABX trial reflow, inspector wrap, privacy copy, stricter analytics checks); Sol items queued (below). |
+| Sol (engine) | `gpt-6.2-sol` (Codex, xhigh, workspace-write) | `.worktrees/` per work package | earlier: DSP/media engine. **Merged: W2a, WP-FX (Firefox MP3), DSD engine, Mastering DSP, AAC timing fix (Astra A1 P0), ML matching + provenance, A2 display/parser fixes, browser encoders, A3 DSP fixes, WebGPU compute (not yet wired to rooms).** Also merged: analysis worker pipeline (W2b), A4 fixes. **Queued (Codex usage limit until ~05:00, auto-retry): WP-A5LAB** (Audio Lab version race, bounded off-thread spectrum + memory budget, stable comparison, filename label, LAME notice at the MP3 control) and **WP-A5LIC** (notices generated from the real client+worker module graph, Apache LICENSE/NOTICE shipped, libogg COPYING, wrapper archive without test media, LAME relink steps, sample/model credits). |
 | Claude subagents | general-purpose | Agent tool | recording-licence research; Cloudflare Free documentation research |
 
 Codex packages run via `.worktrees/prompts/runone.sh` (one package per worktree, parallel), retrying every 15 min while a usage limit is in effect. No usage cap (owner, 2026-12-01).
@@ -32,7 +32,8 @@ Codex packages run via `.worktrees/prompts/runone.sh` (one package per worktree,
 - **Firefox MP3 timing (S-10) fixed:** 17-file LAME matrix, zero lag vs FFmpeg in Firefox 159 and Chromium (Sol).
 - **Other:** method cards in 12 rooms, equipment profiles, settings, guides, inline glossary.
 - **Cloudflare Web Analytics:** narrow CSP exception and bilingual disclosure (ADR-006, owner addendum OD-2026-11-30).
-- **Tests:** 533 unit/reference tests; 154 Chromium e2e, including 56 axe WCAG 2.2 AA scans and privacy network audits with the analytics allowlist; Firefox and WebKit cross-browser suite in CI.
+- **Docked player (new):** a playing clip keeps pause/position on screen after you scroll away (phones especially).
+- **Tests:** 556 unit/reference tests; 158 Chromium e2e, including axe WCAG 2.2 AA scans, 390 px phone regressions and privacy network audits with the analytics allowlist. **Cross-browser: the full site suite passes in Chromium, Firefox and WebKit (Safari's engine) in CI** (blocking job; virtual audio device on the runners). It found and we fixed two real bugs: stereo refused on mono/unknown output devices (all playback broken in WebKit) and a homepage sound-pad start race. CI's `npm audit` gate was failing on a new `ws` advisory (dev tooling only) — fixed with an override.
 
 ## Applied to the live Cloudflare zone (infrastructure only, reversible)
 - Always Use HTTPS.
@@ -44,14 +45,16 @@ Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 
 ## Not done (honest)
 - WebGPU compute is merged but not used by any room yet, and its numeric parity is unverified (no real GPU adapter in this environment).
-- Worker pipeline for analysis (Sol, running).
+- Audio Lab spectrum still computed on the main thread in full (A5 P1, Sol WP-A5LAB queued).
+- Third-party notices are a hand list, missing Preact Signals and @swc/helpers notices (A5 P1, Sol WP-A5LIC queued).
 - AAC encoding only where the browser exposes it (not in Playwright's Chromium).
 - ALAC and WavPack formats.
 - Real-recording public library (9 recordings fetched for local training only, pending licence audit).
-- Astra A4 (running) and the deferred licence/analytics/Cloudflare/UX review.
 
 ## Needs the owner
 - Approve or decline deploying `integration` (PR #1).
+- **Analytics vs. privacy (A5 P1):** the Cloudflare beacon runs with the page's own access, so no code can guarantee it cannot read private data on the page. The privacy page now says so honestly. A strict guarantee needs either no beacon on the Lab/ABX origin or moving private workflows to a beacon-free subdomain — your call.
+- Whether `mp3.wasm` must be rebuilt from source and checked byte for byte before release (needs emsdk 2.0.8 ≈ 1 GB).
 - Physical DAC/device validation (procedure in docs/review/RELEASE_READINESS.md).
 - Licence decisions for the real-recording library after Astra's audit.
 

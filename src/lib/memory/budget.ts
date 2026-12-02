@@ -1,4 +1,4 @@
-import type { AnalysisConfig, SourceDescriptor } from '../../contracts';
+import { LabSoundError, type AnalysisConfig, type SourceDescriptor } from '../../contracts';
 
 const MIB = 2 ** 20;
 const GIB = 2 ** 30;
@@ -78,4 +78,8 @@ export function admit(estimate: number, budget = deviceBudget()): Admission {
   if (!Number.isSafeInteger(estimate) || estimate < 0) return { status: 'needs-excerpt', reason: 'unknown-size' };
   if (estimate > budget.bytes) return { status: 'needs-excerpt', reason: 'device-budget' };
   return { status: 'ok', reason: 'within-budget' };
+}
+
+export function requireBudget(bytes: number): void {
+  if (admit(bytes).status !== 'ok') throw new LabSoundError('E_TOO_LARGE', { size: bytes });
 }

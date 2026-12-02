@@ -54,11 +54,19 @@ export default function SoundPad({ locale }: { locale: Locale }) {
   useEffect(() => { if (view === 'spectrum') setSteps((s) => ({ ...s, spectrum: true })); }, [view]);
   useEffect(() => () => loop.current?.stop(), []);
 
+  // Latest pitch/harmonics, so moves made while the audio is still starting are neither lost nor played stale.
+  const latest = useRef({ f, h }); latest.current = { f, h };
+  const starting = useRef(false);
   const start = async () => {
-    if (loop.current) return;
-    const hdl = await playLoop('sound-pad', synth(f, h), FS, -24) as LoopHandle & { onstop?: () => void };
-    hdl.onstop = () => { loop.current = null; setOn(false); };
-    loop.current = hdl; setOn(true);
+    if (loop.current || starting.current) return;
+    starting.current = true;
+    if (firstF.current === null) firstF.current = f; // the pitch the visitor started from, not where it got to by the time audio ran
+    try {
+      const hdl = await playLoop('sound-pad', synth(f, h), FS, -24) as LoopHandle & { onstop?: () => void };
+      hdl.onstop = () => { loop.current = null; setOn(false); };
+      loop.current = hdl; setOn(true);
+      if (latest.current.f !== f || latest.current.h !== h) hdl.update(synth(latest.current.f, latest.current.h));
+    } finally { starting.current = false; }
   };
   const stop = () => loop.current?.stop();
 

@@ -5,6 +5,8 @@ import { allocateChannels, guardBytes, type NativeAudio } from './pcm';
 import { probeLossy, type LossyProbe } from './probe';
 import { sniffContainer } from './sniff';
 import { parseWav } from './wav';
+import { requireBudget } from '../memory/budget';
+import { checkCancelled } from '../worker-client/checkpoint';
 
 export type FileAudio = DecodedAudio & { descriptor: SourceDescriptor };
 
@@ -82,7 +84,7 @@ function trimPlan(probe: LossyProbe, frames: number): { start: number; end: numb
   return match ? { ...match, removed: encoderDelay > 0 } : untouched;
 }
 
-async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext) {
+async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext, signal?: AbortSignal) {
   const { sampleRate, rawFrames, channels, verifiedEnd = bytes.length } = probe;
   guardBytes(bytes.length + verifiedEnd + (Math.max(rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * channels * 8);
   const globals = globalThis as typeof globalThis & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
@@ -104,6 +106,7 @@ async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudio
   } catch {
     throw new LabSoundError('E_DECODE_FAILED');
   }
+  if (signal) checkCancelled(signal);
   if (buffer.sampleRate !== sampleRate) throw new LabSoundError('E_DECODE_FAILED');
   if (buffer.numberOfChannels !== channels) throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
   if (!buffer.length || buffer.length > rawFrames + 8192) throw new LabSoundError('E_DECODE_FAILED');
@@ -122,16 +125,29 @@ async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudio
 
 /** Decode at the native sample rate, without detaching or mutating the original bytes. */
 export async function decodeFile(bytes: Uint8Array, ctx?: BaseAudioContext): Promise<FileAudio> {
+  return decode(bytes, ctx);
+}
+
+/** Lab worker entry point. Account for caller-owned allocations alongside decode scratch. */
+export async function decodeFileWithinBudget(bytes: Uint8Array, workspaceBytes: number, signal: AbortSignal): Promise<FileAudio> {
+  return decode(bytes, undefined, (estimate) => requireBudget(workspaceBytes + estimate), signal);
+}
+
+async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (bytes: number) => void, signal?: AbortSignal): Promise<FileAudio> {
   guardBytes(bytes.byteLength);
+  checkBytes?.(bytes.byteLength * 2);
   const container = sniffContainer(bytes);
   let native: NativeAudio | undefined;
-  if (container === 'wav' || container === 'rf64') native = parseWav(bytes);
-  else if (container === 'aiff') native = parseAiff(bytes);
-  else if (container === 'flac') native = decodeFlac(bytes);
+  const checkPcm = (samples: number, bits: number, floating: boolean) =>
+    checkBytes?.(bytes.byteLength * 2 + samples * (floating ? 4 : 8 + Math.ceil(bits / 8) * 2));
+  if (container === 'wav' || container === 'rf64') native = parseWav(bytes, checkPcm);
+  else if (container === 'aiff') native = parseAiff(bytes, checkPcm);
+  else if (container === 'flac') native = decodeFlac(bytes, { checkBytes: checkBytes && ((estimate: number) => checkBytes(estimate + bytes.byteLength)) });
   else if (container === 'unknown') throw new LabSoundError('E_UNSUPPORTED_FORMAT');
   if (native) {
     guardBytes(bytes.byteLength * 2 + native.channels * native.frames * (native.int ? 8 : 4));
     const sha = await sha256(bytes);
+    if (signal) checkCancelled(signal);
     const pcmSha = await hashIntegers(native, bytes.byteLength);
     return {
       ...native,
@@ -140,9 +156,11 @@ export async function decodeFile(bytes: Uint8Array, ctx?: BaseAudioContext): Pro
   }
 
   const probe = probeLossy(bytes, container);
+  checkBytes?.(bytes.byteLength * 2 + (Math.max(probe.rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * probe.channels * 8);
   const sha = await sha256(bytes);
+  if (signal) checkCancelled(signal);
   const { codec, sampleRate, channels, encoderDelay, encoderPadding, trimNoteKey } = probe;
-  const { float, frames, delayRemoved } = await decodeLossy(bytes, probe, ctx);
+  const { float, frames, delayRemoved } = await decodeLossy(bytes, probe, ctx, signal);
   const encoderTiming = (value: number | null): SourceDescriptor['encoderDelay'] => trimNoteKey
     ? { value, evidence: 'unverified', noteKey: trimNoteKey }
     : { value, evidence: value === null ? 'unavailable' : 'reported' };
