@@ -14,5 +14,8 @@ export default defineConfig({
     // Cross-browser evidence suite only (full suite stays on Chromium). WebKit runs in CI (needs system deps).
     { name: 'firefox', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } } },
     { name: 'webkit', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
+    // Full site suite in the other engines (CI job "cross-browser"; locally: npx playwright test --project=firefox-site).
+    { name: 'firefox-site', testMatch: /site\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } } },
+    { name: 'webkit-site', testMatch: /site\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
   ],
 });

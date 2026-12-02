@@ -264,6 +264,7 @@ test('Frequency Universe: playback drives the spectrogram playhead and clicking 
   await page.waitForTimeout(1200);
   const x1 = await page.locator('.spectro__playhead').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
   expect(x1).toBeGreaterThan(0);
+  await page.locator('.spectro__canvas').scrollIntoViewIfNeeded(); // the canvas can sit below the fold (Firefox)
   const box = (await page.locator('.spectro__canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
   await page.waitForTimeout(600);
@@ -405,13 +406,14 @@ test('analytics exception is narrow: official beacon path runs, any other extern
     html = html.replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script><script src="https://evil.example/x.js"></script><script src="https://static.cloudflareinsights.com/other.js"></script></body>');
     await r.fulfill({ response: res, body: html });
   });
-  const failed: string[] = []; page.on('requestfailed', (r) => failed.push(r.url()));
+  // CSP refusals, engine-neutral: Chromium starts then fails the request, Firefox/WebKit refuse before any request exists.
+  await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
   await page.goto('/en/lab');
   await expect.poll(() => ran).toEqual(['beacon']); // only the official beacon executed
   await page.waitForTimeout(500);
   expect(ran).toEqual(['beacon']);
-  // the unauthorised scripts were attempted and refused by CSP (Chromium reports the attempt, then fails it)
-  expect(failed).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
+  // the unauthorised scripts were refused by CSP
+  await expect.poll(() => page.evaluate(() => (window as any).__csp as string[])).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
 });
