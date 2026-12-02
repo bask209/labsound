@@ -1,0 +1,17 @@
+LabSound model weights and training-source credits
+
+LabSound's learned parameters in the two files below are licensed under
+Apache-2.0. The license is published at /LICENSE.txt.
+
+Matching and confidence v1
+Weights — /models/matching-v1.json
+Model card — https://github.com/bask209/labsound/blob/integration/docs/ml/MODEL_CARD_matching.md
+Training-source credits — https://github.com/bask209/labsound/blob/integration/docs/ml/evaluation-matching.json
+
+Lossless provenance v1
+Weights — /models/provenance-v1.json
+Model card — https://github.com/bask209/labsound/blob/integration/docs/ml/MODEL_CARD_provenance.md
+Training-source credits — https://github.com/bask209/labsound/blob/integration/docs/ml/evaluation-provenance.json
+
+The evaluation files list each recording's author, origin, license and split.
+The recordings retain the terms listed in their source credits.

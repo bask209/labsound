@@ -103,6 +103,7 @@ function save(id, planar, source) {
 mkdirSync(directory, { recursive: true });
 save('sine-1khz', modulate(fsDsd, 1, (_, i) => 0.25 * Math.sin(2 * Math.PI * 1000 * i / fsDsd)), {
   frequencyHz: 1000, modulationPeak: 0.25, durationSeconds: 1,
+  attribution: 'LabSound contributors', license: 'CC0-1.0',
 });
 
 const durationSeconds = 2;
