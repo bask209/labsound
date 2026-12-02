@@ -1,0 +1,12 @@
+---
+import Shell from './Shell.astro';
+import Island from './VariantD';
+export function getStaticPaths() {
+  return ['load', 'idle', 'visible'].map((hydration) => ({ params: { hydration } }));
+}
+const { hydration } = Astro.params;
+---
+<Shell variant="d">
+  {hydration === 'idle' ? <Island client:idle /> :
+    hydration === 'visible' ? <Island client:visible /> : <Island client:load />}
+</Shell>

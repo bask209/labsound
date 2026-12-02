@@ -1,0 +1,10 @@
+---
+import Shell from './Shell.astro';
+import Island from './VariantC';
+export function getStaticPaths() {
+  return ['load', 'idle', 'visible'].map((hydration) => ({ params: { hydration } }));
+}
+---
+<Shell variant="c">
+  <Island client:only="preact" />
+</Shell>

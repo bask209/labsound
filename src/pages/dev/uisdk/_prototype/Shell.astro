@@ -1,0 +1,28 @@
+---
+import '../../../../styles/global.css';
+import './prototype.css';
+const { variant } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>LabSound UI SDK evaluation</title>
+  </head>
+  <body>
+    <main class="prototype" data-variant={variant}>
+      <header class="prototype-header">
+        <p>LabSound / Audio Lab</p>
+        <h1>Library workspace</h1>
+        <nav aria-label="Variants">
+          <a href="/dev/uisdk/d/load">Native Preact</a>
+          <a href="/dev/uisdk/b/load">Web Components</a>
+          <a href="/dev/uisdk/c/load">React adapter</a>
+        </nav>
+      </header>
+      <slot />
+    </main>
+  </body>
+</html>
