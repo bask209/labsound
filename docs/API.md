@@ -175,3 +175,51 @@ and `src/lib/gpu/worker.ts` exports `GpuWorker` with the same analysis methods.
 
 See [WebGPU compute evidence](science/gpu.md) for the workload policy,
 numerical tolerances and validation.
+
+## Worker protocol v1
+
+`src/lib/worker-client/index.ts` exports `AnalysisClient`. Its methods return promises.
+
+- `decode(bytes: Uint8Array, options?)` returns `FileAudio` with the native PCM and source descriptor.
+- `stft(input: Float32Array, sampleRate, config: AnalysisConfig, options?)` returns `Spectrogram`.
+- `compare(ref: DecodedAudio, cand: DecodedAudio, options?)` returns the `labsound.compare@1` `Comparison`.
+- `loudness(channels: Float32Array[], sampleRate, options?)` returns `LoudnessReport`. Its options also accept `range` and `channelWeights` from `measureLoudness`.
+
+Pass `{ signal?: AbortSignal, onProgress?: (fraction: number) => void }` to each
+method. Progress is a fraction in `[0, 1]` for the whole operation. Its steps
+represent work completed. Cancelled promises reject with `E_CANCELLED`.
+`dispose()` cancels outstanding work and terminates the client permanently.
+The client serializes requests and supplies an in-thread implementation when
+module worker startup fails. WAV, RF64, AIFF and FLAC decode in the worker.
+When a container needs `OfflineAudioContext`, the worker replies with
+`E_UNSUPPORTED_CODEC` and `params.reason: 'offline-audio-context-required'`.
+The client then calls `decodeFile` on the main thread, where browser codec
+support applies. DSD still uses the separate `decodeDsdFile` API.
+
+The module worker receives `{ v: 1, id, op, payload }`. Use increasing positive
+safe-integer IDs per worker and submit one active request at a time. Payloads
+are `{ bytes }`, `{ input, sampleRate, config }`, `{ ref, cand }` and
+`{ channels, sampleRate, config? }` for `decode`, `stft`, `compare` and
+`loudness` respectively. To cancel, send `{ v: 1, id, op: 'cancel', payload: null }`
+with the active ID. Every response echoes `{ v: 1, id }` and has one of these bodies.
+
+| `type` | Fields |
+| --- | --- |
+| `progress` | `fraction` |
+| `result` | `result` with the method's return value |
+| `error` | `code` and `params` from `LabSoundError` |
+
+Raw worker callers give up ownership of their transfer-list buffers at
+`postMessage`, including every view backed by those buffers. The client keeps
+caller inputs usable by transferring separately allocated copies. Keep input
+contents stable until the promise settles. Result buffers transfer to the
+caller, who owns them even after disposal. Aligned comparison output may be
+a subarray of a transferred buffer.
+
+`src/lib/memory/budget.ts` exports `estimateDecodeBytes(descriptor)`,
+`estimateStftBytes(inputFrames, config)`, `deviceBudget()` and
+`admit(estimate, budget?)`. Estimates are bytes. Admission gives a `status`
+of `'ok'` or `'needs-excerpt'` and a reason code. Use admission before starting
+the operation when the file or excerpt geometry is known.
+
+See [Analysis workers](science/workers.md) for memory accounting and cancellation boundaries.

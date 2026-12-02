@@ -179,7 +179,14 @@ export class AnalysisClient {
   #runWorker(task: AnalysisTask, signal: AbortSignal, progress: (fraction: number) => void): Promise<AnalysisResult> {
     const worker = this.#getWorker();
     const id = this.#nextId++;
-    const transfer = transferableTask(task);
+    let transfer: ReturnType<typeof transferableTask>;
+    try {
+      transfer = transferableTask(task);
+    } catch (error) {
+      // A worker that has never replied may still be loading without an error listener.
+      if (!this.#workerStarted) this.#terminate();
+      throw error;
+    }
     const request: AnalysisRequest = { v: ANALYSIS_VERSION, id, ...transfer.task };
 
     return new Promise((resolve, reject) => {

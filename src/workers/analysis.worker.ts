@@ -5,7 +5,7 @@ import { ANALYSIS_VERSION, type AnalysisRequest, type ReplyBody } from '../lib/w
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 let active: { id: number; controller: AbortController } | undefined;
 
-scope.addEventListener('message', async ({ data }: MessageEvent<AnalysisRequest>) => {
+scope.onmessage = async ({ data }: MessageEvent<AnalysisRequest>) => {
   if (!data || !Number.isSafeInteger(data.id) || data.id < 1) return;
   const { id } = data;
   const send = (reply: ReplyBody, transfer: ArrayBuffer[] = []) => {
@@ -36,4 +36,4 @@ scope.addEventListener('message', async ({ data }: MessageEvent<AnalysisRequest>
   } finally {
     active = undefined;
   }
-});
+};

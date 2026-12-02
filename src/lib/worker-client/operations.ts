@@ -66,7 +66,7 @@ export async function runAnalysis(
       break;
     }
   }
-  checkCancelled(signal);
+  await checkpoint();
   progress(1);
   checkCancelled(signal);
   return result;
