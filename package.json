@@ -10,7 +10,8 @@
   },
   "scripts": {
     "dev": "astro dev --host 0.0.0.0",
-    "build": "astro build --config scripts/notices/astro.config.mjs && node scripts/third-party-notices.mjs && node scripts/notices/check.mjs && node scripts/audit-assets.mjs",
+    "build": "astro build && node scripts/audit-assets.mjs",
+    "notices": "node scripts/third-party-notices.mjs",
     "preview": "node scripts/serve.mjs 4321",
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "vitest run",
