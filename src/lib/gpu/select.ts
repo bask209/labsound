@@ -59,7 +59,12 @@ export class GpuSelector {
     private readonly open = openDevice,
     private readonly probe = runParity,
     private readonly timeoutMs = 8000,
+    private readonly diagnostic = false,
   ) {}
+
+  static forDiagnostic(): GpuSelector {
+    return new GpuSelector(openDevice, runParity, 8000, true);
+  }
 
   get evidence(): BackendEvidence { return this.#evidence; }
 
@@ -106,7 +111,7 @@ export class GpuSelector {
       const parity = await untilAborted(this.probe(active.compute, probeSignal), probeSignal);
       observed = { ...observed, parity };
       if (parityPass(parity)) return this.#store({ ...observed, backend: 'gpu', reason: 'verified' });
-      this.#release(active);
+      if (!this.diagnostic) this.#release(active);
       return this.#store(cpuEvidence('parity-failed', observed));
     } catch {
       if (session) this.#release(session);
@@ -136,7 +141,7 @@ export class GpuSelector {
   async withGpu<T>(signal: AbortSignal, work: (compute: Compute, signal: AbortSignal, device: Device) => Promise<T>): Promise<T | null> {
     signal.throwIfAborted();
     const active = this.#session;
-    if (!active || this.#evidence.backend !== 'gpu') return null;
+    if (!active || (this.#evidence.backend !== 'gpu' && !this.diagnostic)) return null;
     const combined = AbortSignal.any([signal, active.loss.signal]);
     try {
       return await untilAborted(work(active.compute, combined, active.device), combined);

@@ -4,12 +4,13 @@ import '../styles/shell.css';
 import '../styles/components.css';
 import type { Locale, RouteId } from '../contracts';
 import { dict, pathFor, LIVE_ROUTES } from '../lib/i18n';
+import type { SiteRouteId } from '../lib/i18n/routes';
 import Logo from '../components/Logo.astro';
 
 interface Crumb { href?: string; label: string }
 interface Props {
   locale: Locale;
-  routeId: RouteId;
+  routeId: SiteRouteId;
   title: string;
   description: string;
   room?: string;
@@ -32,7 +33,7 @@ const navItems: { id: RouteId; label: string; desc: string }[] = [
   { id: 'quality', label: d.nav.quality, desc: d.nav.desc.quality },
   { id: 'science', label: d.nav.science, desc: d.nav.desc.science },
 ];
-const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
+const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeId === 'quality.gpuDiagnostic') || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
 ---
 <!doctype html>
 <html lang={locale} data-room={room}>

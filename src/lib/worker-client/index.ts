@@ -44,6 +44,7 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Ar
       return { task: { ...task, payload: { ...task.payload, bytes } }, buffers: [bytes.buffer] };
     }
     case 'displayStatus':
+    case 'gpuDiagnostic':
       return { task, buffers: [] };
     case 'displayStft':
     case 'stft': {
@@ -115,6 +116,10 @@ export class AnalysisClient {
     }, options);
     rememberAdapterFailure(result);
     return result;
+  }
+
+  gpuDiagnostic(options: AnalysisOptions = {}): Promise<AnalysisResult<'gpuDiagnostic'>> {
+    return this.#request({ op: 'gpuDiagnostic', payload: null }, options);
   }
 
   averageSpectrum(input: Float32Array, sampleRate: number, options: AnalysisOptions = {}): Promise<AnalysisResult<'averageSpectrum'>> {
@@ -207,7 +212,7 @@ export class AnalysisClient {
         if (!(error instanceof WorkerUnavailable) && !needsWebAudio) throw error;
       }
     }
-    if (task.op === 'displayStft' || task.op === 'displayStatus') {
+    if (task.op === 'displayStft' || task.op === 'displayStatus' || task.op === 'gpuDiagnostic') {
       throw new LabSoundError('E_INTERNAL', { reason: 'worker-unavailable' });
     }
     // Comparison returns overlapping views. Give those results their own PCM on both paths.

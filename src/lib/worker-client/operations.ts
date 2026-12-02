@@ -66,6 +66,11 @@ export async function runAnalysis(
       result = await displayStft(task.payload, signal, () => stftInChunks(task.payload, checkpoint));
       break;
     }
+    case 'gpuDiagnostic': {
+      const { runGpuDiagnostic } = await import('../gpu/diagnostic');
+      result = await runGpuDiagnostic(signal, progress);
+      break;
+    }
     case 'displayStatus': {
       const { displayStatus } = await import('../gpu/display');
       result = await displayStatus(task.payload, signal);
