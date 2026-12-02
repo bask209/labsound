@@ -16,7 +16,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import { measureLoudness } from '../../lib/loudness/bs1770';
 import { stft } from '../../lib/dsp/stft';
 import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
-import { compare, type Comparison } from '../../lib/compare/pipeline';
+import type { Comparison } from '../../lib/compare/pipeline';
 import { downloadText } from '../../lib/state/depth';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
@@ -31,6 +31,13 @@ const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-12
 interface Item { key: string; name: string; status: 'decoding' | 'ready' | 'error'; audio?: FileAudio; loud?: LoudnessReport | null; error?: string; builtin?: boolean; from?: string; made?: string }
 type Workflow = 'examples' | 'files' | 'make';
 let counter = 0;
+// One shared analysis worker for the Lab (Sol's WP-E2 client): decode, loudness and comparison run off the main thread.
+let clientP: Promise<import('../../lib/worker-client').AnalysisClient> | null = null;
+const analysis = () => (clientP ??= import('../../lib/worker-client').then((m) => new m.AnalysisClient()));
+async function measureOff(audio: FileAudio): Promise<LoudnessReport | null> {
+  if (audio.sampleRate <= 3400) return null;
+  try { return await (await analysis()).loudness(audio.float, audio.sampleRate); } catch { return null; }
+}
 
 
 import { takePreset } from '../../lib/state/journey';
@@ -43,6 +50,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [sel, setSel] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const [cmp, setCmp] = useState<Comparison | null>(null);
+  const [cmpBusy, setCmpBusy] = useState(false);
   const [abxOpen, setAbxOpen] = useState(false);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
@@ -63,11 +71,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     setItems((xs) => [...xs, { key, name: file.name, status: 'decoding' }]);
     setSel(key);
     try {
-      const [{ decodeLocalFile, decodeFile }, { isDsd, decodeDsdFile }] = await Promise.all([import('../../lib/audio/decode'), import('../../lib/dsd/file')]);
-      const audio = await decodeLocalFile(file, (bytes) => { const dsd = isDsd(bytes); return dsd ? decodeDsdFile(bytes, dsd) : decodeFile(bytes); });
-      let loud: LoudnessReport | null = null;
-      try { loud = audio.sampleRate > 3400 ? measureLoudness(audio.float, audio.sampleRate) : null; } catch { loud = null; }
-      update(key, { status: 'ready', audio, loud });
+      const [{ decodeLocalFile }, { isDsd, decodeDsdFile }, client] = await Promise.all([import('../../lib/audio/decode'), import('../../lib/dsd/file'), analysis()]);
+      const audio = await decodeLocalFile(file, (bytes) => { const dsd = isDsd(bytes); return dsd ? decodeDsdFile(bytes, dsd) : client.decode(bytes); });
+      update(key, { status: 'ready', audio, loud: await measureOff(audio) });
     } catch (e: any) { update(key, { status: 'error', error: e?.code ?? e?.message ?? 'E_DECODE_FAILED' }); }
   }
   function onFiles(list: FileList | null) {
@@ -83,7 +89,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       const key = `f${++counter}`, name = `${t(`samples.${clip.id}`)} · ${VERSION_LABEL[vid] ?? vid}`;
       setItems((xs) => [...xs, { key, name, status: 'decoding', builtin: true }]);
       if (vid === ex.a) setSel(key);
-      loadVariant(clip, v).then((audio) => update(key, { status: 'ready', audio, loud: measureLoudness(audio.float, audio.sampleRate) }))
+      loadVariant(clip, v).then(async (audio) => update(key, { status: 'ready', audio, loud: await measureOff(audio) }))
         .catch((e) => update(key, { status: 'error', error: e?.code ?? 'E_DECODE_FAILED' }));
     }
   }
@@ -109,10 +115,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onMade(v: MadeVersion) {
     const src = makeSrc; if (!src) return;
     const key = `f${++counter}`;
-    let loud: LoudnessReport | null = null;
-    try { loud = v.audio.sampleRate > 3400 ? measureLoudness(v.audio.float, v.audio.sampleRate) : null; } catch { loud = null; }
-    setItems((xs) => [...xs, { key, name: v.format, status: 'ready', audio: v.audio, loud, from: src.key, made: v.format }]);
+    setItems((xs) => [...xs, { key, name: v.format, status: 'ready', audio: v.audio, loud: null, from: src.key, made: v.format }]);
     setSel(key);
+    measureOff(v.audio).then((loud) => update(key, { loud }));
   }
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
@@ -136,11 +141,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }, [interval, locale]);
 
   useEffect(() => {
-    setCmp(null); setAbxOpen(false);
-    if (pair) {
-      const [a, b] = pair;
-      try { if (a.audio!.channels === b.audio!.channels) setCmp(compare(a.audio!, b.audio!)); } catch { setCmp(null); }
-    }
+    setCmp(null); setAbxOpen(false); setCmpBusy(false);
+    if (!pair || pair[0].audio!.channels !== pair[1].audio!.channels) return;
+    const ac = new AbortController(); setCmpBusy(true);
+    analysis().then((c) => c.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal }))
+      .then((r) => { if (!ac.signal.aborted) setCmp(r); })
+      .catch(() => { if (!ac.signal.aborted) setCmp(null); })
+      .finally(() => { if (!ac.signal.aborted) setCmpBusy(false); });
+    return () => ac.abort();
   }, [pair?.[0].audio, pair?.[1].audio]);
 
   const exportJson = () => {
@@ -288,7 +296,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
               <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lossy.noAlign')}</dd></div>
             </dl>
-          ) : <p>{t('lab.compareHint')}</p>}
+          ) : <p aria-live="polite">{cmpBusy ? t('lab.comparing') : t('lab.compareHint')}</p>}
           {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {pair && (
             <div class="lab__abx">

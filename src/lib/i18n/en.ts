@@ -505,6 +505,7 @@ const en = {
     remove: 'Remove',
     clearAll: 'Clear all files',
     compareTitle: 'Compare two files',
+    comparing: 'Aligning, matching levels and measuring the difference…',
     compareHint: 'Load two versions of the same recording to align them, match levels and compare.',
     fileNameShown: 'Show file names',
     fileNameNote: 'File names are only kept in this tab’s memory and never put in addresses or exports unless you choose to.',

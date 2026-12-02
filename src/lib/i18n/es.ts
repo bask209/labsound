@@ -506,6 +506,7 @@ const es: Dict = {
     remove: 'Quitar',
     clearAll: 'Quitar todos los archivos',
     compareTitle: 'Comparar dos archivos',
+    comparing: 'Alineando, igualando niveles y midiendo la diferencia…',
     compareHint: 'Carga dos versiones de la misma grabación para alinearlas, igualar niveles y compararlas.',
     fileNameShown: 'Mostrar nombres de archivo',
     fileNameNote: 'Los nombres de archivo solo se guardan en la memoria de esta pestaña y nunca se ponen en direcciones ni exportaciones, salvo que tú lo elijas.',
