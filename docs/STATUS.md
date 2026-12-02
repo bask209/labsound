@@ -1,6 +1,26 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-02 02:00. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-02 12:20. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+
+## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
+Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
+
+| § | Item | State | Evidence / owner |
+|---|---|---|---|
+| 1 | Reconciliation vs external review (a880375) | in progress | Astra A7 (queued behind Codex limit, resets 15:10) |
+| 2 | UI SDK evaluation (@ui-sdk 0.1.0-beta.23, Apache-2.0, zero runtime deps; React adapter needs React ≥19) | in progress, isolated | `wp/uisdk-eval` with its own node_modules; skill reviewed and installed project-scoped (skills@1.10.0, telemetry off); Sol prototypes queued |
+| 3 | Dev-only agent bridge (snapshot/query/act/WebMCP) | in progress | part of the Sol UI SDK package; never in production builds |
+| 4 | Room identity | **integrated** | compact heroes, each room's mathematics as its signature, per-room surfaces (ce6c901); axe light/dark pass |
+| 5 | Museum atlas + six guided journeys | **integrated, tested** | 75e8906; e2e EN+ES Chromium+Firefox, axe |
+| 6 | Audio Lab professional workspace | planned | waits for the UI SDK decision (resizable panels, viewport) |
+| 7 | Meaningful 3D (Fourier helix, DSD noise-shaping landscape, stereo phase space) | queued | Sol `wp/sol-3d` |
+| 8 | WebGPU integration + visitor diagnostic | in progress | Sol `wp/sol-gpu2` (CPU stays authoritative) |
+| 9 | ML improvements with a sealed fresh test set | planned | waits for new licensed sources (§10) |
+| 10 | Library to ~24 excerpts | in progress | 9 Commons licences re-verified live 2026-12-02; more candidates being researched; Astra licence audit before publishing |
+| 11 | Analytics isolation | **integrated, tested** | ADR-007: beacon refused by CSP on Lab, tests, results, hearing, quality (6d5993c); CI green in all three engines. Stronger options (separate origin) need the owner |
+| 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | queued | Sol `wp/sol-fmt` |
+| 13 | Visitor-journey testing EN/ES | planned | Astra review after A7 |
+| 14 | Release report | planned | after A7 |
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
