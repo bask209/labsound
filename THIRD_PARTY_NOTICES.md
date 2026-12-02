@@ -7,7 +7,7 @@ This inventory covers third-party code and fonts shipped by the production build
 See the [codec source and rebuild instructions](public/sources/README.txt).
 
 - [lame-3.100-wme-98db548.tar.gz](public/sources/lame-3.100-wme-98db548.tar.gz) (SHA-256 `ed3a6fa3ff2a9780552fa14c1228d3cd006f2e396128a62212617e387e2af996`)
-- [wasm-media-encoders-0.7.0-src.tar.gz](public/sources/wasm-media-encoders-0.7.0-src.tar.gz) (SHA-256 `31b2ecb0af0107f9e31ff9b3a955584fb6b01b129cf90087b87646c8d4ed256a`)
+- [wasm-media-encoders-0.7.0-src.tar.gz](public/sources/wasm-media-encoders-0.7.0-src.tar.gz) (SHA-256 `983f3f4452cceae06c17c09a5e75479043a6225f29c32e6804cb01c7942e7183`)
 
 ## @astrojs/preact-renderer 0.1.3 — MIT
 

@@ -23,6 +23,7 @@ Node tests use FFmpeg 7.0.2 to decode 16- and 24-bit FLAC bit-exactly and compar
 ## Third-party notices
 
 - `wasm-media-encoders` 0.7.0 uses the MIT license for its JavaScript wrapper. LabSound loads its unmodified codec WASM files. [Versioned wrapper distribution](https://www.npmjs.com/package/wasm-media-encoders/v/0.7.0)
+- LabSound distributes the wrapper source and locked build inputs with the test audio omitted. The archive SHA-256 is `983f3f4452cceae06c17c09a5e75479043a6225f29c32e6804cb01c7942e7183`. [Wrapper source archive](../../public/sources/wasm-media-encoders-0.7.0-src.tar.gz)
 - LAME 3.100 is copyright the LAME project and its contributors. It is distributed under the GNU Library General Public License. The exact LAME source pinned by wasm-media-encoders v0.7.0 (upstream 3.100 plus one commit that disables printf), the wrapper's build files and rebuild/substitution instructions are published at [/sources/](../../public/sources/README.txt). A byte-for-byte rebuild of `mp3.wasm` has not yet been verified. [LAME 3.100 source and notices](https://sourceforge.net/projects/lame/files/lame/3.100/) · [LGPL text](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html)
 - Xiph.Org libvorbis 1.3.7 is copyright Xiph.Org Foundation and its contributors under the BSD license. [Versioned libvorbis source and notices](https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.xz)
 

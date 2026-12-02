@@ -17,13 +17,16 @@ lame-3.100-wme-98db548.tar.gz
     LAME source exactly as pinned by wasm-media-encoders v0.7.0
     (git submodule src/wasm/lame/lame-src = github.com/arseneyr/lame @ 98db548e8e851defbba3184125ce10725355c332:
      the upstream "3.100 release" tag plus one commit, "disabling printf").
+    The bundled test files are part of upstream LAME under its licence. LabSound's
+    CC0 dedication applies to the original sample audio at /audio/.
 
 wasm-media-encoders-0.7.0-src.tar.gz
-    sha256 31b2ecb0af0107f9e31ff9b3a955584fb6b01b129cf90087b87646c8d4ed256a
+    sha256 983f3f4452cceae06c17c09a5e75479043a6225f29c32e6804cb01c7942e7183
     The wrapper at tag v0.7.0 (github.com/arseneyr/wasm-media-encoders): Makefile, C glue
     (src/wasm), common parameters, JS interface, package.json and yarn.lock. Omitted to stay
     under the hosting file-size limit: .yarn/cache (third-party npm packages pinned by yarn.lock)
-    and .devcontainer/corepack.tgz (the Yarn binary); both are public build tools.
+    and .devcontainer/corepack.tgz (the Yarn binary). The wrapper test WAV and
+    compressed audio snapshots were removed from this archive.
     Submodules not included: libogg @ bada45718453ac27b56773ae663f7e65112f6a6e and
     libvorbis @ 0657aee69dec8508a0011f47f3b69d7538e9d262 (github.com/xiph, BSD-licensed).
 
