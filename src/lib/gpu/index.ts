@@ -16,17 +16,17 @@ export interface FftResult { re: Float64Array; im: Float64Array }
 const gpuSize = (n: number) => n >= MIN_GPU_FFT && n <= MAX_GPU_FFT;
 // Provisional hardware threshold, adjustable using scripts/bench-gpu.mjs.
 // Auto always uses CPU on detected software adapters.
-const AUTO_WORK = 2 ** 20;
+export const AUTO_WORK = 2 ** 20;
 
 export class GpuCompute {
   #session?: Promise<GpuDevice | undefined>;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly autoWork = AUTO_WORK) {}
+  constructor(private readonly autoWork = AUTO_WORK, private readonly connect = GpuDevice.create) {}
 
   #connect(): Promise<GpuDevice | undefined> {
     if (this.#session) return this.#session;
-    const session = GpuDevice.create().catch(() => undefined).then((gpu) => {
+    const session = this.connect().catch(() => undefined).then((gpu) => {
       if (!gpu) {
         if (this.#session === session) this.#session = undefined;
         return;
@@ -72,7 +72,6 @@ export class GpuCompute {
         if (!gpu || this.#session !== session) throw new CpuRequired('WebGPU adapter or device unavailable');
         metrics.adapter = gpu.adapter;
         metrics.softwareAdapter = gpu.softwareAdapter;
-        if (backend === 'auto' && gpu.softwareAdapter) throw new CpuRequired('Software WebGPU adapter');
         try {
           return await accelerated(gpu, metrics);
         } catch (error) {
