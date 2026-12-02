@@ -17,18 +17,28 @@ const PAIRS: [string, string][] = [
  */
 const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
 const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
-function auditNetwork(page: Page, origin = '127.0.0.1:47831') {
+/** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
+const NAME_MARKERS = ['private-recording-name', 'zq-private'];
+function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
   page.on('request', (r: Request) => {
     const u = new URL(r.url());
     if (u.protocol === 'data:' || u.protocol === 'blob:') return;
+    const fullUrl = decodeURIComponent(r.url()).toLowerCase();
+    for (const m of NAME_MARKERS) if (fullUrl.includes(m)) bad.push(`private file name in request URL ${r.url()}`);
+    if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
     if (r.url().startsWith(BEACON_PREFIX) && r.method() === 'GET' && !r.postData()) return;
     if (u.host === origin && u.pathname === '/cdn-cgi/rum' && r.method() === 'POST') {
-      const body = (r.postData() || '').toLowerCase();
-      // the page URL is reported; only the payload outside "location" is checked for path-like route words
-      const scrubbed = body.replace(/"location":"[^"]*"/, '').replace(/"referrer":"[^"]*"/, '');
+      const raw = r.postData() || '';
+      let j: any;
+      try { j = JSON.parse(raw); } catch { bad.push('non-JSON analytics body'); return; }
+      const body = raw.toLowerCase();
+      for (const m of NAME_MARKERS) if (body.includes(m)) bad.push(`private file name in analytics body`);
+      // location/referrer legitimately carry route words such as "abx"; every other field is checked for all markers
+      const { location, referrer, ...rest } = j ?? {};
+      const scrubbed = JSON.stringify(rest).toLowerCase();
       for (const m of PRIVATE_MARKERS) if (scrubbed.includes(m)) bad.push(`private marker "${m}" in analytics body`);
-      if (/[?#]/.test(new URL(JSON.parse(r.postData() || '{}').location || r.url()).search + new URL(JSON.parse(r.postData() || '{}').location || r.url()).hash)) bad.push('query/hash in analytics location');
+      for (const loc of [location, referrer]) if (typeof loc === 'string' && loc && /[?#]/.test(loc)) bad.push(`query/hash in analytics ${loc}`);
       return;
     }
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
@@ -670,4 +680,42 @@ test('SEO: exhibit pages carry valid LearningResource + BreadcrumbList JSON-LD; 
     for (const t of types) expect(found).toContain(t);
   }
   await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'en_US');
+});
+
+test.describe('phone width (390 px): A5 layout and naming regressions', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const [lang, lab, abx, menu, trial, play, prepare, begin] of [
+    ['en', '/en/lab', '/en/challenges/abx', 'Menu', 'Trial 1 of', 'Play X', 'Load and check', 'Begin test'],
+    ['es', '/es/laboratorio', '/es/retos/abx', 'Menú', 'Ensayo 1 de', 'Reproducir X', 'Cargar y verificar', 'Comenzar la prueba'],
+  ] as const) {
+    test(`${lang}: menu toggle keeps its name; live ABX trial and loaded Lab inspector fit`, async ({ page }) => {
+      await page.goto(lab);
+      const toggle = page.locator('[data-menu-toggle]');
+      await expect(toggle).toBeVisible();
+      await expect(page.getByRole('button', { name: menu, exact: true })).toBeVisible();
+      // a loaded native-rate WAV fills the inspector's rate explanation
+      const sr = 48000, n = sr / 4; const buf = Buffer.alloc(44 + n * 2);
+      buf.write('RIFF', 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVE', 8); buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+      buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < n; i++) buf.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 8000), 44 + i * 2);
+      await page.locator('input[type=file]').first().setInputFiles({ name: 'phone.wav', mimeType: 'audio/wav', buffer: buf });
+      await expect(page.locator('.lab__table').first()).toBeVisible({ timeout: 20_000 });
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+      await page.goto(abx);
+      await page.getByRole('button', { name: prepare }).click();
+      await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 45_000 });
+      for (const box of await page.locator('.abx__checks input').all()) await box.check();
+      await page.getByRole('button', { name: begin }).click();
+      await expect(page.getByRole('heading', { name: new RegExp(trial) })).toBeVisible();
+      await page.getByRole('button', { name: play }).click();
+      for (const el of await page.locator('.abx__pad, .abx__answer').all()) {
+        const box = (await el.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
 });

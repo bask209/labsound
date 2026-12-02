@@ -82,7 +82,7 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
         <div class="utility">
           <button class="stop-all btn btn--stop btn--small" type="button" hidden data-stop-all>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="1.5" fill="currentColor"/></svg>
-            {d.safety.stopAll}
+            <span class="stop-all__label">{d.safety.stopAll}</span>
           </button>
           <a class="lang" href={pathFor(routeId, other)} hreflang={other} lang={other} data-lang-switch>
             <span aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>

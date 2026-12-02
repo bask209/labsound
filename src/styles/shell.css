@@ -49,8 +49,11 @@
   .utility { margin-left: auto; }
 }
 @media (max-width: 520px) {
-  .menu-toggle__label { display: none; }
-  .stop-all { padding: 0 10px; font-size: .8rem; }
+  /* Visually hidden, still the button's accessible name (A5 §3d). */
+  .menu-toggle__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Icon-only while sound plays, so the header never pushes the menu off screen; the text stays the accessible name. */
+  .stop-all { padding: 0; min-width: 44px; min-height: 44px; justify-content: center; }
+  .stop-all__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 .crumbs { padding-top: var(--s-4); font-size: var(--step--1); }
