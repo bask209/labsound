@@ -87,7 +87,7 @@ export function renderNotices() {
   const plainText = [
     'LabSound third-party notices',
     'LabSound is licensed under Apache-2.0. See /LICENSE.txt and /NOTICE.txt.',
-    'This inventory covers third-party code and fonts shipped by the production build.\nSample credits (CC0-1.0): https://github.com/bask209/labsound/blob/integration/docs/SAMPLES.md',
+    'This inventory covers third-party code and fonts shipped by the production build.\nSample credits (CC0-1.0): https://github.com/bask209/labsound/blob/main/docs/SAMPLES.md',
     'Model weights, model cards and training-source credits: /models/LICENSES.txt',
     ...(archiveNotes.length ? [
       'Codec source and rebuild instructions: /sources/README.txt',
