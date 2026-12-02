@@ -36,13 +36,13 @@ const related = p.related.map((id) => {
   <script slot="head" type="application/ld+json" set:html={ld} />
   <div class="wrap journey-slot"><JourneyBar client:load locale={p.locale} routeId={p.routeId} /></div>
   <header class="room-intro">
+    <RoomArt room={p.room} class="room-intro__art" />
     <div class="wrap room-intro__inner">
       <div class="room-intro__text">
         <p class="room-intro__name">{p.title}</p>
         <h1>{p.question}</h1>
-        <p class="room-intro__lede" data-glossary-scope>{p.intro}</p>
       </div>
-      <RoomArt room={p.room} class="room-intro__art" />
+      <p class="room-intro__lede" data-glossary-scope>{p.intro}</p>
     </div>
   </header>
   <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>
