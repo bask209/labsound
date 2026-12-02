@@ -1,35 +1,75 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkHtmlScripts } from './inline-scripts.mjs';
 
-export const graphFile = new URL('../../.astro/notices-graph.json', import.meta.url);
+export const root = fileURLToPath(new URL('../../', import.meta.url));
+export const graphFile = join(root, '.astro/notices-graph.json');
 export const sha256 = (source) => createHash('sha256').update(source).digest('hex');
-export const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
+export const dist = join(root, 'dist');
+const javascript = /\.[cm]?js$/i;
+const coveredAssets = /\.(?:css|wasm|woff2?|ttf|otf|eot)$/i;
 
-function modulePackage(id) {
+// These first-party AudioWorklets are loaded directly by the transport engine.
+const publicScripts = new Set(['worklets/transport-core.js', 'worklets/transport-processor.js']);
+
+export function isStyleModule(id) {
+  return /\.(?:css|scss|sass|less|styl|stylus)(?:$|\?)/.test(id)
+    || /[?&]type=style(?:&|$)/.test(id);
+}
+
+function assetSource(id, file, rootDirectory) {
+  const css = file.endsWith('.css');
+  const page = id.match(/^\0?virtual:astro:page:(src\/pages\/.+)@_@astro$/);
+  const source = css && page ? `${page[1]}.astro` : id.split('?')[0];
+  const path = resolve(rootDirectory, source);
+  const inProject = relative(rootDirectory, path).startsWith('src/');
+  const isPackage = /(?:^|\/)node_modules\//.test(path);
+  if (!(inProject || isPackage) || !statSync(path, { throwIfNoEntry: false })?.isFile()) return;
+  if (css ? page || isStyleModule(id) : extname(source) === extname(file)) return path;
+}
+
+function modulePackage(id, rootDirectory) {
   const virtual = id.match(/^\0(vite|rolldown)\//);
-  if (virtual) return { name: virtual[1], dir: join('node_modules', virtual[1]) };
+  if (virtual) return { name: virtual[1], dir: join(rootDirectory, 'node_modules', virtual[1]) };
 
   const path = id.replaceAll('\\', '/').replace(/^\0/, '');
   const match = [...path.matchAll(/(?:^|\/)node_modules\/(@[^/]+\/[^/?]+|[^/?]+)/g)].at(-1);
-  if (match) return { name: match[1], dir: path.slice(0, match.index + match[0].length) };
+  if (match) {
+    return { name: match[1], dir: resolve(rootDirectory, path.slice(0, match.index + match[0].length)) };
+  }
 }
 
-export function emittedInventory() {
-  const graph = JSON.parse(readFileSync(graphFile, 'utf8'));
+function hasModuleIds({ ids }) {
+  return Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === 'string' && id.trim());
+}
+
+export function emittedInventory({
+  rootDirectory = root,
+  distDirectory = dist,
+  graph = JSON.parse(readFileSync(graphFile, 'utf8')),
+  assetsDirectory = '_assets',
+} = {}) {
   const outputs = new Map();
+  const inlineChunks = new Map();
   for (const output of graph) {
     const key = `${output.file}:${output.hash}`;
     const candidates = outputs.get(key) ?? [];
     candidates.push(output);
     outputs.set(key, candidates);
+    if (output.isChunk && output.file.startsWith(`${assetsDirectory}/`)) {
+      const inline = inlineChunks.get(output.hash) ?? [];
+      inline.push(output);
+      inlineChunks.set(output.hash, inline);
+    }
   }
 
   const packages = new Map();
   const codecs = new Set();
+  const scripts = new Set();
+  const pages = [];
   let chunks = 0;
-  const inlineScripts = new Set();
   function addPackage(component) {
     if (!component) return;
     const { dir, name, bundled } = component;
@@ -40,43 +80,62 @@ export function emittedInventory() {
     const version = bundled ? 'bundled in Astro (version unreported)' : pkg.version;
     packages.set(`${name}@${version}`, { name, version, license: pkg.license, dir });
   }
-  for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+  function accountForChunks(records, file) {
+    if (!records.length) throw new Error(`No emitted module graph for ${file}`);
+    for (const record of records) {
+      if (!hasModuleIds(record)) throw new Error(`Missing module IDs for executable chunk ${file}`);
+      for (const id of record.ids) addPackage(modulePackage(id, rootDirectory));
+    }
+  }
+  for (const entry of readdirSync(distDirectory, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
-    const file = relative(dist, path);
+    const file = relative(distDirectory, path);
     if (file.endsWith('.html')) {
-      const html = readFileSync(path, 'utf8');
-      for (const [, script] of html.matchAll(/<script\b[^>]*>(.*?)<\/script>/gs)) {
-        inlineScripts.add(sha256(script));
-        // Astro injects its prebuilt island runtime after bundling.
-        if (/customElements\.define\((?:["'`])astro-island/.test(script)) {
-          addPackage({ name: 'astro', dir: 'node_modules/astro' });
-          if (script.includes('@babel/helpers')) {
-            addPackage({ name: '@babel/helpers', dir: 'node_modules/@babel/helpers', bundled: true });
-          }
-        }
-      }
+      pages.push({ file, path });
+      continue;
     }
-    if (!file.startsWith('_assets/') || !/\.(?:m?js|css|wasm|woff2?)$/.test(file)) continue;
-
+    const bundled = file.startsWith(`${assetsDirectory}/`);
+    if (javascript.test(file)) {
+      const content = readFileSync(path);
+      if (bundled) {
+        const candidates = outputs.get(`${file}:${sha256(content)}`) ?? [];
+        accountForChunks(candidates.filter(({ isChunk }) => isChunk), file);
+        chunks++;
+      } else if (!publicScripts.has(file) || !content.equals(readFileSync(join(rootDirectory, 'public', file)))) {
+        throw new Error(`Unaccounted public script ${file}`);
+      }
+      scripts.add(file);
+      continue;
+    }
+    if (!bundled && !coveredAssets.test(file)) continue;
     const hash = sha256(readFileSync(path));
     const candidates = outputs.get(`${file}:${hash}`) ?? [];
-    if (!candidates.length || (/\.m?js$/.test(file) && !candidates.some(({ isChunk }) => isChunk))) {
-      throw new Error(`No emitted module graph for ${file}`);
-    }
-    if (candidates.some(({ isChunk }) => isChunk)) chunks++;
-    for (const { ids } of candidates) {
-      for (const id of ids) {
-        addPackage(modulePackage(id));
-        if (!file.endsWith('.wasm')) continue;
-        const codec = id.match(/\/wasm-media-encoders\/wasm\/([^/]+\.wasm)$/);
+    const ids = candidates.filter((record) => !record.isChunk && hasModuleIds(record))
+      .flatMap((record) => record.ids);
+    // Worker copies can be anonymous. The same deployed path and bytes must
+    // also be present in a trace that identifies the source asset.
+    if (!ids.length) throw new Error(`Missing source IDs for emitted asset ${file}`);
+    for (const id of new Set(ids)) {
+      const source = assetSource(id, file, rootDirectory);
+      if (!source) throw new Error(`Unknown source ${id} for emitted asset ${file}`);
+      addPackage(modulePackage(source, rootDirectory));
+      if (file.endsWith('.wasm')) {
+        const codec = source.match(/\/wasm-media-encoders\/wasm\/([^/]+\.wasm)$/);
         if (codec) codecs.add(codec[1]);
       }
     }
   }
-  for (const { isChunk, hash, ids } of graph) {
-    if (!isChunk || !inlineScripts.has(hash)) continue;
-    for (const id of ids) addPackage(modulePackage(id));
+  for (const { file, path } of pages) {
+    checkHtmlScripts(readFileSync(path, 'utf8'), file, {
+      scripts,
+      inlineChunks,
+      accountForChunks,
+      addRuntimePackage(name, bundled) {
+        addPackage({ name, bundled, dir: join(rootDirectory, 'node_modules', name) });
+      },
+      sha256,
+    });
   }
   if (!chunks) throw new Error('No shipped JavaScript chunks found');
   return { packages: [...packages.values()], codecs, chunks };

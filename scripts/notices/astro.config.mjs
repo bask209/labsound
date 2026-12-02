@@ -1,28 +1,13 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import config from '../../astro.config.mjs';
-import { graphFile, sha256 } from './inventory.mjs';
+import { licenseDocuments } from './check.mjs';
+import { graphFile, root } from './inventory.mjs';
+import { noticeTrace } from './trace.mjs';
 
 const outputs = [];
-const trace = () => ({
-  name: 'labsound:notice-provenance',
-  generateBundle: {
-    order: 'post',
-    handler(_, bundle) {
-      for (const output of Object.values(bundle)) {
-        const isChunk = output.type === 'chunk';
-        outputs.push({
-          file: output.fileName,
-          hash: sha256(isChunk ? output.code : output.source),
-          isChunk,
-          ids: isChunk
-            ? Object.entries(output.modules)
-              .filter(([, info]) => info.renderedLength > 0).map(([id]) => id)
-            : output.originalFileNames,
-        });
-      }
-    },
-  },
-});
+const trace = () => noticeTrace(outputs);
 
 export default {
   ...config,
@@ -32,9 +17,14 @@ export default {
     {
       name: 'labsound:notice-provenance',
       hooks: {
-        'astro:build:done': () => {
-          mkdirSync(new URL('.', graphFile), { recursive: true });
+        'astro:build:done': ({ dir }) => {
+          mkdirSync(dirname(graphFile), { recursive: true });
           writeFileSync(graphFile, JSON.stringify(outputs));
+          for (const [destination, source] of Object.entries(licenseDocuments)) {
+            const target = join(fileURLToPath(dir), destination);
+            mkdirSync(dirname(target), { recursive: true });
+            copyFileSync(join(root, source), target);
+          }
         },
       },
     },
