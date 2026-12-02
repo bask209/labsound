@@ -7,6 +7,7 @@ export interface LabItem {
   status: 'decoding' | 'ready' | 'error';
   audio?: FileAudio;
   loud?: LoudnessReport | null;
+  loudError?: string;
   error?: string;
   builtin?: boolean;
   from?: string;
@@ -14,6 +15,17 @@ export interface LabItem {
 }
 
 export interface LabWorkspace { items: LabItem[]; selected: string | null }
+
+export function retainedLabPcmBytes(items: LabItem[]): number {
+  const buffers = new Set<ArrayBufferLike>();
+  for (const { audio } of items) {
+    if (!audio) continue;
+    for (const channel of [...audio.float, ...(audio.int ?? [])]) buffers.add(channel.buffer);
+  }
+  let bytes = 0;
+  for (const buffer of buffers) bytes += buffer.byteLength;
+  return bytes;
+}
 
 export function currentLabItem({ items, selected }: LabWorkspace): LabItem | undefined {
   return items.find((item) => item.key === selected) ?? items.find((item) => item.status === 'ready');

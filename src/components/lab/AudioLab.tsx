@@ -9,14 +9,17 @@
  * spectrogram; analysis of the selected interval (BS.1770 loudness, average spectrum);
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { Locale, LoudnessReport } from '../../contracts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, type Spectrogram } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
-import { measureLoudness } from '../../lib/loudness/bs1770';
-import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
-import { addLabVersion, currentLabItem, encodeSource, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
+import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
+import { addLabVersion, currentLabItem, encodeSource, retainedLabPcmBytes, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
 import type { Comparison } from '../../lib/compare/pipeline';
+import { averageSpectrumScratchBytes, type AveragedSpectrum } from '../../lib/dsp/avgspec';
+import { estimateStftBytes, requireBudget } from '../../lib/memory/budget';
+import { checkCancelled } from '../../lib/worker-client/checkpoint';
+import type { AnalysisClient } from '../../lib/worker-client';
 import { downloadText } from '../../lib/state/depth';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
@@ -25,21 +28,23 @@ import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
 import ProvenancePanel from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
+import { takePreset } from '../../lib/state/journey';
 
-import { averageSpectrum } from '../../lib/dsp/avgspec';
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
+type ComparisonReadout = Pick<Comparison, 'integerLag' | 'alignment' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
+type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; error?: string };
+const DISPLAY_COLUMNS = 1024;
+// One grid on screen and room for a replacement, including FFT and plot scratch.
+const DISPLAY_BYTES = 10 * 2 ** 20;
 let counter = 0;
-// One shared analysis worker for the Lab (Sol's WP-E2 client): decode, loudness and comparison run off the main thread.
-let clientP: Promise<import('../../lib/worker-client').AnalysisClient> | null = null;
-const analysis = () => (clientP ??= import('../../lib/worker-client').then((m) => new m.AnalysisClient()));
-async function measureOff(audio: FileAudio): Promise<LoudnessReport | null> {
-  if (audio.sampleRate <= 3400) return null;
-  try { return await (await analysis()).loudness(audio.float, audio.sampleRate); } catch { return null; }
+const errorCode = (error: unknown) => error instanceof LabSoundError ? error.code : 'E_INTERNAL';
+
+function midSignal(audio: FileAudio, start: number, end: number): Float32Array {
+  const left = audio.float[0].subarray(start, end);
+  if (audio.channels === 1) return left;
+  return analysisChannel({ float: [left, audio.float[1].subarray(start, end)] }, 'mid');
 }
-
-
-import { takePreset } from '../../lib/state/journey';
 
 export default function AudioLab({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
@@ -55,65 +60,142 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     setWorkspace(next);
     return true;
   }
-  const setItems = (update: (previous: Item[]) => Item[]) => changeWorkspace((ws) => ({ ...ws, items: update(ws.items) }));
   const [showNames, setShowNames] = useState(false);
   const setSel = (selected: string | null) => changeWorkspace((ws) => ({ ...ws, selected }));
   const [drag, setDrag] = useState(false);
-  const [cmp, setCmp] = useState<Comparison | null>(null);
+  const [cmp, setCmp] = useState<ComparisonReadout | null>(null);
   const [cmpBusy, setCmpBusy] = useState(false);
   const [abxOpen, setAbxOpen] = useState(false);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
-  const [selection, setSelection] = useState<[number, number] | null>(null);
+  const [picked, setPicked] = useState<{ key: string; bounds: [number, number] } | null>(null);
   const [loop, setLoop] = useState(false);
+  const [intervalResult, setIntervalResult] = useState<IntervalResult | null>(null);
+  const [display, setDisplay] = useState<{ key: string; spec?: Spectrogram; error?: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
+  const clientP = useRef<Promise<AnalysisClient> | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const files = useRef(new Map<string, AbortController>());
+  const downloads = useRef(new Map<string, number>());
+
+  const workspaceBytes = () => retainedLabPcmBytes(liveWorkspace.current.items) +
+    [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + DISPLAY_BYTES;
+
+  // Serialize allocations across file reads, encoding, and the analysis worker.
+  function runJob<T>(signal: AbortSignal, work: (client: AnalysisClient) => Promise<T>): Promise<T> {
+    const job = queue.current.then(async () => {
+      checkCancelled(signal);
+      const client = await (clientP.current ??= import('../../lib/worker-client').then((m) => new m.AnalysisClient()));
+      checkCancelled(signal);
+      try { return await work(client); } finally { await client.idle(); }
+    });
+    queue.current = job.then(() => undefined, () => undefined);
+    return job;
+  }
+
+  useLayoutEffect(() => () => {
+    for (const ac of files.current.values()) ac.abort();
+    void clientP.current?.then((client) => client.dispose());
+  }, []);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => { /* examples unavailable offline */ }); }, []);
   // Arriving from a room or a blind test with a public sample pair: open workflow A with it loaded.
   const autoLoad = useRef(false);
   useEffect(() => { const p = takePreset('lab'); if (p) { setWorkflow('examples'); setEx({ clip: p.clip, a: p.a ?? 'flac', b: p.b }); autoLoad.current = true; } }, []);
   useEffect(() => { if (autoLoad.current && clips.length) { autoLoad.current = false; loadExamples(); } }, [clips, ex]);
-  const update = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  const update = (key: string, patch: Partial<Item>) => changeWorkspace((ws) => ws.items.some((item) => item.key === key)
+    ? { ...ws, items: ws.items.map((item) => item.key === key ? { ...item, ...patch } : item) }
+    : ws);
 
-  async function addFile(file: File) {
-    const key = `f${++counter}`;
-    setItems((xs) => [...xs, { key, name: file.name, status: 'decoding' }]);
-    setSel(key);
-    try {
-      const [{ decodeLocalFile }, { isDsd, decodeDsdFile }, client] = await Promise.all([import('../../lib/audio/decode'), import('../../lib/dsd/file'), analysis()]);
-      const audio = await decodeLocalFile(file, (bytes) => { const dsd = isDsd(bytes); return dsd ? decodeDsdFile(bytes, dsd) : client.decode(bytes); });
-      update(key, { status: 'ready', audio, loud: await measureOff(audio) });
-    } catch (e: any) { update(key, { status: 'error', error: e?.code ?? e?.message ?? 'E_DECODE_FAILED' }); }
+  async function measureOff(client: AnalysisClient, audio: FileAudio, signal: AbortSignal, start = 0, end = audio.frames) {
+    if (audio.sampleRate <= 3400 || end - start < Math.round(0.4 * audio.sampleRate)) return null;
+    const channels = audio.float.map((channel) => channel.subarray(start, end));
+    requireBudget(workspaceBytes() + channels.reduce((sum, channel) => sum + channel.byteLength, 0) +
+      Math.ceil((end - start) / audio.sampleRate * 10) * 64);
+    return client.loudness(channels, audio.sampleRate, { signal });
   }
+
+  function loadItem(name: string, selected: boolean, decode: (client: AnalysisClient, signal: AbortSignal) => Promise<FileAudio>, builtin = false) {
+    const key = `f${++counter}`, ac = new AbortController();
+    files.current.set(key, ac);
+    changeWorkspace((ws) => ({
+      items: [...ws.items, { key, name, status: 'decoding', builtin }],
+      selected: selected ? key : ws.selected,
+    }));
+    void runJob(ac.signal, async (client) => {
+      const audio = await decode(client, ac.signal);
+      checkCancelled(ac.signal);
+      requireBudget(workspaceBytes() + retainedLabPcmBytes([{ key, name, audio, status: 'ready' }]));
+      update(key, { status: 'ready', audio });
+      const loud = await measureOff(client, audio, ac.signal);
+      if (!ac.signal.aborted) update(key, { loud });
+    }).catch((error) => {
+      if (ac.signal.aborted) return;
+      const item = liveWorkspace.current.items.find((item) => item.key === key);
+      if (item?.status === 'ready') update(key, { loudError: errorCode(error) });
+      else update(key, { status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED' });
+    }).finally(() => files.current.delete(key));
+  }
+
   function onFiles(list: FileList | null) {
     if (!list) return;
     setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
-    for (const file of Array.from(list)) addFile(file);
+    for (const file of Array.from(list)) loadItem(file.name, true, async (client, signal) => {
+      const [{ decodeLocalFile }, { isDsd, decodeDsdFileWithinBudget }] = await Promise.all([
+        import('../../lib/audio/decode'), import('../../lib/dsd/file'),
+      ]);
+      return decodeLocalFile({
+        size: file.size,
+        arrayBuffer: () => {
+          checkCancelled(signal);
+          requireBudget(workspaceBytes() + file.size * 2);
+          return file.arrayBuffer();
+        },
+      }, (bytes) => {
+        checkCancelled(signal);
+        const dsd = isDsd(bytes), retained = workspaceBytes();
+        return dsd ? decodeDsdFileWithinBudget(bytes, dsd, retained, signal)
+          : client.decode(bytes, { signal, workspaceBytes: retained });
+      });
+    });
   }
-  async function loadExamples() {
+
+  function clear() {
+    for (const ac of files.current.values()) ac.abort();
+    changeWorkspace(() => ({ items: [], selected: null }));
+    setPicked(null); setCmp(null); setAbxOpen(false);
+  }
+
+  function loadExamples() {
     const clip = clips.find((c) => c.id === ex.clip); if (!clip) return;
-    changeWorkspace(() => ({ items: [], selected: null })); setSelection(null); setCmp(null); setAbxOpen(false);
+    clear();
     for (const vid of [ex.a, ex.b]) {
       const v = clip.variants.find((x) => x.id === vid); if (!v) continue;
-      const key = `f${++counter}`, name = `${t(`samples.${clip.id}`)} · ${VERSION_LABEL[vid] ?? vid}`;
-      setItems((xs) => [...xs, { key, name, status: 'decoding', builtin: true }]);
-      if (vid === ex.a) setSel(key);
-      loadVariant(clip, v).then(async (audio) => update(key, { status: 'ready', audio, loud: await measureOff(audio) }))
-        .catch((e) => update(key, { status: 'error', error: e?.code ?? 'E_DECODE_FAILED' }));
+      loadItem(`${t(`samples.${clip.id}`)} · ${VERSION_LABEL[vid] ?? vid}`, vid === ex.a, async (client, signal) => {
+        requireBudget(workspaceBytes() + v.byteLength * 2);
+        const response = await fetch(variantUrl(clip, v), { signal });
+        if (!response.ok) throw new LabSoundError('E_DECODE_FAILED');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        return client.decode(bytes, { signal, workspaceBytes: workspaceBytes() });
+      }, true);
     }
   }
   const remove = (key: string) => {
+    for (const item of liveWorkspace.current.items) {
+      if (item.key === key || item.from === key) files.current.get(item.key)?.abort();
+    }
     changeWorkspace(({ items: previous, selected }) => {
       const remaining = previous.filter((item) => item.key !== key && item.from !== key);
       return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
     });
-    setCmp(null); setSelection(null);
+    setCmp(null);
   };
 
   const ready = items.filter((x) => x.status === 'ready');
   const current = currentLabItem(workspace);
-  const signal = useMemo(() => (current?.audio ? analysisChannel(current.audio, 'mid') : null), [current?.audio]);
+  const selection = picked && picked.key === current?.key ? picked.bounds : null;
+  const setSelection = (bounds: [number, number] | null) => setPicked(current && bounds ? { key: current.key, bounds } : null);
   const label = (it: Item, i: number): string => {
     if (it.from) { const s = items.find((x) => x.key === it.from); return `${s ? label(s, items.indexOf(s)) : '?'} → ${it.made}`; }
     return showNames || it.builtin ? it.name : `#${i + 1}`;
@@ -132,20 +214,66 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const key = `f${++counter}`;
     const added = changeWorkspace((ws) => addLabVersion(ws, v.sourceId, { key, name: v.format, status: 'ready', audio: v.audio, loud: null, made: v.format }));
     if (!added) return false;
-    measureOff(v.audio).then((loud) => update(key, { loud }));
+    const ac = new AbortController();
+    files.current.set(key, ac);
+    void runJob(ac.signal, async (client) => {
+      const loud = await measureOff(client, v.audio, ac.signal);
+      if (!ac.signal.aborted) update(key, { loud });
+    }).catch((error) => {
+      if (!ac.signal.aborted) update(key, { loudError: errorCode(error) });
+    }).finally(() => files.current.delete(key));
     return true;
   }
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
-  // Interval analysis (selection or whole file)
-  const interval = useMemo(() => {
-    if (!current?.audio || !signal) return null;
-    const sr = current.audio.sampleRate;
-    const [s0, s1] = selection ? [Math.floor(selection[0] * sr), Math.ceil(selection[1] * sr)] : [0, signal.length];
-    let loud: LoudnessReport | null = null;
-    try { loud = s1 - s0 >= Math.round(0.4 * sr) && sr > 3400 ? measureLoudness(current.audio.float, sr, { range: { start: s0, end: s1, sampleRate: sr } }) : null; } catch { loud = null; }
-    return { s0, s1, sr, loud, spec: averageSpectrum(signal.subarray(s0, s1), sr) };
-  }, [current?.audio, signal, selection?.[0], selection?.[1]]);
+  const audio = current?.audio;
+  const sr = audio?.sampleRate ?? 0;
+  const s0 = selection ? Math.max(0, Math.floor(selection[0] * sr)) : 0;
+  const s1 = selection ? Math.min(audio?.frames ?? 0, Math.ceil(selection[1] * sr)) : audio?.frames ?? 0;
+  const intervalKey = audio && `${current.key}/${s0}/${s1}`;
+  const measured = intervalResult?.key === intervalKey ? intervalResult : null;
+  const interval = audio && { s0, s1, sr, spec: measured?.spec ?? null,
+    loud: selection ? measured?.loud ?? null : current.loud ?? null };
+  const intervalError = measured?.error ?? (!selection ? current?.loudError : undefined);
+
+  useLayoutEffect(() => {
+    if (!audio || !intervalKey) return;
+    const ac = new AbortController();
+    const measureInterval = selection !== null;
+    void runJob(ac.signal, async (client) => {
+      const count = s1 - s0;
+      let spec: AveragedSpectrum | null = null;
+      if (count >= 4096) {
+        requireBudget(workspaceBytes() + count * (audio.channels > 1 ? 8 : 4) + averageSpectrumScratchBytes);
+        const mono = midSignal(audio, s0, s1);
+        spec = await client.averageSpectrum(mono, sr, { signal: ac.signal });
+      }
+      const loud = measureInterval ? await measureOff(client, audio, ac.signal, s0, s1) : null;
+      if (!ac.signal.aborted) setIntervalResult({ key: intervalKey, spec, loud });
+    }).catch((error) => {
+      if (!ac.signal.aborted) setIntervalResult({ key: intervalKey, spec: null, loud: null, error: errorCode(error) });
+    });
+    return () => ac.abort();
+  }, [intervalKey, selection !== null]);
+
+  useLayoutEffect(() => {
+    if (!audio || !current) return;
+    const ac = new AbortController(), key = current.key;
+    void runJob(ac.signal, async (client) => {
+      const config: AnalysisConfig = {
+        fftSize: DEFAULT_SPECTRO.fftSize, hopSize: Math.max(DEFAULT_SPECTRO.hop, Math.ceil(audio.frames / (DISPLAY_COLUMNS - 1))),
+        window: DEFAULT_SPECTRO.window, scaling: 'amplitude', center: true, dbFloor: -200,
+      };
+      // The display reserve covers both grids. Admit the mixed channel and worker copy here.
+      const estimate = estimateStftBytes(audio.frames, config);
+      requireBudget(workspaceBytes() - DISPLAY_BYTES / 2 + estimate);
+      const spec = await client.stft(midSignal(audio, 0, audio.frames), sr, config, { signal: ac.signal });
+      if (!ac.signal.aborted) setDisplay({ key, spec });
+    }).catch((error) => {
+      if (!ac.signal.aborted) setDisplay({ key, error: errorCode(error) });
+    });
+    return () => ac.abort();
+  }, [current?.key, audio]);
 
   useEffect(() => {
     const c = specCanvas.current; if (!c || !interval?.spec) return;
@@ -154,14 +282,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       drawSeries(f, interval.spec!.freqs.subarray(1), interval.spec!.db.subarray(1), f.colors.room, 1.6);
     };
     draw(); const ro = new ResizeObserver(draw); ro.observe(c); return () => ro.disconnect();
-  }, [interval, locale]);
+  }, [interval?.spec, locale]);
 
   useEffect(() => {
     setCmp(null); setAbxOpen(false); setCmpBusy(false);
     if (!pair || pair[0].audio!.channels !== pair[1].audio!.channels) return;
     const ac = new AbortController(); setCmpBusy(true);
-    analysis().then((c) => c.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal }))
-      .then((r) => { if (!ac.signal.aborted) setCmp(r); })
+    runJob(ac.signal, async (client) => {
+      const { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } =
+        await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: workspaceBytes() });
+      if (!ac.signal.aborted) setCmp({ integerLag, alignment, gain, loudness, residualRelDb, eligible, method });
+    })
       .catch(() => { if (!ac.signal.aborted) setCmp(null); })
       .finally(() => { if (!ac.signal.aborted) setCmpBusy(false); });
     return () => ac.abort();
@@ -231,14 +362,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         <div class="lab__files">
           <div class="section-row">
             {items.some((x) => !x.builtin) && <label class="fu__check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames((e.target as HTMLInputElement).checked)} /> {t('lab.fileNameShown')}</label>}
-            <button type="button" class="btn btn--small" onClick={() => { changeWorkspace(() => ({ items: [], selected: null })); setCmp(null); setSelection(null); }}>{t('lab.clearAll')}</button>
+            <button type="button" class="btn btn--small" onClick={clear}>{t('lab.clearAll')}</button>
           </div>
           <ul class="lab__list">
             {items.map((it, i) => (
               <li class={it.key === current?.key ? 'is-current' : ''}>
                 <button type="button" class="lab__pick" onClick={() => setSel(it.key)} aria-pressed={it.key === current?.key}>
                   <strong>{label(it, i)}</strong>
-                  <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t('lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
+                  <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
                 </button>
                 <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it, i)}`}>{t('lab.remove')}</button>
               </li>
@@ -246,7 +377,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           </ul>
         </div>
       )}
-      {current?.status === 'error' && <p class="error" role="alert">{t(`errors.${current.error?.startsWith('E_') ? current.error : 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
+      {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
 
       {current?.audio && (
         <div class="lab__ws">
@@ -257,9 +388,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
             </div>
           </div>
-          {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc, items.indexOf(makeSrc))} onMade={onMade} decodeVersion={async (bytes, signal) => (await analysis()).decode(bytes, { signal })} />}
+          {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc, items.indexOf(makeSrc))} onMade={onMade}
+            runJob={runJob} workspaceBytes={workspaceBytes}
+            onDownloadSize={(bytes) => { if (bytes) downloads.current.set(makeSrc.key, bytes); else downloads.current.delete(makeSrc.key); }} />}
           <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current, items.indexOf(current))} />
-          <SpectroView locale={locale} signal={signal} sampleRate={current.audio.sampleRate} settings={DEFAULT_SPECTRO} title={label(current, items.indexOf(current))} linkTransport />
+          {display?.key === current.key && display.spec && <SpectroView locale={locale} signal={null} spectrogram={display.spec} sourceDuration={current.audio.frames / sr} sampleRate={sr} settings={{ ...DEFAULT_SPECTRO, hop: display.spec.config.hopSize }} title={label(current, items.indexOf(current))} linkTransport />}
+          {display?.key === current.key && display.error && <p class="error" role="alert">{t(display.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
 
           <div class="lab__cols">
             <section class="panel">
@@ -274,8 +408,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 </dl>
               )}
               <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>
-              <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />
-              <p class="small">{t('lab.avgSpectrumNote')} <span class="evidence" data-e="measured">{t('common.measured')}</span></p>
+              {interval?.spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
+              {intervalError && <p class="error" role="alert">{t(intervalError === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
+              <p class="small">{t('lab.avgSpectrumNote')} {interval?.spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
             </section>
             <section class="panel">
               <h3>{t('lab.inspect')}</h3>

@@ -71,6 +71,28 @@ afterEach(() => {
 });
 
 describe('analysis worker protocol v1', { timeout: 8_000 }, () => {
+  it.each(['worker', 'fallback'])('averages a bin-centred tone and cancels between batches in the %s', async (path) => {
+    const client = makeClient(path === 'worker' ? undefined : () => { throw new Error('no worker'); });
+    const input = Float32Array.from({ length: 4096 + 64 * 1024 }, (_, i) => [0, 0.25, 0, -0.25][i % 4]);
+    const ac = new AbortController();
+    await expect(client.averageSpectrum(input, 48000, {
+      signal: ac.signal,
+      onProgress: (fraction) => { if (fraction > 0 && fraction < 1) ac.abort(); },
+    })).rejects.toMatchObject({ code: 'E_CANCELLED' });
+    const result = await client.averageSpectrum(input, 48000);
+    expect(result?.frames).toBe(65);
+    expect(result?.freqs[1024]).toBe(12000);
+    expect(result?.db[1024]).toBeCloseTo(20 * Math.log10(0.25), 5);
+    expect(await client.averageSpectrum(input.subarray(0, 4095), 48000)).toBeNull();
+  });
+
+  it('rejects decode when retained PCM leaves too little room for the new file', async () => {
+    const bytes = encode(new Int16Array(48000), 'wav', 'pcm_s16le');
+    const client = makeClient(() => { throw new Error('no worker'); });
+    vi.stubGlobal('navigator', { deviceMemory: 1 });
+    // Source and copies fit in 512 KiB. PCM and its hash scratch need another 576,000 bytes.
+    await expect(client.decode(bytes, { workspaceBytes: 128 * 2 ** 20 - 512 * 1024 })).rejects.toMatchObject({ code: 'E_TOO_LARGE' });
+  });
   it('transfers input, reports monotonic progress, and returns a calibrated STFT', async () => {
     const worker = makeWorker();
     const input = Float32Array.from({ length: 8192 }, (_, i) => [0, 0.25, 0, -0.25][i % 4]);

@@ -288,6 +288,34 @@ test('Audio Lab: removing the source during version decode cancels it without ad
   await expect(make).toHaveCount(0);
 });
 
+test('Audio Lab: clearing the workspace leaves queued files unread', async ({ page }) => {
+  await page.addInitScript(() => {
+    const reads: string[] = [];
+    let release = () => {};
+    Object.assign(window, { labReads: reads, releaseLabRead: () => release() });
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name.startsWith('queued-')) {
+        reads.push(this.name);
+        if (this.name === 'queued-first.wav') await new Promise<void>((resolve) => { release = resolve; });
+      }
+      return read.call(this);
+    };
+  });
+  const reads = () => page.evaluate(() => (window as unknown as { labReads: string[] }).labReads);
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  const input = page.locator('.lab input[type=file]').first();
+  await input.setInputFiles(['first', 'second'].map((name) => ({ name: `queued-${name}.wav`, mimeType: 'audio/wav', buffer: a })));
+  await expect.poll(reads).toEqual(['queued-first.wav']);
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await page.evaluate(() => (window as unknown as { releaseLabRead: () => void }).releaseLabRead());
+  await input.setInputFiles({ name: 'queued-new.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(page.getByRole('heading', { name: 'File details' })).toBeVisible();
+  expect(await reads()).toEqual(['queued-first.wav', 'queued-new.wav']);
+  await expect(page.locator('.lab__list li')).toHaveCount(1);
+});
+
 test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();
