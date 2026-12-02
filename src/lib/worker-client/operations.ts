@@ -4,6 +4,7 @@ import { guardBytes } from '../audio/pcm';
 import { sniffContainer } from '../audio/sniff';
 import { createSpectrumWriter } from '../dsp/spectral-frame';
 import { measureLoudness } from '../loudness/bs1770';
+import { estimateStftBytes } from '../memory/budget';
 import { checkCancelled, createCheckpoint, type Checkpoint } from './checkpoint';
 import { compareInChunks } from './compare';
 import { MAIN_THREAD_AUDIO_REASON, type AnalysisResult, type AnalysisTask } from './protocol';
@@ -17,7 +18,7 @@ async function stftInChunks(
   const frames = Math.max(0, 1 + Math.floor((input.length - (config.center ? 0 : n)) / hop));
   const half = Math.floor(n / 2);
   const bins = half + 1;
-  guardBytes(input.byteLength + frames * (bins * 4 + 8) + n * 64);
+  guardBytes(estimateStftBytes(input.length, config));
   const write = createSpectrumWriter(n, config.window, sampleRate, config.scaling, config.dbFloor, true);
   const db = new Float32Array(frames * bins);
   const frameCentres = new Float64Array(frames);

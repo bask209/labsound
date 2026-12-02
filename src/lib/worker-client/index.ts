@@ -1,5 +1,6 @@
 import { LabSoundError, type AnalysisConfig, type DecodedAudio } from '../../contracts';
 import { guardBytes } from '../audio/pcm';
+import { estimateStftBytes } from '../memory/budget';
 import { checkCancelled } from './checkpoint';
 import { runAnalysis } from './operations';
 import {
@@ -23,11 +24,10 @@ export interface AnalysisClientOptions {
 class WorkerUnavailable extends Error {}
 
 function copyAudio(audio: DecodedAudio) {
-  const { sourceId, sampleRate, channels, frames, float, int, bitsPerSample } = audio;
+  const { sourceId, sampleRate, channels, frames, float, bitsPerSample } = audio;
   return {
     sourceId, sampleRate, channels, frames, bitsPerSample,
     float: float.map(channel => new Float32Array(channel)),
-    ...(int && { int: int.map(channel => new Int32Array(channel)) }),
   };
 }
 
@@ -39,18 +39,18 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Ar
       return { task: { op: 'decode', payload: { bytes } }, buffers: [bytes.buffer] };
     }
     case 'stft': {
-      guardBytes(task.payload.input.byteLength * 2);
+      guardBytes(estimateStftBytes(task.payload.input.length, task.payload.config));
       const input = new Float32Array(task.payload.input);
       return { task: { ...task, payload: { ...task.payload, input } }, buffers: [input.buffer] };
     }
     case 'compare': {
       const { ref: inputRef, cand: inputCand } = task.payload;
-      const views = [...inputRef.float, ...inputCand.float, ...(inputRef.int ?? []), ...(inputCand.int ?? [])];
-      guardBytes(views.reduce((sum, view) => sum + view.byteLength * 2, 0));
+      const pcmBytes = [...inputRef.float, ...inputCand.float].reduce((sum, view) => sum + view.byteLength, 0);
+      const intBytes = [...(inputRef.int ?? []), ...(inputCand.int ?? [])].reduce((sum, view) => sum + view.byteLength, 0);
+      guardBytes(pcmBytes * 2 + intBytes);
       const ref = copyAudio(inputRef);
       const cand = copyAudio(inputCand);
-      const buffers = [...ref.float, ...cand.float, ...(ref.int ?? []), ...(cand.int ?? [])]
-        .map(channel => channel.buffer);
+      const buffers = [...ref.float, ...cand.float].map(channel => channel.buffer);
       return { task: { op: 'compare', payload: { ref, cand } }, buffers };
     }
     case 'loudness': {
