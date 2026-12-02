@@ -5,7 +5,7 @@ function chunkId(bytes: Uint8Array, offset: number): string {
   return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
 
-export function parseWav(bytes: Uint8Array): NativeAudio {
+export function parseWav(bytes: Uint8Array, checkPcm?: (samples: number, bits: number, floating: boolean) => void): NativeAudio {
   guardBytes(bytes.byteLength);
   if (bytes.length < 12) throw new LabSoundError('E_TRUNCATED');
   const rf64 = tag(bytes, 0, 'RF64');
@@ -105,6 +105,7 @@ export function parseWav(bytes: Uint8Array): NativeAudio {
   if (data.size % blockAlign) throw new LabSoundError('E_TRUNCATED');
   const frames = data.size / blockAlign;
   if (frameCount && frameCount !== frames) throw new LabSoundError('E_CORRUPT_HEADER');
+  checkPcm?.(frames * channels, bits, floating);
   return readPcm(bytes, rf64 ? 'rf64' : 'wav', data.offset, frames, {
     channels, rate, bits, storageBits, floating, littleEndian: true, unsigned8: true,
   });

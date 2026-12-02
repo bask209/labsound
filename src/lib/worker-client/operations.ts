@@ -1,10 +1,11 @@
 import { LabSoundError, type Spectrogram } from '../../contracts';
-import { decodeFile } from '../audio/decode';
+import { decodeFile, decodeFileWithinBudget } from '../audio/decode';
 import { guardBytes } from '../audio/pcm';
 import { sniffContainer } from '../audio/sniff';
 import { createSpectrumWriter } from '../dsp/spectral-frame';
-import { measureLoudness } from '../loudness/bs1770';
-import { estimateStftBytes } from '../memory/budget';
+import { averageSpectrumBatches, averageSpectrumScratchBytes } from '../dsp/avgspec';
+import { loudnessBatches } from '../loudness/bs1770';
+import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { checkCancelled, createCheckpoint, type Checkpoint } from './checkpoint';
 import { compareInChunks } from './compare';
 import { MAIN_THREAD_AUDIO_REASON, type AnalysisResult, type AnalysisTask } from './protocol';
@@ -51,18 +52,39 @@ export async function runAnalysis(
   await checkpoint(0);
   let result: AnalysisResult;
   switch (task.op) {
-    case 'decode':
-      result = await decodeFile(task.payload.bytes);
+    case 'decode': {
+      const { bytes, workspaceBytes } = task.payload;
+      result = workspaceBytes === undefined ? await decodeFile(bytes)
+        : await decodeFileWithinBudget(bytes, workspaceBytes + (inWorker ? bytes.byteLength : 0), signal);
       break;
+    }
     case 'stft':
       result = await stftInChunks(task.payload, checkpoint);
       break;
+    case 'averageSpectrum': {
+      const { input, sampleRate } = task.payload;
+      requireBudget(input.byteLength * 2 + averageSpectrumScratchBytes);
+      const batches = averageSpectrumBatches(input, sampleRate);
+      let step = batches.next();
+      while (!step.done) {
+        await checkpoint(step.value);
+        step = batches.next();
+      }
+      result = step.value;
+      break;
+    }
     case 'compare':
-      result = await compareInChunks(task.payload.ref, task.payload.cand, checkpoint);
+      result = await compareInChunks(task.payload.ref, task.payload.cand, checkpoint, task.payload.workspaceBytes);
       break;
     case 'loudness': {
       const { channels, sampleRate, config } = task.payload;
-      result = measureLoudness(channels, sampleRate, config);
+      const batches = loudnessBatches(channels, sampleRate, config);
+      let step = batches.next();
+      while (!step.done) {
+        await checkpoint(step.value);
+        step = batches.next();
+      }
+      result = step.value;
       break;
     }
   }
@@ -73,8 +95,10 @@ export async function runAnalysis(
 }
 
 export function resultTransfers(result: AnalysisResult): ArrayBuffer[] {
+  if (result === null) return [];
   let views: ArrayBufferView[];
   if ('descriptor' in result) views = [...result.float, ...(result.int ?? [])];
+  else if ('freqs' in result) views = [result.freqs, result.db];
   else if ('db' in result) views = [result.db, result.frameCentres];
   else if ('residual' in result) views = [...result.ref, ...result.cand, ...(result.residual ?? [])];
   else return [];

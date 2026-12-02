@@ -1,6 +1,7 @@
 import { LabSoundError, type AnalysisConfig, type DecodedAudio } from '../../contracts';
 import { guardBytes } from '../audio/pcm';
-import { estimateStftBytes } from '../memory/budget';
+import { estimateStftBytes, requireBudget } from '../memory/budget';
+import { averageSpectrumScratchBytes } from '../dsp/avgspec';
 import { checkCancelled } from './checkpoint';
 import { runAnalysis } from './operations';
 import {
@@ -34,24 +35,32 @@ function copyAudio(audio: DecodedAudio) {
 function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: ArrayBuffer[] } {
   switch (task.op) {
     case 'decode': {
-      guardBytes(task.payload.bytes.byteLength * 2);
+      const { bytes: source, workspaceBytes } = task.payload;
+      guardBytes(source.byteLength * 2);
+      if (workspaceBytes !== undefined) requireBudget(workspaceBytes + source.byteLength * 2);
       const bytes = new Uint8Array(task.payload.bytes);
-      return { task: { op: 'decode', payload: { bytes } }, buffers: [bytes.buffer] };
+      return { task: { ...task, payload: { ...task.payload, bytes } }, buffers: [bytes.buffer] };
     }
     case 'stft': {
       guardBytes(estimateStftBytes(task.payload.input.length, task.payload.config));
       const input = new Float32Array(task.payload.input);
       return { task: { ...task, payload: { ...task.payload, input } }, buffers: [input.buffer] };
     }
+    case 'averageSpectrum': {
+      requireBudget(task.payload.input.byteLength * 2 + averageSpectrumScratchBytes);
+      const input = new Float32Array(task.payload.input);
+      return { task: { ...task, payload: { ...task.payload, input } }, buffers: [input.buffer] };
+    }
     case 'compare': {
-      const { ref: inputRef, cand: inputCand } = task.payload;
+      const { ref: inputRef, cand: inputCand, workspaceBytes } = task.payload;
       const pcmBytes = [...inputRef.float, ...inputCand.float].reduce((sum, view) => sum + view.byteLength, 0);
       const intBytes = [...(inputRef.int ?? []), ...(inputCand.int ?? [])].reduce((sum, view) => sum + view.byteLength, 0);
       guardBytes(pcmBytes * 2 + intBytes);
+      if (workspaceBytes !== undefined) requireBudget(workspaceBytes + pcmBytes);
       const ref = copyAudio(inputRef);
       const cand = copyAudio(inputCand);
       const buffers = [...ref.float, ...cand.float].map(channel => channel.buffer);
-      return { task: { op: 'compare', payload: { ref, cand } }, buffers };
+      return { task: { ...task, payload: { ...task.payload, ref, cand } }, buffers };
     }
     case 'loudness': {
       guardBytes(task.payload.channels.reduce((sum, channel) => sum + channel.byteLength * 2, 0));
@@ -71,16 +80,20 @@ export class AnalysisClient {
 
   constructor(private readonly options: AnalysisClientOptions = {}) {}
 
-  decode(bytes: Uint8Array, options: AnalysisOptions = {}): Promise<AnalysisResult<'decode'>> {
-    return this.#request({ op: 'decode', payload: { bytes } }, options);
+  decode(bytes: Uint8Array, options: AnalysisOptions & { workspaceBytes?: number } = {}): Promise<AnalysisResult<'decode'>> {
+    return this.#request({ op: 'decode', payload: { bytes, workspaceBytes: options.workspaceBytes } }, options);
   }
 
   stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: AnalysisOptions = {}): Promise<AnalysisResult<'stft'>> {
     return this.#request({ op: 'stft', payload: { input, sampleRate, config: { ...config } } }, options);
   }
 
-  compare(ref: DecodedAudio, cand: DecodedAudio, options: AnalysisOptions = {}): Promise<AnalysisResult<'compare'>> {
-    return this.#request({ op: 'compare', payload: { ref, cand } }, options);
+  averageSpectrum(input: Float32Array, sampleRate: number, options: AnalysisOptions = {}): Promise<AnalysisResult<'averageSpectrum'>> {
+    return this.#request({ op: 'averageSpectrum', payload: { input, sampleRate } }, options);
+  }
+
+  compare(ref: DecodedAudio, cand: DecodedAudio, options: AnalysisOptions & { workspaceBytes?: number } = {}): Promise<AnalysisResult<'compare'>> {
+    return this.#request({ op: 'compare', payload: { ref, cand, workspaceBytes: options.workspaceBytes } }, options);
   }
 
   loudness(channels: Float32Array[], sampleRate: number, options: LoudnessOptions = {}): Promise<AnalysisResult<'loudness'>> {
@@ -88,6 +101,9 @@ export class AnalysisClient {
     const config = { range: range && { ...range }, channelWeights: channelWeights?.slice() };
     return this.#request({ op: 'loudness', payload: { channels, sampleRate, config } }, options);
   }
+
+  /** Wait for the active worker to release its scratch after a cancellation. */
+  async idle(): Promise<void> { await this.#queue; }
 
   dispose(): void {
     this.#lifetime.abort();

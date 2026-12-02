@@ -240,20 +240,115 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'secret-take.wav', mimeType: 'audio/wav', buffer: a });
   const make = page.locator('.lab__make');
   await expect(make).toBeVisible({ timeout: 30_000 });
+  const showNames = page.getByRole('checkbox', { name: 'Show file names' });
+  await showNames.check();
   // Lossless control: FLAC 16-bit of a 16-bit source must align at 0 samples with no residual
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('secret-take.wav → FLAC 16-bit', { timeout: 60_000 });
+  await showNames.uncheck();
+  await expect(page.locator('body')).not.toContainText('secret-take');
   await expect(make.getByRole('status')).toContainText('#1 → FLAC 16-bit', { timeout: 60_000 });
   await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → FLAC 16-bit');
   await expect(page.locator('.lab__compare')).toContainText('0 samples', { timeout: 30_000 });
   // Lossy: MP3 128 kbps from the source (select the source again first)
   await page.locator('.lab__pick').first().click();
   await make.getByLabel('Format').selectOption('mp3-128');
+  await expect(make.getByText(/LAME under the GNU Lesser General Public License/)).toBeVisible();
+  for (const name of ['License and notices', 'Corresponding source']) {
+    const href = (await make.getByRole('link', { name }).getAttribute('href'))!;
+    expect((await page.request.get(href)).ok()).toBe(true);
+  }
   await make.getByRole('button', { name: 'Make MP3 128 kbps' }).click();
   await expect(make.getByRole('status')).toContainText('#1 → MP3 128 kbps', { timeout: 60_000 });
-  await expect(page.locator('.lab__compare')).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  const comparison = page.locator('.lab__compare');
+  await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps', { timeout: 30_000 });
+  const readout = comparison.locator('dl');
+  await expect(readout).toBeVisible({ timeout: 30_000 });
+  const compared = await readout.innerText();
+  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await expect(comparison).toContainText('Comparing #1 with #1 → MP3 128 kbps');
+  await expect(readout).toHaveText(compared, { useInnerText: true });
+  const download = make.getByRole('link', { name: 'Download this version' });
+  const oldUrl = (await download.getAttribute('href'))!;
+  await expect(download).toHaveAttribute('download', 'labsound-version-mp3-128.mp3');
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'another.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(make).toContainText('Encode #3 in this browser');
+  await expect(download).toHaveCount(0);
+  expect(await page.evaluate(async (url) => fetch(url).then(() => true, () => false), oldUrl)).toBe(false);
   await expect(page.locator('body')).not.toContainText('secret-take');
   expect(bad).toEqual([]);
+});
+
+test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gate = { held: false, cancelled: false, release: () => {} };
+    Object.assign(window, { labDecodeGate: gate });
+    window.Worker = class extends Worker {
+      #versionDecode: number | undefined;
+
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', (event) => {
+          if (event.data.id !== this.#versionDecode || event.data.type !== 'result') return;
+          event.stopImmediatePropagation();
+          gate.held = true;
+          gate.release = () => {
+            this.#versionDecode = undefined;
+            this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+          };
+        });
+      }
+
+      postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+        if (message.op === 'decode' && message.payload.bytes[0] === 0x66) this.#versionDecode = message.id;
+        if (message.op === 'cancel' && message.id === this.#versionDecode) gate.cancelled = true;
+        super.postMessage(message, transfer as Transferable[]);
+      }
+    };
+  });
+  const gate = () => (window as unknown as { labDecodeGate: { held: boolean; cancelled: boolean; release: () => void } }).labDecodeGate;
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'source.wav', mimeType: 'audio/wav', buffer: a });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect.poll(() => page.evaluate(gate).then((state) => state.held)).toBe(true);
+  await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+  await expect.poll(() => page.evaluate(gate).then((state) => state.cancelled)).toBe(true);
+  await page.evaluate(() => (window as unknown as { labDecodeGate: { release: () => void } }).labDecodeGate.release());
+  await expect(page.locator('.lab__list li')).toHaveCount(0);
+  await expect(make).toHaveCount(0);
+});
+
+test('Audio Lab: clearing the workspace leaves queued files unread', async ({ page }) => {
+  await page.addInitScript(() => {
+    const reads: string[] = [];
+    let release = () => {};
+    Object.assign(window, { labReads: reads, releaseLabRead: () => release() });
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      if (this.name.startsWith('queued-')) {
+        reads.push(this.name);
+        if (this.name === 'queued-first.wav') await new Promise<void>((resolve) => { release = resolve; });
+      }
+      return read.call(this);
+    };
+  });
+  const reads = () => page.evaluate(() => (window as unknown as { labReads: string[] }).labReads);
+  const [a] = wavPair();
+  await page.goto('/en/lab');
+  const input = page.locator('.lab input[type=file]').first();
+  await input.setInputFiles(['first', 'second'].map((name) => ({ name: `queued-${name}.wav`, mimeType: 'audio/wav', buffer: a })));
+  await expect.poll(reads).toEqual(['queued-first.wav']);
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await page.evaluate(() => (window as unknown as { releaseLabRead: () => void }).releaseLabRead());
+  await input.setInputFiles({ name: 'queued-new.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(page.getByRole('heading', { name: 'File details' })).toBeVisible();
+  expect(await reads()).toEqual(['queued-first.wav', 'queued-new.wav']);
+  await expect(page.locator('.lab__list li')).toHaveCount(1);
 });
 
 test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {

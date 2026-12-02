@@ -6,6 +6,8 @@
  */
 import { LabSoundError, type SourceDescriptor } from '../../contracts/index.ts';
 import type { FileAudio } from '../audio/decode.ts';
+import { estimateDecodeBytes, requireBudget } from '../memory/budget';
+import { checkCancelled } from '../worker-client/checkpoint';
 import { parseDff, parseDsf } from './index.ts';
 
 export const DSD_PCM_RATE = 88200;
@@ -25,18 +27,31 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 }
 
 export async function decodeDsdFile(bytes: Uint8Array, container: 'dsf' | 'dff'): Promise<FileAudio> {
+  return decodeDsd(bytes, container);
+}
+
+export async function decodeDsdFileWithinBudget(bytes: Uint8Array, container: 'dsf' | 'dff', workspaceBytes: number, signal: AbortSignal): Promise<FileAudio> {
+  return decodeDsd(bytes, container, signal, workspaceBytes);
+}
+
+async function decodeDsd(bytes: Uint8Array, container: 'dsf' | 'dff', signal?: AbortSignal, workspaceBytes?: number): Promise<FileAudio> {
   const info = container === 'dff' ? parseDff(bytes) : parseDsf(bytes);
   if (info.channels < 1 || info.channels > 2) throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
   if (info.durationSeconds > DSD_MAX_SECONDS) throw new LabSoundError('E_TOO_LARGE');
+  if (workspaceBytes !== undefined) requireBudget(estimateDecodeBytes({ ...info, codec: 'dsd', byteLength: bytes.length, workspaceBytes }));
   // Hash first, then hand the worker one owned copy by transfer (no second structured clone).
   const hash = await sha256(bytes);
+  if (signal) checkCancelled(signal);
   const owned = bytes.slice();
   const worker = new Worker(new URL('./convert.worker.ts', import.meta.url), { type: 'module' });
   const out = await new Promise<{ channels: Float32Array[]; ms: number }>((ok, bad) => {
-    worker.onmessage = (e) => { worker.terminate(); e.data.ok ? ok(e.data) : bad(new LabSoundError(e.data.code ?? 'E_DECODE_FAILED')); };
-    worker.onerror = () => { worker.terminate(); bad(new LabSoundError('E_DECODE_FAILED')); };
+    const close = () => { worker.terminate(); signal?.removeEventListener('abort', abort); };
+    const abort = () => { close(); bad(new LabSoundError('E_CANCELLED')); };
+    worker.onmessage = (e) => { close(); e.data.ok ? ok(e.data) : bad(new LabSoundError(e.data.code ?? 'E_DECODE_FAILED')); };
+    worker.onerror = () => { close(); bad(new LabSoundError('E_DECODE_FAILED')); };
+    signal?.addEventListener('abort', abort, { once: true });
     try { worker.postMessage({ bytes: owned, container, rate: DSD_PCM_RATE }, [owned.buffer]); }
-    catch { worker.terminate(); bad(new LabSoundError('E_DECODE_FAILED')); }
+    catch { close(); bad(new LabSoundError('E_DECODE_FAILED')); }
   });
   const frames = out.channels[0].length, id = crypto.randomUUID();
   const descriptor: SourceDescriptor = {

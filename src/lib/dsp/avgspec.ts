@@ -1,15 +1,46 @@
-import { stft } from './stft';
+import { createSpectrumWriter } from './spectral-frame';
 
-/** Power-averaged Hann spectrum (N = 4096, hop 1024, no centring). dB re full-scale amplitude per bin. */
-export function averageSpectrum(x: Float32Array, sr: number) {
-  const cfg = { fftSize: 4096, hopSize: 1024, window: 'hann' as const, scaling: 'amplitude' as const, center: false, dbFloor: -200 };
-  if (x.length < cfg.fftSize) return null;
-  const s = stft(x, sr, cfg);
-  const pow = new Float64Array(s.bins);
-  for (let f = 0; f < s.frames; f++) for (let b = 0; b < s.bins; b++) pow[b] += Math.pow(10, s.db[f * s.bins + b] / 10);
-  const freqs = new Float64Array(s.bins), db = new Float64Array(s.bins);
-  for (let b = 0; b < s.bins; b++) { freqs[b] = (b * sr) / cfg.fftSize; db[b] = 10 * Math.log10(pow[b] / s.frames + 1e-30); }
-  return { freqs, db, frames: s.frames, cfg };
+const cfg = { fftSize: 4096, hopSize: 1024, window: 'hann', scaling: 'amplitude', center: false, dbFloor: -200 } as const;
+const BATCH_FRAMES = 32;
+
+export interface AveragedSpectrum {
+  freqs: Float64Array;
+  db: Float64Array;
+  frames: number;
+  cfg: typeof cfg;
+}
+
+/** FFT scratch, one Float32 frame, power accumulator and output bins. */
+export const averageSpectrumScratchBytes = cfg.fftSize * 64;
+
+/** Power-average Hann STFT frames, yielding between batches for worker cancellation. */
+export function* averageSpectrumBatches(x: Float32Array, sr: number): Generator<number, AveragedSpectrum | null, void> {
+  const { fftSize, hopSize, window, scaling, dbFloor } = cfg;
+  if (x.length < fftSize) return null;
+  const frames = 1 + Math.floor((x.length - fftSize) / hopSize);
+  const bins = fftSize / 2 + 1;
+  const write = createSpectrumWriter(fftSize, window, sr, scaling, dbFloor, true);
+  const frameDb = new Float32Array(bins);
+  const power = new Float64Array(bins);
+  for (let frame = 0; frame < frames; frame++) {
+    if (frame && frame % BATCH_FRAMES === 0) yield frame / frames;
+    write(x, frame * hopSize, frameDb, 0);
+    for (let bin = 0; bin < bins; bin++) power[bin] += Math.pow(10, frameDb[bin] / 10);
+  }
+  const freqs = new Float64Array(bins), db = new Float64Array(bins);
+  for (let bin = 0; bin < bins; bin++) {
+    freqs[bin] = bin * sr / fftSize;
+    db[bin] = 10 * Math.log10(power[bin] / frames + 1e-30);
+  }
+  return { freqs, db, frames, cfg: { ...cfg } };
+}
+
+/** Synchronous entry point for bounded excerpts elsewhere in the museum. */
+export function averageSpectrum(x: Float32Array, sr: number): AveragedSpectrum | null {
+  const batches = averageSpectrumBatches(x, sr);
+  let step = batches.next();
+  while (!step.done) step = batches.next();
+  return step.value;
 }
 
 /**
