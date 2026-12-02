@@ -243,6 +243,11 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   // Lossy: MP3 128 kbps from the source (select the source again first)
   await page.locator('.lab__pick').first().click();
   await make.getByLabel('Format').selectOption('mp3-128');
+  await expect(make.getByText(/LAME under the GNU Lesser General Public License/)).toBeVisible();
+  for (const name of ['License and notices', 'Corresponding source']) {
+    const href = (await make.getByRole('link', { name }).getAttribute('href'))!;
+    expect((await page.request.get(href)).ok()).toBe(true);
+  }
   await make.getByRole('button', { name: 'Make MP3 128 kbps' }).click();
   await expect(make.getByRole('status')).toContainText('#1 → MP3 128 kbps', { timeout: 60_000 });
   const comparison = page.locator('.lab__compare');

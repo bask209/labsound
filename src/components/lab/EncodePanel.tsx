@@ -120,6 +120,11 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
           ? <button type="button" class="btn" onClick={() => ctl.current?.abort()}>{t('lab.makeCancel')}</button>
           : <button type="button" class="btn btn--solid" disabled={caps === null || !supported(p.spec.codec)} onClick={run}>{t('lab.makeRun', { format: p.label })}</button>}
       </div>
+      {p.spec.codec === 'mp3' && <p class="note">
+        <strong>{t('lab.makeLameNotice')}</strong>{' '}
+        <a href="/third-party-licenses.txt">{t('lab.makeLameLicense')}</a>{' · '}
+        <a href="/sources/README.txt">{t('lab.makeLameSource')}</a>
+      </p>}
       {busy && <div class="lab__make-progress"><progress max={1} value={progress ?? 0} aria-label={t('lab.makeProgressLabel')} /><span class="small" aria-live="polite">{t('lab.makeProgress', { pct: formatFixed((progress ?? 0) * 100, 0, locale) })}</span></div>}
       {err && <p class="error" role="alert">{err === 'E_UNSUPPORTED_CODEC' || err === 'E_UNSUPPORTED_LAYOUT' ? t('lab.makeUnsupported', { format: p.label }) : err === 'E_TOO_LARGE' ? t('lab.makeTooLarge') : t('lab.makeFailed')}</p>}
       {last?.sourceId === sourceId && !busy && (
