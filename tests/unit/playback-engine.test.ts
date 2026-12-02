@@ -6,7 +6,7 @@ class Context extends EventTarget {
   static latest: Context;
   readonly sampleRate = 48000;
   readonly baseLatency = 0.02;
-  destination = { maxChannelCount: 2, channelCount: 2 };
+  destination = { maxChannelCount: 2, channelCount: 2, channelInterpretation: 'speakers' };
   readonly audioWorklet = { addModule: vi.fn(async (_path: string) => {}) };
   state = 'running';
   sinkId = '';
@@ -158,13 +158,13 @@ describe('PlaybackEngine browser boundary', () => {
   it('plays stereo on a device that reports fewer channels (mono output, or WebKit reporting 0), but refuses 6 discrete channels there', async () => {
     setupNavigator();
     const engine = await PlaybackEngine.create();
-    Context.latest.destination = { maxChannelCount: 0, channelCount: 2 };
+    Context.latest.destination.maxChannelCount = 0;
     await expect(engine.load('A', source())).resolves.toBeUndefined();
     const six: DecodedAudio = { sourceId: 'six', sampleRate: 48000, channels: 6, frames: 4, bitsPerSample: null, float: Array.from({ length: 6 }, () => new Float32Array(4)) };
     const fresh = await PlaybackEngine.create();
-    Context.latest.destination = { maxChannelCount: 2, channelCount: 2 };
+    Context.latest.destination.maxChannelCount = 2;
     await expect(fresh.load('A', six)).rejects.toMatchObject({ code: 'E_UNSUPPORTED_LAYOUT' });
-    Context.latest.destination = { maxChannelCount: 6, channelCount: 2 };
+    Context.latest.destination.maxChannelCount = 6;
     await expect(fresh.load('A', six)).resolves.toBeUndefined();
   });
 
@@ -238,6 +238,24 @@ describe('PlaybackEngine browser boundary', () => {
     await engine.play();
     expect(first.release()).toBe(false);
     expect(Worklet.latest!.commands.at(-1)?.type).toBe('play');
+    await engine.dispose();
+  });
+
+  it('restores speaker routing when releasing a discrete multichannel source', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    Context.latest.destination.maxChannelCount = 6;
+    const surround = PlaybackEngine.scopeSource({
+      ...source(), channels: 6, float: Array.from({ length: 6 }, () => new Float32Array(4)),
+    }, vi.fn());
+    await engine.load('A', surround.audio);
+    expect(Context.latest.destination).toMatchObject({ channelCount: 6, channelInterpretation: 'discrete' });
+    await engine.play();
+    expect(surround.release()).toBe(true);
+    const stereo = source();
+    await engine.load('A', { ...stereo, channels: 1, float: stereo.float.slice(0, 1) });
+    expect(Worklet.latest!.options.outputChannelCount).toEqual([1]);
+    expect(Context.latest.destination).toMatchObject({ channelCount: 2, channelInterpretation: 'speakers' });
     await engine.dispose();
   });
 });

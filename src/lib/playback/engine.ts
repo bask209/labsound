@@ -40,6 +40,7 @@ export class PlaybackEngine {
   private readonly state: PlaybackState;
   private readonly devices = globalThis.navigator?.mediaDevices;
   private readonly document = globalThis.document;
+  private destinationLayout?: Pick<AudioDestinationNode, 'channelCount' | 'channelInterpretation'>;
   private node: AudioWorkletNode | undefined;
   private loadQueue = Promise.resolve();
   private sinkLabel: { id: string; label: string } | undefined;
@@ -212,6 +213,7 @@ export class PlaybackEngine {
     if (!this.slots.size) {
       // Retire the node after acknowledgement so a subsequent clip can use a new output layout.
       this.node = undefined;
+      this.restoreDestinationLayout();
       this.state.activeSlot = null;
       this.state.status = 'idle';
     } else if (active) {
@@ -338,6 +340,7 @@ export class PlaybackEngine {
       node.port.close();
     }
     this.node = undefined;
+    this.restoreDestinationLayout();
     this.pendingPcm = [];
     this.listeners.clear();
     this.slots.clear();
@@ -351,6 +354,8 @@ export class PlaybackEngine {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [channels], channelInterpretation: 'discrete',
     });
     if (channels > 2) {
+      const { channelCount, channelInterpretation } = context.destination;
+      this.destinationLayout = { channelCount, channelInterpretation };
       context.destination.channelCount = channels;
       context.destination.channelInterpretation = 'discrete';
     }
@@ -387,6 +392,17 @@ export class PlaybackEngine {
     this.node = node;
     this.send('volume', { gain: 10 ** (this.state.volumeDb / 20) });
     if (this.state.loop) this.send('loop', { range: this.state.loop });
+  }
+
+  private restoreDestinationLayout(): void {
+    if (!this.destinationLayout) return;
+    const { channelCount, channelInterpretation } = this.destinationLayout;
+    this.destinationLayout = undefined;
+    if (this.context.state === 'closed') return;
+    const destination = this.context.destination;
+    const max = destination.maxChannelCount;
+    destination.channelCount = max > 0 ? Math.min(channelCount, max) : channelCount;
+    destination.channelInterpretation = channelInterpretation;
   }
 
   private send(type: string, params: object = {}): void {
