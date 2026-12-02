@@ -51,11 +51,10 @@ jobs:
           retention-days: 30
 
   cross-browser:
-    # The whole site suite in Firefox and WebKit (Safari's engine). Reported separately so engine-specific
-    # failures are visible without hiding the Chromium gate; becomes blocking once green.
+    # The whole site suite in Firefox and WebKit (Safari's engine). Blocking since its first green run
+    # (it found two real playback bugs on 2026-12-02).
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:

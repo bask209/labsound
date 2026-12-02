@@ -1,6 +1,6 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-02 01:00. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-02 02:00. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
@@ -33,7 +33,7 @@ Codex packages run via `.worktrees/prompts/runone.sh` (one package per worktree,
 - **Other:** method cards in 12 rooms, equipment profiles, settings, guides, inline glossary.
 - **Cloudflare Web Analytics:** narrow CSP exception and bilingual disclosure (ADR-006, owner addendum OD-2026-11-30).
 - **Docked player (new):** a playing clip keeps pause/position on screen after you scroll away (phones especially).
-- **Tests:** 556 unit/reference tests; 158 Chromium e2e, including axe WCAG 2.2 AA scans, 390 px phone regressions and privacy network audits with the analytics allowlist. **Cross-browser:** the full site suite passes in Firefox locally (2 test-only issues fixed); Firefox + WebKit run the full suite in a CI matrix job (WebKit cannot launch on the dev host: missing system libraries). CI's `npm audit` gate was failing on a new `ws` advisory (dev tooling only) — fixed with an override.
+- **Tests:** 556 unit/reference tests; 158 Chromium e2e, including axe WCAG 2.2 AA scans, 390 px phone regressions and privacy network audits with the analytics allowlist. **Cross-browser: the full site suite passes in Chromium, Firefox and WebKit (Safari's engine) in CI** (blocking job; virtual audio device on the runners). It found and we fixed two real bugs: stereo refused on mono/unknown output devices (all playback broken in WebKit) and a homepage sound-pad start race. CI's `npm audit` gate was failing on a new `ws` advisory (dev tooling only) — fixed with an override.
 
 ## Applied to the live Cloudflare zone (infrastructure only, reversible)
 - Always Use HTTPS.
