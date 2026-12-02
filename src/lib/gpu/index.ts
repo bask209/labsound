@@ -26,8 +26,11 @@ export class GpuCompute {
 
   #connect(): Promise<GpuDevice | undefined> {
     if (this.#session) return this.#session;
-    const session = GpuDevice.create().then((gpu) => {
-      if (!gpu) return;
+    const session = GpuDevice.create().catch(() => undefined).then((gpu) => {
+      if (!gpu) {
+        if (this.#session === session) this.#session = undefined;
+        return;
+      }
       if (this.#session !== session) {
         gpu.device.destroy();
         return;
@@ -36,7 +39,7 @@ export class GpuCompute {
         if (this.#session === session) this.#session = undefined;
       });
       return gpu;
-    }, () => undefined);
+    });
     this.#session = session;
     return session;
   }

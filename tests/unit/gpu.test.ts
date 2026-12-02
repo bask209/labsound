@@ -4,6 +4,23 @@ import { correlationPlan, gpuEstimateLag, lagRange } from '../../src/lib/gpu/ali
 import { type GpuMetrics, GpuCompute } from '../../src/lib/gpu/index.ts';
 import { GpuWorker } from '../../src/lib/gpu/worker.ts';
 
+function mockDevice() {
+  let lose!: () => void;
+  const lost = new Promise<void>((resolve) => { lose = resolve; });
+  const pass = { setPipeline() {}, dispatchWorkgroups() {}, end() {} };
+  return {
+    lost,
+    destroy: vi.fn(lose),
+    limits: {
+      maxBufferSize: 2 ** 26, maxStorageBufferBindingSize: 2 ** 26, maxComputeWorkgroupsPerDimension: 65535,
+      maxComputeInvocationsPerWorkgroup: 256, maxComputeWorkgroupSizeX: 256, maxComputeWorkgroupStorageSize: 16384,
+    },
+    createShaderModule() {}, createComputePipelineAsync: async () => ({}),
+    createCommandEncoder: () => ({ beginComputePass: () => pass, finish: () => ({}) }),
+    queue: { submit() {}, onSubmittedWorkDone: async () => undefined },
+  };
+}
+
 describe('GPU compute CPU fallback', () => {
   const engine = new GpuCompute();
   const rect: AnalysisConfig = {
@@ -64,23 +81,33 @@ describe('GPU compute CPU fallback', () => {
     expect(result.overlap).toEqual({ start: 0, end: ref.length, sampleRate: 48000 });
   });
 
+  it('shares concurrent probes and retries after a null adapter and an initialization error', async () => {
+    const requestDevice = vi.fn(async () => mockDevice())
+      .mockRejectedValueOnce(new Error('Temporary initialization failure'));
+    const requestAdapter = vi.fn<() => Promise<{ requestDevice: typeof requestDevice } | null>>()
+      .mockResolvedValueOnce(null).mockResolvedValue({ requestDevice });
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('navigator', { gpu: { requestAdapter } });
+    const compute = new GpuCompute();
+    try {
+      expect(await Promise.all([compute.gpuAvailable(), compute.gpuAvailable()])).toEqual([false, false]);
+      expect(requestAdapter).toHaveBeenCalledTimes(1);
+      expect(await compute.gpuAvailable()).toBe(false);
+      expect(requestAdapter).toHaveBeenCalledTimes(2);
+      expect(await Promise.all([compute.gpuAvailable(), compute.gpuAvailable()])).toEqual([true, true]);
+      expect(await compute.gpuAvailable()).toBe(true);
+      expect(requestAdapter).toHaveBeenCalledTimes(3);
+      expect(requestDevice).toHaveBeenCalledTimes(2);
+    } finally {
+      compute.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('forgets a lost device and explicitly disposes of each acquired session', async () => {
-    const devices: { lost: Promise<void>; destroy: () => void }[] = [];
+    const devices: ReturnType<typeof mockDevice>[] = [];
     const requestDevice = vi.fn(async () => {
-      let lose!: () => void;
-      const lost = new Promise<void>((resolve) => { lose = resolve; });
-      const pass = { setPipeline() {}, dispatchWorkgroups() {}, end() {} };
-      const device = {
-        lost,
-        destroy: vi.fn(lose),
-        limits: {
-          maxBufferSize: 2 ** 26, maxStorageBufferBindingSize: 2 ** 26, maxComputeWorkgroupsPerDimension: 65535,
-          maxComputeInvocationsPerWorkgroup: 256, maxComputeWorkgroupSizeX: 256, maxComputeWorkgroupStorageSize: 16384,
-        },
-        createShaderModule() {}, createComputePipelineAsync: async () => ({}),
-        createCommandEncoder: () => ({ beginComputePass: () => pass, finish: () => ({}) }),
-        queue: { submit() {}, onSubmittedWorkDone: async () => undefined },
-      };
+      const device = mockDevice();
       devices.push(device);
       return device;
     });
