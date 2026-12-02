@@ -1,6 +1,7 @@
-import type { AlignmentResult, AnalysisConfig, Spectrogram } from '../../contracts/index.ts';
+import { LabSoundError, type AlignmentResult, type AnalysisConfig, type Spectrogram } from '../../contracts/index.ts';
 import { untilAborted } from './options.ts';
 import type { FftResult, GpuBackend, GpuMetrics, GpuOptions } from './index.ts';
+import { admitStft } from './stft-budget.ts';
 
 type FftTask = { kind: 'fft'; input: Float32Array | Float64Array; n: number };
 type StftTask = { kind: 'stft'; input: Float32Array; sampleRate: number; config: AnalysisConfig };
@@ -10,7 +11,7 @@ type Result<T extends Task> = T extends FftTask ? FftResult : T extends StftTask
 export type GpuWorkerRequest = Task & { backend?: GpuBackend; measure: boolean; autoWork?: number };
 export type GpuWorkerReply =
   | { ok: true; result: Result<Task>; metrics?: GpuMetrics }
-  | { ok: false; name: string; message: string };
+  | { ok: false; name: string; message: string; labSound?: Pick<LabSoundError, 'code' | 'params'> };
 
 export interface GpuWorkerOptions {
   autoWork?: number;
@@ -41,6 +42,7 @@ export class GpuWorker {
     const request: GpuWorkerRequest = { ...task, backend, measure: Boolean(onMetrics), autoWork: this.defaults.autoWork };
     const run = this.#queue.then(() => {
       combined.throwIfAborted();
+      if (task.kind === 'stft') admitStft(task.input, task.sampleRate, task.config, backend, true);
       const worker = this.#getWorker();
       return new Promise<GpuWorkerReply>((resolve, reject) => {
         const cleanup = () => {
@@ -78,6 +80,7 @@ export class GpuWorker {
     }).then((reply) => {
       combined.throwIfAborted();
       if (!reply.ok) {
+        if (reply.labSound) throw new LabSoundError(reply.labSound.code, reply.labSound.params);
         const error = new Error(reply.message);
         error.name = reply.name;
         throw error;
@@ -104,7 +107,7 @@ export class GpuWorker {
   }
 
   stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: GpuOptions = {}): Promise<Spectrogram> {
-    return this.#request({ kind: 'stft', input, sampleRate, config }, options);
+    return this.#request({ kind: 'stft', input, sampleRate, config: { ...config } }, options);
   }
 
   estimateLag(ref: Float32Array, cand: Float32Array, sampleRate: number,

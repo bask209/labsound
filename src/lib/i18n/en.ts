@@ -421,6 +421,7 @@ const en = {
     invalidated: 'This test was stopped: {reason}. It is saved as invalid, with no statistical result.',
     reasonDevice: 'the audio output changed',
     reasonPlayback: 'audio playback failed',
+    reasonResumeLost: 'the saved blind trial could not be restored',
     gateListen: 'Listen to X (at least {s} s) to answer this trial.',
     gateOpen: 'X has played. Choose your answer.',
     reasonInterrupted: 'audio playback was interrupted by the system',

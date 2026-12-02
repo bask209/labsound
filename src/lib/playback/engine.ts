@@ -23,6 +23,7 @@ interface RoutedContext extends AudioContext {
 
 const unavailable = <T>(): Datum<T> => ({ value: null, evidence: 'unavailable' });
 const reported = <T>(value: T): Datum<T> => ({ value, evidence: 'reported' });
+const publicSlot = <T extends string | null>(slot: T) => slot === 'XA' || slot === 'XB' ? 'X' : slot;
 
 function latency(value: number | undefined): Datum<number> {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? reported(value) : unavailable();
@@ -125,11 +126,11 @@ export class PlaybackEngine {
     const mode = gainDb === 0 ? 'pure' : 'scientific';
     if (convert) records.push({
       kind: 'resample', method: 'labsound.resample.sinc@1', appliedTo: 'playback', mode,
-      params: { slot, fromRate: sampleRate, toRate: this.context.sampleRate },
+      params: { slot: publicSlot(slot), fromRate: sampleRate, toRate: this.context.sampleRate },
     });
     if (gainDb !== 0) records.push({
       kind: 'gain', method: 'labsound.playback.constant-gain@1', appliedTo: 'playback', mode,
-      params: { slot, gainDb },
+      params: { slot: publicSlot(slot), gainDb },
     });
     if (!this.node) this.connectNode(channels);
     this.node!.port.postMessage(
@@ -304,7 +305,7 @@ export class PlaybackEngine {
   }
 
   private snapshot(): PlaybackState {
-    return { ...this.state, loop: this.state.loop && { ...this.state.loop } };
+    return { ...this.state, activeSlot: publicSlot(this.state.activeSlot), loop: this.state.loop && { ...this.state.loop } };
   }
 
   private emit(event?: PlaybackEvent): void {

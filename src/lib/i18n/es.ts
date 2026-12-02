@@ -422,6 +422,7 @@ const es: Dict = {
     invalidated: 'La prueba se detuvo: {reason}. Se guardó como no válida, sin resultado estadístico.',
     reasonDevice: 'cambió la salida de audio',
     reasonPlayback: 'falló la reproducción de audio',
+    reasonResumeLost: 'no se pudo restaurar la prueba a ciegas guardada',
     gateListen: 'Escucha X (al menos {s} s) para responder este ensayo.',
     gateOpen: 'X ya sonó. Elige tu respuesta.',
     reasonInterrupted: 'el sistema interrumpió la reproducción de audio',

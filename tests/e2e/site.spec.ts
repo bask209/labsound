@@ -275,6 +275,10 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
   for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Play X' }).click(); await page.getByRole('button', { name: 'X is A' }).click(); }
   await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
+  const resume = await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'));
+  expect(resume).not.toBeNull();
+  expect(resume).not.toContain('"xIs"');
+  expect(JSON.parse(resume!)).toMatchObject({ v: 2, sealed: { ciphertext: expect.any(Array) }, snap: { index: 3 } });
   await page.locator('[data-lang-switch]').click();
   await expect(page).toHaveURL(/\/es\/retos\/abx$/);
   await expect(page.getByRole('heading', { name: 'Continúa tu prueba a ciegas' })).toBeVisible();

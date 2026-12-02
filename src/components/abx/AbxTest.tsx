@@ -10,7 +10,11 @@ import type { DecodedAudio, ExperimentResult, Locale, PlaybackState } from '../.
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, type Comparison } from '../../lib/compare/pipeline';
-import { createAbx, restoreAbx, type AbxSession, type AbxSnapshot } from '../../lib/experiments/abx';
+import { createAbx, type AbxSession } from '../../lib/experiments/abx';
+import {
+  discardAbxResume, protectAbxResume, readAbxResume, RESUME_LOST, saveAbxResume,
+  type AbxResume, type ResumeMeta, type ResumeProtection,
+} from '../../lib/experiments/abx-resume';
 import { getEngine, claim } from '../../lib/state/session';
 import { downloadText } from '../../lib/state/depth';
 import { saveResult, getActiveProfile } from '../../lib/state/results';
@@ -19,12 +23,6 @@ import type { FileAudio } from '../../lib/audio/decode';
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid' | 'resume';
-const RESUME_KEY = 'labsound.abx.resume';
-interface ResumeMeta { source: 'library' | 'files'; clipId: string; variantId: string; n: number; checks: boolean[]; fileHashes?: [string, string] }
-interface ResumeData { snap: AbxSnapshot; meta: ResumeMeta }
-const readResume = (): ResumeData | null => { try { const r = sessionStorage.getItem(RESUME_KEY); return r ? JSON.parse(r) : null; } catch { return null; } };
-const clearResume = () => { try { sessionStorage.removeItem(RESUME_KEY); } catch { /* ignore */ } };
-
 interface UserFile { name: string; audio: FileAudio }
 
 /** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
@@ -44,6 +42,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const [phase, setPhase] = useState<Phase>('configure');
   const [checks, setChecks] = useState([false, false, false]);
   const [err, setErr] = useState<string | null>(null);
+  const [beginning, setBeginning] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<ExperimentResult | null>(null);
@@ -57,17 +56,13 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const answering = useRef(false);
   const cmp = useRef<Comparison | null>(null);
   const session = useRef<AbxSession | null>(null);
+  const protection = useRef<ResumeProtection | null>(null);
   const unsub = useRef<(() => void) | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [resume, setResume] = useState<ResumeData | null>(null);
+  const [resume, setResume] = useState<Extract<AbxResume, { status: 'ready' }> | null>(null);
 
-  /** Persist the live session (incl. hidden assignment) for this tab only, so a language switch can resume it. */
   function persist() {
-    const s = session.current;
-    if (!s || (s.state !== 'trial' && s.state !== 'ready')) { clearResume(); return; }
-    const meta: ResumeMeta = { source, clipId, variantId, n, checks,
-      fileHashes: source === 'files' && userFiles[0]?.audio.descriptor.sha256 && userFiles[1]?.audio.descriptor.sha256 ? [userFiles[0].audio.descriptor.sha256!, userFiles[1].audio.descriptor.sha256!] : undefined };
-    try { sessionStorage.setItem(RESUME_KEY, JSON.stringify({ snap: s.exportState(), meta })); } catch { /* storage blocked: resume unavailable */ }
+    if (session.current && protection.current) saveAbxResume(session.current, protection.current);
   }
   useEffect(() => {
     const on = () => persist();
@@ -76,16 +71,26 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   });
 
   useEffect(() => {
+    let active = true;
     loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL'));
-    const r = readResume();
-    if (r && (r.snap.state === 'trial' || r.snap.state === 'ready') && !files) {
-      setResume(r); setSource(r.meta.source); setClipId(r.meta.clipId); setVariantId(r.meta.variantId); setN(r.meta.n); setChecks(r.meta.checks); setPhase('resume');
-    }
+    if (!files) void readAbxResume().then((r) => {
+      if (!active || !r) return;
+      const meta = r.status === 'ready' ? r.protection.meta : r.meta;
+      if (meta) {
+        setSource(meta.source); setClipId(meta.clipId); setVariantId(meta.variantId); setN(meta.n); setChecks(meta.checks);
+      }
+      if (r.status === 'invalid') {
+        if (r.result) publishResult(r.result, r.meta);
+        else { setInvalidReason(RESUME_LOST); setPhase('invalid'); }
+        return;
+      }
+      setResume(r); setPhase('resume');
+    });
     try {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
     } catch { /* ignore */ }
-    return () => unsub.current?.();
+    return () => { active = false; unsub.current?.(); };
   }, []);
   useEffect(() => { heading.current?.focus(); }, [phase]);
 
@@ -144,7 +149,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
       if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: null }; setXHeard(false); return; }
-      if (s.status === 'playing' && s.activeSlot === sess.xAlias()) {
+      if (s.status === 'playing' && s.activeSlot === 'X') {
         const d = x.last === null ? 0 : s.positionFrames - x.last;
         if (d > 0 && d < s.contextRate) x.frames += d; // ignore seeks and loop wraps
         x.last = s.positionFrames;
@@ -163,26 +168,36 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
 
   async function continueResume() {
     const r = resume!;
-    if (r.meta.source === 'files') {
+    const { meta } = r.protection;
+    if (meta.source === 'files') {
       const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
-      if (!r.meta.fileHashes || h[0] !== r.meta.fileHashes[0] || h[1] !== r.meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
+      if (!meta.fileHashes || h[0] !== meta.fileHashes[0] || h[1] !== meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
     await loadEngine();
-    resetGate(); session.current = restoreAbx(r.snap);
-    setTrialIndex(r.snap.index); setResume(null); setPhase('trial');
+    resetGate(); session.current = r.session; protection.current = r.protection;
+    setTrialIndex(r.session.current()); setResume(null); setPhase('trial');
   }
 
   async function begin() {
-    const c = cmp.current!;
-    const engine = await loadEngine();
-    engine.pause(); engine.seek(0);
-    session.current = createAbx({
-      id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: n,
-      sourceA: source === 'files' ? 'user-file-A' : `${clipId}/flac`, sourceB: source === 'files' ? 'user-file-B' : `${clipId}/${variantId}`,
-      range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
-      createdAt: new Date().toISOString(),
-    });
-    resetGate(); setTrialIndex(0); setPhase('trial'); persist();
+    setBeginning(true); setErr(null);
+    try {
+      const c = cmp.current!;
+      const engine = await loadEngine();
+      engine.pause(); engine.seek(0);
+      const next = createAbx({
+        id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: n,
+        sourceA: source === 'files' ? 'user-file-A' : `${clipId}/flac`, sourceB: source === 'files' ? 'user-file-B' : `${clipId}/${variantId}`,
+        range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
+        createdAt: new Date().toISOString(),
+      });
+      const a = userFiles[0]?.audio.descriptor.sha256, b = userFiles[1]?.audio.descriptor.sha256;
+      const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined };
+      const sealed = await protectAbxResume(next, meta);
+      discardAbxResume();
+      session.current = next; protection.current = sealed;
+      resetGate(); setTrialIndex(0); setPhase('trial'); persist();
+    } catch (e: any) { setErr(e?.code ?? 'E_INTERNAL'); }
+    finally { setBeginning(false); }
   }
 
   async function play(slot: 'A' | 'B' | 'X') {
@@ -200,31 +215,37 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     answering.current = true; setXHeard(false);
     try {
       sess.answer(a);
+      if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
       const engine = await getEngine();
       engine.pause(); engine.seek(0); engine.switchTo('A');
       xTrack.current = { session: sess, trial: sess.current(), frames: 0, last: null };
-      if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
     } finally { answering.current = false; }
   }
 
   function finish() {
-    clearResume();
-    const r = session.current!.result();
+    discardAbxResume();
+    publishResult(session.current!.result(), protection.current?.meta);
+  }
+  function publishResult(r: ExperimentResult, meta?: ResumeMeta) {
     setResult(r);
-    saveResult({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, material: source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: clipId, a: 'flac', b: variantId } });
+    setInvalidReason(r.invalidReason ?? null);
+    const context = meta ?? { source, clipId, variantId, checks };
+    void saveResult({ ...r,
+      declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
+      material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
+    });
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
   function invalidate(key: string) {
     session.current?.invalidate(key);
     getEngine().then((e) => e.pause());
-    setInvalidReason(key);
     finish();
   }
   function abort() {
     if (!confirm(t('abx.abortConfirm'))) return;
     invalidate('abort');
   }
-  function restart() { resetGate(); clearResume(); setResume(null); session.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+  function restart() { resetGate(); discardAbxResume(); setResume(null); session.current = null; protection.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
 
   useEffect(() => {
     if (phase !== 'trial') return;
@@ -240,11 +261,13 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   }, [phase, playing, xHeard]);
 
   /* ---------------- render ---------------- */
-  if (phase === 'resume' && resume) return (
+  if (phase === 'resume' && resume) {
+    const { meta } = resume.protection;
+    return (
     <section class="abx abx--resume" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.resumeTitle')}</h2>
-      <p>{t('abx.resumeBody', { n: resume.snap.index + 1, total: resume.snap.config.trials })}</p>
-      {resume.meta.source === 'files' && (
+      <p>{t('abx.resumeBody', { n: resume.session.current() + 1, total: resume.session.publicView().n })}</p>
+      {meta.source === 'files' && (
         <>
           <p class="small note">{t('abx.resumeFiles')}</p>
           <div class="abx__grid">
@@ -262,11 +285,12 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       )}
       {err && <p class="error" role="alert">{err === 'resumeMismatch' ? t('abx.resumeMismatch') : t(`errors.${err}`)}</p>}
       <div class="cluster">
-        <button type="button" class="btn btn--solid" onClick={prepare} disabled={resume.meta.source === 'files' && !(userFiles[0] && userFiles[1])}>{t('abx.resumeBtn')}</button>
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={meta.source === 'files' && !(userFiles[0] && userFiles[1])}>{t('abx.resumeBtn')}</button>
         <button type="button" class="btn" onClick={restart}>{t('abx.discard')}</button>
       </div>
     </section>
-  );
+    );
+  }
 
   if (phase === 'configure' || phase === 'preparing' || phase === 'resume') return (
     <section class="abx abx--config" aria-labelledby="abx-h">
@@ -316,7 +340,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     <section class="abx abx--setup" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step2')}</h2>
       <p role="status">{t('abx.prepared')}</p>
-      <fieldset class="abx__checks">
+      <fieldset class="abx__checks" disabled={beginning}>
         <legend>{t('abx.checklistTitle')}</legend>
         {(['check1', 'check2', 'check3'] as const).map((k, i) => (
           <label><input type="checkbox" checked={checks[i]} onChange={(e) => { const c = [...checks]; c[i] = (e.target as HTMLInputElement).checked; setChecks(c); }} /> {t(`abx.${k}`)}</label>
@@ -327,8 +351,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       <p class="note note--safety small">{t('safety.short')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       <div class="cluster">
-        <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>
-        <button type="button" class="btn btn--solid" onClick={begin} disabled={!checks.every(Boolean)}>{t('abx.begin')}</button>
+        <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing} disabled={beginning}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>
+        <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || !checks.every(Boolean)}>{t('abx.begin')}</button>
       </div>
     </section>
   );
@@ -360,14 +384,14 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   );
 
   // completed or invalid
-  const r = result!;
-  const exportIt = () => downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, protocol: 'labsound.abx@1' }, null, 2));
+  const r = result;
+  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, protocol: 'labsound.abx@1' }, null, 2)); };
   return (
     <section class="abx abx--result" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{phase === 'completed' ? t('abx.done') : t('abx.step4')}</h2>
       {phase === 'invalid' ? (
         <p class="error" role="alert">{t('abx.invalidated', { reason: invalidReason === 'abort' ? t('abx.abort').toLowerCase() : t(`abx.${invalidReason}`) })}</p>
-      ) : (
+      ) : r && (
         <>
           <p class="abx__score">{t('abx.scored', { k: r.correct, n: r.n })}</p>
           <dl class="readouts">
@@ -391,7 +415,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       <p class="small">{t('abx.protocol')}</p>
       <div class="cluster">
         <button type="button" class="btn btn--solid" onClick={restart}>{t('abx.again')}</button>
-        <button type="button" class="btn" onClick={exportIt}>{t('abx.export')}</button>
+        {result && <button type="button" class="btn" onClick={exportIt}>{t('abx.export')}</button>}
       </div>
       {source === 'library' && variantId !== 'flac' && (
         <nav class="abx__next" aria-label={t('abx.nextTitle')}>

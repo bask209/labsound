@@ -71,7 +71,9 @@ ABX creation snapshots and freezes the configuration after caller-side setup. It
 
 Binomial probability accumulates with log-sum-exp. The Clopper–Pearson endpoints invert the regularized incomplete beta with a continued fraction and bisection. Exact BigInt binomial sums give 0.0206947326660 at 15/20 and 0.0576591491699 at 14/20 under chance 0.5. Tests also bracket confidence limits with exact rational tails. The seeded 10,000-trial sanity check produced 4,973 A and 5,027 B assignments, giving χ² = 0.2916 with one degree of freedom.
 
-The frozen ABX interface exposes progress and records X play counts. Playback integration still needs a trusted path that routes X to the assigned source while keeping the mapping out of public views and results until completion. The host must call `invalidate` when device, rate or other controlled conditions change. Browser-side withholding protects the normal interface from feedback and leaves developer-tool inspection possible.
+The playback transport routes X through a private alias and publishes `X` in state reports. The ABX exposure gate uses that label and reported frame positions. A locale switch preserves progress and assignments in the same tab. The resume record stores progress and an AES-GCM ciphertext in sessionStorage. A per-run non-extractable key lives in local IndexedDB. The app deletes the key when the run ends or the user discards it. A missing key, damaged ciphertext or legacy plaintext resume invalidates the run with `reasonResumeLost`. If the browser blocks sessionStorage, resume across navigation is unavailable.
+
+The encryption prevents accidental assignment exposure in browser storage panels. A determined participant with developer tools can inspect live page memory or instrument the playback and decryption code. Closing a tab can leave an orphaned key after the browser clears the tab's resume record.
 
 ## Reproduction
 

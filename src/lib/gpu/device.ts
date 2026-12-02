@@ -7,8 +7,8 @@ type Kernel = typeof entries[number];
 type Pipeline = Awaited<ReturnType<Device['createComputePipelineAsync']>>;
 export const MIN_GPU_FFT = 256;
 export const MAX_GPU_FFT = 16384;
-const COMPLEX_BYTES = 8;
-const TILE_BYTES = 2 * 1024 * 1024;
+export const COMPLEX_BYTES = 8;
+export const TILE_BYTES = 2 * 1024 * 1024;
 
 export type Transform =
   | { kind: 'fft'; batches: number }
