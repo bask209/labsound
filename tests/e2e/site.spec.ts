@@ -845,3 +845,69 @@ test.describe('docked player on a phone', () => {
     await expect(play).toBeInViewport();
   });
 });
+
+test.describe('Audio Lab A6', () => {
+  function wav(name: string, frames: number, channels = 1) {
+    const rate = 48000, frameBytes = channels * 2, dataBytes = frames * frameBytes;
+    const buffer = Buffer.alloc(44 + dataBytes);
+    buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + dataBytes, 4); buffer.write('WAVEfmt ', 8);
+    buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(channels, 22);
+    buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * frameBytes, 28);
+    buffer.writeUInt16LE(frameBytes, 32); buffer.writeUInt16LE(16, 34);
+    buffer.write('data', 36); buffer.writeUInt32LE(dataBytes, 40);
+    for (let i = 0; i < frames; i++) {
+      const sample = Math.round(8000 * Math.sin(2 * Math.PI * 997 * i / rate));
+      for (let ch = 0; ch < channels; ch++) buffer.writeInt16LE(sample, 44 + i * frameBytes + ch * 2);
+    }
+    return { name, mimeType: 'audio/wav', buffer };
+  }
+
+  for (const action of ['clear', 'remove', 'replace'] as const) {
+    test(`releases the playing worklet slot on ${action}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const observed: { outputs: number; release: number; playing: boolean; released: boolean }[] = [];
+        Object.assign(window, { labWorklets: observed });
+        window.AudioWorkletNode = class extends AudioWorkletNode {
+          constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+            super(context, name, options);
+            if (name !== 'labsound-transport') return;
+            const node = { outputs: options?.outputChannelCount?.[0] ?? 0, release: 0, playing: false, released: false };
+            observed.push(node);
+            const send = this.port.postMessage.bind(this.port);
+            this.port.postMessage = (message, transfer: Transferable[] = []) => {
+              if (message.type === 'load' && message.channels.every((ch: Float32Array) => ch.length === 0)) node.release = message.revision;
+              send(message, transfer);
+            };
+            this.port.addEventListener('message', ({ data }) => {
+              if (data.type !== 'state') return;
+              if (data.status === 'playing' && data.positionFrames > 0) node.playing = true;
+              if (node.release && data.revision >= node.release && data.status !== 'playing' && data.positionFrames === 0) node.released = true;
+            });
+          }
+        };
+      });
+      const worklets = () => page.evaluate(() => (window as unknown as { labWorklets: unknown[] }).labWorklets);
+      await page.goto('/en/lab');
+      const input = page.locator('.lab input[type=file]').first();
+      const mono = wav('playing-mono.wav', 10 * 48000);
+      const stereo = wav('replacement-stereo.wav', 10 * 48000, 2);
+      await input.setInputFiles(action === 'remove' ? [stereo, mono] : mono);
+      expect(await input.evaluate((el: HTMLInputElement) => [el.value, el.files?.length])).toEqual(['', 0]);
+      await page.locator('.clip-player__play').click();
+      await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: false }]);
+      await expect(page.locator('[data-stop-all]')).toBeVisible();
+
+      if (action === 'clear') await page.getByRole('button', { name: 'Clear all files' }).click();
+      if (action === 'remove') await page.getByRole('button', { name: 'Remove #2', exact: true }).click();
+      if (action === 'replace') await input.setInputFiles(stereo);
+      await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: true }]);
+      await expect(page.locator('[data-stop-all]')).toBeHidden();
+      await expect(page.locator('.lab__pick')).toHaveCount(action === 'clear' ? 0 : action === 'remove' ? 1 : 2);
+      if (action === 'clear') await input.setInputFiles(mono);
+      await page.locator('.clip-player__play').click();
+      await expect.poll(worklets).toMatchObject([
+        { outputs: 1, released: true }, { outputs: action === 'clear' ? 1 : 2, playing: true },
+      ]);
+    });
+  }
+});

@@ -180,4 +180,59 @@ describe('PlaybackEngine browser boundary', () => {
     expect(Worklet.latest!.commands.map(({ type }) => type)).toEqual(['volume', 'load', 'volume', 'stop']);
     await engine.dispose();
   });
+
+  it('releases scoped worklet PCM and permits a new output layout', async () => {
+    setupNavigator();
+    const context = new Context({});
+    const engine = await PlaybackEngine.create({ context: context as unknown as AudioContext });
+    const admit = vi.fn();
+    const first = PlaybackEngine.scopeSource(source(), admit);
+    await engine.load('A', first.audio);
+    expect(admit).toHaveBeenCalledExactlyOnceWith(32);
+    const old = Worklet.latest!;
+    await engine.play();
+    expect(first.release()).toBe(true);
+    expect(first.release()).toBe(false);
+    expect(old.commands.slice(-3)).toMatchObject([
+      { type: 'stop' }, { type: 'loop', range: null }, { type: 'load', slot: 'A', channels: [new Float32Array(0)] },
+    ]);
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(32);
+    await expect(engine.load('A', first.audio)).rejects.toMatchObject({ code: 'E_CANCELLED' });
+
+    const stereo = source();
+    await engine.load('A', { ...stereo, channels: 1, float: stereo.float.slice(0, 1) });
+    const current = Worklet.latest!;
+    expect(current).not.toBe(old);
+    expect(current.options.outputChannelCount).toEqual([1]);
+    await engine.play();
+    const listener = vi.fn();
+    engine.onState(listener);
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(48);
+    old.port.onmessage!({ data: { type: 'state', status: 'paused', revision: old.commands.at(-1)!.revision } });
+    expect(old.disconnect).toHaveBeenCalledOnce();
+    expect(old.port.close).toHaveBeenCalledOnce();
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(16);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'playing' }));
+    await engine.dispose();
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(0);
+  });
+
+  it('cancels a queued scoped load and leaves a newer slot owner alone', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    const queued = PlaybackEngine.scopeSource(source(), vi.fn());
+    const pending = engine.load('A', queued.audio);
+    expect(queued.release()).toBe(false);
+    await expect(pending).rejects.toMatchObject({ code: 'E_CANCELLED' });
+    expect(Worklet.latest).toBeUndefined();
+
+    const first = PlaybackEngine.scopeSource(source(), vi.fn());
+    await engine.load('A', first.audio);
+    await engine.load('A', source());
+    await engine.play();
+    expect(first.release()).toBe(false);
+    expect(Worklet.latest!.commands.at(-1)?.type).toBe('play');
+    await engine.dispose();
+  });
 });

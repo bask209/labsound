@@ -9,7 +9,7 @@
  * spectrogram; analysis of the selected interval (BS.1770 loudness, average spectrum);
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, type Spectrogram } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
@@ -29,6 +29,8 @@ import WaveformOverview from './WaveformOverview';
 import ProvenancePanel from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
+import { publishPosition } from '../../lib/state/transport';
+import { PlaybackEngine } from '../../lib/playback/engine';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
@@ -80,7 +82,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const downloads = useRef(new Map<string, number>());
 
   const workspaceBytes = () => retainedLabPcmBytes(liveWorkspace.current.items) +
-    [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + DISPLAY_BYTES;
+    [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + PlaybackEngine.sharedPcmBytes() + DISPLAY_BYTES;
 
   // Serialize allocations across file reads, encoding, and the analysis worker.
   function runJob<T>(signal: AbortSignal, work: (client: AnalysisClient) => Promise<T>): Promise<T> {
@@ -138,10 +140,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     }).finally(() => files.current.delete(key));
   }
 
-  function onFiles(list: FileList | null) {
-    if (!list) return;
+  function onFiles(list: File[]) {
+    if (!list.length) return;
     setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
-    for (const file of Array.from(list)) loadItem(file.name, true, async (client, signal) => {
+    for (const file of list) loadItem(file.name, true, async (client, signal) => {
       const [{ decodeLocalFile }, { isDsd, decodeDsdFileWithinBudget }] = await Promise.all([
         import('../../lib/audio/decode'), import('../../lib/dsd/file'),
       ]);
@@ -221,6 +223,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
   const audio = current?.audio;
+  const playback = useMemo(() => audio && PlaybackEngine.scopeSource(audio, (bytes) => requireBudget(workspaceBytes() + bytes)), [audio]);
+  useLayoutEffect(() => () => {
+    if (playback?.release()) publishPosition(0, false);
+  }, [playback]);
   const sr = audio?.sampleRate ?? 0;
   const s0 = selection ? Math.max(0, Math.floor(selection[0] * sr)) : 0;
   const s1 = selection ? Math.min(audio?.frames ?? 0, Math.ceil(selection[1] * sr)) : audio?.frames ?? 0;
@@ -345,13 +351,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {(workflow === 'files' || workflow === 'make') && (
         <div class={`lab__drop${drag ? ' is-drag' : ''}`}
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer?.files ?? null); }}>
+          onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
           <button type="button" class="btn btn--solid" onClick={() => input.current?.click()}>{t('lab.open')}</button>
           <span>{t('lab.drop')}</span>
           <span class="small">{t('lab.accepted')}</span>
         </div>
       )}
-      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => onFiles((e.target as HTMLInputElement).files)} />
+      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
+        const files = Array.from(e.currentTarget.files ?? []);
+        e.currentTarget.value = '';
+        onFiles(files);
+      }} />
 
       {items.length > 0 && (
         <div class="lab__files">
@@ -377,7 +387,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {current?.audio && (
         <div class="lab__ws">
           <div class="lab__transport">
-            <ClipPlayer locale={locale} audio={current.audio} label={label(current)} loopSec={loop ? selection : null} />
+            {playback && <ClipPlayer key={current.key} locale={locale} audio={playback.audio} label={label(current)} loopSec={loop ? selection : null} />}
             <div class="cluster">
               <button type="button" class="btn btn--small" aria-pressed={loop} disabled={!selection} onClick={() => setLoop(!loop)}>{t('lab.playSelection')}</button>
               <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
