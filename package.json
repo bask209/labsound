@@ -4,7 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "LabSound — an open, bilingual interactive museum of sound and a local-only audio laboratory.",
+  "description": "LabSound \u2014 an open, bilingual interactive museum of sound and a local-only audio laboratory.",
   "engines": {
     "node": ">=22"
   },
@@ -38,5 +38,8 @@
     "typescript": "7.0.2",
     "vitest": "5.1.2",
     "wrangler": "4.169.1"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   }
 }
