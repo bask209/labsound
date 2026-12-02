@@ -131,6 +131,30 @@ describe('PlaybackEngine browser boundary', () => {
     expect(engine.diagnostics().routeChanges).toBe(1);
   });
 
+  it('publishes X for either blinded slot while the worklet still switches to the private slot', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    const observed: (string | null)[] = [];
+    engine.onState((state) => observed.push(state.activeSlot));
+    await engine.load('XA', source(), -3);
+    await engine.load('XB', source(), -4);
+    await engine.load('A', source());
+    await engine.load('B', source());
+    const worklet = Worklet.latest!;
+    for (const slot of ['A', 'XA', 'B', 'XB']) {
+      engine.switchTo(slot);
+      const command = worklet.commands.at(-1)!;
+      expect(command).toMatchObject({ type: 'switch', slot });
+      worklet.port.onmessage!({ data: {
+        type: 'state', status: 'playing', activeSlot: slot, positionFrames: 1, revision: command.revision,
+      } });
+    }
+    engine.onState((state) => observed.push(state.activeSlot));
+    expect(observed).toEqual([null, 'X', 'X', 'X', 'X', 'A', 'X', 'B', 'X', 'X']);
+    expect(engine.diagnostics().appProcessing.map(({ params }) => params.slot)).toEqual(['X', 'X']);
+    await engine.dispose();
+  });
+
   it('cancels a pending resume when stopped', async () => {
     setupNavigator();
     const engine = await PlaybackEngine.create();

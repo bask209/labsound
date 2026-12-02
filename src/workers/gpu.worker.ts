@@ -1,3 +1,4 @@
+import { LabSoundError } from '../contracts/index.ts';
 import { GpuCompute, type GpuMetrics } from '../lib/gpu/index.ts';
 import type { GpuWorkerReply, GpuWorkerRequest } from '../lib/gpu/worker.ts';
 
@@ -35,6 +36,7 @@ scope.addEventListener('message', async ({ data }: MessageEvent<GpuWorkerRequest
     }
   } catch (cause) {
     const error = cause instanceof Error ? cause : new Error(String(cause));
-    send({ ok: false, name: error.name, message: error.message });
+    const labSound = error instanceof LabSoundError ? { code: error.code, params: error.params } : undefined;
+    send({ ok: false, name: error.name, message: error.message, labSound });
   }
 });

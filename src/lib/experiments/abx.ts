@@ -22,7 +22,7 @@ export interface AbxSession {
   route(slot: Slot): 'A' | 'B' | 'XA' | 'XB';
   /** The current trial's hidden X alias WITHOUT recording a play (for playback verification only; never render it). */
   xAlias(): 'XA' | 'XB';
-  /** Serializable state for resuming in the same browser tab (e.g. after a language switch). Contains the hidden assignment: never render it. */
+  /** Private snapshot, including hidden assignments. Seal assignments before writing to browser storage. */
   exportState(): AbxSnapshot;
 }
 

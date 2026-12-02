@@ -1,0 +1,83 @@
+/** @jsxImportSource preact */
+/**
+ * Audio Lab workflow B — make lossy (or FLAC) versions of the visitor's own file with Sol's browser encoders
+ * (src/lib/encode). Encoding runs in a worker on this device; the result is decoded back by the same decoders
+ * as any opened file and handed to the Lab as a new item linked to its source, so alignment, level matching,
+ * the difference spectrum and ABX all apply. Nothing is uploaded; the download is a local Blob.
+ */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Locale } from '../../contracts';
+import { translate, formatFixed, formatBytes } from '../../lib/i18n';
+import type { FileAudio } from '../../lib/audio/decode';
+import type { CodecCapability, EncodeSpec, EncodedVariant } from '../../lib/encode';
+
+export interface MadeVersion { format: string; audio: FileAudio; encoded: EncodedVariant }
+
+export const PRESETS: { id: string; label: string; spec: EncodeSpec; ext: string }[] = [
+  { id: 'mp3-128', label: 'MP3 128 kbps', spec: { codec: 'mp3', mode: 'cbr', bitrateKbps: 128 }, ext: 'mp3' },
+  { id: 'mp3-320', label: 'MP3 320 kbps', spec: { codec: 'mp3', mode: 'cbr', bitrateKbps: 320 }, ext: 'mp3' },
+  { id: 'mp3-v2', label: 'MP3 VBR V2', spec: { codec: 'mp3', mode: 'vbr', vbrQuality: 2 }, ext: 'mp3' },
+  { id: 'aac-128', label: 'AAC 128 kbps', spec: { codec: 'aac', mode: 'cbr', bitrateKbps: 128 }, ext: 'm4a' },
+  { id: 'opus-64', label: 'Opus 64 kbps', spec: { codec: 'opus', mode: 'vbr', bitrateKbps: 64 }, ext: 'opus' },
+  { id: 'opus-128', label: 'Opus 128 kbps', spec: { codec: 'opus', mode: 'vbr', bitrateKbps: 128 }, ext: 'opus' },
+  { id: 'vorbis-q3', label: 'Vorbis q3', spec: { codec: 'vorbis', mode: 'vbr', vbrQuality: 3 }, ext: 'ogg' },
+  { id: 'flac-16', label: 'FLAC 16-bit', spec: { codec: 'flac', mode: '16-bit' }, ext: 'flac' },
+];
+
+export default function EncodePanel({ locale, source, sourceLabel, onMade }: { locale: Locale; source: FileAudio; sourceLabel: string; onMade: (v: MadeVersion) => void }) {
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const [caps, setCaps] = useState<CodecCapability[] | null>(null);
+  const [preset, setPreset] = useState('mp3-128');
+  const [progress, setProgress] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [last, setLast] = useState<{ label: string; url: string; name: string; bytes: number; encoder: string } | null>(null);
+  const ctl = useRef<AbortController | null>(null);
+
+  useEffect(() => { import('../../lib/encode').then((m) => m.capabilities()).then(setCaps).catch(() => setCaps([])); }, []);
+  useEffect(() => () => { ctl.current?.abort(); }, []);
+  useEffect(() => () => { if (last) URL.revokeObjectURL(last.url); }, [last]);
+  useEffect(() => { setErr(null); }, [source, preset]);
+
+  const supported = (codec: string) => caps?.find((c) => c.codec === codec)?.supported ?? false;
+  const p = PRESETS.find((x) => x.id === preset)!;
+
+  async function run() {
+    setErr(null); setProgress(0);
+    const ac = new AbortController(); ctl.current = ac;
+    try {
+      const [{ encodeVariant }, { decodeFile }] = await Promise.all([import('../../lib/encode'), import('../../lib/audio/decode')]);
+      const encoded = await encodeVariant({ channels: source.float, sampleRate: source.sampleRate }, p.spec, { signal: ac.signal, onProgress: setProgress });
+      const audio = await decodeFile(encoded.bytes);
+      const label = `${sourceLabel} → ${p.label}`;
+      const url = URL.createObjectURL(new Blob([encoded.bytes as BlobPart], { type: encoded.mime }));
+      setLast({ label, url, name: `labsound-version-${p.id}.${p.ext}`, bytes: encoded.bytes.byteLength, encoder: `${encoded.encoder.name} ${encoded.encoder.version}` });
+      onMade({ format: p.label, audio, encoded });
+    } catch (e: any) {
+      const code = e?.code ?? 'E_INTERNAL';
+      if (code !== 'E_CANCELLED') setErr(code);
+    } finally { setProgress(null); ctl.current = null; }
+  }
+
+  const busy = progress !== null;
+  return (
+    <section class="panel lab__make" aria-labelledby="make-title">
+      <h3 id="make-title">{t('lab.makeTitle')}</h3>
+      <p>{t('lab.makeIntro', { name: sourceLabel })}</p>
+      <div class="lab__make-row">
+        <div class="field"><label for="make-preset">{t('lab.makeFormat')}</label>
+          <select id="make-preset" value={preset} disabled={busy} onChange={(e) => setPreset((e.target as HTMLSelectElement).value)}>
+            {PRESETS.map((x) => <option value={x.id} disabled={caps !== null && !supported(x.spec.codec)}>{x.label}{caps !== null && !supported(x.spec.codec) ? ` — ${t('lab.makeNotHere')}` : ''}</option>)}
+          </select></div>
+        {busy
+          ? <button type="button" class="btn" onClick={() => ctl.current?.abort()}>{t('lab.makeCancel')}</button>
+          : <button type="button" class="btn btn--solid" disabled={caps === null || !supported(p.spec.codec)} onClick={run}>{t('lab.makeRun', { format: p.label })}</button>}
+      </div>
+      {busy && <div class="lab__make-progress"><progress max={1} value={progress ?? 0} aria-label={t('lab.makeProgressLabel')} /><span class="small" aria-live="polite">{t('lab.makeProgress', { pct: formatFixed((progress ?? 0) * 100, 0, locale) })}</span></div>}
+      {err && <p class="error" role="alert">{err === 'E_UNSUPPORTED_CODEC' || err === 'E_UNSUPPORTED_LAYOUT' ? t('lab.makeUnsupported', { format: p.label }) : err === 'E_TOO_LARGE' ? t('lab.makeTooLarge') : t('lab.makeFailed')}</p>}
+      {last && !busy && (
+        <p class="small" role="status">{t('lab.makeDone', { label: last.label, size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}</p>
+      )}
+      <p class="small note">{t('lab.makeNote')}</p>
+    </section>
+  );
+}

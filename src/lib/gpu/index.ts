@@ -6,17 +6,13 @@ import { makeWindow } from '../dsp/window.ts';
 import { correlationPlan, gpuEstimateLag, lagRange } from './alignment.ts';
 import { GpuDevice, MAX_GPU_FFT, MIN_GPU_FFT } from './device.ts';
 import { CpuRequired, untilAborted, yieldTask, type GpuMetrics, type GpuOptions } from './options.ts';
+import { admitStft, validateSize } from './stft-budget.ts';
 
 export type { GpuBackend, GpuMetrics, GpuOptions } from './options.ts';
 
 type Samples = Float32Array | Float64Array;
 export interface FftResult { re: Float64Array; im: Float64Array }
 
-function validateSize(n: number) {
-  if (!Number.isInteger(n) || n < 1 || n > 2 ** 31 || (n & (n - 1)) !== 0) {
-    throw new RangeError('FFT size must be a positive power of two');
-  }
-}
 const gpuSize = (n: number) => n >= MIN_GPU_FFT && n <= MAX_GPU_FFT;
 // Provisional hardware threshold, adjustable using scripts/bench-gpu.mjs.
 // Auto always uses CPU on detected software adapters.
@@ -30,8 +26,11 @@ export class GpuCompute {
 
   #connect(): Promise<GpuDevice | undefined> {
     if (this.#session) return this.#session;
-    const session = GpuDevice.create().then((gpu) => {
-      if (!gpu) return;
+    const session = GpuDevice.create().catch(() => undefined).then((gpu) => {
+      if (!gpu) {
+        if (this.#session === session) this.#session = undefined;
+        return;
+      }
       if (this.#session !== session) {
         gpu.device.destroy();
         return;
@@ -40,7 +39,7 @@ export class GpuCompute {
         if (this.#session === session) this.#session = undefined;
       });
       return gpu;
-    }, () => undefined);
+    });
     this.#session = session;
     return session;
   }
@@ -157,11 +156,8 @@ export class GpuCompute {
     const config = { ...cfg };
     const { fftSize: n, hopSize: hop, center, window, scaling, dbFloor } = config;
     const { signal, onMetrics } = options;
-    if (!Number.isSafeInteger(hop) || hop <= 0) throw new RangeError('Invalid STFT hop size');
-    validateSize(n);
-    if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw new RangeError('Invalid sample rate');
     signal?.throwIfAborted();
-    const frames = Math.max(0, 1 + Math.floor((x.length - (center ? 0 : n)) / hop));
+    const frames = admitStft(x, sampleRate, config, options.backend);
     const half = Math.floor(n / 2);
     const bins = half + 1;
     const db = new Float32Array(frames * bins);
