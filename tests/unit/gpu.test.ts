@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AnalysisConfig } from '../../src/contracts/index.ts';
+import { LabSoundError, type AnalysisConfig } from '../../src/contracts/index.ts';
 import { correlationPlan, gpuEstimateLag, lagRange } from '../../src/lib/gpu/alignment.ts';
 import { type GpuMetrics, GpuCompute } from '../../src/lib/gpu/index.ts';
+import { GpuWorker } from '../../src/lib/gpu/worker.ts';
 
 describe('GPU compute CPU fallback', () => {
   const engine = new GpuCompute();
@@ -115,6 +116,62 @@ describe('GPU compute CPU fallback', () => {
     setTimeout(() => controller.abort(), 0);
     await expect(result).rejects.toHaveProperty('name', 'AbortError');
     await expect(engine.fftReal(input, { signal: controller.signal })).rejects.toHaveProperty('name', 'AbortError');
+  });
+
+  it('rejects oversized STFT output before allocating or selecting a backend and gives a usable hop', async () => {
+    const requestAdapter = vi.fn(async () => null);
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('navigator', { deviceMemory: 1 / 32, gpu: { requestAdapter } }); // 4 MiB budget
+    const input = new Float32Array(131072);
+    const config = { ...rect, fftSize: 16384, hopSize: 1 };
+    const compute = new GpuCompute();
+    const workerFactory = vi.fn(() => { throw new Error('Unexpected worker creation'); });
+    const worker = new GpuWorker({ workerFactory });
+    const options = { backend: 'gpu' } as const;
+    const Float32 = Float32Array;
+    const allocate = vi.fn();
+    vi.stubGlobal('Float32Array', new Proxy(Float32, {
+      construct(target, args, newTarget) {
+        allocate(args[0]);
+        if (args[0] > 2 ** 20) throw new Error('Unexpected large array allocation');
+        return Reflect.construct(target, args, newTarget);
+      },
+    }));
+    try {
+      const failure = await compute.stft(input, 48000, config, options).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(LabSoundError);
+      expect(failure).toMatchObject({ code: 'E_TOO_LARGE', params: { minHopSize: 32769 } });
+      await expect(worker.stft(input, 48000, config, options)).rejects.toMatchObject({ code: 'E_TOO_LARGE' });
+      expect(allocate).not.toHaveBeenCalled();
+      expect(requestAdapter).not.toHaveBeenCalled();
+      expect(workerFactory).not.toHaveBeenCalled();
+
+      // Four frames fit at this budget, including the packed tile and readback.
+      const admitted = await compute.stft(input, 48000, { ...config, hopSize: 32769 }, options);
+      expect(admitted.frameCentres).toEqual(new Float64Array([0, 32769, 65538, 98307]));
+      expect(admitted.db.length).toBe(4 * 8193);
+    } finally {
+      worker.dispose();
+      compute.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('budgets a worker clone of the full backing buffer even for a short input view', async () => {
+    vi.stubGlobal('navigator', { deviceMemory: 1 / 32 });
+    const input = new Float32Array(new ArrayBuffer(3 * 2 ** 20), 0, 8);
+    const workerFactory = vi.fn(() => { throw new Error('Unexpected worker creation'); });
+    const worker = new GpuWorker({ workerFactory });
+    try {
+      expect((await engine.stft(input, 8, rect, { backend: 'cpu' })).frames).toBe(3);
+      await expect(worker.stft(input, 8, rect, { backend: 'cpu' })).rejects.toMatchObject({
+        code: 'E_TOO_LARGE', params: { maxInputFrames: 8, maxDurationSeconds: 1 },
+      });
+      expect(workerFactory).not.toHaveBeenCalled();
+    } finally {
+      worker.dispose();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
