@@ -1286,7 +1286,7 @@ const es: Dict = {
   errors: {
     E_UNSUPPORTED_FORMAT: 'Este tipo de archivo todavía no es compatible. Prueba con WAV, AIFF, FLAC, MP3, AAC (M4A), Opus u Ogg Vorbis.',
     E_UNSUPPORTED_CODEC: 'El contenedor es compatible, pero el códec que contiene ({codec}) no lo es.',
-    E_UNSUPPORTED_LAYOUT: 'Este archivo tiene {channels} canales. LabSound analiza archivos mono y estéreo, y no reduce otras configuraciones de canales sin avisar.',
+    E_UNSUPPORTED_LAYOUT: 'Esta configuración de canales no es compatible aquí. LabSound analiza archivos mono y estéreo, y no reduce otras configuraciones de canales sin avisar.',
     E_UNSUPPORTED_BIT_DEPTH: 'La profundidad de bits {bits} no es compatible con este formato.',
     E_CORRUPT_HEADER: 'El encabezado del archivo está dañado o no corresponde a su extensión. No se modificó nada.',
     E_TRUNCATED: 'El archivo termina antes de lo que declara su encabezado. Puede estar incompleto.',

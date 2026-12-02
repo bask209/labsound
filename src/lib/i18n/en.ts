@@ -1285,7 +1285,7 @@ const en = {
   errors: {
     E_UNSUPPORTED_FORMAT: 'This file type is not supported yet. Try WAV, AIFF, FLAC, MP3, AAC (M4A), Opus or Ogg Vorbis.',
     E_UNSUPPORTED_CODEC: 'The container is supported, but the codec inside ({codec}) is not.',
-    E_UNSUPPORTED_LAYOUT: 'This file has {channels} channels. LabSound analyzes mono and stereo files and will not mix other layouts down silently.',
+    E_UNSUPPORTED_LAYOUT: 'This channel layout is not supported here. LabSound analyzes mono and stereo files and will not mix other layouts down silently.',
     E_UNSUPPORTED_BIT_DEPTH: 'Bit depth {bits} is not supported for this format.',
     E_CORRUPT_HEADER: 'The file header is damaged or not what its extension says. Nothing was changed.',
     E_TRUNCATED: 'The file ends earlier than its header declares. It may be incomplete.',

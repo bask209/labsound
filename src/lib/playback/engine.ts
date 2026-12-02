@@ -100,7 +100,11 @@ export class PlaybackEngine {
   private async prepareSlot(slot: string, audio: DecodedAudio, gainDb: number): Promise<void> {
     this.ensureOpen();
     const { channels, frames, sampleRate, float } = audio;
-    if (!Number.isInteger(channels) || channels < 1 || channels > this.context.destination.maxChannelCount ||
+    if (!Number.isInteger(channels) || channels < 1 || channels > 32 ||
+        // Mono/stereo play on any device: a mono output (or a browser reporting 0 for an unknown device, e.g. headless
+        // WebKit) gets Web Audio's standard down-mix, and the device's count is shown in the Quality Center. Layouts
+        // beyond stereo are routed discretely (connectNode), so they still need that many device channels.
+        (channels > 2 && channels > this.context.destination.maxChannelCount) ||
         float.length !== channels || [...this.slots.values()].some((loaded) => loaded.channels !== channels)) {
       throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
     }

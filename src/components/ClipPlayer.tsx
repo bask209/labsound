@@ -30,6 +30,7 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
     publishPosition(st.positionFrames / (st.contextRate || audio.sampleRate), st.status === 'playing');
   }, [st]);
   useEffect(() => onSeekRequest(async (sec) => {
+    if (!Number.isFinite(sec)) return; // a view that cannot map the pointer to time must never reset playback
     try {
       const engine = await ensure();
       const rate = engine.diagnostics().contextRate.value ?? audio.sampleRate;

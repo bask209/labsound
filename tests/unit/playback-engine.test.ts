@@ -6,7 +6,7 @@ class Context extends EventTarget {
   static latest: Context;
   readonly sampleRate = 48000;
   readonly baseLatency = 0.02;
-  readonly destination = { maxChannelCount: 2, channelCount: 2 };
+  destination = { maxChannelCount: 2, channelCount: 2 };
   readonly audioWorklet = { addModule: vi.fn(async (_path: string) => {}) };
   state = 'running';
   sinkId = '';
@@ -153,6 +153,19 @@ describe('PlaybackEngine browser boundary', () => {
     expect(observed).toEqual([null, 'X', 'X', 'X', 'X', 'A', 'X', 'B', 'X', 'X']);
     expect(engine.diagnostics().appProcessing.map(({ params }) => params.slot)).toEqual(['X', 'X']);
     await engine.dispose();
+  });
+
+  it('plays stereo on a device that reports fewer channels (mono output, or WebKit reporting 0), but refuses 6 discrete channels there', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    Context.latest.destination = { maxChannelCount: 0, channelCount: 2 };
+    await expect(engine.load('A', source())).resolves.toBeUndefined();
+    const six: DecodedAudio = { sourceId: 'six', sampleRate: 48000, channels: 6, frames: 4, bitsPerSample: null, float: Array.from({ length: 6 }, () => new Float32Array(4)) };
+    const fresh = await PlaybackEngine.create();
+    Context.latest.destination = { maxChannelCount: 2, channelCount: 2 };
+    await expect(fresh.load('A', six)).rejects.toMatchObject({ code: 'E_UNSUPPORTED_LAYOUT' });
+    Context.latest.destination = { maxChannelCount: 6, channelCount: 2 };
+    await expect(fresh.load('A', six)).resolves.toBeUndefined();
   });
 
   it('cancels a pending resume when stopped', async () => {
