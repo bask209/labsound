@@ -98,6 +98,10 @@ const es: Dict = {
     unavailable: 'No disponible',
     unverified: 'Sin verificar',
   },
+  player: {
+    docked: 'Sonando ahora: {label}',
+    showControls: 'Mostrar el reproductor completo',
+  },
   safety: {
     title: 'Escucha segura',
     short: 'El sonido empieza bajo. Mantén el volumen del sistema en un nivel cómodo y toma descansos.',

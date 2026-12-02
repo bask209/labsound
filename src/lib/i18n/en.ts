@@ -97,6 +97,10 @@ const en = {
     unavailable: 'Not available',
     unverified: 'Unverified',
   },
+  player: {
+    docked: 'Now playing: {label}',
+    showControls: 'Show the full player',
+  },
   safety: {
     title: 'Listening safety',
     short: 'Sound starts quiet. Keep your system volume at a comfortable level and take breaks.',

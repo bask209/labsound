@@ -158,6 +158,18 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .clip-player__seek { flex: 1 1 200px; }
 .clip-player__time { font-variant-numeric: tabular-nums; font-weight: 700; }
 .clip-player__safety { flex-basis: 100%; color: var(--ink-2); }
+.clip-dock { position: fixed; z-index: 40; left: max(var(--s-4), env(safe-area-inset-left)); right: max(var(--s-4), env(safe-area-inset-right)); bottom: max(var(--s-4), env(safe-area-inset-bottom));
+  max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-3);
+  padding: 8px 8px 12px; background: var(--ink); color: var(--wall); border-radius: 22px; box-shadow: var(--shadow-lift); overflow: hidden; }
+.clip-dock__pause { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--lemon); color: #1A0B47; font: 800 .95rem var(--font-text); cursor: pointer; }
+.clip-dock__back { min-height: 44px; min-width: 0; display: grid; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0 6px; border-radius: 12px; }
+.clip-dock__label { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clip-dock__time { font-size: var(--step--1); font-variant-numeric: tabular-nums; opacity: .85; }
+.has-clip-dock body { padding-bottom: 96px; } /* the dock never hides the end of the page */
+.clip-dock :focus-visible { outline: 3px solid var(--lemon); outline-offset: 2px; }
+.clip-dock__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: color-mix(in srgb, var(--wall) 20%, transparent); }
+.clip-dock__bar i { display: block; height: 100%; background: var(--pink); transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) { .clip-dock { animation: clip-dock-in .18s var(--ease); } @keyframes clip-dock-in { from { transform: translateY(12px); opacity: 0; } } }
 
 /* ---------- ABX ---------- */
 .abx { background: var(--paper); border-radius: var(--radius-tile); box-shadow: var(--shadow-lift); padding: clamp(20px, 4vw, 48px); display: grid; gap: var(--s-4); max-width: 1040px; }

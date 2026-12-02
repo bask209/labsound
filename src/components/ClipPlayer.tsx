@@ -18,6 +18,10 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
   const [err, setErr] = useState<string | null>(null);
   const loadedFor = useRef<DecodedAudio | null>(null);
   const unsub = useRef<(() => void) | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [offscreen, setOffscreen] = useState(false);
+  /** Set once the dock itself is used, so pausing there keeps the dock (and keyboard focus) until the player is back in view. */
+  const [pinned, setPinned] = useState(false);
 
   useEffect(() => () => { unsub.current?.(); }, []);
   // Publish position for linked views; accept seek requests from them (e.g. clicking a spectrogram).
@@ -33,6 +37,15 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
     } catch { /* engine not available until a user gesture */ }
   }), [audio]);
   useEffect(() => { loadedFor.current = null; }, [audio]);
+  // Docked mini-player: while this clip plays and its controls are scrolled away (typical on phones, where the
+  // spectrogram or readouts sit below), a compact bar keeps pause, position and a way back on screen.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => { setOffscreen(!e.isIntersecting); if (e.isIntersecting) setPinned(false); }, { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const ensure = async () => {
     const engine = await getEngine();
@@ -78,8 +91,13 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
     engine.seek(Math.round(frac * total));
   };
 
+  const docked = offscreen && (playing || pinned);
+  useEffect(() => { document.documentElement.classList.toggle('has-clip-dock', docked); return () => document.documentElement.classList.remove('has-clip-dock'); }, [docked]);
+  const back = () => { root.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); root.current?.querySelector<HTMLButtonElement>('.clip-player__play')?.focus({ preventScroll: true }); };
+
   return (
-    <div class="clip-player" role="group" aria-label={label}>
+    <>
+    <div class="clip-player" role="group" aria-label={label} ref={root}>
       <button type="button" class="btn btn--solid clip-player__play" onClick={toggle} disabled={busy} aria-pressed={playing}>
         {playing ? t('common.pause') : t('common.play')}
       </button>
@@ -90,5 +108,17 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
       <span class="small clip-player__safety">{t('safety.short')}</span>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </div>
+    {docked && (
+      <div class="clip-dock" role="group" aria-label={t('player.docked', { label })}>
+        <button type="button" class="clip-dock__pause" onClick={() => { setPinned(true); toggle(); }} disabled={busy} aria-pressed={playing}>{playing ? t('common.pause') : t('common.play')}</button>
+        <button type="button" class="clip-dock__back" onClick={back}>
+          <span class="clip-dock__label">{label}</span>
+          <span class="clip-dock__time">{formatFixed(pos / ctxRate, 1, locale)} / {formatFixed(total / ctxRate, 1, locale)} s</span>
+          <span class="visually-hidden">{t('player.showControls')}</span>
+        </button>
+        <span class="clip-dock__bar" aria-hidden="true"><i style={{ transform: `scaleX(${total ? Math.min(1, pos / total) : 0})` }} /></span>
+      </div>
+    )}
+    </>
   );
 }

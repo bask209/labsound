@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const PAIRS: [string, string][] = [
   ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
@@ -720,4 +721,32 @@ test.describe('phone width (390 px): A5 layout and naming regressions', () => {
       expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
   }
+});
+
+test.describe('docked player on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('playing clip stays controllable after scrolling away; dock pauses, returns and passes axe', async ({ page }) => {
+    await page.goto('/es/museo/universo-de-frecuencias');
+    await page.locator('.fu').scrollIntoViewIfNeeded(); // the exhibit hydrates when visible
+    const play = page.locator('.clip-player__play').first();
+    await play.scrollIntoViewIfNeeded();
+    await page.locator('.spectro__canvas').waitFor();
+    await play.click();
+    await expect(page.locator('.clip-dock')).toHaveCount(0); // player in view: no dock
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const dock = page.locator('.clip-dock');
+    await expect(dock).toBeVisible();
+    const box = (await dock.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390); expect(box.y + box.height).toBeLessThanOrEqual(844);
+    const t0 = await dock.locator('.clip-dock__time').innerText();
+    await page.waitForTimeout(700);
+    expect(await dock.locator('.clip-dock__time').innerText()).not.toBe(t0); // position keeps moving
+    const r = await new AxeBuilder({ page }).include('.clip-dock').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(r.violations.map((v) => v.id)).toEqual([]);
+    await dock.getByRole('button', { name: 'Pausa' }).click();
+    await expect(dock.getByRole('button', { name: 'Reproducir' })).toBeFocused(); // dock stays after use, focus kept
+    await dock.locator('.clip-dock__back').click();
+    await expect(page.locator('.clip-dock')).toHaveCount(0);
+    await expect(play).toBeInViewport();
+  });
 });
