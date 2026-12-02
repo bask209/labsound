@@ -12,7 +12,7 @@ for (const name of SHIPPED) {
 }
 // Codec libraries compiled into wasm-media-encoders' mp3.wasm / ogg.wasm (loaded unmodified, only when a visitor encodes).
 const CODECS = [
-  ['LAME 3.100 (in wasm-media-encoders mp3.wasm)', 'GNU Library General Public License v2', 'https://sourceforge.net/projects/lame/files/lame/3.100/ (complete corresponding source)', 'Copyright the LAME project and its contributors; see AUTHORS and COPYING in the source distribution.', 'scripts/notices/LGPL-2.0.txt'],
+  ['LAME 3.100 (in wasm-media-encoders mp3.wasm)', 'GNU Library General Public License v2', 'Corresponding source, build scripts and rebuild instructions: /sources/README.txt (LAME as pinned by wasm-media-encoders v0.7.0: upstream 3.100 + one commit)', 'Copyright the LAME project and its contributors; see AUTHORS and COPYING in the source distribution.', 'scripts/notices/LGPL-2.0.txt'],
   ['libvorbis 1.3.7 and libogg (in wasm-media-encoders ogg.wasm)', 'BSD-3-Clause', 'https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.xz', '', 'scripts/notices/libvorbis-COPYING.txt'],
 ];
 for (const [name, lic, src, copy, file] of CODECS) {
