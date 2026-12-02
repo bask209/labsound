@@ -7,9 +7,10 @@
  * distortion added by the digital volume differ. The SNR shown is measured on the exact output samples.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { quantize } from '../../lib/dsp/quantize';
 import { getEngine, claim } from '../../lib/state/session';
 
@@ -44,7 +45,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
   const job = useRef(0);
   const unsub = useRef<(() => void) | null>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
   useEffect(() => {
     const clip = clips.find((c) => c.id === clipId); if (!clip) return;
     setBusy(true); setSrc(null);
@@ -88,7 +89,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
       <p>{t('hardware.dvIntro')}</p>
       <div class="lw__controls">
         <div class="field"><label for="dv-clip">{t('samples.choose')}</label>
-          <select id="dv-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+          <select id="dv-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
         <div class="field lw__drive"><label for="dv-att">{t('hardware.dvAtt', { db: formatFixed(pending, 0, locale) })}</label>
           <input id="dv-att" type="range" min="0" max="72" step="6" value={pending} aria-valuetext={`−${formatFixed(pending, 0, locale)} dB`}
             onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setAtt(+(e.target as HTMLInputElement).value)} /></div>

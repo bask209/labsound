@@ -74,3 +74,23 @@ presentation duration can end inside the last decoded frame even when
 FFprobe reports zero discard padding. Use the declared presentation region
 and validate alignment and loudness on the actual decoded buffers before
 running a formal test.
+
+## Real recordings (phase 3, 2026-12-02) — staged, pending Astra's licence audit
+
+Built by `scripts/library/build-real.mjs` from the originals listed with SHA-256 in `scripts/library/sources.json`: one 12 s excerpt each (rule and times in the manifest), resampled to 48 kHz/24-bit with soxr, one constant gain, 20 ms fades, no other processing; the same 8 encodes as the synthetic library. Rebuilding is byte-identical.
+
+| Clip | Attribution | Licence | Excerpt | Notes |
+|---|---|---|---|---|
+| piano-bach-ishizaka | Kimiko Ishizaka — J.S. Bach, The Art of Fugue, Contrapunctus 1 (CC0, Open Goldberg / Libre Art of the Fugue) | CC0-1.0 | 135.48–147.48 s of [original](https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac) |  |
+| harpsichord-scarlatti-k10 | D. J. Stith — D. Scarlatti, Sonata K. 10 (CC0) | CC0-1.0 | 150.80–162.80 s of [original](https://commons.wikimedia.org/wiki/File:Domenico_Scarlatti_Sonata_K10.wav) | uploader-as-performer not explicit |
+| guitar-spanish-chords-08 | Wilfredor — Spanish guitar chords 08 (CC0) | CC0-1.0 | 43.89–55.89 s of [original](https://commons.wikimedia.org/wiki/File:Audio_files_of_spanish_guitar_chords_08.wav) | chords, not a piece |
+| orchestra-figaro-musopen | Musopen Symphony — W. A. Mozart, Le nozze di Figaro, Overture (public domain, Musopen) | PD | 223.40–235.40 s of [original](https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac) |  |
+| strings-suk-musopen | Musopen String Quartet — J. Suk, Meditation on St Wenceslas, Op. 35a (public domain, Musopen) | PD | 288.12–300.12 s of [original](https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac) |  |
+| trumpet-figaro-stem | Musopen Symphony — Figaro session, trumpet stem (CC0) | CC0-1.0 | 227.09–239.09 s of [original](https://commons.wikimedia.org/wiki/File:Trumpet_02.wav) | stem with bleed; same session as orchestra-figaro-musopen and flute-figaro-stem |
+| flute-figaro-stem | Musopen Symphony — Figaro session, flute stem (CC0) | CC0-1.0 | 36.35–48.35 s of [original](https://commons.wikimedia.org/wiki/File:Flute_02_L.wav) | stem with rests/bleed; same session as orchestra-figaro-musopen |
+| violin-bach-bwv1001 | J.S. Bach, Violin Sonata No. 1, Adagio — unnamed violinist, recorded at Goodenough College, London, 2014 (CC0, archive.org) | CC0-1.0 | 40.60–52.60 s of [original](https://archive.org/details/Bach1stViolinSonata_092014) | performer unnamed; uploader appears to be the engineer |
+| jazz-revolution-void | Revolution Void — “As We May Think” (CC BY 3.0). Excerpted and re-encoded by LabSound. | CC-BY-3.0 | 31.06–43.06 s of [original](https://commons.wikimedia.org/wiki/File:Revolution_Void_-_As_We_May_Think.flac) | nu-jazz, partly programmed |
+| electronic-xedone-inter1 | Xedone — Inter Album, Track 1 (CC0) | CC0-1.0 | 44.47–56.47 s of [original](https://commons.wikimedia.org/wiki/File:Inter_Album_-_Track_1.flac) | Spectrogram shows block-wise high-frequency patterns that may indicate an earlier lossy encode of this FLAC; not used as a lossless reference. Not a lossless reference. |
+| ambient-rain-street | Extemporalist — Urban Street on a Rainy Afternoon (CC0) | CC0-1.0 | 721.58–733.58 s of [original](https://commons.wikimedia.org/wiki/File:Urban_Street_on_a_Rainy_Afternoon.flac) |  |
+| tango-de-nava-1907 | Arturo de Nava — “Tango de los negros”, Victor 62206, Buenos Aires 1907 (public domain) | PD | 96.09–108.09 s of [original](https://commons.wikimedia.org/wiki/File:PDP-UY_-_Arturo_de_Nava,_baritone_solo_with_guitar_-_Tango_de_los_negros_-_Victor-62206a-f87.flac) | historical 78 rpm transfer: naturally band-limited Not a lossless reference. |
+| voice-clark-belmont-1913 | Helen Clark and Joe Belmont — “On an Afternoon in June”, Victor 17488, 1913 (public domain; Library of Congress National Jukebox transfer) | PD | 66.94–78.94 s of [original](https://commons.wikimedia.org/wiki/File:Helen_Clark_and_Joe_Belmont_-_On_an_Afternoon_in_June_(Victor_17488,_1913).wav) | historical acoustic recording (Library of Congress National Jukebox transfer) Not a lossless reference. |

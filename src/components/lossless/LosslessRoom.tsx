@@ -5,6 +5,7 @@
  * per-frame encoder decisions from LabSound's decoder (decodeFlac stats).
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { loadManifest, type Clip } from '../../lib/state/library';
@@ -131,7 +132,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           <button type="button" aria-pressed={src === 'silence'} onClick={() => { setSrc('silence'); setCheck(null); }}>{t('lossless.srcSilence')}</button>
         </div>
         {src === 'clip' && <label class="field"><span class="visually-hidden">{t('stereo.recording')}</span>
-          <select value={clipId} onChange={(ev) => setClipId((ev.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{translate(locale, `samples.${c.id}`)}</option>)}</select></label>}
+          <select value={clipId} onChange={(ev) => setClipId((ev.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></label>}
       </div>
       {!pcm ? <p role="status">{t('common.loading')}</p> : (
         <>

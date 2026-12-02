@@ -10,6 +10,7 @@
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, type Spectrogram } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
@@ -383,7 +384,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {workflow === 'examples' && (
         <section class="panel lab__ex">
           <div class="field"><label for="ex-clip">{t('samples.choose')}</label>
-            <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+            <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}><ClipOptions clips={clips} locale={locale} /></select></div>
           {(['a', 'b'] as const).map((k) => (
             <div class="field"><label for={`ex-${k}`}>{t(k === 'a' ? 'lab.versionA' : 'lab.versionB')}</label>
               <select id={`ex-${k}`} value={ex[k]} onChange={(e) => setEx({ ...ex, [k]: (e.target as HTMLSelectElement).value })}>

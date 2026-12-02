@@ -17,7 +17,16 @@ export interface Clip {
   concept: { en: string; es: string };
   source: { sampleRate: number; bitsPerSample: number; channels: number; frames: number; integratedLufs: number; truePeakDbtp: number; sha256: string; pcmSha256: string };
   variants: Variant[];
+  /** synthetic (generated) | acoustic | historical | electronic | field; absent on the original synthetic clips. */
+  kind?: string;
+  /** false: never the "lossless" reference in codec or quality judgements (historical transfers, suspect lineage). */
+  referenceGrade?: boolean;
+  title?: string; attribution?: string; sourcePage?: string; caveats?: string | null;
 }
+/** Clips fit for codec/quality listening: real music or musical synthetic, with a trustworthy lossless master. */
+export const forListening = (c: Clip) => c.id !== 'sweep-tones' && c.referenceGrade !== false;
+/** Clips fit to be the lossless reference of a comparison (test signals allowed). */
+export const asReference = (c: Clip) => c.referenceGrade !== false;
 export interface Manifest { version: number; ffmpeg: string; clips: Clip[] }
 
 let manifestP: Promise<Manifest> | null = null;

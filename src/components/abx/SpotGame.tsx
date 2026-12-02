@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { compare } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 
@@ -30,7 +30,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const variant = LADDER[level];
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
 
   async function prepare(lv: number) {
     setState('preparing'); setPicked(null); setErr(null);

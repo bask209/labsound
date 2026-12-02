@@ -14,6 +14,9 @@ interface Variant {
 
 interface Clip {
   id: string;
+  kind?: string;
+  attribution?: string;
+  referenceGrade?: boolean;
   license: string;
   source: { pcmSha256: string; truePeakDbtp: number };
   region: { start: number; end: number; sampleRate: number };
@@ -24,10 +27,18 @@ it('verifies shipped asset hashes, native timing, lossless source lineage and bu
   const base = new URL('../../public/', import.meta.url);
   const manifest = readFileSync(new URL('audio/manifest.json', base));
   const { clips } = JSON.parse(manifest.toString()) as { clips: Clip[] };
-  expect(clips).toHaveLength(8);
+  expect(clips.filter((c) => !c.kind)).toHaveLength(8); // synthetic CC0 set
+  expect(clips.filter((c) => c.kind)).toHaveLength(13); // curated real recordings (spec/15 §10)
+  expect(new Set(clips.map((c) => c.id)).size).toBe(clips.length);
   let bytes = manifest.length;
   for (const clip of clips) {
-    expect(clip.license).toBe('CC0-1.0');
+    if (!clip.kind) expect(clip.license).toBe('CC0-1.0');
+    else {
+      expect(['CC0-1.0', 'PD', 'CC-BY-3.0']).toContain(clip.license);
+      expect(clip.attribution).toBeTruthy();
+      if (clip.license.startsWith('CC-BY')) expect(clip.attribution).toMatch(/CC BY/);
+      if (clip.kind === 'historical') expect(clip.referenceGrade).toBe(false);
+    }
     expect(clip.source.truePeakDbtp).toBeLessThanOrEqual(-1);
     expect(clip.region).toEqual({ start: 0, end: 576000, sampleRate: 48000 });
     expect(clip.variants.map(({ id }) => id)).toEqual([
@@ -52,5 +63,5 @@ it('verifies shipped asset hashes, native timing, lossless source lineage and bu
       }
     }
   }
-  expect(bytes).toBeLessThan(40_000_000);
+  expect(bytes).toBeLessThan(100_000_000); // Cloudflare Free: per-file < 25 MiB (checked above at 10 MiB); total documented in SAMPLES.md
 });

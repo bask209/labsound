@@ -9,6 +9,7 @@
  * Mono-compatibility for the whole clip uses Sol's monoCompatibilityDb on the same matrix applied offline.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
@@ -132,7 +133,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
       <div class="st__left">
         <label class="field"><span class="label">{t('stereo.recording')}</span>
           <select value={clipId} onChange={(e) => { g.current?.stop(); setClipId((e.target as HTMLSelectElement).value); }}>
-            {clips.map((cl) => <option value={cl.id}>{(translate(locale, `samples.${cl.id}`))}</option>)}
+            <ClipOptions clips={clips} locale={locale} />
           </select></label>
         <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}
           onPointerMove={onStage} onPointerUp={() => { dragging.current = false; }} aria-hidden="true">

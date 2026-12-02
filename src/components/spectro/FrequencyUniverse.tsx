@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import type { Locale, WindowName } from '../../contracts';
 import { translate, formatRate } from '../../lib/i18n';
 import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
@@ -36,7 +37,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
         <div class="field">
           <label for="fu-clip">{t('samples.choose')}</label>
           <select id="fu-clip" value={s.clip} onChange={(e) => { setCursor(null); setS({ ...s, clip: (e.target as HTMLSelectElement).value }); }}>
-            {clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}
+            <ClipOptions clips={clips} locale={locale} />
           </select>
         </div>
         <div class="field">
@@ -86,7 +87,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
       {clip && audio && (
         <p class="small fu__src">
           {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(audio.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}
-          {t('samples.credit')} <span class="evidence" data-e="measured">{t('common.measured')}</span>
+          {clip.kind ? t('samples.creditReal', { attribution: clip.attribution ?? clip.author }) : t('samples.credit')} <span class="evidence" data-e="measured">{t('common.measured')}</span>
         </p>
       )}
       <div class="explain">

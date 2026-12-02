@@ -1,8 +1,9 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
 import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
@@ -66,7 +67,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const me = useRef('lossy-compare');
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
   const clip = clips.find((c) => c.id === s.clip);
   const master = clip?.variants.find((v) => v.id === 'flac');
   const variant = clip?.variants.find((v) => v.id === s.variant);
@@ -147,7 +148,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         <div class="field">
           <label for="lc-clip">{t('samples.choose')}</label>
           <select id="lc-clip" value={s.clip} onChange={(e) => setS({ ...s, clip: (e.target as HTMLSelectElement).value })}>
-            {clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}
+            <ClipOptions clips={clips} locale={locale} />
           </select>
         </div>
         <div class="field">

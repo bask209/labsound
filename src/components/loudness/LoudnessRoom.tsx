@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions from '../ClipOptions';
 import type { Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
@@ -114,7 +115,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         {phase === 'intro' && (
           <div class="ld__intro">
             <div class="field"><label for="ld-clip">{t('samples.choose')}</label>
-              <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+              <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
             <p class="small note note--safety">{t('safety.short')}</p>
             <button type="button" class="btn btn--solid" disabled={!audio} onClick={begin}>{audio ? t('loudness.start') : t('common.loading')}</button>
           </div>
