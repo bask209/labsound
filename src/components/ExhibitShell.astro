@@ -3,6 +3,7 @@ import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import DepthSwitch from './DepthSwitch';
 import RoomArt from './RoomArt.astro';
+import JourneyBar from './atlas/JourneyBar';
 import { dict, pathFor, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
 import type { ExhibitId } from '../lib/i18n/routes';
 
@@ -33,6 +34,7 @@ const related = p.related.map((id) => {
 ---
 <Base locale={p.locale} routeId={p.routeId} title={p.metaTitle} description={p.metaDescription} room={p.room} crumbs={crumbs}>
   <script slot="head" type="application/ld+json" set:html={ld} />
+  <div class="wrap journey-slot"><JourneyBar client:load locale={p.locale} routeId={p.routeId} /></div>
   <header class="room-intro">
     <div class="wrap room-intro__inner">
       <div class="room-intro__text">

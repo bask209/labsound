@@ -2,6 +2,7 @@
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import RoomGrid from '../components/RoomGrid.astro';
+import MuseumAtlas from '../components/atlas/MuseumAtlas';
 import { dict } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -12,6 +13,11 @@ const d = dict(locale);
     <h1>{d.museum.title}</h1>
     <p class="lede">{d.museum.lede}</p>
   </header>
+  <section class="wrap atlas-wrap" aria-labelledby="atlas-title">
+    <h2 id="atlas-title" class="atlas-title">{d.atlas.title}</h2>
+    <p class="atlas-lede">{d.atlas.lede}</p>
+    <MuseumAtlas client:visible locale={locale} />
+  </section>
   <RoomGrid locale={locale} />
   <p class="wrap small museum-note">{d.museum.preparing}</p>
 </Base>

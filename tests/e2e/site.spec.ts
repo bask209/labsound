@@ -1188,3 +1188,42 @@ test.describe('Audio Lab A6', () => {
     expect(selected.loudness).toMatchObject({ range: { start: 0, end: selected.interval.endSample - selected.interval.startSample, sampleRate: 48000 } });
   });
 });
+
+test.describe('museum atlas and guided journeys (spec/15 §5)', () => {
+  for (const [lang, museum, journey, first, second, start, next] of [
+    ['en', '/en/museum', 'Understand DSD', 'Digital Microscope', 'Frequency Universe', 'Start this journey', 'Next: Frequency Universe'],
+    ['es', '/es/museo', 'Entiende el DSD', 'Microscopio digital', 'Universo de frecuencias', 'Empezar este recorrido', 'Siguiente: Universo de frecuencias'],
+  ] as const) {
+    test(`${lang}: every room is a station link; a journey can be chosen by keyboard and followed room to room`, async ({ page }) => {
+      await page.goto(museum);
+      const stations = page.locator('.atlas__station');
+      await expect(stations).toHaveCount(15);
+      for (const href of await stations.evaluateAll((els) => els.map((e) => e.getAttribute('href')))) expect(href).toMatch(/^\/(en|es)\//);
+      const chip = page.getByRole('button', { name: journey });
+      await chip.focus(); await page.keyboard.press('Enter');
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      const stops = page.locator('.atlas__stops li');
+      await expect(stops).toHaveCount(4);
+      await expect(stops.first()).toHaveText(first);
+      expect((await new AxeBuilder({ page }).include('.atlas').analyze()).violations).toEqual([]);
+      await page.getByRole('button', { name: start }).click();
+      await expect(page.locator('h1')).toBeVisible();
+      const bar = page.locator('.journey-bar');
+      await expect(bar).toContainText(lang === 'en' ? 'Stop 1 of 4' : 'Parada 1 de 4');
+      await bar.getByRole('link', { name: next }).click();
+      await expect(page.locator('.journey-bar')).toContainText(lang === 'en' ? 'Stop 2 of 4' : 'Parada 2 de 4');
+      await expect(page.locator('.room-intro__name')).toHaveText(second);
+      await page.locator('.journey-bar__leave').click();
+      await expect(page.locator('.journey-bar')).toHaveCount(0);
+      await page.reload();
+      await expect(page.locator('.journey-bar')).toHaveCount(0);
+    });
+  }
+  test('phone: the map pans inside its own frame, never the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/museo');
+    await page.getByRole('button', { name: 'Entiende tu equipo de audio' }).click();
+    await expect.poll(() => page.locator('.atlas__scroll').evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+});
