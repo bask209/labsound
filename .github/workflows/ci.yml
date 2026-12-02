@@ -70,6 +70,13 @@ jobs:
       - run: npm run build
       - name: Install ${{ matrix.engine }}
         run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Virtual audio device (runners have no sound card; Firefox/WebKit need one to start an AudioContext)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_null
+          pactl set-default-sink ci_null
+          pactl info | grep -i 'default sink'
       - name: Site suite in ${{ matrix.engine }}
         run: npx playwright test --project=${{ matrix.engine }}-site
       - uses: actions/upload-artifact@v4
