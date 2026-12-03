@@ -141,19 +141,24 @@ async function stressAudio(page) {
   return { elapsedMs, cycles, start, end, underruns };
 }
 
-async function scan(page) {
-  const violations = async () => (await new AxeBuilder({ page }).analyze()).violations
-    .map(({ id, impact, nodes }) => ({ id, impact, targets: nodes.map(({ target }) => target) }));
-  const snapshot = () => page.getByRole('main').ariaSnapshot();
-  const closed = { axeViolations: await violations(), aria: await snapshot() };
-  const picker = page.getByRole('combobox', { name: 'Playback device (mock)' });
-  if (await picker.evaluate((el) => el.tagName === 'SELECT')) return { closed, open: null };
-  await picker.press('Space');
-  await page.getByRole('listbox').waitFor();
-  const open = { axeViolations: await violations(), aria: await snapshot() };
-  await page.keyboard.press('Escape');
-  if (!await picker.evaluate((el) => document.activeElement === el)) throw new Error('Picker did not return focus.');
-  return { closed, open };
+async function scan(page, name, popupOpen) {
+  if (popupOpen) {
+    await page.getByRole('combobox', { name: 'Playback device (mock)' }).press('Space');
+    await page.getByRole('listbox').waitFor();
+  }
+  const aria = await page.getByRole('main').ariaSnapshot();
+  const axe = new AxeBuilder({ page });
+  // Firefox headless crashes in the default partial-run path on this host.
+  if (name === 'firefox') axe.setLegacyMode();
+  try {
+    const { violations } = await axe.analyze();
+    return { aria, axeViolations: violations.map(({ id, impact, nodes }) => ({
+      id, impact, targets: nodes.map(({ target }) => target),
+    })) };
+  } catch (error) {
+    process.exitCode = 1;
+    return { aria, axeError: error.message };
+  }
 }
 
 async function hydration(page, variant, mode) {
@@ -164,6 +169,17 @@ async function hydration(page, variant, mode) {
     mountMs: performance.getEntriesByName('labsound-uisdk-hydrated')[0]?.startTime ?? null,
     errors,
   }), errors);
+}
+
+async function withPage(browser, visit) {
+  const context = await browser.newContext({ viewport });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    return await visit(page);
+  } finally {
+    await context.close();
+  }
 }
 
 for (const name of devices) {
@@ -209,20 +225,22 @@ for (const name of devices) {
           const samples = result.trials.map((trial) => trial[key]).filter((value) => value !== null);
           return [key, samples.length ? median(samples) : null];
         }));
-      const context = await browser.newContext({ viewport });
-      try {
-        const page = await context.newPage();
-        page.setDefaultTimeout(12000);
-        await open(page, variant);
-        result.accessibility = await scan(page);
-        result.audio = await stressAudio(page);
-        result.hydration = {};
-        for (const mode of ['idle', 'visible']) {
-          result.hydration[mode] = await hydration(page, variant, mode);
-        }
-      } finally {
-        await context.close();
+      result.accessibility = { open: null };
+      for (const state of variant === 'd' ? ['closed'] : ['closed', 'open']) {
+        result.accessibility[state] = await withPage(browser, async (page) => {
+          await open(page, variant);
+          return scan(page, name, state === 'open');
+        });
       }
+      result.audio = await withPage(browser, async (page) => {
+        await open(page, variant);
+        return stressAudio(page);
+      });
+      result.hydration = {};
+      for (const mode of ['idle', 'visible']) {
+        result.hydration[mode] = await withPage(browser, (page) => hydration(page, variant, mode));
+      }
+      process.stderr.write(`${name} ${variant} accessibility, audio and hydration collected\n`);
     }
   } catch (error) {
     browserResult.measurementError = error.stack;

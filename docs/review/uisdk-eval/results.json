@@ -1,0 +1,2356 @@
+{
+  "build": {
+    "bundles": {
+      "d": {
+        "islandEntry": {
+          "raw": 2929,
+          "gzip": 1317,
+          "files": {
+            "/_astro/VariantD.BPARkeCP.js": {
+              "raw": 2929,
+              "gzip": 1317
+            }
+          }
+        },
+        "eager": {
+          "raw": 37936,
+          "gzip": 16478,
+          "files": {
+            "/_astro/Lab.BktaXOPq.js": {
+              "raw": 16992,
+              "gzip": 7360
+            },
+            "/_astro/VariantD.BPARkeCP.js": {
+              "raw": 2929,
+              "gzip": 1317
+            },
+            "/_astro/client.B32rDRPm.js": {
+              "raw": 1396,
+              "gzip": 799
+            },
+            "/_astro/hooks.BY8pUerg.js": {
+              "raw": 3030,
+              "gzip": 1345
+            },
+            "/_astro/preload-helper.BgxhGrq3.js": {
+              "raw": 13589,
+              "gzip": 5657
+            }
+          }
+        },
+        "additionalLazy": {
+          "raw": 46741,
+          "gzip": 19193,
+          "files": {
+            "/_astro/contracts.B23QVy7X.js": {
+              "raw": 136,
+              "gzip": 128
+            },
+            "/_astro/decode.CDW6SBcb.js": {
+              "raw": 23351,
+              "gzip": 10044
+            },
+            "/_astro/engine.DKEhgSq-.js": {
+              "raw": 11499,
+              "gzip": 3862
+            },
+            "/_astro/pcm.BqOenuy-.js": {
+              "raw": 1787,
+              "gzip": 998
+            },
+            "/_astro/resample.BIvHZwjS.js": {
+              "raw": 2131,
+              "gzip": 1172
+            },
+            "/_astro/signals.module.mGqcmlUW.js": {
+              "raw": 7837,
+              "gzip": 2989
+            }
+          }
+        }
+      },
+      "b": {
+        "islandEntry": {
+          "raw": 30096,
+          "gzip": 10875,
+          "files": {
+            "/_astro/VariantB.BJZuJDH_.js": {
+              "raw": 30096,
+              "gzip": 10875
+            }
+          }
+        },
+        "eager": {
+          "raw": 215357,
+          "gzip": 79197,
+          "files": {
+            "/_astro/Lab.BktaXOPq.js": {
+              "raw": 16992,
+              "gzip": 7360
+            },
+            "/_astro/VariantB.BJZuJDH_.js": {
+              "raw": 30096,
+              "gzip": 10875
+            },
+            "/_astro/client.B32rDRPm.js": {
+              "raw": 1396,
+              "gzip": 799
+            },
+            "/_astro/core-viewport.CncqG2oB.js": {
+              "raw": 150254,
+              "gzip": 53161
+            },
+            "/_astro/hooks.BY8pUerg.js": {
+              "raw": 3030,
+              "gzip": 1345
+            },
+            "/_astro/preload-helper.BgxhGrq3.js": {
+              "raw": 13589,
+              "gzip": 5657
+            }
+          }
+        },
+        "additionalLazy": {
+          "raw": 85580,
+          "gzip": 33098,
+          "files": {
+            "/_astro/contracts.B23QVy7X.js": {
+              "raw": 136,
+              "gzip": 128
+            },
+            "/_astro/decode.CDW6SBcb.js": {
+              "raw": 23351,
+              "gzip": 10044
+            },
+            "/_astro/engine.DKEhgSq-.js": {
+              "raw": 11499,
+              "gzip": 3862
+            },
+            "/_astro/pcm.BqOenuy-.js": {
+              "raw": 1787,
+              "gzip": 998
+            },
+            "/_astro/resample.BIvHZwjS.js": {
+              "raw": 2131,
+              "gzip": 1172
+            },
+            "/_astro/sheet-presentation.B2erqv2q.js": {
+              "raw": 38839,
+              "gzip": 13905
+            },
+            "/_astro/signals.module.mGqcmlUW.js": {
+              "raw": 7837,
+              "gzip": 2989
+            }
+          }
+        }
+      },
+      "c": {
+        "islandEntry": {
+          "raw": 22067,
+          "gzip": 9059,
+          "files": {
+            "/_astro/VariantC.Da5gY9l2.js": {
+              "raw": 22067,
+              "gzip": 9059
+            }
+          }
+        },
+        "eager": {
+          "raw": 207328,
+          "gzip": 77381,
+          "files": {
+            "/_astro/Lab.BktaXOPq.js": {
+              "raw": 16992,
+              "gzip": 7360
+            },
+            "/_astro/VariantC.Da5gY9l2.js": {
+              "raw": 22067,
+              "gzip": 9059
+            },
+            "/_astro/client.B32rDRPm.js": {
+              "raw": 1396,
+              "gzip": 799
+            },
+            "/_astro/core-viewport.CncqG2oB.js": {
+              "raw": 150254,
+              "gzip": 53161
+            },
+            "/_astro/hooks.BY8pUerg.js": {
+              "raw": 3030,
+              "gzip": 1345
+            },
+            "/_astro/preload-helper.BgxhGrq3.js": {
+              "raw": 13589,
+              "gzip": 5657
+            }
+          }
+        },
+        "additionalLazy": {
+          "raw": 85580,
+          "gzip": 33098,
+          "files": {
+            "/_astro/contracts.B23QVy7X.js": {
+              "raw": 136,
+              "gzip": 128
+            },
+            "/_astro/decode.CDW6SBcb.js": {
+              "raw": 23351,
+              "gzip": 10044
+            },
+            "/_astro/engine.DKEhgSq-.js": {
+              "raw": 11499,
+              "gzip": 3862
+            },
+            "/_astro/pcm.BqOenuy-.js": {
+              "raw": 1787,
+              "gzip": 998
+            },
+            "/_astro/resample.BIvHZwjS.js": {
+              "raw": 2131,
+              "gzip": 1172
+            },
+            "/_astro/sheet-presentation.B2erqv2q.js": {
+              "raw": 38839,
+              "gzip": 13905
+            },
+            "/_astro/signals.module.mGqcmlUW.js": {
+              "raw": 7837,
+              "gzip": 2989
+            }
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "command": "npm ls --all --omit=dev --long --json",
+      "installedProductionPaths": 271,
+      "npmProblems": [
+        "extraneous: @emnapi/runtime@1.11.3 /home/vicnas/labsound/.worktrees/uisdk-eval/node_modules/@emnapi/runtime",
+        "extraneous: @img/sharp-wasm32@0.35.6 /home/vicnas/labsound/.worktrees/uisdk-eval/node_modules/@img/sharp-wasm32",
+        "extraneous: @napi-rs/wasm-runtime@1.2.7 /home/vicnas/labsound/.worktrees/uisdk-eval/node_modules/@napi-rs/wasm-runtime",
+        "extraneous: @tybys/wasm-util@0.10.5 /home/vicnas/labsound/.worktrees/uisdk-eval/node_modules/@tybys/wasm-util",
+        "extraneous: tslib@2.9.1 /home/vicnas/labsound/.worktrees/uisdk-eval/node_modules/tslib",
+        "missing: @emnapi/core@^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3, required by @napi-rs/wasm-runtime@1.2.7",
+        "missing: react-dom@>=19, required by @ui-sdk/react@0.1.0-beta.23",
+        "missing: react@>=19, required by @ui-sdk/react@0.1.0-beta.23"
+      ],
+      "sdk": [
+        {
+          "name": "@ui-sdk/core",
+          "version": "0.1.0-beta.23",
+          "path": "node_modules/@ui-sdk/core"
+        },
+        {
+          "name": "@ui-sdk/react",
+          "version": "0.1.0-beta.23",
+          "path": "node_modules/@ui-sdk/react"
+        },
+        {
+          "name": "@ui-sdk/web",
+          "version": "0.1.0-beta.23",
+          "path": "node_modules/@ui-sdk/web"
+        }
+      ],
+      "adapterPackages": {
+        "d": [],
+        "b": [
+          "@ui-sdk/core",
+          "@ui-sdk/web"
+        ],
+        "c": [
+          "@ui-sdk/core",
+          "@ui-sdk/react"
+        ]
+      },
+      "adapterPackageCounts": {
+        "d": 0,
+        "b": 2,
+        "c": 2
+      },
+      "installedReactPeers": []
+    },
+    "buildIsolation": {
+      "prototype": {
+        "directory": "build-cache/uisdk-eval",
+        "filesScanned": 27,
+        "routes": [
+          "dev/uisdk/b/idle/index.html",
+          "dev/uisdk/b/load/index.html",
+          "dev/uisdk/b/visible/index.html",
+          "dev/uisdk/c/idle/index.html",
+          "dev/uisdk/c/load/index.html",
+          "dev/uisdk/c/visible/index.html",
+          "dev/uisdk/d/idle/index.html",
+          "dev/uisdk/d/load/index.html",
+          "dev/uisdk/d/visible/index.html"
+        ],
+        "hits": []
+      },
+      "production": {
+        "directory": "build-cache/uisdk-production-audit",
+        "filesScanned": 159,
+        "routes": [],
+        "hits": []
+      }
+    }
+  },
+  "browser": {
+    "environment": {
+      "platform": "linux",
+      "release": "5.14.0-687.54.1.el9_8.x86_64",
+      "cpu": "AMD Ryzen 5 2600 Six-Core Processor",
+      "node": "v24.15.0",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "headless": true
+    },
+    "trialCount": 10,
+    "browserRuns": {
+      "chromium": {
+        "version": "159.0.8154.6",
+        "variants": {
+          "d": {
+            "trials": [
+              {
+                "mountMs": 61.5,
+                "readyMs": 428.40000009536743,
+                "jsHeapBytes": 29453484,
+                "keyToDomMs": 0.2999999523162842,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 7,
+                "dragFrameMs": [
+                  16.567999999999984,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 56.39999985694885,
+                "readyMs": 417.39999985694885,
+                "jsHeapBytes": 29436124,
+                "keyToDomMs": 0.2999999523162842,
+                "viewportKeyToDomMs": 0.6000001430511475,
+                "pickerKeyToDomMs": 1.8999998569488525,
+                "dragFrameMs": [
+                  16.668000000000006,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.800000000000068,
+                  16.600000000000023,
+                  16.59999999999991,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 53.39999985694885,
+                "readyMs": 404.5,
+                "jsHeapBytes": 30044788,
+                "keyToDomMs": 0.39999985694885254,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 2.1000001430511475,
+                "dragFrameMs": [
+                  16.69999999999999,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 55.200000047683716,
+                "readyMs": 414.60000014305115,
+                "jsHeapBytes": 29445452,
+                "keyToDomMs": 0.3000001907348633,
+                "viewportKeyToDomMs": 0.39999985694885254,
+                "pickerKeyToDomMs": 1.8999998569488525,
+                "dragFrameMs": [
+                  16.668000000000063,
+                  16.5,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 56.89999985694885,
+                "readyMs": 422.7999999523163,
+                "jsHeapBytes": 29449572,
+                "keyToDomMs": 0.2999999523162842,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 2.1999998092651367,
+                "dragFrameMs": [
+                  16.634000000000015,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 54.700000047683716,
+                "readyMs": 399.7000000476837,
+                "jsHeapBytes": 30608964,
+                "keyToDomMs": 0.20000004768371582,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 2.0999999046325684,
+                "dragFrameMs": [
+                  16.63600000000008,
+                  16.59999999999991,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 56.90000009536743,
+                "readyMs": 418.2000000476837,
+                "jsHeapBytes": 29445068,
+                "keyToDomMs": 0.3000001907348633,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 54,
+                "readyMs": 396.30000019073486,
+                "jsHeapBytes": 29598192,
+                "keyToDomMs": 0.2999999523162842,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 2.8999998569488525,
+                "dragFrameMs": [
+                  16.601999999999975,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 52.299999952316284,
+                "readyMs": 396.89999985694885,
+                "jsHeapBytes": 30583044,
+                "keyToDomMs": 0.3000001907348633,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 2.1000001430511475,
+                "dragFrameMs": [
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 58.299999952316284,
+                "readyMs": 419,
+                "jsHeapBytes": 29445452,
+                "keyToDomMs": 0.39999985694885254,
+                "viewportKeyToDomMs": 0.5,
+                "pickerKeyToDomMs": 1.8999998569488525,
+                "dragFrameMs": [
+                  16.668000000000006,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              }
+            ],
+            "median": {
+              "mountMs": 55.799999952316284,
+              "readyMs": 416,
+              "jsHeapBytes": 29451528,
+              "keyToDomMs": 0.30000007152557373,
+              "viewportKeyToDomMs": 0.5,
+              "pickerKeyToDomMs": 2.100000023841858,
+              "dragMedianMs": 16.699999999999932
+            },
+            "accessibility": {
+              "open": null,
+              "closed": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\":\n      - option \"Piano attacks and decaying partials\" [selected]\n      - option \"Bright percussion, transients and pre-echo\"\n      - option \"Plucked-string attacks and stereo placement\"\n      - option \"Bass and bright arpeggios in a dense mix\"\n      - option \"Sparse attacks for pre-echo inspection\"\n      - option \"Vowel formants, breath and sustained harmonics\"\n      - option \"Logarithmic sweep and separated spectral lines\"\n      - option \"Walking bass, ride and syncopated piano chords\"\n    - text: Codec\n    - combobox \"Codec\":\n      - option \"FLAC\" [selected]\n      - option \"MP3 128\"\n      - option \"MP3 320\"\n      - option \"MP3 V2\"\n      - option \"AAC 128\"\n      - option \"OPUS 64\"\n      - option \"OPUS 128\"\n      - option \"VORBIS Q3\"\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\":\n      - option \"System default\" [selected]\n      - option \"USB headphones\"\n      - option \"Studio monitors\"\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeViolations": []
+              }
+            },
+            "audio": {
+              "elapsedMs": 10015.078018,
+              "cycles": 43,
+              "start": {
+                "status": "playing",
+                "frames": 1792,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "end": {
+                "status": "playing",
+                "frames": 482688,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "underruns": 0
+            },
+            "hydration": {
+              "idle": {
+                "client": "idle",
+                "hydrated": true,
+                "mountMs": 67.29999995231628,
+                "errors": []
+              },
+              "visible": {
+                "client": "visible",
+                "hydrated": true,
+                "mountMs": 73.20000004768372,
+                "errors": []
+              }
+            }
+          },
+          "b": {
+            "trials": [
+              {
+                "mountMs": 78.59999990463257,
+                "readyMs": 429.59999990463257,
+                "jsHeapBytes": 31285709,
+                "keyToDomMs": 0.7999999523162842,
+                "viewportKeyToDomMs": 0.7999999523162842,
+                "pickerKeyToDomMs": 2.5,
+                "dragFrameMs": [
+                  16.652000000000044,
+                  16.5,
+                  16.799999999999955,
+                  16.700000000000045,
+                  16.5,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 81.70000004768372,
+                "readyMs": 432.5,
+                "jsHeapBytes": 30753025,
+                "keyToDomMs": 0.9000000953674316,
+                "viewportKeyToDomMs": 0.7000000476837158,
+                "pickerKeyToDomMs": 2.5999999046325684,
+                "dragFrameMs": [
+                  16.635999999999967,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 75.29999995231628,
+                "readyMs": 428.7999999523163,
+                "jsHeapBytes": 31351141,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.7000000476837158,
+                "pickerKeyToDomMs": 2.5999999046325684,
+                "dragFrameMs": [
+                  16.60200000000009,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 77.20000004768372,
+                "readyMs": 441.60000014305115,
+                "jsHeapBytes": 31137745,
+                "keyToDomMs": 0.7999999523162842,
+                "viewportKeyToDomMs": 0.5999999046325684,
+                "pickerKeyToDomMs": 2.5,
+                "dragFrameMs": [
+                  16.501999999999953,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.800000000000068
+                ],
+                "dragMedianMs": 16.700000000000045
+              },
+              {
+                "mountMs": 75.70000004768372,
+                "readyMs": 427.30000019073486,
+                "jsHeapBytes": 31332445,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.7999999523162842,
+                "pickerKeyToDomMs": 2.3999998569488525,
+                "dragFrameMs": [
+                  16.604000000000042,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 73.89999985694885,
+                "readyMs": 422.39999985694885,
+                "jsHeapBytes": 31971713,
+                "keyToDomMs": 0.7999999523162842,
+                "viewportKeyToDomMs": 0.6999998092651367,
+                "pickerKeyToDomMs": 2.700000047683716,
+                "dragFrameMs": [
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.600000000000023,
+                  16.800000000000068,
+                  16.5,
+                  16.699999999999932,
+                  16.800000000000068,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.800000000000068,
+                  16.59999999999991
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 80,
+                "readyMs": 445.09999990463257,
+                "jsHeapBytes": 31135557,
+                "keyToDomMs": 0.8000001907348633,
+                "viewportKeyToDomMs": 0.6000001430511475,
+                "pickerKeyToDomMs": 2.4000000953674316,
+                "dragFrameMs": [
+                  16.63600000000008,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 77.90000009536743,
+                "readyMs": 431.59999990463257,
+                "jsHeapBytes": 31361109,
+                "keyToDomMs": 0.7999999523162842,
+                "viewportKeyToDomMs": 0.7999999523162842,
+                "pickerKeyToDomMs": 2.299999952316284,
+                "dragFrameMs": [
+                  16.51800000000003,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.800000000000068,
+                  16.59999999999991,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 75.79999995231628,
+                "readyMs": 432,
+                "jsHeapBytes": 31490569,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.7000000476837158,
+                "pickerKeyToDomMs": 2.9000000953674316,
+                "dragFrameMs": [
+                  16.634000000000015,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.800000000000068,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 76.70000004768372,
+                "readyMs": 443.2000000476837,
+                "jsHeapBytes": 31008005,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.6000001430511475,
+                "pickerKeyToDomMs": 2.200000047683716,
+                "dragFrameMs": [
+                  16.533999999999992,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.5,
+                  16.799999999999955,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              }
+            ],
+            "median": {
+              "mountMs": 76.95000004768372,
+              "readyMs": 431.7999999523163,
+              "jsHeapBytes": 31309077,
+              "keyToDomMs": 0.8500000238418579,
+              "viewportKeyToDomMs": 0.7000000476837158,
+              "pickerKeyToDomMs": 2.5,
+              "dragMedianMs": 16.699999999999932
+            },
+            "accessibility": {
+              "open": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\" [expanded]: System default\n    - listbox \"Playback device (mock)\":\n      - option \"System default\" [selected]\n      - option \"USB headphones\"\n      - option \"Studio monitors\"\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeViolations": []
+              },
+              "closed": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\": System default\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeViolations": []
+              }
+            },
+            "audio": {
+              "elapsedMs": 10031.657121999997,
+              "cycles": 43,
+              "start": {
+                "status": "playing",
+                "frames": 768,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "end": {
+                "status": "playing",
+                "frames": 481664,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "underruns": 0
+            },
+            "hydration": {
+              "idle": {
+                "client": "idle",
+                "hydrated": true,
+                "mountMs": 91.20000004768372,
+                "errors": []
+              },
+              "visible": {
+                "client": "visible",
+                "hydrated": true,
+                "mountMs": 83.10000014305115,
+                "errors": []
+              }
+            }
+          },
+          "c": {
+            "trials": [
+              {
+                "mountMs": 72.29999995231628,
+                "readyMs": 419.09999990463257,
+                "jsHeapBytes": 31057314,
+                "keyToDomMs": 1.0999999046325684,
+                "viewportKeyToDomMs": 0.8000001907348633,
+                "pickerKeyToDomMs": 4.799999952316284,
+                "dragFrameMs": [
+                  16.668000000000006,
+                  16.5,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.700000000000045,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 70.90000009536743,
+                "readyMs": 431.90000009536743,
+                "jsHeapBytes": 30869194,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0.7000000476837158,
+                "pickerKeyToDomMs": 4.6000001430511475,
+                "dragFrameMs": [
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 70.29999995231628,
+                "readyMs": 419.19999980926514,
+                "jsHeapBytes": 31009190,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0.7000000476837158,
+                "pickerKeyToDomMs": 4.599999904632568,
+                "dragFrameMs": [
+                  16.635999999999967,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 69.90000009536743,
+                "readyMs": 420.60000014305115,
+                "jsHeapBytes": 30966646,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.6999998092651367,
+                "pickerKeyToDomMs": 4.700000047683716,
+                "dragFrameMs": [
+                  16.635999999999967,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 70.79999995231628,
+                "readyMs": 433.2999999523163,
+                "jsHeapBytes": 31741622,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.7999999523162842,
+                "pickerKeyToDomMs": 4.8999998569488525,
+                "dragFrameMs": [
+                  16.51800000000003,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 72.20000004768372,
+                "readyMs": 421.2999999523163,
+                "jsHeapBytes": 31843974,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0.6999998092651367,
+                "pickerKeyToDomMs": 4.900000095367432,
+                "dragFrameMs": [
+                  16.670000000000073,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.800000000000068,
+                  16.5,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 73.70000004768372,
+                "readyMs": 442.09999990463257,
+                "jsHeapBytes": 30835698,
+                "keyToDomMs": 1.1000001430511475,
+                "viewportKeyToDomMs": 0.8999998569488525,
+                "pickerKeyToDomMs": 4.799999952316284,
+                "dragFrameMs": [
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 70.29999995231628,
+                "readyMs": 417.2999999523163,
+                "jsHeapBytes": 31253978,
+                "keyToDomMs": 0.8999998569488525,
+                "viewportKeyToDomMs": 0.6999998092651367,
+                "pickerKeyToDomMs": 4.900000095367432,
+                "dragFrameMs": [
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.59999999999991,
+                  16.700000000000045,
+                  16.700000000000045,
+                  16.699999999999932
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 69.29999995231628,
+                "readyMs": 418.7999999523163,
+                "jsHeapBytes": 31860198,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0.7999999523162842,
+                "pickerKeyToDomMs": 4.299999952316284,
+                "dragFrameMs": [
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.799999999999955,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023
+                ],
+                "dragMedianMs": 16.699999999999932
+              },
+              {
+                "mountMs": 69.70000004768372,
+                "readyMs": 428.5,
+                "jsHeapBytes": 31943298,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0.9000000953674316,
+                "pickerKeyToDomMs": 4.700000047683716,
+                "dragFrameMs": [
+                  16.668000000000006,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.600000000000023,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.600000000000023,
+                  16.700000000000045,
+                  16.699999999999932,
+                  16.600000000000023,
+                  16.700000000000045
+                ],
+                "dragMedianMs": 16.699999999999932
+              }
+            ],
+            "median": {
+              "mountMs": 70.54999995231628,
+              "readyMs": 420.9500000476837,
+              "jsHeapBytes": 31155646,
+              "keyToDomMs": 1,
+              "viewportKeyToDomMs": 0.75,
+              "pickerKeyToDomMs": 4.75,
+              "dragMedianMs": 16.699999999999932
+            },
+            "accessibility": {
+              "open": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\" [expanded]: System default\n    - listbox \"Playback device (mock)\":\n      - option \"System default\" [selected]\n      - option \"USB headphones\"\n      - option \"Studio monitors\"\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeViolations": []
+              },
+              "closed": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\": System default\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeViolations": []
+              }
+            },
+            "audio": {
+              "elapsedMs": 10026.666799000006,
+              "cycles": 43,
+              "start": {
+                "status": "playing",
+                "frames": 128,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "end": {
+                "status": "playing",
+                "frames": 481024,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "underruns": 0
+            },
+            "hydration": {
+              "idle": {
+                "client": "only",
+                "hydrated": true,
+                "mountMs": 73,
+                "errors": []
+              },
+              "visible": {
+                "client": "only",
+                "hydrated": true,
+                "mountMs": 72.5,
+                "errors": []
+              }
+            }
+          }
+        }
+      },
+      "firefox": {
+        "version": "159.0",
+        "variants": {
+          "d": {
+            "trials": [
+              {
+                "mountMs": 255,
+                "readyMs": 660,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.120000000000005,
+                  16.120000000000005,
+                  17.139999999999873,
+                  16.100000000000136,
+                  34.180000000000064,
+                  16.159999999999854,
+                  33.24000000000001,
+                  17.12000000000012,
+                  16.09999999999991,
+                  17.079999999999927,
+                  33.22000000000003,
+                  17.080000000000155,
+                  16.159999999999854,
+                  33.24000000000001,
+                  17.25999999999999,
+                  16.220000000000027
+                ],
+                "dragMedianMs": 17.09000000000009
+              },
+              {
+                "mountMs": 114,
+                "readyMs": 445,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  16.100000000000023,
+                  17.120000000000005,
+                  17.08000000000004,
+                  16.079999999999927,
+                  33.200000000000045,
+                  17.120000000000005,
+                  16.100000000000023,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.100000000000023,
+                  33.22000000000003,
+                  17.120000000000005,
+                  16.09999999999991,
+                  17.120000000000005,
+                  17.06000000000006
+                ],
+                "dragMedianMs": 17.079999999999984
+              },
+              {
+                "mountMs": 104,
+                "readyMs": 450,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  17.079999999999927,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.079999999999927,
+                  34.180000000000064,
+                  16.09999999999991,
+                  17.100000000000023,
+                  33.180000000000064,
+                  16.100000000000023,
+                  17.09999999999991,
+                  17.100000000000023,
+                  33.200000000000045,
+                  16.100000000000023,
+                  17.09999999999991,
+                  16.100000000000023,
+                  17.08000000000004,
+                  17.100000000000023
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 77,
+                "readyMs": 449,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.100000000000023,
+                  16.100000000000023,
+                  33.22000000000003,
+                  17.09999999999991,
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  16.100000000000023,
+                  33.180000000000064,
+                  17.09999999999991,
+                  17.120000000000005,
+                  16.139999999999986,
+                  17.200000000000045,
+                  33.34000000000003
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 69,
+                "readyMs": 428,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 0,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  17.09999999999991,
+                  16.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.120000000000005,
+                  33.22000000000003,
+                  17.100000000000023,
+                  16.079999999999927,
+                  33.200000000000045,
+                  17.100000000000023,
+                  17.100000000000023,
+                  16.09999999999991,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 95,
+                "readyMs": 423,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  16.09999999999991,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.100000000000023,
+                  16.08000000000004,
+                  17.079999999999927,
+                  17.040000000000077,
+                  33.19999999999993,
+                  16.100000000000023,
+                  17.08000000000004,
+                  17.059999999999945,
+                  16.120000000000005,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  34.19999999999993
+                ],
+                "dragMedianMs": 17.059999999999945
+              },
+              {
+                "mountMs": 69,
+                "readyMs": 432,
+                "jsHeapBytes": null,
+                "keyToDomMs": 1,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  16.08000000000004,
+                  17.079999999999927,
+                  17.06000000000006,
+                  16.120000000000005,
+                  17.079999999999927,
+                  33.180000000000064,
+                  16.079999999999927,
+                  17.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004,
+                  33.15999999999997,
+                  17.06000000000006,
+                  16.120000000000005,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 97,
+                "readyMs": 432,
+                "jsHeapBytes": null,
+                "keyToDomMs": 0,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  16.139999999999986,
+                  17.120000000000005,
+                  16.100000000000023,
+                  17.100000000000023,
+                  16.079999999999927,
+                  17.08000000000004,
+                  17.059999999999945,
+                  33.24000000000001,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.100000000000023,
+                  17.06000000000006,
+                  16.120000000000005,
+                  17.09999999999991,
+                  16.08000000000004,
+                  17.08000000000004
+                ],
+                "dragMedianMs": 17.06000000000006
+              },
+              {
+                "mountMs": 98,
+                "readyMs": 442,
+                "jsHeapBytes": null,
+                "keyToDomMs": 0,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 2,
+                "dragFrameMs": [
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.08000000000004,
+                  33.17999999999995,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.06000000000006,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.100000000000023,
+                  17.079999999999927
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 80,
+                "readyMs": 439,
+                "jsHeapBytes": null,
+                "keyToDomMs": 0,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 3,
+                "dragFrameMs": [
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004,
+                  17.08000000000004,
+                  33.15999999999997,
+                  16.08000000000004,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  17.020000000000095,
+                  16.139999999999986,
+                  33.15999999999997,
+                  17.08000000000004
+                ],
+                "dragMedianMs": 17.079999999999927
+              }
+            ],
+            "median": {
+              "mountMs": 96,
+              "readyMs": 440.5,
+              "jsHeapBytes": null,
+              "keyToDomMs": 1,
+              "viewportKeyToDomMs": 1,
+              "pickerKeyToDomMs": 2,
+              "dragMedianMs": 17.079999999999956
+            },
+            "accessibility": {
+              "open": null,
+              "closed": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\":\n      - option \"Piano attacks and decaying partials\" [selected]\n      - option \"Bright percussion, transients and pre-echo\"\n      - option \"Plucked-string attacks and stereo placement\"\n      - option \"Bass and bright arpeggios in a dense mix\"\n      - option \"Sparse attacks for pre-echo inspection\"\n      - option \"Vowel formants, breath and sustained harmonics\"\n      - option \"Logarithmic sweep and separated spectral lines\"\n      - option \"Walking bass, ride and syncopated piano chords\"\n    - text: Codec\n    - combobox \"Codec\":\n      - option \"FLAC\" [selected]\n      - option \"MP3 128\"\n      - option \"MP3 320\"\n      - option \"MP3 V2\"\n      - option \"AAC 128\"\n      - option \"OPUS 64\"\n      - option \"OPUS 128\"\n      - option \"VORBIS Q3\"\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\":\n      - option \"System default\" [selected]\n      - option \"USB headphones\"\n      - option \"Studio monitors\"\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeError": "page.evaluate: Page crashed"
+              }
+            },
+            "audio": {
+              "elapsedMs": 10173.613387000005,
+              "cycles": 45,
+              "start": {
+                "status": "playing",
+                "frames": 4608,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "end": {
+                "status": "playing",
+                "frames": 492160,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "underruns": 0
+            },
+            "hydration": {
+              "idle": {
+                "client": "idle",
+                "hydrated": true,
+                "mountMs": 124,
+                "errors": []
+              },
+              "visible": {
+                "client": "visible",
+                "hydrated": true,
+                "mountMs": 125,
+                "errors": []
+              }
+            }
+          },
+          "b": {
+            "trials": [
+              {
+                "mountMs": 124,
+                "readyMs": 504,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 0,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  16.100000000000023,
+                  17.120000000000005,
+                  16.09999999999991,
+                  17.100000000000023,
+                  33.180000000000064,
+                  17.09999999999991,
+                  16.100000000000023,
+                  33.180000000000064,
+                  17.120000000000005,
+                  16.120000000000005,
+                  17.09999999999991,
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  33.19999999999993
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 128,
+                "readyMs": 530,
+                "jsHeapBytes": null,
+                "keyToDomMs": 4,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 5,
+                "dragFrameMs": [
+                  16.120000000000005,
+                  17.100000000000023,
+                  16.100000000000023,
+                  33.22000000000003,
+                  17.139999999999986,
+                  17.08000000000004,
+                  33.239999999999895,
+                  16.100000000000023,
+                  33.22000000000003,
+                  17.159999999999968,
+                  16.100000000000023,
+                  34.180000000000064,
+                  16.159999999999968,
+                  17.11999999999989,
+                  33.200000000000045,
+                  16.12000000000012,
+                  17.09999999999991,
+                  16.09999999999991
+                ],
+                "dragMedianMs": 17.099999999999966
+              },
+              {
+                "mountMs": 124,
+                "readyMs": 513,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  16.09999999999991,
+                  17.08000000000004,
+                  17.019999999999982,
+                  16.139999999999986,
+                  17.08000000000004,
+                  33.17999999999995,
+                  16.120000000000005,
+                  17.08000000000004,
+                  17.059999999999945,
+                  16.120000000000005,
+                  17.08000000000004,
+                  16.100000000000023,
+                  33.17999999999995,
+                  17.100000000000023,
+                  17.100000000000023,
+                  16.139999999999986,
+                  17.100000000000023
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 132,
+                "readyMs": 493,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 0,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  16.09999999999991,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.100000000000023,
+                  17.100000000000023,
+                  16.079999999999927,
+                  33.200000000000045,
+                  17.120000000000005,
+                  16.100000000000023,
+                  17.100000000000023,
+                  17.09999999999991,
+                  16.08000000000004,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.09999999999991,
+                  16.100000000000023,
+                  17.100000000000023
+                ],
+                "dragMedianMs": 17.09999999999991
+              },
+              {
+                "mountMs": 127,
+                "readyMs": 487,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  16.09999999999991,
+                  17.08000000000004,
+                  17.08000000000004,
+                  33.19999999999993,
+                  16.100000000000023,
+                  17.08000000000004,
+                  17.039999999999964,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  33.17999999999995,
+                  17.08000000000004,
+                  16.079999999999927
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 127,
+                "readyMs": 497,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  16.08000000000004,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.100000000000023,
+                  33.19999999999993,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.100000000000023,
+                  16.079999999999927,
+                  17.08000000000004,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.09999999999991,
+                  16.100000000000023,
+                  33.200000000000045
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 123,
+                "readyMs": 478,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 2,
+                "pickerKeyToDomMs": 3,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.100000000000023,
+                  17.08000000000004,
+                  16.079999999999927,
+                  33.16000000000008,
+                  17.079999999999927,
+                  17.06000000000006,
+                  16.120000000000005,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  33.15999999999997,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  16.100000000000023
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 113,
+                "readyMs": 474,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  17.079999999999927,
+                  16.160000000000082,
+                  17.09999999999991,
+                  16.100000000000023,
+                  17.08000000000004,
+                  33.17999999999995,
+                  16.100000000000023,
+                  17.100000000000023,
+                  17.100000000000023,
+                  16.09999999999991,
+                  17.08000000000004,
+                  16.120000000000005,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.120000000000005,
+                  33.17999999999995,
+                  17.120000000000005
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 118,
+                "readyMs": 477,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 4,
+                "dragFrameMs": [
+                  17.100000000000023,
+                  17.08000000000004,
+                  16.120000000000005,
+                  17.120000000000005,
+                  16.09999999999991,
+                  33.180000000000064,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.120000000000005,
+                  17.100000000000023,
+                  16.079999999999927,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  33.17999999999995
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 118,
+                "readyMs": 473,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 5,
+                "dragFrameMs": [
+                  16.079999999999927,
+                  17.08000000000004,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  34.139999999999986,
+                  16.159999999999968,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  17.079999999999927,
+                  16.08000000000004,
+                  33.17999999999995,
+                  17.08000000000004
+                ],
+                "dragMedianMs": 17.079999999999927
+              }
+            ],
+            "median": {
+              "mountMs": 124,
+              "readyMs": 490,
+              "jsHeapBytes": null,
+              "keyToDomMs": 3,
+              "viewportKeyToDomMs": 1,
+              "pickerKeyToDomMs": 4,
+              "dragMedianMs": 17.08000000000004
+            },
+            "accessibility": {
+              "open": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\" [expanded]: System default\n    - listbox \"Playback device (mock)\":\n      - option \"System default\" [selected]\n      - option \"USB headphones\"\n      - option \"Studio monitors\"\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeError": "page.evaluate: Page crashed"
+              },
+              "closed": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\": System default\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeError": "page.evaluate: Page crashed"
+              }
+            },
+            "audio": {
+              "elapsedMs": 10206.008065999995,
+              "cycles": 46,
+              "start": {
+                "status": "playing",
+                "frames": 2944,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "end": {
+                "status": "playing",
+                "frames": 493824,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "underruns": 0
+            },
+            "hydration": {
+              "idle": {
+                "client": "idle",
+                "hydrated": true,
+                "mountMs": 153,
+                "errors": []
+              },
+              "visible": {
+                "client": "visible",
+                "hydrated": true,
+                "mountMs": 117,
+                "errors": []
+              }
+            }
+          },
+          "c": {
+            "trials": [
+              {
+                "mountMs": 110,
+                "readyMs": 480,
+                "jsHeapBytes": null,
+                "keyToDomMs": 4,
+                "viewportKeyToDomMs": 2,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  17.120000000000005,
+                  16.09999999999991,
+                  17.100000000000023,
+                  33.200000000000045,
+                  16.100000000000023,
+                  17.09999999999991,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.09999999999991,
+                  17.100000000000023,
+                  33.200000000000045,
+                  17.079999999999927,
+                  16.1400000000001,
+                  17.09999999999991,
+                  16.100000000000136
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 124,
+                "readyMs": 506,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 0,
+                "pickerKeyToDomMs": 7,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.120000000000005,
+                  16.100000000000023,
+                  17.079999999999927,
+                  50.379999999999995,
+                  16.08000000000004,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.09999999999991,
+                  16.100000000000023,
+                  17.100000000000023,
+                  33.24000000000001,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.11999999999989,
+                  16.100000000000136,
+                  17.079999999999927
+                ],
+                "dragMedianMs": 17.079999999999984
+              },
+              {
+                "mountMs": 109,
+                "readyMs": 487,
+                "jsHeapBytes": null,
+                "keyToDomMs": 3,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 5,
+                "dragFrameMs": [
+                  17.06000000000006,
+                  16.100000000000023,
+                  17.09999999999991,
+                  16.08000000000004,
+                  33.17999999999995,
+                  17.120000000000005,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  17.079999999999927,
+                  16.079999999999927,
+                  17.080000000000155,
+                  16.09999999999991,
+                  17.079999999999927,
+                  16.080000000000155,
+                  17.079999999999927
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 115,
+                "readyMs": 484,
+                "jsHeapBytes": null,
+                "keyToDomMs": 5,
+                "viewportKeyToDomMs": 2,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  16.079999999999927,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.08000000000004,
+                  17.019999999999982,
+                  16.159999999999968,
+                  33.200000000000045,
+                  17.09999999999991,
+                  16.100000000000023,
+                  17.08000000000004,
+                  17.039999999999964,
+                  16.120000000000005,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.100000000000023,
+                  34.17999999999995
+                ],
+                "dragMedianMs": 17.039999999999964
+              },
+              {
+                "mountMs": 102,
+                "readyMs": 454,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  16.06000000000006,
+                  17.120000000000005,
+                  16.100000000000023,
+                  17.09999999999991,
+                  17.08000000000004,
+                  16.08000000000004,
+                  33.17999999999995,
+                  17.120000000000005,
+                  16.08000000000004,
+                  17.09999999999991,
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.079999999999927,
+                  17.039999999999964,
+                  16.160000000000082
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 108,
+                "readyMs": 461,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 7,
+                "dragFrameMs": [
+                  17.100000000000023,
+                  16.11999999999989,
+                  17.100000000000023,
+                  17.08000000000004,
+                  33.27999999999997,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.09999999999991,
+                  17.08000000000004,
+                  16.100000000000023,
+                  34.17999999999995,
+                  16.100000000000023,
+                  17.100000000000023,
+                  16.120000000000005,
+                  17.079999999999927,
+                  16.100000000000023,
+                  17.100000000000023
+                ],
+                "dragMedianMs": 17.08000000000004
+              },
+              {
+                "mountMs": 115,
+                "readyMs": 480,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  33.16000000000008,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  17.08000000000004
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 112,
+                "readyMs": 472,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  17.08000000000004,
+                  16.08000000000004,
+                  17.079999999999927,
+                  17.08000000000004,
+                  16.08000000000004,
+                  33.19999999999993,
+                  17.120000000000005,
+                  16.100000000000023,
+                  17.100000000000023,
+                  17.079999999999927,
+                  16.08000000000004,
+                  17.08000000000004,
+                  16.079999999999927,
+                  33.180000000000064,
+                  17.079999999999927,
+                  17.06000000000006,
+                  16.08000000000004
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 114,
+                "readyMs": 483,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  17.09999999999991,
+                  17.06000000000006,
+                  16.139999999999986,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.079999999999927,
+                  33.200000000000045,
+                  17.039999999999964,
+                  16.160000000000082,
+                  17.09999999999991,
+                  16.100000000000023,
+                  17.100000000000023,
+                  16.100000000000023,
+                  17.079999999999927,
+                  16.100000000000023,
+                  17.100000000000023,
+                  17.100000000000023
+                ],
+                "dragMedianMs": 17.079999999999927
+              },
+              {
+                "mountMs": 102,
+                "readyMs": 451,
+                "jsHeapBytes": null,
+                "keyToDomMs": 2,
+                "viewportKeyToDomMs": 1,
+                "pickerKeyToDomMs": 6,
+                "dragFrameMs": [
+                  16.100000000000023,
+                  17.120000000000005,
+                  17.100000000000023,
+                  16.079999999999927,
+                  17.08000000000004,
+                  16.079999999999927,
+                  33.200000000000045,
+                  17.08000000000004,
+                  17.079999999999927,
+                  16.100000000000023,
+                  17.08000000000004,
+                  16.100000000000023,
+                  17.079999999999927,
+                  17.06000000000006,
+                  16.100000000000023,
+                  33.19999999999993,
+                  17.100000000000023
+                ],
+                "dragMedianMs": 17.079999999999927
+              }
+            ],
+            "median": {
+              "mountMs": 111,
+              "readyMs": 480,
+              "jsHeapBytes": null,
+              "keyToDomMs": 2,
+              "viewportKeyToDomMs": 1,
+              "pickerKeyToDomMs": 6,
+              "dragMedianMs": 17.079999999999927
+            },
+            "accessibility": {
+              "open": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\" [expanded]: System default\n    - listbox \"Playback device (mock)\":\n      - option \"System default\" [selected]\n      - option \"USB headphones\"\n      - option \"Studio monitors\"\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeError": "page.evaluate: Page crashed"
+              },
+              "closed": {
+                "aria": "- main:\n  - paragraph: LabSound / Audio Lab\n  - heading \"Library workspace\" [level=1]\n  - navigation \"Variants\":\n    - link \"Native Preact\":\n      - /url: /dev/uisdk/d/load\n    - link \"Web Components\":\n      - /url: /dev/uisdk/b/load\n    - link \"React adapter\":\n      - /url: /dev/uisdk/c/load\n  - region \"Library files\":\n    - heading \"Library files\" [level=2]\n    - list:\n      - listitem:\n        - button \"Piano attacks and decaying partials\" [pressed]\n      - listitem:\n        - button \"Bright percussion, transients and pre-echo\"\n      - listitem:\n        - button \"Plucked-string attacks and stereo placement\"\n      - listitem:\n        - button \"Bass and bright arpeggios in a dense mix\"\n      - listitem:\n        - button \"Sparse attacks for pre-echo inspection\"\n      - listitem:\n        - button \"Vowel formants, breath and sustained harmonics\"\n      - listitem:\n        - button \"Logarithmic sweep and separated spectral lines\"\n      - listitem:\n        - button \"Walking bass, ride and syncopated piano chords\"\n  - separator \"Library files\"\n  - region \"Spectrogram\":\n    - heading \"Spectrogram\" [level=2]\n    - button \"Log frequency\" [pressed]\n    - button \"Select region\"\n    - paragraph: Drag or use arrows to pan. Wheel, pinch, or +/− to zoom. Press 0 to reset. Shift-drag to select.\n    - region \"Spectrogram viewport\"\n    - img \"Linked waveform\"\n    - text: 0.000 s 6.000 s 12.000 s\n    - paragraph: Move over the plot for time and frequency.\n    - status \"Selected range\": No region selected\n  - separator \"Inspector\"\n  - region \"Inspector\":\n    - heading \"Inspector\" [level=2]\n    - text: Library sample\n    - combobox \"Library sample\": Piano attacks and decaying partials\n    - text: Codec\n    - combobox \"Codec\": FLAC\n    - text: Playback device (mock)\n    - combobox \"Playback device (mock)\": System default\n    - paragraph: System default\n    - paragraph: 48,000 Hz · 2 channels\n    - button \"Play library clip\"\n    - paragraph: Playback ready when audio loads.",
+                "axeError": "page.evaluate: Page crashed"
+              }
+            },
+            "audio": {
+              "elapsedMs": 10135.731062000006,
+              "cycles": 46,
+              "start": {
+                "status": "playing",
+                "frames": 4608,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "end": {
+                "status": "playing",
+                "frames": 490496,
+                "underruns": 0,
+                "evidence": "measured"
+              },
+              "underruns": 0
+            },
+            "hydration": {
+              "idle": {
+                "client": "only",
+                "hydrated": true,
+                "mountMs": 110,
+                "errors": []
+              },
+              "visible": {
+                "client": "only",
+                "hydrated": true,
+                "mountMs": 106,
+                "errors": []
+              }
+            }
+          }
+        }
+      },
+      "webkit": {
+        "launchError": "browserType.launch: \n╔══════════════════════════════════════════════════════╗\n║ Host system is missing dependencies to run browsers. ║\n║ Please install them with the following command:      ║\n║                                                      ║\n║     sudo npx playwright install-deps                 ║\n║                                                      ║\n║ Alternatively, use apt:                              ║\n║     sudo apt-get install libicu74\\                   ║\n║         libavif16\\                                   ║\n║         libharfbuzz-icu0\\                            ║\n║         libjpeg-turbo8\\                              ║\n║         libmanette-0.2-0\\                            ║\n║         libenchant-2-2\\                              ║\n║         libhyphen0\\                                  ║\n║         gstreamer1.0-libav                           ║\n║                                                      ║\n║ <3 Playwright Team                                   ║\n╚══════════════════════════════════════════════════════╝"
+      }
+    }
+  },
+  "commandExits": {
+    "prototypeBuild": 0,
+    "productionBuild": 0,
+    "npmLs": 1,
+    "buildMetrics": 0,
+    "browserMetrics": 1
+  },
+  "compatPrerender": [
+    {
+      "setup": "Astro preact compat",
+      "exitCode": 1,
+      "error": "Cannot find package 'react' imported from @ui-sdk/react/dist/select.js"
+    },
+    {
+      "setup": "Astro preact compat and vite.ssr.noExternal for @ui-sdk/react",
+      "exitCode": 1,
+      "error": "Cannot find package 'react' imported from @ui-sdk/react/dist/select.js"
+    }
+  ]
+}
