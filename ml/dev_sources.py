@@ -72,6 +72,21 @@ def development_sources(raw: Path):
 
 
 def restored(pcm, rate):
+    # Bound the restoration STFT workspace for long evaluation masters.
+    block = 30 * rate
+    if len(pcm) > block:
+        output = np.empty_like(pcm)
+        context = rate
+        for start in range(0, len(pcm), block):
+            end = min(len(pcm), start + block)
+            first = max(0, start - context)
+            filtered = restored_block(pcm[first:min(len(pcm), end + context)], rate)
+            output[start:end] = filtered[start - first:end - first]
+        return output
+    return restored_block(pcm, rate)
+
+
+def restored_block(pcm, rate):
     clean = signal.sosfiltfilt(signal.butter(2, [95, 10700], btype="bandpass", fs=rate, output="sos"), pcm, axis=0)
     frequency, _, transformed = signal.stft(clean.T, rate, nperseg=512)
     power = np.abs(transformed)

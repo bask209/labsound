@@ -589,6 +589,41 @@
         "p95": 9.033481379594467e-07
       }
     },
+    "v1LabDsp": {
+      "cases": 108,
+      "positives": 78,
+      "accepted": 43,
+      "truePositive": 35,
+      "falsePositive": 8,
+      "wrongOffset": 0,
+      "abstained": 12,
+      "precision": 0.813953488372093,
+      "recall": 0.44871794871794873,
+      "falsePositiveRate": 0.26666666666666666,
+      "abstentionRate": 0.1111111111111111,
+      "ci95": {
+        "precision": [
+          0.7619047619047619,
+          0.8571428571428571
+        ],
+        "recall": [
+          0.4230769230769231,
+          0.46153846153846156
+        ],
+        "falsePositiveRate": [
+          0.2,
+          0.3333333333333333
+        ],
+        "abstentionRate": [
+          0.08333333333333333,
+          0.1388888888888889
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 9.118374888483769e-07
+      }
+    },
     "v1Model": {
       "cases": 108,
       "positives": 78,
@@ -738,20 +773,20 @@
       },
       "v2Calibrated": {
         "ece": 0.08749351884619265,
-        "brier": 0.03701216097203981,
+        "brier": 0.037012160972039805,
         "bins": [
           {
             "start": 0.0,
             "end": 0.2,
             "count": 19,
-            "meanProbability": 0.046372294709060034,
+            "meanProbability": 0.04637229470906,
             "fractionPositive": 0.05263157894736842
           },
           {
             "start": 0.2,
             "end": 0.4,
             "count": 7,
-            "meanProbability": 0.24424774016601233,
+            "meanProbability": 0.2442477401660121,
             "fractionPositive": 0.0
           },
           {
@@ -765,7 +800,7 @@
             "start": 0.6,
             "end": 0.8,
             "count": 2,
-            "meanProbability": 0.7254698716741446,
+            "meanProbability": 0.7254698716741445,
             "fractionPositive": 0.0
           },
           {
@@ -785,7 +820,12 @@
         "variant": "constant",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -818,7 +858,12 @@
         "variant": "short-37-samples",
         "expectedLag": 0.0007708333333333333,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.0007708333333333333
         },
@@ -841,7 +886,7 @@
         },
         "v2Calibrated": {
           "lag": 0.0007708333333333333,
-          "score": 0.8201922543024849,
+          "score": 0.8201922543024848,
           "decision": 1
         }
       },
@@ -851,9 +896,14 @@
         "variant": "arbitrary-positive",
         "expectedLag": 5.27,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.44937551366942374
         },
         "v1Model": {
           "decision": -1,
@@ -884,9 +934,14 @@
         "variant": "arbitrary-negative",
         "expectedLag": -2.7317916666666666,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.13090927563193216
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.13092648104217317
         },
         "v1Model": {
           "decision": -1,
@@ -907,7 +962,7 @@
         },
         "v2Calibrated": {
           "lag": -2.731791666666666,
-          "score": 0.9203516717463927,
+          "score": 0.9203516717463925,
           "decision": 1
         }
       },
@@ -917,9 +972,14 @@
         "variant": "leading-silence",
         "expectedLag": 3.76,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.31905503340362285
         },
         "v1Model": {
           "decision": -1,
@@ -950,9 +1010,14 @@
         "variant": "different-master",
         "expectedLag": 0.17,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.17000000000001433
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1699999999999948
         },
         "v1Model": {
           "decision": 1,
@@ -983,7 +1048,12 @@
         "variant": "mixed-layout",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -1016,9 +1086,14 @@
         "variant": "different-rate",
         "expectedLag": 0.193,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.1930000003381284
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.19299999994497538
         },
         "v1Model": {
           "decision": 1,
@@ -1049,9 +1124,14 @@
         "variant": "polarity",
         "expectedLag": 0.29,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.28999999999999526
         },
         "v1Model": {
           "decision": 1,
@@ -1082,9 +1162,14 @@
         "variant": "mp3-64",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.19998619752542152
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.2015698607724134
         },
         "v1Model": {
           "decision": 1,
@@ -1115,9 +1200,14 @@
         "variant": "aac-128",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.19998557994791796
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.2015691089890202
         },
         "v1Model": {
           "decision": 1,
@@ -1148,9 +1238,14 @@
         "variant": "opus-96",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.19998571559408165
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.20156907274373692
         },
         "v1Model": {
           "decision": 1,
@@ -1181,9 +1276,14 @@
         "variant": "vorbis-112",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.19998280499824272
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.20156719335906048
         },
         "v1Model": {
           "decision": 1,
@@ -1214,9 +1314,14 @@
         "variant": "clock-drift-500ppm",
         "expectedLag": null,
         "expectedCondition": "drift",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": -1,
           "lag": 0.0013460437202665989
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.0028783868248165845
         },
         "v1Model": {
           "decision": 1,
@@ -1237,7 +1342,7 @@
         },
         "v2Calibrated": {
           "lag": -4.945090321554189e-05,
-          "score": 0.5712285661376619,
+          "score": 0.5712285661376622,
           "decision": -1
         }
       },
@@ -1247,9 +1352,14 @@
         "variant": "structural-insert",
         "expectedLag": null,
         "expectedCondition": "edited",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": -2.8929627621786145e-07
         },
         "v1Model": {
           "decision": 1,
@@ -1270,7 +1380,7 @@
         },
         "v2Calibrated": {
           "lag": 0,
-          "score": 0.4689292046069325,
+          "score": 0.46892920460693227,
           "decision": -1
         }
       },
@@ -1280,7 +1390,12 @@
         "variant": "repeated-sections",
         "expectedLag": null,
         "expectedCondition": "ambiguous",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -1303,7 +1418,7 @@
         },
         "v2Calibrated": {
           "lag": 8,
-          "score": 0.22680215552033378,
+          "score": 0.2268021555203336,
           "decision": -1
         }
       },
@@ -1313,7 +1428,12 @@
         "variant": "silence",
         "expectedLag": null,
         "expectedCondition": "insufficient",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0
         },
@@ -1346,9 +1466,14 @@
         "variant": "different-source",
         "expectedLag": null,
         "expectedCondition": "incompatible",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.48923041240929216
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.17193880845768672
         },
         "v1Model": {
           "decision": 0,
@@ -1379,7 +1504,12 @@
         "variant": "constant",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -1412,7 +1542,12 @@
         "variant": "short-37-samples",
         "expectedLag": 0.0007708333333333333,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.0007708333333333333
         },
@@ -1435,7 +1570,7 @@
         },
         "v2Calibrated": {
           "lag": 0.0007708333333333333,
-          "score": 0.8201922543024845,
+          "score": 0.8201922543024844,
           "decision": 1
         }
       },
@@ -1445,9 +1580,14 @@
         "variant": "arbitrary-positive",
         "expectedLag": 5.27,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.4499868981314108
         },
         "v1Model": {
           "decision": -1,
@@ -1478,9 +1618,14 @@
         "variant": "arbitrary-negative",
         "expectedLag": -2.7317916666666666,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.2008882700233662
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.05557847083587818
         },
         "v1Model": {
           "decision": 0,
@@ -1501,7 +1646,7 @@
         },
         "v2Calibrated": {
           "lag": -2.731791666666666,
-          "score": 0.9080447025010935,
+          "score": 0.9080447025010933,
           "decision": 1
         }
       },
@@ -1511,9 +1656,14 @@
         "variant": "leading-silence",
         "expectedLag": 3.76,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.21096174084907
         },
         "v1Model": {
           "decision": -1,
@@ -1544,9 +1694,14 @@
         "variant": "different-master",
         "expectedLag": 0.17,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.17000000002537607
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.17000000000000196
         },
         "v1Model": {
           "decision": 1,
@@ -1567,7 +1722,7 @@
         },
         "v2Calibrated": {
           "lag": 0.16999999991945214,
-          "score": 0.8904662425155582,
+          "score": 0.890466242515558,
           "decision": 1
         }
       },
@@ -1577,7 +1732,12 @@
         "variant": "mixed-layout",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -1610,9 +1770,14 @@
         "variant": "different-rate",
         "expectedLag": 0.193,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.19300000000016818
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.19299999984033722
         },
         "v1Model": {
           "decision": 1,
@@ -1643,7 +1808,12 @@
         "variant": "polarity",
         "expectedLag": 0.29,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.29
         },
@@ -1676,9 +1846,14 @@
         "variant": "mp3-64",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.49801143651019586
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647718102322204
         },
         "v1Model": {
           "decision": -1,
@@ -1699,7 +1874,7 @@
         },
         "v2Calibrated": {
           "lag": 1.2300001410622112,
-          "score": 0.893447216076851,
+          "score": 0.8934472160768507,
           "decision": 1
         }
       },
@@ -1709,9 +1884,14 @@
         "variant": "aac-128",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.4980119288862012
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647785831174035
         },
         "v1Model": {
           "decision": -1,
@@ -1742,9 +1922,14 @@
         "variant": "opus-96",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.49799907836347274
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647736239492127
         },
         "v1Model": {
           "decision": -1,
@@ -1775,9 +1960,14 @@
         "variant": "vorbis-112",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.4980775612962258
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647787030095904
         },
         "v1Model": {
           "decision": -1,
@@ -1808,9 +1998,14 @@
         "variant": "clock-drift-500ppm",
         "expectedLag": null,
         "expectedCondition": "drift",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.001127467950916569
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.026799623212759114
         },
         "v1Model": {
           "decision": -1,
@@ -1831,7 +2026,7 @@
         },
         "v2Calibrated": {
           "lag": -3.398111988466208e-05,
-          "score": 0.07874705806705373,
+          "score": 0.07874705806705361,
           "decision": -1
         }
       },
@@ -1841,9 +2036,14 @@
         "variant": "structural-insert",
         "expectedLag": null,
         "expectedCondition": "edited",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
           "decision": 1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 9.989991178189146e-08
         },
         "v1Model": {
           "decision": 1,
@@ -1864,7 +2064,7 @@
         },
         "v2Calibrated": {
           "lag": 0,
-          "score": 0.2750679601056212,
+          "score": 0.27506796010562096,
           "decision": -1
         }
       },
@@ -1874,7 +2074,12 @@
         "variant": "repeated-sections",
         "expectedLag": null,
         "expectedCondition": "ambiguous",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -1897,7 +2102,7 @@
         },
         "v2Calibrated": {
           "lag": 4,
-          "score": 0.15031321314119125,
+          "score": 0.1503132131411912,
           "decision": -1
         }
       },
@@ -1907,7 +2112,12 @@
         "variant": "silence",
         "expectedLag": null,
         "expectedCondition": "insufficient",
+        "candidateSession": "jazz-trio",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0
         },
@@ -1940,9 +2150,14 @@
         "variant": "different-source",
         "expectedLag": null,
         "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.48923041240929216
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.17193880845768672
         },
         "v1Model": {
           "decision": 0,
@@ -1973,7 +2188,12 @@
         "variant": "constant",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -2006,7 +2226,12 @@
         "variant": "short-37-samples",
         "expectedLag": 0.0007708333333333333,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.0007708333333333333
         },
@@ -2029,7 +2254,7 @@
         },
         "v2Calibrated": {
           "lag": 0.0007708333333333333,
-          "score": 0.8201922543024849,
+          "score": 0.8201922543024848,
           "decision": 1
         }
       },
@@ -2039,9 +2264,14 @@
         "variant": "arbitrary-positive",
         "expectedLag": 5.27,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.43995135041850053
         },
         "v1Model": {
           "decision": -1,
@@ -2072,9 +2302,14 @@
         "variant": "arbitrary-negative",
         "expectedLag": -2.7317916666666666,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.1711300601536906
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.14823418210630115
         },
         "v1Model": {
           "decision": -1,
@@ -2105,9 +2340,14 @@
         "variant": "leading-silence",
         "expectedLag": 3.76,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.03810103943609962
         },
         "v1Model": {
           "decision": -1,
@@ -2138,9 +2378,14 @@
         "variant": "different-master",
         "expectedLag": 0.17,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.16999999941036675
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1699999999999769
         },
         "v1Model": {
           "decision": 1,
@@ -2171,7 +2416,12 @@
         "variant": "mixed-layout",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -2204,9 +2454,14 @@
         "variant": "different-rate",
         "expectedLag": 0.193,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.1929999991966219
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1930000000930119
         },
         "v1Model": {
           "decision": 1,
@@ -2237,7 +2492,12 @@
         "variant": "polarity",
         "expectedLag": 0.29,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.29
         },
@@ -2270,9 +2530,14 @@
         "variant": "mp3-64",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.2699979191627281
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.2699943355599076
         },
         "v1Model": {
           "decision": 0,
@@ -2303,9 +2568,14 @@
         "variant": "aac-128",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.2699975413648967
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.26999478013631517
         },
         "v1Model": {
           "decision": 0,
@@ -2336,9 +2606,14 @@
         "variant": "opus-96",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.26999479432899975
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.26999197219882964
         },
         "v1Model": {
           "decision": 0,
@@ -2369,9 +2644,14 @@
         "variant": "vorbis-112",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.2699979890586336
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.26999492667900016
         },
         "v1Model": {
           "decision": 0,
@@ -2392,7 +2672,7 @@
         },
         "v2Calibrated": {
           "lag": 1.2299998257083886,
-          "score": 0.8558915328798148,
+          "score": 0.8558915328798146,
           "decision": 1
         }
       },
@@ -2402,9 +2682,14 @@
         "variant": "clock-drift-500ppm",
         "expectedLag": null,
         "expectedCondition": "drift",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.0009826690139275423
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0.0027846058049574964
         },
         "v1Model": {
           "decision": 1,
@@ -2425,7 +2710,7 @@
         },
         "v2Calibrated": {
           "lag": -1.735189275703852e-05,
-          "score": 0.06801835639330985,
+          "score": 0.06801835639330975,
           "decision": -1
         }
       },
@@ -2435,9 +2720,14 @@
         "variant": "structural-insert",
         "expectedLag": null,
         "expectedCondition": "edited",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
           "decision": 1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": -5.572386687733658e-07
         },
         "v1Model": {
           "decision": 1,
@@ -2458,7 +2748,7 @@
         },
         "v2Calibrated": {
           "lag": 0.37100000000000044,
-          "score": 0.2945550535116236,
+          "score": 0.29455505351162337,
           "decision": -1
         }
       },
@@ -2468,7 +2758,12 @@
         "variant": "repeated-sections",
         "expectedLag": null,
         "expectedCondition": "ambiguous",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -2491,7 +2786,7 @@
         },
         "v2Calibrated": {
           "lag": 4,
-          "score": 0.1503132131411906,
+          "score": 0.1503132131411905,
           "decision": -1
         }
       },
@@ -2501,7 +2796,12 @@
         "variant": "silence",
         "expectedLag": null,
         "expectedCondition": "insufficient",
+        "candidateSession": "synth-pulse",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0
         },
@@ -2534,9 +2834,14 @@
         "variant": "different-source",
         "expectedLag": null,
         "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.1356660016502762
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.4996236377195442
         },
         "v1Model": {
           "decision": -1,
@@ -2567,7 +2872,12 @@
         "variant": "constant",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -2600,7 +2910,12 @@
         "variant": "short-37-samples",
         "expectedLag": 0.0007708333333333333,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0.0007708333333333333
         },
@@ -2633,9 +2948,14 @@
         "variant": "arbitrary-positive",
         "expectedLag": 5.27,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.39453640571051773
         },
         "v1Model": {
           "decision": -1,
@@ -2666,9 +2986,14 @@
         "variant": "arbitrary-negative",
         "expectedLag": -2.7317916666666666,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.4623390553923202
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4583228948293701
         },
         "v1Model": {
           "decision": -1,
@@ -2689,7 +3014,7 @@
         },
         "v2Calibrated": {
           "lag": -2.731791666666666,
-          "score": 0.9797259781335944,
+          "score": 0.9797259781335942,
           "decision": 1
         }
       },
@@ -2699,9 +3024,14 @@
         "variant": "leading-silence",
         "expectedLag": 3.76,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.32363390153553107
         },
         "v1Model": {
           "decision": -1,
@@ -2732,9 +3062,14 @@
         "variant": "different-master",
         "expectedLag": 0.17,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.16999999638908733
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1700000000199214
         },
         "v1Model": {
           "decision": 1,
@@ -2765,7 +3100,12 @@
         "variant": "mixed-layout",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -2798,9 +3138,14 @@
         "variant": "different-rate",
         "expectedLag": 0.193,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.19300000029975142
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1929999999264041
         },
         "v1Model": {
           "decision": 1,
@@ -2831,7 +3176,12 @@
         "variant": "polarity",
         "expectedLag": 0.29,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.29
         },
@@ -2864,9 +3214,14 @@
         "variant": "mp3-64",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.3690900972729358
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337360045591309
         },
         "v1Model": {
           "decision": -1,
@@ -2897,9 +3252,14 @@
         "variant": "aac-128",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.3690945381956039
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337367557423275
         },
         "v1Model": {
           "decision": -1,
@@ -2930,9 +3290,14 @@
         "variant": "opus-96",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.3690962538222306
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337349383911281
         },
         "v1Model": {
           "decision": -1,
@@ -2963,9 +3328,14 @@
         "variant": "vorbis-112",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.36909386199624117
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337365777112352
         },
         "v1Model": {
           "decision": -1,
@@ -2996,9 +3366,14 @@
         "variant": "clock-drift-500ppm",
         "expectedLag": null,
         "expectedCondition": "drift",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.0176217038961783
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.01076195459247016
         },
         "v1Model": {
           "decision": -1,
@@ -3019,7 +3394,7 @@
         },
         "v2Calibrated": {
           "lag": -2.4659601322355416e-07,
-          "score": 0.22464276817934292,
+          "score": 0.2246427681793427,
           "decision": -1
         }
       },
@@ -3029,9 +3404,14 @@
         "variant": "structural-insert",
         "expectedLag": null,
         "expectedCondition": "edited",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
           "decision": 1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.371002563920881
         },
         "v1Model": {
           "decision": 1,
@@ -3052,7 +3432,7 @@
         },
         "v2Calibrated": {
           "lag": 0.37100000000000044,
-          "score": 0.667180860483347,
+          "score": 0.6671808604833468,
           "decision": -1
         }
       },
@@ -3062,7 +3442,12 @@
         "variant": "repeated-sections",
         "expectedLag": null,
         "expectedCondition": "ambiguous",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -3085,7 +3470,7 @@
         },
         "v2Calibrated": {
           "lag": 4,
-          "score": 0.22245153851848776,
+          "score": 0.22245153851848762,
           "decision": -1
         }
       },
@@ -3095,7 +3480,12 @@
         "variant": "silence",
         "expectedLag": null,
         "expectedCondition": "insufficient",
+        "candidateSession": "piano-bach-ishizaka",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0
         },
@@ -3128,9 +3518,14 @@
         "variant": "different-source",
         "expectedLag": null,
         "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.1881696659830083
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4990765629439271
         },
         "v1Model": {
           "decision": 0,
@@ -3161,7 +3556,12 @@
         "variant": "constant",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -3194,7 +3594,12 @@
         "variant": "short-37-samples",
         "expectedLag": 0.0007708333333333333,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.0007708333333333333
         },
@@ -3227,9 +3632,14 @@
         "variant": "arbitrary-positive",
         "expectedLag": 5.27,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.2466755856725838
         },
         "v1Model": {
           "decision": -1,
@@ -3260,9 +3670,14 @@
         "variant": "arbitrary-negative",
         "expectedLag": -2.7317916666666666,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.03997716287902612
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.07235681329413421
         },
         "v1Model": {
           "decision": -1,
@@ -3293,9 +3708,14 @@
         "variant": "leading-silence",
         "expectedLag": 3.76,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.39457546650230924
         },
         "v1Model": {
           "decision": -1,
@@ -3326,9 +3746,14 @@
         "variant": "different-master",
         "expectedLag": 0.17,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.17000000075631935
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1699999990387687
         },
         "v1Model": {
           "decision": 1,
@@ -3359,7 +3784,12 @@
         "variant": "mixed-layout",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -3392,9 +3822,14 @@
         "variant": "different-rate",
         "expectedLag": 0.193,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.1930000000515938
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.19299999883939592
         },
         "v1Model": {
           "decision": 1,
@@ -3425,7 +3860,12 @@
         "variant": "polarity",
         "expectedLag": 0.29,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.29
         },
@@ -3458,9 +3898,14 @@
         "variant": "mp3-64",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.4979647327117181
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49271064242107376
         },
         "v1Model": {
           "decision": -1,
@@ -3491,9 +3936,14 @@
         "variant": "aac-128",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.4979667332998848
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49270935166958013
         },
         "v1Model": {
           "decision": -1,
@@ -3524,9 +3974,14 @@
         "variant": "opus-96",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.4979668432798103
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49271116125871933
         },
         "v1Model": {
           "decision": -1,
@@ -3557,9 +4012,14 @@
         "variant": "vorbis-112",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.497967109949591
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49271038218093866
         },
         "v1Model": {
           "decision": -1,
@@ -3590,9 +4050,14 @@
         "variant": "clock-drift-500ppm",
         "expectedLag": null,
         "expectedCondition": "drift",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": -1,
           "lag": -0.02262868438013263
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.001460001894933366
         },
         "v1Model": {
           "decision": -1,
@@ -3613,7 +4078,7 @@
         },
         "v2Calibrated": {
           "lag": 3.514115323656475e-06,
-          "score": 0.1516164982925762,
+          "score": 0.15161649829257612,
           "decision": -1
         }
       },
@@ -3623,9 +4088,14 @@
         "variant": "structural-insert",
         "expectedLag": null,
         "expectedCondition": "edited",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
           "decision": 1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 2.766927164033927e-06
         },
         "v1Model": {
           "decision": 1,
@@ -3656,7 +4126,12 @@
         "variant": "repeated-sections",
         "expectedLag": null,
         "expectedCondition": "ambiguous",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -3679,7 +4154,7 @@
         },
         "v2Calibrated": {
           "lag": 4,
-          "score": 0.2475245324432637,
+          "score": 0.24752453244326347,
           "decision": -1
         }
       },
@@ -3689,7 +4164,12 @@
         "variant": "silence",
         "expectedLag": null,
         "expectedCondition": "insufficient",
+        "candidateSession": "violin-bach-bwv1001",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0
         },
@@ -3722,9 +4202,14 @@
         "variant": "different-source",
         "expectedLag": null,
         "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.4173991020809907
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.47277278331121875
         },
         "v1Model": {
           "decision": 0,
@@ -3755,7 +4240,12 @@
         "variant": "constant",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -3778,7 +4268,7 @@
         },
         "v2Calibrated": {
           "lag": 0,
-          "score": 0.9889223168641774,
+          "score": 0.9889223168641772,
           "decision": 1
         }
       },
@@ -3788,7 +4278,12 @@
         "variant": "short-37-samples",
         "expectedLag": 0.0007708333333333333,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.0007708333333333333
         },
@@ -3821,9 +4316,14 @@
         "variant": "arbitrary-positive",
         "expectedLag": 5.27,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.38176576913543203
         },
         "v1Model": {
           "decision": -1,
@@ -3854,9 +4354,14 @@
         "variant": "arbitrary-negative",
         "expectedLag": -2.7317916666666666,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.06009459236362133
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4814767813680554
         },
         "v1Model": {
           "decision": 0,
@@ -3887,9 +4392,14 @@
         "variant": "leading-silence",
         "expectedLag": 3.76,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": -1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4454403443247995
         },
         "v1Model": {
           "decision": -1,
@@ -3920,9 +4430,14 @@
         "variant": "different-master",
         "expectedLag": 0.17,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.17000000113661154
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1700000003952852
         },
         "v1Model": {
           "decision": 1,
@@ -3943,7 +4458,7 @@
         },
         "v2Calibrated": {
           "lag": 0.17000000204621735,
-          "score": 0.9887843732112994,
+          "score": 0.9887843732112992,
           "decision": 1
         }
       },
@@ -3953,7 +4468,12 @@
         "variant": "mixed-layout",
         "expectedLag": 0,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -3976,7 +4496,7 @@
         },
         "v2Calibrated": {
           "lag": 0,
-          "score": 0.9889223168641774,
+          "score": 0.9889223168641772,
           "decision": 1
         }
       },
@@ -3986,9 +4506,14 @@
         "variant": "different-rate",
         "expectedLag": 0.193,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 1,
           "lag": 0.19299999956710168
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1929999991093313
         },
         "v1Model": {
           "decision": 1,
@@ -4019,7 +4544,12 @@
         "variant": "polarity",
         "expectedLag": 0.29,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0.29
         },
@@ -4052,9 +4582,14 @@
         "variant": "mp3-64",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.3528534853825283
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.09209269986815662
         },
         "v1Model": {
           "decision": -1,
@@ -4085,9 +4620,14 @@
         "variant": "aac-128",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.35285183740141224
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.0920970933829195
         },
         "v1Model": {
           "decision": 0,
@@ -4118,9 +4658,14 @@
         "variant": "opus-96",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.35285203034404206
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.09209437358329972
         },
         "v1Model": {
           "decision": -1,
@@ -4151,9 +4696,14 @@
         "variant": "vorbis-112",
         "expectedLag": 1.23,
         "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.35285510184146635
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.09209500659683285
         },
         "v1Model": {
           "decision": -1,
@@ -4184,9 +4734,14 @@
         "variant": "clock-drift-500ppm",
         "expectedLag": null,
         "expectedCondition": "drift",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 0,
           "lag": -0.00808181525461569
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.014481627114480984
         },
         "v1Model": {
           "decision": -1,
@@ -4207,7 +4762,7 @@
         },
         "v2Calibrated": {
           "lag": 9.272430289175224e-06,
-          "score": 0.19224599088228558,
+          "score": 0.19224599088228547,
           "decision": -1
         }
       },
@@ -4217,9 +4772,14 @@
         "variant": "structural-insert",
         "expectedLag": null,
         "expectedCondition": "edited",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
           "decision": 1,
           "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 1.6951623080314715e-07
         },
         "v1Model": {
           "decision": 1,
@@ -4250,7 +4810,12 @@
         "variant": "repeated-sections",
         "expectedLag": null,
         "expectedCondition": "ambiguous",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": 1,
           "lag": 0
         },
@@ -4273,7 +4838,7 @@
         },
         "v2Calibrated": {
           "lag": 4,
-          "score": 0.2186901728834134,
+          "score": 0.21869017288341322,
           "decision": -1
         }
       },
@@ -4283,7 +4848,12 @@
         "variant": "silence",
         "expectedLag": null,
         "expectedCondition": "insufficient",
+        "candidateSession": "voice-clark-belmont-1913",
         "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
           "decision": -1,
           "lag": 0
         },
@@ -4316,9 +4886,14 @@
         "variant": "different-source",
         "expectedLag": null,
         "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
         "v1Dsp": {
           "decision": 0,
           "lag": 0.3469550279244024
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.3469332936171543
         },
         "v1Model": {
           "decision": -1,
@@ -4341,6 +4916,456 @@
           "lag": 0,
           "score": 0.0074736616691750005,
           "decision": 0
+        }
+      }
+    ]
+  },
+  "longValidation": {
+    "v1Dsp": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 0,
+      "truePositive": 0,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 6,
+      "precision": null,
+      "recall": 0.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 1.0,
+      "ci95": {
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          1.0,
+          1.0
+        ]
+      },
+      "acceptedOffsetErrorMs": null
+    },
+    "v1LabDsp": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 0,
+      "truePositive": 0,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 6,
+      "precision": null,
+      "recall": 0.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 1.0,
+      "ci95": {
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          1.0,
+          1.0
+        ]
+      },
+      "acceptedOffsetErrorMs": null
+    },
+    "v1Model": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 0,
+      "truePositive": 0,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 6,
+      "precision": null,
+      "recall": 0.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 1.0,
+      "ci95": {
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          1.0,
+          1.0
+        ]
+      },
+      "acceptedOffsetErrorMs": null
+    },
+    "v2": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 6,
+      "truePositive": 6,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 0.0,
+      "ci95": {
+        "precision": [
+          1.0,
+          1.0
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "abstentionRate": [
+          0.0,
+          0.0
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 0.0
+      }
+    },
+    "v2Calibrated": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 6,
+      "truePositive": 6,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 0.0,
+      "ci95": {
+        "precision": [
+          1.0,
+          1.0
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "abstentionRate": [
+          0.0,
+          0.0
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 0.0
+      }
+    },
+    "calibration": {
+      "v2Raw": {
+        "ece": 0.033333333333340154,
+        "brier": 0.006666666666666915,
+        "bins": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.2,
+            "end": 0.4,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.4,
+            "end": 0.6,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "count": 1,
+            "meanProbability": 0.7999999999999963,
+            "fractionPositive": 1.0
+          },
+          {
+            "start": 0.8,
+            "end": 1.0,
+            "count": 5,
+            "meanProbability": 0.9999999999999926,
+            "fractionPositive": 1.0
+          }
+        ]
+      },
+      "v2Calibrated": {
+        "ece": 0.00037055495288296214,
+        "brier": 1.6971874325615524e-07,
+        "bins": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.2,
+            "end": 0.4,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.4,
+            "end": 0.6,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.8,
+            "end": 1.0,
+            "count": 6,
+            "meanProbability": 0.999629445047117,
+            "fractionPositive": 1.0
+          }
+        ]
+      }
+    },
+    "cases": [
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999635,
+          "confidence": 0.9999999999999635,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9996905472352879,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9996905472352879,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999952,
+          "confidence": 0.7999999999999963,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9992309682774901,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999998,
+          "confidence": 0.9999999999999998,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9997626557636735,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999997,
+          "confidence": 0.9999999999999997,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9997114045356745,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999993,
+          "confidence": 0.9999999999999993,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9996905472352879,
+          "decision": 1
         }
       }
     ]

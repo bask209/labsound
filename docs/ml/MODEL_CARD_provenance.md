@@ -1,4 +1,70 @@
-# Lossless provenance v1
+# Lossless provenance v2
+
+`labsound.provenance@2` evaluates prior lossy-encoding clues in native 16- and
+24-bit integer PCM at 44.1 or 48 kHz, mono or stereo. It takes up to seven
+non-overlapping four-second intervals, spaced evenly from the start to the end
+of the recording. A single interval is centered. Each interval uses spectral
+rolloff and temporal artifacts, effective bit depth and LSB activity. Weak
+signal or more than two features outside training bounds trigger interval
+abstention. The 16,565-byte CPU-trained histogram gradient-boosting model uses
+interval thresholds of 0.18 and 0.88. The file verdict requires support from
+at least 60% of intervals and at least two when two or more exist. An opposite
+verdict in any sampled interval makes the file inconclusive.
+
+The Lab shows the evidence score, cutoff estimate and status by interval, and
+plots measured high-band evidence for one representative interval. The JSON
+export includes the interval results. Scores are on a 0–1 scale. The full
+encoding history remains unknown, including for a low-scoring file.
+
+## Development data and validation
+
+The [source/session split](DEVELOPMENT_SPLITS.md) includes the 1907 historical
+tango transfer in training and the 1913 historical vocal transfer in validation.
+Controls include EQ, four cutoffs, a reproducible spectral noise-reduction and
+restoration-style recipe, 44.1 kHz conversion, and round-trip 16, 22.05 and
+32 kHz conversion with polyphase and sample-hold filters. Positive variants
+use FFmpeg 7.0.2 with LAME MP3, native AAC, libopus and libvorbis across three
+bitrates each, plus 44.1 kHz and pre-EQ transcodes. The browser package
+`wasm-media-encoders` was exercised through Node for MP3 and Vorbis.
+Both labels were repacked through FLAC with rounded, expanded or dithered
+integer codes. Training used 1,645 usable intervals and validation 630.
+
+210 validation files consist of 126 known transcodes and 84 controls. Values
+are percentages with 95% session-bootstrap intervals. Recall includes
+abstentions as misses and the control false-positive rate uses all controls.
+
+| Method | Precision | Recall | Control false-positive rate | Abstention |
+| --- | ---: | ---: | ---: | ---: |
+| Shipped v1 | 79.59 [70.33, 92.86] | 61.90 [30.14, 88.89] | 23.81 [4.76, 45.24] | 42.38 [16.67, 71.43] |
+| V2 | 93.85 [83.67, 100] | 48.41 [20.63, 76.19] | 4.76 [0, 14.29] | 53.33 [26.19, 80.95] |
+
+V2 made four false positive calls, all on filtered or resampled variants of
+`synth-pulse`, versus 20 for shipped v1. The higher precision comes with
+17 fewer positive detections and more abstention. The small number of
+sessions and the use of validation to choose the estimator family limit
+generalization. These variants approximate restoration and sample-rate
+conversion. Historical transfer chains and encoder versions remain sparsely
+represented. Uniformly spaced intervals can miss short changes, and natural
+band limits or processing can mimic codec artifacts.
+[Per-source calls and interval scores](evaluation-provenance-v2.json)
+
+Reproduce with `python ml/train_recording_provenance.py --raw <real-v2-raw>`
+using the fixture Python environment, one BLAS/OpenMP thread, local FFmpeg
+7.0.2, and the installed WASM encoder package. See the
+[frozen evaluation procedure](FROZEN_EVALUATION.md).
+
+## V1 numbers cited by the external review
+
+The archived [v1 evaluation](evaluation-provenance.json) records the shipped
+categories under `test.ml`. Among 260 variants from five sources it reported
+65 detections of 140 transcodes (46.43% recall), 65 of 83 positive calls
+(78.31% precision), 18 false positives in 120 lossless controls (15.00%),
+and 121 abstentions (46.54%). Its probability release was disabled. The
+old holdout was evaluated again after a feature refinement and therefore
+provides historical development evidence. The fresh custodian evaluation
+is still pending.
+
+## Archived v1 model card
 
 `labsound.provenance@1` inspects decoded lossless PCM for clues consistent
 with a prior lossy encode. The analyzer returns measured evidence, an

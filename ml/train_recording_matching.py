@@ -15,7 +15,7 @@ from models import SEED, bootstrap, reliability, write_json
 TOLERANCE = .000125
 ADVISORY_THRESHOLD = .8
 FEATURES = ["correlation", "agreement", "logSupport", "spanSeconds", "logUncertaintyMs"]
-METHODS = ("v1Dsp", "v1Model", "v2", "v2Calibrated")
+METHODS = ("v1Dsp", "v1LabDsp", "v1Model", "v2", "v2Calibrated")
 
 
 def hypotheses(pcm, tmp):
@@ -88,7 +88,7 @@ def collect(sources, runner, v1=True):
         other_pcm = next(audio for src, audio in available if src is other)
         cases = list(hypotheses(pcm, runner.tmp)) + [("different-source", pcm, other_pcm, RATE, None, "incompatible")]
         for name, ref, cand, rate, lag, condition in cases:
-            measured = runner.run(source, ref, cand, rate, v1)
+            measured = runner.run(source, ref, cand, rate, v1 and split != "train")
             v2 = measured["v2"]
             v2["decision"] = 1 if v2["condition"] == "stable" else 0 if v2["condition"] == "incompatible" else -1
             rows.append(dict(source=source, session=session, split=split, variant=name, expectedLag=lag,
@@ -178,18 +178,20 @@ def long_validation(sources, runner):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw", type=Path, required=True)
+    parser.add_argument("--validate-only", action="store_true", help="Re-evaluate the exported weights without refitting")
     parser.add_argument("--long-only", action="store_true", help="Add 10-minute validation to the existing evaluation without refitting")
     args = parser.parse_args()
     sources = list(development_sources(args.raw))
     path = ROOT / "docs/ml/evaluation-matching-v2.json"
-    if args.long_only:
+    if args.long_only or args.validate_only:
         model = json.loads((ROOT / "public/models/matching-v2.json").read_text())
-        with tempfile.TemporaryDirectory(prefix="labsound-matching-long-") as tmp, MatchingRunner(Path(tmp)) as runner:
-            rows = long_validation(sources, runner)
+        with tempfile.TemporaryDirectory(prefix="labsound-matching-eval-") as tmp, MatchingRunner(Path(tmp)) as runner:
+            rows = long_validation(sources, runner) if args.long_only else collect(
+                [(src, pcm) for src, pcm in sources if src["split"] == "validation"], runner)
         from train_recording_provenance import exported_predict
         apply_calibration(rows, lambda x: exported_predict(model["predictor"], x), model["threshold"])
         report = json.loads(path.read_text())
-        report["longValidation"] = evaluate(rows)
+        report["longValidation" if args.long_only else "validation"] = evaluate(rows)
         write_json(path, report)
         return
     with tempfile.TemporaryDirectory(prefix="labsound-matching-v2-") as tmp, MatchingRunner(Path(tmp)) as runner:

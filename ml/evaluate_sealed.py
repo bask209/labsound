@@ -82,6 +82,7 @@ def main():
         seed=SEED, bootstrap=dict(unit="recording session", replicates=1000, confidenceLevel=.95),
         ffmpeg=subprocess.check_output(["ffmpeg", "-version"], text=True).splitlines()[0],
         assets={name: file_hash(ROOT / "public/models" / f"{name}.json") for name in ASSETS},
+        methods=dict(matching=match_model["method"], provenance=prov_model["method"]),
         matchingOffsetToleranceSeconds=matching.TOLERANCE,
         matchingAdvisoryThreshold=match_model["threshold"],
         provenanceThresholds=prov_model["thresholds"], provenanceMinimumCoverage=prov_model["minimumCoverage"],
@@ -89,6 +90,11 @@ def main():
         bySource={
             name: summaries([r for r in rows_match if r["source"] == name], cases)
             | {"provenanceCases": cases} for name, cases in prov_report["bySource"].items()
+        },
+        bySession={
+            session: summaries([r for r in rows_match if r["session"] == session],
+                               [r for r in rows_provenance if r["session"] == session])
+            for session in sorted(unique_sessions)
         },
     )
     if args.exclude_session:

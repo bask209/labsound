@@ -282,6 +282,9 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
     expect(report.comparison.matching.segments.filter((item: { agrees: boolean }) => item.agrees).length).toBeGreaterThan(1);
     expect(report.provenance.intervals.map(({ startSeconds, endSeconds }: { startSeconds: number; endSeconds: number }) =>
       [startSeconds, endSeconds])).toEqual([[0, 4], [5, 9]]);
+    const accessibility = await new AxeBuilder({ page }).include('.lab__compare').include('.prov')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(accessibility.violations).toEqual([]);
     expect(bad).toEqual([]);
   });
 }
@@ -456,7 +459,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
   await page.goto('/en/lab');
   await page.locator('.wf--examples').click();
   await page.locator('.lab__ex .btn--solid').click();
-  await expect(page.locator('.lab__compare')).toContainText('aligned', { timeout: 45_000 });
+  await expect(page.locator('.lab__compare')).toContainText('Aligned with a stable offset', { timeout: 45_000 });
   await page.locator('.wov__canvas').scrollIntoViewIfNeeded();
   const bx = (await page.locator('.wov__canvas').boundingBox())!;
   await page.mouse.move(bx.x + bx.width * 0.25, bx.y + 40); await page.mouse.down();
@@ -845,7 +848,7 @@ test('Audio Lab provenance: runs locally on a lossless file, answers with one of
   const prov = page.locator('.prov');
   await prov.getByRole('button', { name: 'Check for signs of past lossy encoding' }).click({ timeout: 45_000 });
   await expect(page.getByTestId('prov-verdict')).toContainText(/Consistent with a past lossy encoding|No evidence of past lossy encoding|Inconclusive/, { timeout: 30_000 });
-  await expect(prov).toContainText('wrongly flagged 18 of 120');
+  await expect(prov).toContainText('The recording’s full encoding history remains unknown.');
   expect(bad).toEqual([]);
 });
 
