@@ -10,3 +10,8 @@ const { hydration } = Astro.params;
   {hydration === 'idle' ? <Island client:idle /> :
     hydration === 'visible' ? <Island client:visible /> : <Island client:load />}
 </Shell>
+<script>
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get('uisdk-agent') === '1') {
+    void import('./agent-dev');
+  }
+</script>
