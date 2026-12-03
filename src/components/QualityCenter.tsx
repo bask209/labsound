@@ -1,11 +1,12 @@
 /** @jsxImportSource preact */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Evidence, Locale } from '../contracts';
 import { translate, formatRate, formatFixed } from '../lib/i18n';
 import { getAudioContext, peekAudioContext } from '../lib/state/audio';
 import { setDisplayPreference, useDisplayPreference } from '../lib/gpu/preference';
 import type { BackendEvidence, DisplayPreference } from '../lib/gpu/select';
 import { getRouteStats } from '../lib/state/route';
+import type { AnalysisClient } from '../lib/worker-client';
 
 interface Row { key: string; value: string; evidence: Evidence; note?: string }
 const LIBRARY_RATE = 48000;
@@ -27,16 +28,17 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
   const reason = preference === 'cpu' ? 'disabled' : evidence?.reason ?? 'unprobed';
   const gpuEvidence: Evidence = evidence?.parity ? 'measured'
     : reason === 'unprobed' || reason === 'disabled' ? 'inferred' : 'reported';
+  const analysis = useRef<Promise<AnalysisClient> | null>(null);
+  useEffect(() => () => {
+    void analysis.current?.then((client) => client.dispose()).catch(() => {});
+  }, []);
 
   async function probeDisplay() {
-    const { AnalysisClient } = await import('../lib/worker-client');
-    const client = new AnalysisClient();
     try {
+      const client = await (analysis.current ??= import('../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient()));
       setDisplay({ preference, evidence: await client.displayStatus(preference) });
     } catch {
       setDisplay({ preference, evidence: { backend: 'cpu', reason: 'unavailable', adapter: null, parity: null, shaderExecuted: false } });
-    } finally {
-      client.dispose();
     }
   }
 

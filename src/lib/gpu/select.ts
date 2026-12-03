@@ -19,7 +19,7 @@ export interface BackendEvidence {
   shaderExecuted: boolean;
 }
 
-type Compute = ParityCompute & Pick<GpuCompute, 'dispose'>;
+type Compute = ParityCompute & Pick<GpuCompute, 'dispose' | 'fftRealBatch'>;
 type OpenDevice = { adapter: AdapterSummary; reason: 'software' | 'unavailable' | 'limits' | 'shader-failed' }
   | { adapter: AdapterSummary; device: Device; compute: Compute };
 type Session = Extract<OpenDevice, { device: Device }> & { loss: AbortController };

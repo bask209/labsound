@@ -66,6 +66,7 @@ export function stftError(actual: Spectrogram, reference: Spectrogram) {
     let peakDb = -Infinity;
     for (let i = start; i < start + bins; i++) peakDb = Math.max(peakDb, db[i]);
     for (let i = start; i < start + bins; i++) {
+      if (!Number.isFinite(actual.db[i]) || !Number.isFinite(db[i])) return null;
       const relativeDb = db[i] - peakDb;
       const power = 10 ** (relativeDb / 10);
       const error = Math.abs(10 ** ((actual.db[i] - peakDb) / 10) - power);

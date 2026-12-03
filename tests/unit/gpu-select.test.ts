@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AlignmentResult, Spectrogram } from '../../src/contracts';
 import { AUTO_WORK, GpuCompute, type GpuOptions } from '../../src/lib/gpu';
+import { diagnosticFft } from '../../src/lib/gpu/diagnostic-fft';
 import { fftError, lagError, parityPass, PROBE_CONFIG, PROBE_RATE, stftError } from '../../src/lib/gpu/parity';
 import { GpuSelector } from '../../src/lib/gpu/select';
 import type { Device } from '../../src/lib/gpu/webgpu';
@@ -41,6 +42,7 @@ function hardware({ offset = 0, reportedBackend = 'gpu' }: { offset?: number; re
   });
   const reference = new GpuCompute();
   const compute = {
+    fftRealBatch: vi.fn<GpuCompute['fftRealBatch']>(),
     fftReal: vi.fn<GpuCompute['fftReal']>(async (input, options) => {
       if (options?.backend === 'cpu') return reference.fftReal(input, options);
       mockRun(options);
@@ -213,4 +215,45 @@ describe('GPU parity error bounds', () => {
     expect(stftError(actual, reference)?.floor).toBeGreaterThan(2e-12);
     expect(parityPass({ fft, stft: passing, lag: lagError({ ...expectedLag, coarseLag: -17 }, expectedLag) })).toBe(false);
   });
+});
+
+it.each([32768, 65536])('merges batched FFTs into the closed-form %i-point spectrum', async (size) => {
+  const input = new Float32Array(size);
+  const impulses = [[0, 0.5], [17, 1], [size - 22, -0.375]] as const;
+  for (const [at, amplitude] of impulses) input[at] = amplitude;
+
+  const block = 16384, radix = size / block;
+  const compute = {
+    fftReal: vi.fn<GpuCompute['fftReal']>(),
+    fftRealBatch: vi.fn<GpuCompute['fftRealBatch']>(async (packed, fftSize) => {
+      expect(fftSize).toBe(block);
+      expect(packed.length).toBe(size);
+      const re = new Float64Array(size), im = new Float64Array(size);
+      for (const [at, amplitude] of impulses) {
+        const offset = at % radix * block;
+        const sample = Math.floor(at / radix);
+        expect(packed[offset + sample]).toBe(amplitude);
+        for (let k = 0; k < block; k++) {
+          const phase = -2 * Math.PI * (sample * k % block) / block;
+          re[offset + k] += amplitude * Math.cos(phase);
+          im[offset + k] += amplitude * Math.sin(phase);
+        }
+      }
+      return { re, im };
+    }),
+  };
+  const actual = await diagnosticFft(compute, input, { backend: 'gpu' });
+  let error = 0;
+  for (let k = 0; k < size; k++) {
+    let re = 0, im = 0;
+    for (const [at, amplitude] of impulses) {
+      const phase = -2 * Math.PI * (at * k % size) / size;
+      re += amplitude * Math.cos(phase);
+      im += amplitude * Math.sin(phase);
+    }
+    error = Math.max(error, Math.hypot(actual.re[k] - re, actual.im[k] - im));
+  }
+  expect(error).toBeLessThan(1e-12);
+  expect(compute.fftRealBatch).toHaveBeenCalledOnce();
+  expect(compute.fftReal).not.toHaveBeenCalled();
 });

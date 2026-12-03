@@ -114,14 +114,18 @@ export default function GpuDiagnostic({ locale }: { locale: Locale }) {
     : progress < 0.76 ? 'checkingMemory' : progress < 0.9 ? 'checkingPlayback' : 'checkingLoss';
   const num = (value: number) => formatNumber(value, locale);
   const ms = (value: number | null) => value === null ? d('skipped') : formatFixed(value, 3, locale);
+  const timing = (result: DiagnosticReport['stft'], count: number) => d('timing', {
+    cpu: ms(result.cpuMedianMs), gpu: ms(result.gpuMedianMs), count,
+  });
   const err = (value: number | null) => value === null ? d('skipped') : value.toExponential(2);
   const yesNo = (value: boolean) => t(value ? 'common.yes' : 'common.no');
 
   const selection = report?.selection;
   const stft = selection?.parity?.stft;
   const lag = selection?.parity?.lag;
-  const verified = selection?.backend === 'gpu' && report?.deviceLoss?.recovery?.backend === 'gpu'
-    && report.fft.every(({ status }) => status === 'outside-range' || status === 'pass');
+  const fftPassed = report?.fft.every(({ status }) => status === 'pass');
+  const recoveryPassed = report?.deviceLoss?.fallbackObserved && report.deviceLoss.recovery?.backend === 'gpu';
+  const verified = selection?.backend === 'gpu' && fftPassed && recoveryPassed;
 
   return (
     <div class="qc">
@@ -136,7 +140,8 @@ export default function GpuDiagnostic({ locale }: { locale: Locale }) {
       {report && selection && (
         <section aria-labelledby="gpu-diagnostic-verdict">
           <h2 id="gpu-diagnostic-verdict">{d(verified ? 'verified' : 'cpuVerdict')}</h2>
-          <p>{t(`gpu.reason.${selection.reason}`)}</p>
+          <p>{selection.backend === 'cpu' || verified ? t(`gpu.reason.${selection.reason}`)
+            : d(fftPassed ? 'recoveryFailed' : 'fftFailed')}</p>
           <table class="data qc__table">
             <caption>{d('checks')}</caption>
             <tbody>
@@ -147,11 +152,11 @@ export default function GpuDiagnostic({ locale }: { locale: Locale }) {
                 : selection.reason === 'shader-failed' ? d('fail') : d('skipped')}</td></tr>
               <tr><th scope="row">{d('stft')}</th><td>{stft ? d('stftErrors', {
                 strong: err(stft.strong), quiet: err(stft.quiet), floor: err(stft.floor),
-              }) : d('skipped')}</td></tr>
+              }) : d('skipped')}<br />{timing(report.stft, report.timingRuns)}</td></tr>
               <tr><th scope="row">{d('lag')}</th><td>{lag ? d('lagErrors', {
                 lag: yesNo(lag.coarseMatches), polarity: yesNo(lag.polarityMatches),
                 fine: err(lag.fine), correlation: err(lag.correlation),
-              }) : d('skipped')}</td></tr>
+              }) : d('skipped')}<br />{timing(report.lag, report.timingRuns)}</td></tr>
               <tr><th scope="row">{d('memory')}</th><td>{report.memory ? d('memoryResult', {
                 cap: formatFixed(report.memory.capBytes / 1024 ** 2, 1, locale),
                 steps: report.memory.tested.map(({ bytes, passed }) => d('memoryStep', {
@@ -172,7 +177,7 @@ export default function GpuDiagnostic({ locale }: { locale: Locale }) {
           </table>
           <div class="gpu-diagnostic__fft" role="region" aria-label={d('fftRegion')} tabIndex={0}>
             <table class="data qc__table">
-              <caption>{d('fft', { count: report.fftTimingRuns })}</caption>
+              <caption>{d('fft', { count: report.timingRuns })}</caption>
               <thead><tr>
                 <th scope="col">{d('size')}</th>
                 <th scope="col">{d('cpuTime')}</th>
@@ -188,6 +193,7 @@ export default function GpuDiagnostic({ locale }: { locale: Locale }) {
               ))}</tbody>
             </table>
           </div>
+          {report.fft.some(({ gpuMedianMs }) => gpuMedianMs !== null) && <p class="small">{d('fftBatchNote')}</p>}
         </section>
       )}
     </div>

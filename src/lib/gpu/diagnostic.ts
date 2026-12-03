@@ -1,9 +1,10 @@
 import { fftReal } from '../dsp/fft';
 import { deviceBudget } from '../memory/budget';
 import { MAX_GPU_FFT } from './device';
-import type { GpuOptions } from './index';
+import { diagnosticFft } from './diagnostic-fft';
+import { GpuCompute, type GpuOptions } from './index';
 import { untilAborted, yieldTask } from './options';
-import { fftError, fftProbe, PARITY_LIMITS, within } from './parity';
+import { fftError, fftProbe, lagProbe, PARITY_LIMITS, PROBE_CONFIG, PROBE_RATE, stftProbe, within, type ParityCompute } from './parity';
 import { GpuSelector, type BackendEvidence } from './select';
 import { usage, type Buffer } from './webgpu';
 
@@ -13,12 +14,16 @@ const MEMORY_CAP = 8 * 1024 ** 2;
 const MEMORY_STEPS = [1, 2, 4, 8].map((mib) => mib * 1024 ** 2);
 const LOAD_MS = 900;
 
-interface FftDiagnostic {
-  size: number;
+interface TimingDiagnostic {
   cpuMedianMs: number;
   gpuMedianMs: number | null;
+}
+
+interface FftDiagnostic extends TimingDiagnostic {
+  size: number;
   parityError: number | null;
-  status: 'pass' | 'fail' | 'outside-range' | 'unavailable';
+  gpuMethod: 'direct' | 'batched-cpu-merge';
+  status: 'pass' | 'fail' | 'unavailable';
 }
 
 interface MemoryDiagnostic {
@@ -30,8 +35,10 @@ export interface DiagnosticReport {
   schema: 'labsound.gpu-diagnostic@1';
   selection: BackendEvidence;
   tolerances: typeof PARITY_LIMITS;
-  fftTimingRuns: number;
+  timingRuns: number;
   fft: FftDiagnostic[];
+  stft: TimingDiagnostic;
+  lag: TimingDiagnostic;
   memory: MemoryDiagnostic | null;
   load: { cpuTransforms: number; gpuTransforms: number };
   deviceLoss: { lossObserved: boolean; fallbackObserved: boolean; recovery: BackendEvidence | null } | null;
@@ -60,9 +67,8 @@ async function benchmarkFft(size: number, selector: GpuSelector, signal: AbortSi
   }
   const outcome: FftDiagnostic = {
     size, cpuMedianMs: median(cpu), gpuMedianMs: null, parityError: null,
-    status: size > MAX_GPU_FFT ? 'outside-range' : 'unavailable',
+    gpuMethod: size > MAX_GPU_FFT ? 'batched-cpu-merge' : 'direct', status: 'unavailable',
   };
-  if (size > MAX_GPU_FFT) return outcome;
   await selector.withGpu(signal, async (compute, jobSignal) => {
     let accelerated = false;
     const options = observedGpu(jobSignal, (used) => { accelerated = used; });
@@ -70,7 +76,7 @@ async function benchmarkFft(size: number, selector: GpuSelector, signal: AbortSi
     let maxError = 0;
     for (let i = -1; i < TIMING_RUNS; i++) {
       const started = performance.now();
-      const result = await compute.fftReal(input, options);
+      const result = await diagnosticFft(compute, input, options);
       const elapsed = performance.now() - started;
       if (!accelerated) return;
       if (i >= 0) gpu.push(elapsed);
@@ -82,6 +88,32 @@ async function benchmarkFft(size: number, selector: GpuSelector, signal: AbortSi
     outcome.status = within(outcome.parityError, PARITY_LIMITS.fftRelative) ? 'pass' : 'fail';
   });
   return outcome;
+}
+
+async function benchmarkProbe(
+  selector: GpuSelector, signal: AbortSignal, run: (compute: ParityCompute, options: GpuOptions) => Promise<unknown>,
+): Promise<TimingDiagnostic> {
+  const cpu: number[] = [];
+  const reference = new GpuCompute();
+  for (let i = -1; i < TIMING_RUNS; i++) {
+    await yieldTask(signal);
+    const started = performance.now();
+    await run(reference, { backend: 'cpu', signal, measurePhases: false });
+    if (i >= 0) cpu.push(performance.now() - started);
+  }
+  const gpuMedianMs = await selector.withGpu(signal, async (compute, jobSignal) => {
+    let accelerated = false;
+    const options = observedGpu(jobSignal, (used) => { accelerated = used; });
+    const gpu: number[] = [];
+    for (let i = -1; i < TIMING_RUNS; i++) {
+      const started = performance.now();
+      await run(compute, options);
+      if (!accelerated) return null;
+      if (i >= 0) gpu.push(performance.now() - started);
+    }
+    return median(gpu);
+  });
+  return { cpuMedianMs: median(cpu), gpuMedianMs };
 }
 
 async function memoryProbe(selector: GpuSelector, signal: AbortSignal): Promise<MemoryDiagnostic | null> {
@@ -101,6 +133,8 @@ async function memoryProbe(selector: GpuSelector, signal: AbortSignal): Promise<
         device.queue.writeBuffer(buffer, 0, new Uint8Array(bytes));
         await untilAborted(device.queue.onSubmittedWorkDone(), jobSignal);
         completed = true;
+      } catch {
+        jobSignal.throwIfAborted();
       } finally {
         buffer?.destroy();
         const errors = await untilAborted(Promise.all([device.popErrorScope(), device.popErrorScope()]), jobSignal);
@@ -142,6 +176,11 @@ export async function runGpuDiagnostic(signal: AbortSignal, progress: (fraction:
       progress(0.16 + 0.06 * index);
       fft.push(await benchmarkFft(size, selector, signal));
     }
+    const frame = stftProbe();
+    const stft = await benchmarkProbe(selector, signal, (compute, options) => compute.stft(frame, PROBE_RATE, PROBE_CONFIG, options));
+    const { ref, cand } = lagProbe();
+    const lag = await benchmarkProbe(selector, signal, (compute, options) =>
+      compute.estimateLag(ref, cand, PROBE_RATE, { ...options, maxLagSamples: 30 }));
     progress(0.64);
     const memory = await memoryProbe(selector, signal);
     progress(0.76);
@@ -154,7 +193,7 @@ export async function runGpuDiagnostic(signal: AbortSignal, progress: (fraction:
       const recovery = lossObserved ? await selector.select('auto', Infinity, signal) : null;
       deviceLoss = { lossObserved, fallbackObserved, recovery };
     }
-    return { schema: 'labsound.gpu-diagnostic@1', selection, tolerances: PARITY_LIMITS, fftTimingRuns: TIMING_RUNS, fft, memory, load, deviceLoss };
+    return { schema: 'labsound.gpu-diagnostic@1', selection, tolerances: PARITY_LIMITS, timingRuns: TIMING_RUNS, fft, stft, lag, memory, load, deviceLoss };
   } finally {
     selector.dispose();
   }

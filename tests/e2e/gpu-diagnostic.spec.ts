@@ -53,7 +53,9 @@ for (const copy of locales) {
       selection: {
         backend: 'cpu', shaderExecuted: false, parity: null,
       },
-      fftTimingRuns: 5,
+      timingRuns: 5,
+      stft: { cpuMedianMs: expect.any(Number), gpuMedianMs: null },
+      lag: { cpuMedianMs: expect.any(Number), gpuMedianMs: null },
       load: { cpuTransforms: expect.any(Number), gpuTransforms: 0 },
       memory: null,
       deviceLoss: null,
@@ -65,7 +67,7 @@ for (const copy of locales) {
     expect(report.playback.underruns).toBeGreaterThanOrEqual(0);
     expect(report.fft).toEqual([1024, 2048, 4096, 8192, 16384, 32768, 65536].map((size) => ({
       size, cpuMedianMs: expect.any(Number), gpuMedianMs: null, parityError: null,
-      status: size <= 16384 ? 'unavailable' : 'outside-range',
+      gpuMethod: size <= 16384 ? 'direct' : 'batched-cpu-merge', status: 'unavailable',
     })));
     expect(json).not.toMatch(/master\.flac|sweep-tones|userAgent/);
     expect(failures).toEqual([]);
