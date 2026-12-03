@@ -20,7 +20,7 @@ interface Encoder {
   copyBufferToBuffer(from: Buffer, fromOffset: number, to: Buffer, toOffset: number, size: number): void;
   finish(): object;
 }
-interface Limits {
+export interface Limits {
   maxBufferSize: number;
   maxStorageBufferBindingSize: number;
   maxComputeWorkgroupsPerDimension: number;
@@ -58,8 +58,10 @@ export interface AdapterInfo {
   description?: string;
   isFallbackAdapter?: boolean;
 }
-interface Adapter {
+export interface Adapter {
   readonly info?: AdapterInfo;
+  readonly isFallbackAdapter?: boolean;
+  readonly limits?: Limits;
   requestDevice(): Promise<Device>;
 }
 export interface BrowserGpu {

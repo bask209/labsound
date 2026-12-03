@@ -1,5 +1,5 @@
 import { kernels } from './shaders.ts';
-import { browserGpu, usage, type AdapterInfo, type Buffer, type Device } from './webgpu.ts';
+import { browserGpu, usage, type Adapter, type Buffer, type Device, type Limits } from './webgpu.ts';
 import { untilAborted, type GpuMetrics } from './options.ts';
 
 const entries = ['initial', 'stage', 'spectrum', 'cross', 'correlation'] as const;
@@ -15,54 +15,74 @@ export type Transform =
   | { kind: 'stft'; batches: number }
   | { kind: 'correlation'; batches: 1; first: number; count: number; negativeSupport: number };
 
-function bufferLimit(device: Device) {
-  return Math.min(TILE_BYTES, device.limits.maxBufferSize, device.limits.maxStorageBufferBindingSize);
+function bufferLimit(limits: Limits) {
+  return Math.min(TILE_BYTES, limits.maxBufferSize, limits.maxStorageBufferBindingSize);
+}
+
+export function supportsCompute(limits: Limits): boolean {
+  return bufferLimit(limits) >= MAX_GPU_FFT * COMPLEX_BYTES
+    && limits.maxComputeInvocationsPerWorkgroup >= 128 && limits.maxComputeWorkgroupSizeX >= 128
+    && limits.maxComputeWorkgroupStorageSize >= 256 * COMPLEX_BYTES
+    && limits.maxComputeWorkgroupsPerDimension >= MAX_GPU_FFT / 128;
+}
+
+function adapterLabel(adapter: Adapter): string {
+  const info = adapter.info;
+  return [info?.vendor, info?.architecture, info?.device, info?.description].filter(Boolean).join(' ');
+}
+
+export function isSoftwareAdapter(adapter: Adapter): boolean {
+  return Boolean(adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter)
+    || /swiftshader|llvmpipe|lavapipe|softpipe|software|\bwarp\b|basic render/i.test(adapterLabel(adapter));
 }
 
 export class GpuDevice {
   #pipelines?: Promise<Record<Kernel, Pipeline>>;
   #twiddles = new Map<number, Float32Array>();
   readonly adapter: string;
-  readonly softwareAdapter: boolean;
+  readonly softwareAdapter = false;
 
-  private constructor(readonly device: Device, info?: AdapterInfo) {
-    this.adapter = [info?.vendor, info?.architecture, info?.device, info?.description].filter(Boolean).join(' ') || 'unidentified';
-    this.softwareAdapter = Boolean(info?.isFallbackAdapter) || /swiftshader|llvmpipe|lavapipe|software|warp/i.test(this.adapter);
+  private constructor(readonly device: Device, adapter: Adapter) {
+    this.adapter = adapterLabel(adapter) || 'unidentified';
   }
 
-  static async create(): Promise<GpuDevice | undefined> {
-    const adapter = await browserGpu()?.requestAdapter();
-    if (!adapter) return;
+  static async create(adapter?: Adapter, signal?: AbortSignal): Promise<GpuDevice | undefined> {
+    adapter ??= await browserGpu()?.requestAdapter() ?? undefined;
+    signal?.throwIfAborted();
+    if (!adapter || isSoftwareAdapter(adapter) || (adapter.limits && !supportsCompute(adapter.limits))) return;
     const device = await adapter.requestDevice();
-    const limits = device.limits;
-    if (bufferLimit(device) < MAX_GPU_FFT * COMPLEX_BYTES
-      || limits.maxComputeInvocationsPerWorkgroup < 128 || limits.maxComputeWorkgroupSizeX < 128
-      || limits.maxComputeWorkgroupStorageSize < 256 * COMPLEX_BYTES
-      || limits.maxComputeWorkgroupsPerDimension < MAX_GPU_FFT / 128) {
-      device.destroy();
-      return;
-    }
-    // Some software configurations advertise a device but lose it on the
-    // first submission. Confirm that the queue can actually execute work.
+    const abort = () => device.destroy();
+    signal?.addEventListener('abort', abort, { once: true });
     try {
+      signal?.throwIfAborted();
+      if (!supportsCompute(device.limits)) {
+        device.destroy();
+        return;
+      }
       const module = device.createShaderModule({ code: '@compute @workgroup_size(1) fn probe() {}' });
-      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'probe' } });
+      const pipeline = await untilAborted(device.createComputePipelineAsync({
+        layout: 'auto', compute: { module, entryPoint: 'probe' },
+      }), signal);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginComputePass();
       pass.setPipeline(pipeline);
       pass.dispatchWorkgroups(1, 1);
       pass.end();
+      signal?.throwIfAborted();
       device.queue.submit([encoder.finish()]);
-      await device.queue.onSubmittedWorkDone();
-      return new GpuDevice(device, adapter.info);
+      await untilAborted(device.queue.onSubmittedWorkDone(), signal);
+      return new GpuDevice(device, adapter);
     } catch {
       device.destroy();
+      signal?.throwIfAborted();
       return;
+    } finally {
+      signal?.removeEventListener('abort', abort);
     }
   }
 
   tileBatches(n: number): number {
-    return Math.min(this.device.limits.maxComputeWorkgroupsPerDimension, Math.floor(bufferLimit(this.device) / (n * COMPLEX_BYTES)));
+    return Math.min(this.device.limits.maxComputeWorkgroupsPerDimension, Math.floor(bufferLimit(this.device.limits) / (n * COMPLEX_BYTES)));
   }
 
   #compile() {

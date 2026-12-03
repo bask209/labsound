@@ -61,6 +61,21 @@ export async function runAnalysis(
     case 'stft':
       result = await stftInChunks(task.payload, checkpoint);
       break;
+    case 'displayStft': {
+      const { displayStft } = await import('../gpu/display');
+      result = await displayStft(task.payload, signal, () => stftInChunks(task.payload, checkpoint));
+      break;
+    }
+    case 'gpuDiagnostic': {
+      const { runGpuDiagnostic } = await import('../gpu/diagnostic');
+      result = await runGpuDiagnostic(signal, progress);
+      break;
+    }
+    case 'displayStatus': {
+      const { displayStatus } = await import('../gpu/display');
+      result = await displayStatus(task.payload, signal);
+      break;
+    }
     case 'averageSpectrum': {
       const { input, sampleRate } = task.payload;
       requireBudget(input.byteLength * 2 + averageSpectrumScratchBytes);
@@ -99,6 +114,7 @@ export function resultTransfers(result: AnalysisResult): ArrayBuffer[] {
   let views: ArrayBufferView[];
   if ('descriptor' in result) views = [...result.float, ...(result.int ?? [])];
   else if ('freqs' in result) views = [result.freqs, result.db];
+  else if ('spectrogram' in result) views = [result.spectrogram.db, result.spectrogram.frameCentres];
   else if ('db' in result) views = [result.db, result.frameCentres];
   else if ('residual' in result) views = [...result.ref, ...result.cand, ...(result.residual ?? [])];
   else return [];

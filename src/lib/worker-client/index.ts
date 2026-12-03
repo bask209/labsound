@@ -2,6 +2,8 @@ import { LabSoundError, type AnalysisConfig, type DecodedAudio } from '../../con
 import { guardBytes } from '../audio/pcm';
 import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { averageSpectrumScratchBytes } from '../dsp/avgspec';
+import { cachedAdapterFailure, rememberAdapterFailure } from '../gpu/preference';
+import type { DisplayPreference } from '../gpu/select';
 import { checkCancelled } from './checkpoint';
 import { runAnalysis } from './operations';
 import {
@@ -41,10 +43,19 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Ar
       const bytes = new Uint8Array(task.payload.bytes);
       return { task: { ...task, payload: { ...task.payload, bytes } }, buffers: [bytes.buffer] };
     }
+    case 'displayStatus':
+    case 'gpuDiagnostic':
+      return { task, buffers: [] };
+    case 'displayStft':
     case 'stft': {
-      guardBytes(estimateStftBytes(task.payload.input.length, task.payload.config));
+      const estimate = estimateStftBytes(task.payload.input.length, task.payload.config);
+      if (task.op === 'displayStft') requireBudget(estimate + (task.payload.workspaceBytes ?? 0));
+      else guardBytes(estimate);
       const input = new Float32Array(task.payload.input);
-      return { task: { ...task, payload: { ...task.payload, input } }, buffers: [input.buffer] };
+      const copy: AnalysisTask = task.op === 'displayStft'
+        ? { op: 'displayStft', payload: { ...task.payload, input } }
+        : { op: 'stft', payload: { ...task.payload, input } };
+      return { task: copy, buffers: [input.buffer] };
     }
     case 'averageSpectrum': {
       requireBudget(task.payload.input.byteLength * 2 + averageSpectrumScratchBytes);
@@ -86,6 +97,29 @@ export class AnalysisClient {
 
   stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: AnalysisOptions = {}): Promise<AnalysisResult<'stft'>> {
     return this.#request({ op: 'stft', payload: { input, sampleRate, config: { ...config } } }, options);
+  }
+
+  async displayStft(input: Float32Array, sampleRate: number, config: AnalysisConfig, preference: DisplayPreference,
+    options: AnalysisOptions & { workspaceBytes?: number } = {}): Promise<AnalysisResult<'displayStft'>> {
+    const result = await this.#request({
+      op: 'displayStft',
+      payload: { input, sampleRate, config: { ...config }, preference, workspaceBytes: options.workspaceBytes,
+        cachedFailure: cachedAdapterFailure() },
+    }, options);
+    rememberAdapterFailure(result.evidence);
+    return result;
+  }
+
+  async displayStatus(preference: DisplayPreference, options: AnalysisOptions = {}): Promise<AnalysisResult<'displayStatus'>> {
+    const result = await this.#request({
+      op: 'displayStatus', payload: { preference, cachedFailure: cachedAdapterFailure() },
+    }, options);
+    rememberAdapterFailure(result);
+    return result;
+  }
+
+  gpuDiagnostic(options: AnalysisOptions = {}): Promise<AnalysisResult<'gpuDiagnostic'>> {
+    return this.#request({ op: 'gpuDiagnostic', payload: null }, options);
   }
 
   averageSpectrum(input: Float32Array, sampleRate: number, options: AnalysisOptions = {}): Promise<AnalysisResult<'averageSpectrum'>> {
@@ -177,6 +211,9 @@ export class AnalysisClient {
           error.code === 'E_UNSUPPORTED_CODEC' && error.params.reason === MAIN_THREAD_AUDIO_REASON;
         if (!(error instanceof WorkerUnavailable) && !needsWebAudio) throw error;
       }
+    }
+    if (task.op === 'displayStft' || task.op === 'displayStatus' || task.op === 'gpuDiagnostic') {
+      throw new LabSoundError('E_INTERNAL', { reason: 'worker-unavailable' });
     }
     // Comparison returns overlapping views. Give those results their own PCM on both paths.
     try {

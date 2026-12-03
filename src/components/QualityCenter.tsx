@@ -1,9 +1,12 @@
 /** @jsxImportSource preact */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Evidence, Locale } from '../contracts';
 import { translate, formatRate, formatFixed } from '../lib/i18n';
 import { getAudioContext, peekAudioContext } from '../lib/state/audio';
+import { setDisplayPreference, useDisplayPreference } from '../lib/gpu/preference';
+import type { BackendEvidence, DisplayPreference } from '../lib/gpu/select';
 import { getRouteStats } from '../lib/state/route';
+import type { AnalysisClient } from '../lib/worker-client';
 
 interface Row { key: string; value: string; evidence: Evidence; note?: string }
 const LIBRARY_RATE = 48000;
@@ -19,17 +22,29 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
   const picker = typeof navigator !== 'undefined' && (navigator.mediaDevices as any)?.selectAudioOutput as SelectAudioOutput | undefined;
   const sinkSupported = typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
 
-  async function gpuStatus(): Promise<Row> {
-    const gpu = (navigator as any).gpu;
-    if (!gpu) return { key: 'quality.webgpu', value: t('common.no'), evidence: 'reported' };
+  const preference = useDisplayPreference();
+  const [display, setDisplay] = useState<{ preference: DisplayPreference; evidence: BackendEvidence } | null>(null);
+  const evidence = display?.preference === preference ? display.evidence : null;
+  const reason = preference === 'cpu' ? 'disabled' : evidence?.reason ?? 'unprobed';
+  const gpuEvidence: Evidence = evidence?.parity ? 'measured'
+    : reason === 'unprobed' || reason === 'disabled' ? 'inferred' : 'reported';
+  const analysis = useRef<Promise<AnalysisClient> | null>(null);
+  useEffect(() => () => {
+    void analysis.current?.then((client) => client.dispose()).catch(() => {});
+  }, []);
+
+  async function probeDisplay() {
     try {
-      const adapter = await gpu.requestAdapter();
-      return { key: 'quality.webgpu', value: adapter ? t('common.yes') : t('common.no'), evidence: 'reported' };
-    } catch { return { key: 'quality.webgpu', value: t('common.no'), evidence: 'reported' }; }
+      const client = await (analysis.current ??= import('../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient()));
+      setDisplay({ preference, evidence: await client.displayStatus(preference) });
+    } catch {
+      setDisplay({ preference, evidence: { backend: 'cpu', reason: 'unavailable', adapter: null, parity: null, shaderExecuted: false } });
+    }
   }
 
   async function run() {
     setBusy(true);
+    const displayProbe = probeDisplay();
     try {
       const ctx = await getAudioContext();
       const stats = getRouteStats();
@@ -49,13 +64,13 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         { key: 'quality.underruns', value: String(stats.underruns), evidence: stats.engineStarted ? 'measured' : 'unavailable' },
         { key: 'quality.routeChanges', value: String(stats.routeChanges), evidence: 'reported' },
         { key: 'quality.bitPerfect', value: t('quality.bitPerfectValue'), evidence: 'unavailable' },
-        await gpuStatus(),
+        { key: 'quality.webgpu', value: t('gpu.adapter.' + ((typeof navigator !== 'undefined' && 'gpu' in navigator) ? 'present' : 'absent')), evidence: 'reported' },
         { key: 'quality.isolation', value: crossOriginIsolated ? t('common.yes') : t('common.no'), evidence: 'reported' },
       ];
       setRows(out); setRate(ctx.sampleRate);
     } catch {
       setRows([{ key: 'quality.contextRate', value: t('errors.E_NO_AUDIO_CONTEXT'), evidence: 'unavailable' }]);
-    } finally { setBusy(false); }
+    } finally { await displayProbe; setBusy(false); }
   }
 
   async function choose() {
@@ -79,15 +94,29 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         {picker && sinkSupported && <button type="button" class="btn" onClick={choose}>{t('quality.chooseDevice')}</button>}
       </div>
       <p class="small">{t('quality.runNote')}</p>
-      {rows && (
-        <table class="data qc__table">
-          <tbody>
-            {rows.map((r) => (
-              <tr><th scope="row">{t(r.key)}</th><td>{r.value}</td><td><span class="evidence" data-e={r.evidence}>{t(`evidence.${r.evidence}`)}</span></td></tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <div class="field">
+        <label for="qc-display-backend">{t('gpu.preference')}</label>
+        <select id="qc-display-backend" value={preference} disabled={busy}
+          onChange={(event) => {
+            setDisplay(null);
+            setDisplayPreference(event.currentTarget.value === 'cpu' ? 'cpu' : 'auto');
+          }}>
+          <option value="auto">{t('gpu.auto')}</option>
+          <option value="cpu">{t('gpu.cpuOnly')}</option>
+        </select>
+      </div>
+      <table class="data qc__table">
+        <tbody>
+          <tr>
+            <th scope="row">{t('gpu.display')}</th>
+            <td>{t(preference === 'auto' && evidence?.backend === 'gpu' ? 'gpu.gpuBackend' : 'gpu.cpuBackend')}. {t(`gpu.reason.${reason}`)}</td>
+            <td><span class="evidence" data-e={gpuEvidence}>{t(`evidence.${gpuEvidence}`)}</span></td>
+          </tr>
+          {rows?.map((r) => (
+            <tr key={r.key}><th scope="row">{t(r.key)}</th><td>{r.value}</td><td><span class="evidence" data-e={r.evidence}>{t(`evidence.${r.evidence}`)}</span></td></tr>
+          ))}
+        </tbody>
+      </table>
       {rate !== null && rate !== LIBRARY_RATE && (
         <div class="note qc__mismatch" role="status">
           <p><strong>{t('quality.mismatchTitle', { rate: formatRate(rate, locale) })}</strong></p>
