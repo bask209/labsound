@@ -69,6 +69,13 @@ const en = {
     fourierIntro: 'Along time, each turn takes one period. From the side, the bright sum traces the waveform. From the end, the same curves become circles.',
     fourierReadout: 'Harmonic {n} · {hz} Hz · amplitude {amp} · phase {phase} rad · period {period} ms',
     fourierSelect: 'Inspect a harmonic', fourierTable: 'Harmonic values', real: 'Real', imaginary: 'Imaginary', time: 'Time', period: 'Period (ms)',
+    csv: 'Download CSV', frequency: 'Frequency (Hz)',
+    dsdTitle: 'Noise-shaping landscape', dsdQuarter: 'Across the orders', dsdFront: 'Spectrum profile', dsdAbove: 'From above',
+    dsdIntro: 'Follow a ridge from low to high frequency. Each ridge is a modulator order. Higher orders push more of the one-bit noise above the audible band.',
+    dsdStart: 'Measure the five orders', dsdProgress: 'Measuring one-bit spectra ({order}/5)', dsdError: 'The spectrum measurement could not finish.',
+    dsdOrder: 'Modulator order', dsdLevel: 'Level (dBFS/Hz)', dsdAudible: 'Audible band',
+    dsdReadout: '{hz} Hz · order {order} · {db} dBFS/Hz',
+    dsdMethod: 'DSD64 at 2.8224 MHz, fixed input +0.03125 and seeded threshold dither. Eight non-overlapping 262,144-bit frames use a Hann-to-the-fourth window. One-sided power per Hz is referenced to a bipolar full-scale level of 1, averaged in log bands and displayed down to −300 dBFS/Hz.',
   },
   common: {
     play: 'Play',

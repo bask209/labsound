@@ -70,6 +70,13 @@ const es: Dict = {
     fourierIntro: 'A lo largo del tiempo, cada vuelta dura un período. De lado, la suma brillante dibuja la onda. Desde el extremo, las mismas curvas son círculos.',
     fourierReadout: 'Armónico {n} · {hz} Hz · amplitud {amp} · fase {phase} rad · período {period} ms',
     fourierSelect: 'Inspeccionar un armónico', fourierTable: 'Valores de los armónicos', real: 'Real', imaginary: 'Imaginario', time: 'Tiempo', period: 'Período (ms)',
+    csv: 'Descargar CSV', frequency: 'Frecuencia (Hz)',
+    dsdTitle: 'Paisaje del ruido modelado', dsdQuarter: 'Entre los órdenes', dsdFront: 'Perfil del espectro', dsdAbove: 'Desde arriba',
+    dsdIntro: 'Sigue una cresta de baja a alta frecuencia. Cada cresta es un orden del modulador. Los órdenes más altos desplazan más ruido de un bit por encima de la banda audible.',
+    dsdStart: 'Medir los cinco órdenes', dsdProgress: 'Midiendo espectros de un bit ({order}/5)', dsdError: 'No se pudo completar la medición del espectro.',
+    dsdOrder: 'Orden del modulador', dsdLevel: 'Nivel (dBFS/Hz)', dsdAudible: 'Banda audible',
+    dsdReadout: '{hz} Hz · orden {order} · {db} dBFS/Hz',
+    dsdMethod: 'DSD64 a 2,8224 MHz, entrada fija de +0,03125 y dither reproducible en el umbral. Ocho tramas de 262 144 bits sin solapamiento usan una ventana de Hann a la cuarta potencia. La potencia unilateral por Hz se refiere al nivel bipolar de escala completa 1, se promedia en bandas logarítmicas y se muestra hasta −300 dBFS/Hz.',
   },
   common: {
     play: 'Reproducir',
