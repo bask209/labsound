@@ -18,3 +18,16 @@ Assessment
 - **Finding P2 (fixed):** 515 ms of long tasks in the Wave Room were the inline-glossary matcher (one RegExp per term per text node, 226 ms of self time at 4× throttle). Now one precompiled pattern run at idle time; it no longer appears in the profile.
 - Audio payloads (FLAC masters of 1–2.6 MiB) load only on demand, never on page load (verified by the network audit tests).
 - WebGPU vs CPU compute benchmarks: **MISSING** (GPU compute not implemented; WP for Sol).
+
+## Native-rate ALAC and WavPack imports
+
+| Format | Lab decoder and validated inputs | Integrity evidence |
+|---|---|---|
+| ALAC in unfragmented M4A | TypeScript, 16-bit mono at 44.1 kHz, 24-bit stereo at 48 and 96 kHz. Compressed and raw packets. | Exact signed PCM hashes against FFmpeg 7.0.2. ALAC packets carry no PCM checksum. |
+| WavPack v4 bitstream | TypeScript, 16-bit mono/stereo at 44.1, 48 and 176.4 kHz, packed 24-bit stereo at 96 kHz and 32-bit stereo at 48 and 96 kHz. | Per-block PCM CRC, extra-bit CRC where present, and exact signed PCM hashes against FFmpeg 7.0.2. |
+
+Both decoders run in the Lab’s existing analysis worker and share its memory admission path. WavPack hybrid, float, DSD and multichannel modes are refused. ALAC with multiple audio tracks, fragmented MP4, multichannel packets or unsupported predictor/cookie modes is refused. This import feature adds no encoder. Tests cover short files up to 4,353 frames. FFmpeg’s WavPack encoder stores the 24-bit input in a 32-bit container with eight zero low bits, so the descriptor records 32 bits and the hash matches FFmpeg’s `s32le` output. The packed 24-bit fixture was encoded using WavPack 5.4.0 and verified using FFmpeg’s `s24le` output.
+
+The installed Chromium 159.0.8154.6 and Firefox 159.0 both returned `EncodingError` from `OfflineAudioContext.decodeAudioData()` on the ALAC 16-bit/44.1 kHz and 24-bit/96 kHz fixtures and the FFmpeg WavPack 16-, 24-input, and 32-bit fixtures. The Playwright probe records each installed engine’s version and result. WebKit is covered by the cross-browser CI project and could not launch locally because host libraries are missing. These results apply to the tested Linux browser builds.
+
+Fixtures and reference hashes are in `fixtures/media/native-lossless/`. The TypeScript implementations use the published [ALAC sources and format notes](https://github.com/macosforge/alac), [ALAC bitstream description](https://wiki.multimedia.cx/index.php/Apple_Lossless_Audio_Coding) and [WavPack file format](https://www.wavpack.com/WavPack.pdf) as format references. The implementations contain no imported codec source or binary.
