@@ -268,15 +268,18 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     discardAbxResume();
     publishResult(session.current!.result(), protection.current?.meta);
   }
+  const record = useRef<(ExperimentResult & Record<string, unknown>) | null>(null);
   function publishResult(r: ExperimentResult, meta?: ResumeMeta) {
     setResult(r);
     setInvalidReason(r.invalidReason ?? null);
     const context = meta ?? { source, clipId, variantId, checks };
-    void saveResult({ ...r,
+    // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
+    record.current = { ...r,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
-    });
+    };
+    void saveResult(record.current);
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
   function invalidate(key: string) {
@@ -438,7 +441,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
 
   // completed or invalid
   const r = result;
-  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, protocol: 'labsound.abx@1' }, null, 2)); };
+  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...(record.current ?? r), protocol: 'labsound.abx@1' }, null, 2)); };
   return (
     <section class="abx abx--result" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{phase === 'completed' ? t('abx.done') : t('abx.step4')}</h2>

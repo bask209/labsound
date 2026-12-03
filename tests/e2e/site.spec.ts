@@ -1278,6 +1278,15 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
     await expect(page.getByText(/LabSound’s volume setting changed during the test/)).toBeVisible();
     await expect(page.getByText(/You answered/)).toHaveCount(0);
+    // the download is the same record that was saved: conditions, output layout and the invalid status
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export result (JSON)' }).click();
+    const json = JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
+    expect(json.status).toBe('invalid');
+    expect(json.invalidReason).toBe('reasonVolume');
+    expect(json.output).toHaveProperty('foldedToMono', false);
+    expect(json.declaredConditions).toEqual({ sameDevice: true, fixedVolume: true, effectsOff: true });
+    expect(json.pValue ?? null).toBeNull();
   });
 
   test('ABX: a known mono output is disclosed on the setup screen, before consent and without the preview', async ({ page }) => {
