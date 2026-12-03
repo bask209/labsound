@@ -446,7 +446,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             </section>
           )}
 
-          {(workflow === 'files' || workflow === 'make') && (
+          {(bench || workflow === 'files' || workflow === 'make') && (
             <div class={`lab__drop${drag ? ' is-drag' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
@@ -481,8 +481,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             </div>
           )}
           {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
-          {bench && workflow === 'make' && makeSrc?.audio && (
-            <button type="button" class="btn" aria-controls="lab-encoder" aria-expanded={encoderOpen} onClick={() => setEncoderOpen(!encoderOpen)}>{t('lab.makeTitle')}</button>
+          {bench && makeSrc?.audio && (
+            <button type="button" class="btn" aria-controls={workflow === 'make' ? 'lab-encoder' : undefined}
+              aria-expanded={workflow === 'make' && encoderOpen} onClick={() => {
+                setEncoderOpen(workflow !== 'make' || !encoderOpen);
+                setWorkflow('make');
+              }}>{t('lab.makeTitle')}</button>
           )}
         </div>
         {ready.length > 0 && <NativeSplitter pane="files" label={t('lab.filesPane')} />}

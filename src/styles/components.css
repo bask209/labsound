@@ -372,7 +372,7 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
 .lab__bench, .lab__files-pane, .lab__stage, .lab__inspector { display: contents; }
 .lab__splitter { display: none; }
 .lab__inline-abx { order: 1; min-width: 0; }
-@media (max-width: 1199px) { .lab__inline-abx { display: contents; } .lab__inline-abx > .abx { order: 1; } }
+@media (width < 1200px) { .lab__inline-abx { display: contents; } .lab__inline-abx > .abx { order: 1; } }
 @media (min-width: 1200px) {
   .lab__bench[data-ready] {
     display: grid;

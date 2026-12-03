@@ -319,6 +319,7 @@ export default function SpectroView(p: Props) {
   };
   const onKey = (e: KeyboardEvent) => {
     if (!spec || e.defaultPrevented) return;
+    if (interactive && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return;
     const cur = cursor ?? [duration / 2, 1000];
     const dt = duration / 100, mul = e.shiftKey ? 10 : 1;
     let next: [number, number] | null = null;
@@ -359,7 +360,7 @@ export default function SpectroView(p: Props) {
           role="img" aria-label={`${p.title ?? ''} ${readout}`} aria-describedby={interactive ? 'lab-viewport-hint' : undefined}
           onPointerMove={onMove as any} onPointerDown={onMove as any} onKeyDown={onKey as any} />
         {interactive && plotBox && <div class="lab__spectro-overlay" aria-hidden="true"
-          style={{ left: plotBox.x, top: plotBox.y, width: plotBox.w, height: plotBox.h }}>
+          style={{ left: `${plotBox.x}px`, top: `${plotBox.y}px`, width: `${plotBox.w}px`, height: `${plotBox.h}px` }}>
           {interval && intervalX && <div class="lab__spectro-selection" data-start={interval[0]} data-end={interval[1]}
             style={{ left: `${intervalX[0] * 100}%`, width: `${(intervalX[1] - intervalX[0]) * 100}%` }} />}
           {marker && marker.x >= 0 && marker.x <= 1 && <>
