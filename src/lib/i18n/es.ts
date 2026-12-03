@@ -77,6 +77,10 @@ const es: Dict = {
     dsdOrder: 'Orden del modulador', dsdLevel: 'Nivel (dBFS/Hz)', dsdAudible: 'Banda audible',
     dsdReadout: '{hz} Hz · orden {order} · {db} dBFS/Hz',
     dsdMethod: 'DSD64 a 2,8224 MHz, entrada fija de +0,03125 y dither reproducible en el umbral. Ocho tramas de 262 144 bits sin solapamiento usan una ventana de Hann a la cuarta potencia. La potencia unilateral por Hz se refiere al nivel bipolar de escala completa 1, se promedia en bandas logarítmicas y se muestra hasta −300 dBFS/Hz.',
+    stereoTitle: 'Espacio de fase estéreo', stereoTime: 'A través del tiempo', stereoMs: 'Goniómetro (M/S)', stereoFront: 'De frente (L/R)',
+    stereoIntro: 'Cada punto une las muestras izquierda y derecha. La profundidad las ordena en el tiempo. Los canales iguales trazan un plano diagonal. Los canales opuestos trazan el otro.',
+    stereoValues: 'Muestras de la ventana visible', stereoSample: 'Posición de la muestra en la ventana', stereoInspect: 'Leer muestra',
+    stereoReadout: 'Trama {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
     play: 'Reproducir',

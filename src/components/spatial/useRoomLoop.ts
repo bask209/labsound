@@ -12,10 +12,12 @@ export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gain
   const [error, setError] = useState(false);
   const player = useRef<PlaybackEngine | undefined>(undefined);
   const state = useRef<PlaybackState | undefined>(undefined);
+  const scopes = useRef(new Map<string, ReturnType<typeof PlaybackEngine.scopeSource>>());
   const positions = useMemo(() => {
     const listeners = new Set<() => void>();
     return {
       get: (): RoomPosition | undefined => state.current,
+      getAudio: () => scopes.current.get(state.current?.activeSlot ?? '')?.audio,
       subscribe(listener: () => void) {
         listeners.add(listener);
         return () => { listeners.delete(listener); };
@@ -23,7 +25,6 @@ export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gain
       notify() { for (const listener of listeners) listener(); },
     };
   }, []);
-  const scopes = useRef(new Map<string, ReturnType<typeof PlaybackEngine.scopeSource>>());
   const unsubscribe = useRef<(() => void) | undefined>(undefined);
   const wanted = useRef(audio);
   wanted.current = audio;

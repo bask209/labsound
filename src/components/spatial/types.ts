@@ -1,4 +1,4 @@
-import type { Camera, Object3D, Raycaster, Vector3 } from 'three';
+import type { Object3D, OrthographicCamera, Raycaster } from 'three';
 
 export type Point3 = readonly [number, number, number];
 export interface ViewPreset {
@@ -10,7 +10,7 @@ export interface SpatialModel {
   radius: number;
   presets: readonly [ViewPreset, ViewPreset, ViewPreset];
   labels?: { at: Point3; text: string }[];
-  pick: (ray: Raycaster, camera: Camera) => void;
+  pick: (ray: Raycaster, camera: OrthographicCamera) => void;
   subscribe?: (invalidate: () => void) => () => void;
   update?: () => void;
 }
@@ -26,4 +26,3 @@ export function disposeModel(model: SpatialModel) {
   });
 }
 
-export type LinePoints = readonly Vector3[];

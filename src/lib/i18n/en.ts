@@ -76,6 +76,10 @@ const en = {
     dsdOrder: 'Modulator order', dsdLevel: 'Level (dBFS/Hz)', dsdAudible: 'Audible band',
     dsdReadout: '{hz} Hz · order {order} · {db} dBFS/Hz',
     dsdMethod: 'DSD64 at 2.8224 MHz, fixed input +0.03125 and seeded threshold dither. Eight non-overlapping 262,144-bit frames use a Hann-to-the-fourth window. One-sided power per Hz is referenced to a bipolar full-scale level of 1, averaged in log bands and displayed down to −300 dBFS/Hz.',
+    stereoTitle: 'Stereo phase space', stereoTime: 'Through time', stereoMs: 'Goniometer (M/S)', stereoFront: 'Front (L/R)',
+    stereoIntro: 'Each point pairs the left and right samples. Depth orders them in time. Equal channels trace one diagonal plane. Opposite channels trace the other.',
+    stereoValues: 'Samples in the visible window', stereoSample: 'Sample offset in window', stereoInspect: 'Read sample',
+    stereoReadout: 'Frame {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
     play: 'Play',
