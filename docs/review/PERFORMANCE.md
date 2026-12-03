@@ -18,3 +18,21 @@ Assessment
 - **Finding P2 (fixed):** 515 ms of long tasks in the Wave Room were the inline-glossary matcher (one RegExp per term per text node, 226 ms of self time at 4× throttle). Now one precompiled pattern run at idle time; it no longer appears in the profile.
 - Audio payloads (FLAC masters of 1–2.6 MiB) load only on demand, never on page load (verified by the network audit tests).
 - WebGPU vs CPU compute benchmarks: **MISSING** (GPU compute not implemented; WP for Sol).
+
+## Room 3D playback (2026-12-03)
+
+The [Playwright timing tests](../../tests/e2e/spatial.spec.ts) sampled `requestAnimationFrame` intervals in Firefox on a 1440 × 900 virtual Wayland display with Mesa software WebGL, four CPU cores, one test worker and a virtual PipeWire audio sink. The Fourier and Stereo windows followed the shared transport for three seconds each. The DSD test continuously orbited the landscape for 1.25 seconds while the converted fixture played. All three received advancing position reports from the audio worklet and reported zero underruns.
+
+| Room | Frame intervals | p50 (ms) | p95 (ms) | Max (ms) | Engine position updates | Underruns |
+|---|---:|---:|---:|---:|---:|---:|
+| Fourier Factory | 165 | 18.0 | 36.0 | 50.0 | 86 | 0 |
+| DSD World | 51 | 23.0 | 34.0 | 51.0 | 35 | 0 |
+| Stereo Space | 136 | 21.0 | 50.0 | 57.0 | 81 | 0 |
+
+The intervals include browser scheduling and compositing. Hardware frame time and physical audio-device continuity remain unverified.
+
+After building, run the measurement with a WebGL-capable Firefox display and an active audio sink.
+
+```sh
+PW_HEADED_3D=1 CI=1 PW_PORT=47899 SPATIAL_TIMING=1 npx playwright test --project=firefox-site -g '3D scenes.*playback frame timing' --workers=1
+```
