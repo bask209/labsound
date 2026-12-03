@@ -328,10 +328,10 @@ describe('lossy stream probes and native-rate Web Audio fallback', () => {
     expect(probe.trimNoteKey).toBeUndefined();
   });
 
-  it('recognizes other containers without claiming their codec is decoded', async () => {
+  it('recognizes WavPack and WebM markers and rejects an incomplete WavPack header', async () => {
     expect(sniffContainer(Buffer.from('DSD '))).toBe('dsf');
     expect(sniffContainer(Buffer.from('wvpk'))).toBe('wv');
     expect(sniffContainer(Uint8Array.of(26, 69, 223, 163))).toBe('webm');
-    await expect(decodeFile(Buffer.from('wvpk'))).rejects.toMatchObject({ code: 'E_UNSUPPORTED_CODEC' });
+    await expect(decodeFile(Buffer.from('wvpk'))).rejects.toMatchObject({ code: 'E_TRUNCATED' });
   });
 });

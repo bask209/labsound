@@ -39,6 +39,25 @@ function u64(view: DataView, pos: number, littleEndian: boolean): number {
   return Number(value);
 }
 
+function verifyId3(bytes: Uint8Array, start: number, end: number): void {
+  boundedEnd(start, 10, end);
+  const version = bytes[start + 3];
+  const flags = bytes[start + 5];
+  const allowedFlags = version === 2 ? 0xc0 : version === 3 ? 0xe0 : version === 4 ? 0xf0 : 0;
+  const size = id3End(bytes.subarray(start, end));
+  if (size === null || !allowedFlags || (flags & ~allowedFlags) || bytes[start + 4] === 0xff) {
+    throw new LabSoundError('E_CORRUPT_HEADER');
+  }
+  const tagEnd = boundedEnd(start, size, end);
+  if (version === 4 && (flags & 0x10) !== 0) {
+    const footer = tagEnd - 10;
+    if (!tag(bytes, footer, '3DI')) throw new LabSoundError('E_CORRUPT_HEADER');
+    for (let i = 3; i < 10; i++) {
+      if (bytes[start + i] !== bytes[footer + i]) throw new LabSoundError('E_CORRUPT_HEADER');
+    }
+  }
+}
+
 function createSource(
   bytes: Uint8Array, dataStart: number, header: Omit<ParsedDsd, 'bitsAt' | 'channelBits' | 'durationSeconds'>,
 ): ParsedDsd {
@@ -100,7 +119,7 @@ export function parseDsf(bytes: Uint8Array): ParsedDsd {
   const sampleCount = u64(view, 64, true);
   const blockSize = view.getUint32(72, true);
   const dataStart = boundedEnd(80, 12, end);
-  if (!blockSize || !tag(bytes, 80, 'data')) throw new LabSoundError('E_CORRUPT_HEADER');
+  if (!sampleCount || !blockSize || !tag(bytes, 80, 'data')) throw new LabSoundError('E_CORRUPT_HEADER');
   const dataByteLength = u64(view, 84, true) - 12;
   if (dataByteLength < 0) throw new LabSoundError('E_CORRUPT_HEADER');
   const dataEnd = boundedEnd(dataStart, dataByteLength, end);
@@ -112,10 +131,7 @@ export function parseDsf(bytes: Uint8Array): ParsedDsd {
     if (dataEnd !== end) throw new LabSoundError('E_CORRUPT_HEADER');
   } else {
     if (metadataOffset !== dataEnd) throw new LabSoundError('E_CORRUPT_HEADER');
-    boundedEnd(metadataOffset, 10, end);
-    const size = id3End(bytes.subarray(metadataOffset));
-    if (size === null) throw new LabSoundError('E_CORRUPT_HEADER');
-    boundedEnd(metadataOffset, size, end);
+    verifyId3(bytes, metadataOffset, end);
   }
 
   return createSource(bytes, dataStart, {
@@ -191,15 +207,16 @@ export function parseDff(bytes: Uint8Array): ParsedDsd {
       audio = chunk;
     } else if (tag(bytes, offset, 'DST ')) {
       throw new LabSoundError('E_UNSUPPORTED_CODEC');
-    } else if (tag(bytes, offset, 'ID3 ') && metadataOffset === null) {
-      metadataOffset = payload;
+    } else if (tag(bytes, offset, 'ID3 ')) {
+      verifyId3(bytes, payload, payload + size);
+      metadataOffset ??= payload;
     }
   }
 
   if (!formatVersion || !properties || !audio) throw new LabSoundError('E_CORRUPT_HEADER');
   const { channelIds, sampleRate } = properties;
   const channels = channelIds.length;
-  if (audio.size % channels !== 0) throw new LabSoundError('E_CORRUPT_HEADER');
+  if (!audio.size || audio.size % channels !== 0) throw new LabSoundError('E_CORRUPT_HEADER');
   return createSource(bytes, audio.payload, {
     container: 'dff', formatVersion, sampleRate, channels, channelIds, blockSize: 1, bitOrder: 'msb-first',
     sampleCount: audio.size / channels * 8, dataByteLength: audio.size, metadataOffset,

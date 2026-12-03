@@ -28,6 +28,8 @@ This engine defines **0 dB DSD as 50% bipolar modulation**. A sine with mean amp
 
 An independent SciPy 1.16.3 calculation reconstructed all three kernels with `scipy.signal.firwin`. The largest absolute coefficient difference was below `2 × 10⁻¹⁵`. Using `freqz`, folding frequencies at each decimator, and applying the closed-form triangular-filter subtraction gave a maximum absolute passband error of **0.04123 dB** across all 12 rate pairs on a 1 Hz grid from 20 Hz to 20 kHz. The highest stopband peak was **−140.91 dB** on a 20 Hz grid from 30 kHz to native Nyquist. This band includes all frequencies above target Nyquist. These are sampled steady-state response measurements. The reflected-edge samples are subject to boundary transients.
 
+The phase 3 review reproduced both bounds with SciPy 1.16.3 and kept the filter coefficients and gain unchanged. Parser tests cover chunk ordering, channel block tails, empty streams, DFF alignment padding and truncated ID3 data. The Lab checks cancellation before parsing and enforces its memory budget before hashing. The conversion worker also checks the requested PCM allocation before it creates channel buffers.
+
 The DSD64 1 kHz file uses 25% bipolar modulation, for an expected PCM peak of 0.12559432 at default gain. The central half second yielded these results against the analytic sine. The 20 Hz–20 kHz SNR includes distortion and amplitude or phase error relative to that reference.
 
 | PCM rate | Frequency | Peak amplitude | In-band SNR |

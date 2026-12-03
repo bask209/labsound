@@ -34,11 +34,13 @@ export async function decodeDsdFileWithinBudget(bytes: Uint8Array, container: 'd
   return decodeDsd(bytes, container, signal, workspaceBytes);
 }
 
-async function decodeDsd(bytes: Uint8Array, container: 'dsf' | 'dff', signal?: AbortSignal, workspaceBytes?: number): Promise<FileAudio> {
+async function decodeDsd(bytes: Uint8Array, container: 'dsf' | 'dff', signal?: AbortSignal, workspaceBytes = 0): Promise<FileAudio> {
+  if (signal) checkCancelled(signal);
+  requireBudget(workspaceBytes + bytes.byteLength * 2);
   const info = container === 'dff' ? parseDff(bytes) : parseDsf(bytes);
   if (info.channels < 1 || info.channels > 2) throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
   if (info.durationSeconds > DSD_MAX_SECONDS) throw new LabSoundError('E_TOO_LARGE');
-  if (workspaceBytes !== undefined) requireBudget(estimateDecodeBytes({ ...info, codec: 'dsd', byteLength: bytes.length, workspaceBytes }));
+  requireBudget(estimateDecodeBytes({ ...info, codec: 'dsd', byteLength: bytes.length, workspaceBytes }));
   // Hash first, then hand the worker one owned copy by transfer (no second structured clone).
   const hash = await sha256(bytes);
   if (signal) checkCancelled(signal);
@@ -48,7 +50,9 @@ async function decodeDsd(bytes: Uint8Array, container: 'dsf' | 'dff', signal?: A
     const close = () => { worker.terminate(); signal?.removeEventListener('abort', abort); };
     const abort = () => { close(); bad(new LabSoundError('E_CANCELLED')); };
     worker.onmessage = (e) => { close(); e.data.ok ? ok(e.data) : bad(new LabSoundError(e.data.code ?? 'E_DECODE_FAILED')); };
-    worker.onerror = () => { close(); bad(new LabSoundError('E_DECODE_FAILED')); };
+    const failed = () => { close(); bad(new LabSoundError('E_DECODE_FAILED')); };
+    worker.onerror = failed;
+    worker.onmessageerror = failed;
     signal?.addEventListener('abort', abort, { once: true });
     try { worker.postMessage({ bytes: owned, container, rate: DSD_PCM_RATE }, [owned.buffer]); }
     catch { close(); bad(new LabSoundError('E_DECODE_FAILED')); }
