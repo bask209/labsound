@@ -11,9 +11,9 @@ export function processStereo(source: DecodedAudio, p: StereoParams) {
   const a = (1 + p.w) / 2, c = (1 - p.w) / 2, s = p.inv ? -1 : 1;
   const gainL = Math.min(1, 1 - p.b), gainR = Math.min(1, 1 + p.b);
   for (let i = 0; i < source.frames; i++) {
-    const l = inL[i], r = s * inR[i];
+    const l = inL[i], r = inR[i];
     left[i] = gainL * (a * l + c * r);
-    right[i] = gainR * (c * l + a * r);
+    right[i] = s * gainR * (c * l + a * r);
   }
   const mono = monoCompatibilityDb(left, right);
   if (p.mono) for (let i = 0; i < source.frames; i++) left[i] = right[i] = (left[i] + right[i]) / 2;

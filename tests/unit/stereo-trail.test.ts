@@ -14,6 +14,9 @@ it('preserves mono and anti-phase planes with the expected mid and side values',
   expect(readSample(anti, 0)).toMatchObject({ left: 0.5, right: -0.5, mid: 0, side: 0.5 });
   const mono = processStereo(audio, { ...p, w: 0 }).audio;
   expect(readSample(mono, 2)).toMatchObject({ left: 0, right: 0, mid: 0, side: 0 });
+  const narrowed = processStereo(audio, { ...p, w: 0, inv: true });
+  expect(narrowed.corr).toBeCloseTo(-1, 14);
+  expect(readSample(narrowed.audio, 1)).toMatchObject({ left: -0.25, right: 0.25, mid: 0, side: -0.25 });
 });
 
 it('maps the engine sample rate to clip frames and wraps a trailing loop window', () => {
