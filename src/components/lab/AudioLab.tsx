@@ -499,7 +499,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               </tbody></table>
             </section>
           </div>
-          <ProvenancePanel locale={locale} audio={current.audio} />
+          <ProvenancePanel key={current.key} locale={locale} audio={current.audio} />
         </div>
       )}
 

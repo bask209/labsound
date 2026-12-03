@@ -452,6 +452,7 @@ const es: Dict = {
     abortConfirm: 'Si abandonas, la prueba termina. Se guardará como incompleta y sin resultado estadístico.',
     invalidated: 'La prueba se detuvo: {reason}. Se guardó como no válida, sin resultado estadístico.',
     reasonDevice: 'cambió la salida de audio',
+    reasonVolume: 'el ajuste de volumen de LabSound cambió durante la prueba',
     reasonPlayback: 'falló la reproducción de audio',
     reasonResumeLost: 'no se pudo restaurar la prueba a ciegas guardada',
     gateListen: 'Escucha X (al menos {s} s) para responder este ensayo.',

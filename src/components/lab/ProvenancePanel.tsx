@@ -17,14 +17,22 @@ export function provenanceEligible(a: DecodedAudio): boolean {
 
 export default function ProvenancePanel({ locale, audio }: { locale: Locale; audio: DecodedAudio }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [res, setRes] = useState<ProvenanceAssessment | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Results and busy state belong to one recording: a late completion for a previous file is discarded (A7 P1).
+  const [out, setOut] = useState<{ src: DecodedAudio; res: ProvenanceAssessment } | null>(null);
+  const [busyFor, setBusyFor] = useState<DecodedAudio | null>(null);
+  const live = useRef(audio);
+  live.current = audio;
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { setRes(null); }, [audio]);
+  const res = out?.src === audio ? out.res : null;
+  const busy = busyFor === audio;
 
   async function run() {
-    setBusy(true); await new Promise((r) => setTimeout(r, 20));
-    setRes(analyzeProvenance(audio)); setBusy(false);
+    const src = audio;
+    setBusyFor(src); await new Promise((r) => setTimeout(r, 20));
+    if (live.current !== src) return;
+    const r = analyzeProvenance(src);
+    if (live.current !== src) return;
+    setOut({ src, res: r }); setBusyFor(null);
   }
 
   useEffect(() => {

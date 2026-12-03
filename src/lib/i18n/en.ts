@@ -451,6 +451,7 @@ const en = {
     abortConfirm: 'Abandoning ends this test. It will be saved as incomplete, with no statistical result.',
     invalidated: 'This test was stopped: {reason}. It is saved as invalid, with no statistical result.',
     reasonDevice: 'the audio output changed',
+    reasonVolume: 'LabSound’s volume setting changed during the test',
     reasonPlayback: 'audio playback failed',
     reasonResumeLost: 'the saved blind trial could not be restored',
     gateListen: 'Listen to X (at least {s} s) to answer this trial.',
