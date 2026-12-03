@@ -1,5 +1,5 @@
 import { fftComplex } from '../dsp/fft';
-import { createDeltaSigma, type NoiseShapingOrder } from './modulator';
+import { createNoiseShapingModulator, type NoiseShapingOrder } from './modulator';
 
 export const DSD_RATE = 2_822_400;
 export const DSD_LOW = 20;
@@ -24,7 +24,7 @@ export function measureNoiseShape(order: NoiseShapingOrder) {
   // One repeatable threshold sequence at each order. It disrupts idle tones while
   // the exact one-bit output remains the signal entering the periodograms.
   let seed = 0xdbc37a1b;
-  const next = createDeltaSigma(order, () => {
+  const next = createNoiseShapingModulator(order, () => {
     seed ^= seed << 13;
     seed ^= seed >>> 17;
     seed ^= seed << 5;

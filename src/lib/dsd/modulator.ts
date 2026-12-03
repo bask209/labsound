@@ -5,7 +5,13 @@ export type DeltaSigmaOrder = 1 | 2;
 export type NoiseShapingOrder = 1 | 2 | 3 | 4 | 5;
 
 /** Stateful educational error-feedback model. Input is already at the 1-bit clock. */
-export function createDeltaSigma(order: NoiseShapingOrder, thresholdDither?: () => number): (sample: number) => 0 | 1 {
+export function createDeltaSigma(order: DeltaSigmaOrder): (sample: number) => 0 | 1 {
+  if (order !== 1 && order !== 2) throw new RangeError('Unsupported delta-sigma model order');
+  return createNoiseShapingModulator(order);
+}
+
+/** Higher orders and threshold dither for the noise-shaping measurement. */
+export function createNoiseShapingModulator(order: NoiseShapingOrder, thresholdDither?: () => number): (sample: number) => 0 | 1 {
   let error = 0;
   const quantize = (v: number) => v + (thresholdDither?.() ?? 0) >= 0 ? 1 : 0;
   if (order === 1) {
