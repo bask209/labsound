@@ -6,9 +6,10 @@ import { disposeModel, type SpatialModel } from './types';
 
 export function createSpatialRenderer(host: HTMLElement, onPreset: (index: number) => void, fallback: () => void) {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+  // Use the capped device pixel ratio for edge detail. Multisampling can crash CPU-only Chromium's WebGL process.
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable');
-  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const renderer = new WebGLRenderer({ canvas, context, alpha: true });
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
   const scene = new Scene();
