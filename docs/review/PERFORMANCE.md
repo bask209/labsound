@@ -31,3 +31,17 @@ Both decoders run in the Lab’s existing analysis worker and share its memory a
 The installed Chromium 159.0.8154.6 and Firefox 159.0 both returned `EncodingError` from `OfflineAudioContext.decodeAudioData()` on the ALAC 16-bit/44.1 kHz and 24-bit/96 kHz fixtures and the FFmpeg WavPack 16-, 24-input, and 32-bit fixtures. The Playwright probe records each installed engine’s version and result. WebKit is covered by the cross-browser CI project and could not launch locally because host libraries are missing. These results apply to the tested Linux browser builds.
 
 Fixtures and reference hashes are in `fixtures/media/native-lossless/`. The TypeScript implementations use the published [ALAC sources and format notes](https://github.com/macosforge/alac), [ALAC bitstream description](https://wiki.multimedia.cx/index.php/Apple_Lossless_Audio_Coding) and [WavPack file format](https://www.wavpack.com/WavPack.pdf) as format references. The implementations contain no imported codec source or binary.
+
+## Digital null at the browser destination
+
+The Playwright test sends signed 24-bit stereo PCM through `PlaybackEngine` and its production AudioWorklet into a pass-through capture worklet immediately before the 48 kHz `AudioDestinationNode`. Each result compares 11,776 frames per channel after the start ramp. The reference uses signed 24-bit codes divided by 2²³, the requested user gain, the 240-frame linear crossfade from ADR-004, and exact source indices at loop wraps. For resampling, the reference evaluates the generating tones directly at 48 kHz and compares away from the edges, so the residual includes source quantization and filter error.
+
+| Digital case | Chromium 159 peak / RMS dBFS | Firefox 159 peak / RMS dBFS |
+|---|---:|---:|
+| Pure mode, 0 dB | −∞ / −∞ | −∞ / −∞ |
+| User volume changes from 0 to −9 dB | −162.56 / −174.34 | −162.56 / −174.84 |
+| A→B sample-synchronous crossfade | −156.57 / −187.11 | −156.94 / −186.63 |
+| Loop wraps | −∞ / −∞ | −∞ / −∞ |
+| 44.1 → 48 kHz | −133.70 / −143.37 | −133.70 / −143.37 |
+
+Both engines reported zero worklet underruns in these captures. The volume and switch residuals are within Float32 rounding. The loop residual measures source-index continuity across wraps with no smoothing applied. The capture observes digital browser samples before output routing. The OS mixer, analog signal and physical DAC output require independent measurement. [Raw null-test evidence](evidence/null-tests.json)
