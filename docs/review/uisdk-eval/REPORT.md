@@ -76,7 +76,18 @@ Variant B loads the agent only under Astro dev with `?uisdk-agent=1`. Its Playwr
 
 The evaluation build produced nine prototype routes. Its 27 HTML and JavaScript files had zero bridge-marker hits. The normal production build produced 72 pages. Its 159 HTML and JavaScript files had zero bridge-marker hits and zero prototype routes.
 
-The shipped docs say `createAgent` permits supported unmarked actions by default and rejects a required confirmation without `allow`. That default is too permissive for LabSound. The test bridge supplies its own allowlist and denies WebMCP actions. `registerTools` is a no-op when `document.modelContext.registerTool` is unavailable. Snapshot/query/act can shorten synthetic picker navigation and regression checks. They share the component’s exposed state, and visual review and assistive-technology testing still need separate coverage.
+The shipped docs say `createAgent` permits supported unmarked actions by default and rejects a required confirmation without `allow`. That default is too permissive for LabSound. The test bridge supplies its own allowlist and denies WebMCP actions. `document.modelContext.registerTool` was unavailable in the tested Chromium and Firefox sessions, so `registerTools` did nothing. Snapshot/query/act can shorten synthetic picker navigation and regression checks. They share the component’s exposed state, and visual review and assistive-technology testing still need separate coverage.
+
+## Validation
+
+| Run | Passed | Failed |
+| --- | ---: | ---: |
+| Coordinate Vitest run | 5 | 0 |
+| Full Vitest run | 599 across 66 files | 0 |
+| Development Playwright (Chromium, Firefox, Pixel 7 emulation) | 25 | 0 |
+| Production preview Playwright (same projects) | 25 | 0 |
+
+Both Astro builds completed. The Playwright agent test exercised redaction and a picker action in dev, and checked that the bridge and fixtures were absent even with the opt-in flag in preview. No changes to the shared API or contracts are proposed. The outstanding browser checks are WebKit and Firefox axe on a host where both can run.
 
 ## Reproduce
 
@@ -87,6 +98,7 @@ npx astro build --config astro.proto.config.mjs
 npx astro build --outDir ./build-cache/uisdk-production-audit
 npm ls --all --omit=dev --long --json | node scripts/uisdk-eval/build-metrics.mjs
 npx vitest run --configLoader native --no-cache --maxWorkers 4 tests/unit/uisdk-coordinates.test.ts
+npx vitest run --configLoader native --no-cache --maxWorkers 4
 CI=1 PW_PORT=47896 npx playwright test -c scripts/uisdk-eval/playwright.config.ts --project chromium --project firefox --project touch
 CI=1 PW_PORT=47896 UISDK_PREVIEW=1 npx playwright test -c scripts/uisdk-eval/playwright.config.ts --project chromium --project firefox --project touch
 ```

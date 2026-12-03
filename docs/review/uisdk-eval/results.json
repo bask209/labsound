@@ -2352,5 +2352,38 @@
       "exitCode": 1,
       "error": "Cannot find package 'react' imported from @ui-sdk/react/dist/select.js"
     }
-  ]
+  ],
+  "validation": {
+    "vitestCoordinate": {
+      "files": 1,
+      "passed": 5,
+      "failed": 0
+    },
+    "vitestFull": {
+      "files": 66,
+      "passed": 599,
+      "failed": 0
+    },
+    "playwright": {
+      "dev": {
+        "passed": 25,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "durationMs": 38113.271,
+        "agentWebMcp": {
+          "chromium": false,
+          "firefox": false
+        }
+      },
+      "preview": {
+        "passed": 25,
+        "failed": 0,
+        "skipped": 0,
+        "flaky": 0,
+        "durationMs": 30114.600000000002,
+        "agentWebMcp": {}
+      }
+    }
+  }
 }
