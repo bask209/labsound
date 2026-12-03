@@ -11,7 +11,7 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   webServer: { command: `node scripts/serve.mjs ${port}`, url: `http://127.0.0.1:${port}/en`, reuseExistingServer: !process.env.CI, timeout: 60_000 },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium', launchOptions: { args: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: [
       '--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader',
     ] } } },
     // Cross-browser evidence suite only (full suite stays on Chromium). WebKit runs in CI (needs system deps).
