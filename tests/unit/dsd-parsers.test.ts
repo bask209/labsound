@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { LabSoundError } from '../../src/contracts/index.ts';
 import { parseDff, parseDsf } from '../../src/lib/dsd/index.ts';
+import { decodeDsdFileWithinBudget } from '../../src/lib/dsd/file.ts';
 
 const asset = (name: string) => fileURLToPath(new URL(`../../public/audio/dsd/${name}`, import.meta.url));
 const sineDsf = () => readFileSync(asset('sine-1khz.dsf'));
@@ -86,6 +87,51 @@ describe('DSF and DSDIFF headers', () => {
     expect(Array.from(source.bitsAt(0, 0, 8))).toEqual([0, 0, 0, 0, 0, 1, 0, 0]);
     dff.writeBigUInt64BE(BigInt(dff.length - 13), 4);
     code(() => parseDff(dff.subarray(0, -1)), 'E_TRUNCATED');
+  });
+
+  it('bounds ID3 by its own DFF chunk and verifies a DSF ID3v2.4 footer', () => {
+    const tag = Buffer.from('4944330400100000000033444904001000000000', 'hex');
+    const dsf = Buffer.concat([sineDsf(), tag]);
+    dsf.writeBigUInt64LE(BigInt(dsf.length), 12);
+    dsf.writeBigUInt64LE(BigInt(dsf.length - tag.length), 20);
+    expect(parseDsf(dsf).metadataOffset).toBe(dsf.length - tag.length);
+    dsf[dsf.length - 10] = 0;
+    code(() => parseDsf(dsf), 'E_CORRUPT_HEADER');
+
+    const original = sineDff();
+    const header = Buffer.alloc(12);
+    header.write('ID3 ');
+    header.writeBigUInt64BE(BigInt(tag.length), 4);
+    const dff = Buffer.concat([original, header, tag]);
+    dff.writeBigUInt64BE(BigInt(dff.length - 12), 4);
+    expect(parseDff(dff).metadataOffset).toBe(original.length + 12);
+    dff[original.length + 12 + 9] = 1;
+    code(() => parseDff(dff), 'E_TRUNCATED');
+  });
+
+  it('rejects empty streams and DFF sound data before its properties', () => {
+    const dsf = sineDsf().subarray(0, 92);
+    dsf.writeBigUInt64LE(92n, 12);
+    dsf.writeBigUInt64LE(0n, 64);
+    dsf.writeBigUInt64LE(12n, 84);
+    code(() => parseDsf(dsf), 'E_CORRUPT_HEADER');
+
+    const dff = sineDff();
+    const prop = dff.indexOf('PROP');
+    const audio = prop + 12 + Number(dff.readBigUInt64BE(prop + 4));
+    expect(dff.toString('ascii', audio, audio + 4)).toBe('DSD ');
+    code(() => parseDff(Buffer.concat([dff.subarray(0, prop), dff.subarray(audio), dff.subarray(prop, audio)])), 'E_CORRUPT_HEADER');
+    dff.writeBigUInt64BE(0n, audio + 4);
+    const empty = dff.subarray(0, audio + 12);
+    empty.writeBigUInt64BE(BigInt(empty.length - 12), 4);
+    code(() => parseDff(empty), 'E_CORRUPT_HEADER');
+  });
+
+  it('honours cancellation and memory admission before parsing or starting a conversion worker', async () => {
+    await expect(decodeDsdFileWithinBudget(new Uint8Array(), 'dsf', 0, AbortSignal.abort()))
+      .rejects.toMatchObject({ code: 'E_CANCELLED' });
+    await expect(decodeDsdFileWithinBudget(sineDsf(), 'dsf', 512 * 2 ** 20, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'E_TOO_LARGE' });
   });
 
   it('rejects truncated, unbounded or contradictory DSF sizes, bad channel types and wrong variants', () => {
