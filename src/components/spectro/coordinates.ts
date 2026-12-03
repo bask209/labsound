@@ -32,3 +32,45 @@ export function visibleBin(spec: Spectrogram, hz: number, log: boolean): number 
 export function frequencyAtRow(fraction: number, min: number, max: number): number {
   return min > 0 ? min * Math.pow(max / min, 1 - fraction) : max * (1 - fraction);
 }
+
+// Horizontal offsets and pointer positions use fractions of the plot width.
+// A splitter resize therefore preserves the visible time interval.
+export type View = { x: number; zoom: number };
+type Point = { x: number; y: number };
+type PlotExtent = { duration: number; minHz: number; maxHz: number };
+type Measurement = { seconds: number; hz: number };
+export const homeView: View = { x: 0, zoom: 1 };
+const maxZoom = 8;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function boundedView(view: View): View {
+  const zoom = clamp(view.zoom, 1, maxZoom);
+  return { zoom, x: clamp(view.x, 1 - zoom, 0) };
+}
+
+export function zoomAround(view: View, nextZoom: number, anchor: number, nextAnchor = anchor): View {
+  const zoom = clamp(nextZoom, 1, maxZoom);
+  return boundedView({ x: nextAnchor - (anchor - view.x) * zoom / view.zoom, zoom });
+}
+
+export function visibleTime(view: View, duration: number): [number, number] {
+  return [(-view.x / view.zoom) * duration, ((1 - view.x) / view.zoom) * duration];
+}
+
+export function measure(point: Point, view: View, extent: PlotExtent): Measurement {
+  return {
+    seconds: clamp((point.x - view.x) / view.zoom, 0, 1) * extent.duration,
+    hz: frequencyAtRow(clamp(point.y, 0, 1), extent.minHz, extent.maxHz),
+  };
+}
+
+export function project(point: Measurement, view: View, extent: PlotExtent): Point {
+  const { duration, minHz, maxHz } = extent;
+  return {
+    x: view.x + point.seconds / duration * view.zoom,
+    y: minHz > 0 ? Math.log(maxHz / point.hz) / Math.log(maxHz / minHz) : 1 - point.hz / maxHz,
+  };
+}

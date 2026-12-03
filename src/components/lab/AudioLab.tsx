@@ -25,6 +25,7 @@ import type { AnalysisClient } from '../../lib/worker-client';
 import { downloadText } from '../../lib/state/depth';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
+import { homeView, type View } from '../spectro/coordinates';
 import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
@@ -81,6 +82,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
   const [picked, setPicked] = useState<{ key: string; bounds: [number, number] } | null>(null);
+  const [viewport, setViewport] = useState<{ key: string; view: View } | null>(null);
   const [loop, setLoop] = useState(false);
   const [intervalResult, setIntervalResult] = useState<IntervalResult | null>(null);
   const displayPreference = useDisplayPreference();
@@ -225,6 +227,15 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const cmp = pairState && 'result' in pairState ? pairState.result : null;
   const cmpError = pairState && 'error' in pairState ? pairState.error : null;
   const abxOpen = pairKey !== null && abxPair === pairKey;
+  const view = viewport && viewport.key === current?.key ? viewport.view : homeView;
+  const changeView = (next: View) => { if (current) setViewport({ key: current.key, view: next }); };
+  const overviewPair = bench && pair && pair.some((item) => item.key === current?.key) ? pair : null;
+  const overviewLanes = useMemo(() => overviewPair?.map((item, index) => ({
+    id: index === 0 ? 'A' : 'B',
+    channels: item.audio!.float,
+    sampleRate: item.audio!.sampleRate,
+    offset: cmp?.eligible ? (index - (overviewPair[0].key === current?.key ? 0 : 1)) * cmp.integerLag / overviewPair[0].audio!.sampleRate : 0,
+  })), [overviewPair?.[0], overviewPair?.[1], cmp, current?.key]);
   // Versions are always made from an original (never from another made version).
   const makeSrc = encodeSource(workspace);
   function onMade(v: MadeVersion) {
@@ -490,10 +501,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   runJob={runJob} workspaceBytes={workspaceBytes}
                   onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />
               </div>}
-              <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
+              <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)}
+                lanes={overviewLanes} viewport={bench && currentDisplay?.result && !abxOpen ? { view, onView: changeView } : undefined} />
               {!(bench && abxOpen) && currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
                 sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
                 displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
+                viewport={bench ? { view, onView: changeView, selection, onSelect: setSelection } : undefined}
                 settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}
               {!(bench && abxOpen) && currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
             </div>
