@@ -5,7 +5,7 @@ export function NativeSplitter({ pane, label }: { pane: Pane; label: string }) {
   const element = useRef<HTMLDivElement>(null);
   const { min, max, initial } = paneBounds[pane];
   const [width, setWidth] = useState(initial as number);
-  const drag = useRef<{ id: number; start: number; original: number; current: number }>();
+  const drag = useRef<{ id: number; start: number; original: number; current: number } | undefined>(undefined);
   const direction = pane === 'files' ? 1 : -1;
 
   useLayoutEffect(() => {

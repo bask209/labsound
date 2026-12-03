@@ -484,6 +484,11 @@ const en = {
   lab: {
     filesPane: 'Files pane',
     inspectorPane: 'Measurement inspector',
+    tab_file: 'File',
+    tab_loudness: 'Loudness',
+    tab_spectrum: 'Spectrum',
+    tab_compare: 'Compare',
+    tab_provenance: 'Provenance',
     dsdRate: 'one-bit stream (analysed after conversion, below)',
     dsdConverted: 'Analysed as',
     dsdConvertedValue: '88.2 kHz PCM, converted in your browser (low-pass filtered, 0 dB DSD → −12 dBFS)',

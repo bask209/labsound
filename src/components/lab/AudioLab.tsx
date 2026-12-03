@@ -43,6 +43,8 @@ type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: Loudne
 const DISPLAY_COLUMNS = 1024;
 // One grid on screen and room for a replacement, including FFT and plot scratch.
 const DISPLAY_BYTES = 10 * 2 ** 20;
+const inspectorTabs = ['file', 'loudness', 'spectrum', 'compare', 'provenance'] as const;
+type InspectorTab = typeof inspectorTabs[number];
 let counter = 0;
 const errorCode = (error: unknown) => error instanceof LabSoundError ? error.code : 'E_INTERNAL';
 
@@ -73,6 +75,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [retryCount, setRetryCount] = useState(0);
   const [retentionChange, setRetentionChange] = useState(0);
   const [abxPair, setAbxPair] = useState<string | null>(null);
+  const [wide, setWide] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('file');
+  const [encoderOpen, setEncoderOpen] = useState(false);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
   const [picked, setPicked] = useState<{ key: string; bounds: [number, number] } | null>(null);
@@ -209,6 +214,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   };
 
   const ready = items.filter((x) => x.status === 'ready');
+  const bench = wide && ready.length > 0;
   const current = currentLabItem(workspace);
   const selection = picked && picked.key === current?.key ? picked.bounds : null;
   const setSelection = (bounds: [number, number] | null) => setPicked(current && bounds ? { key: current.key, bounds } : null);
@@ -321,7 +327,19 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     draw(); const ro = new ResizeObserver(draw); ro.observe(c); return () => ro.disconnect();
   }, [spec, sr, locale]);
 
-  useLayoutEffect(() => { setComparison(null); setAbxPair(null); }, [pairKey]);
+  useLayoutEffect(() => {
+    const media = matchMedia('(min-width: 1200px)');
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useLayoutEffect(() => {
+    setComparison(null);
+    setAbxPair(null);
+    setInspectorTab(pairKey ? 'compare' : 'file');
+  }, [pairKey]);
 
   function retryComparison() {
     setComparison(null);
@@ -372,6 +390,16 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     if (status === 'failed') return <p class="error" role="alert">{t(error === 'E_TOO_LARGE' ? 'lab.measurementMemory' : 'lab.measurementFailed', params)}</p>;
     if (status === 'unavailable') return <p class="small">{t('lab.measurementUnavailable', params)}</p>;
     return null;
+  }
+
+  function inspectorPanel(tab: InspectorTab) {
+    return {
+      id: `lab-panel-${tab}`,
+      role: bench ? 'tabpanel' as const : undefined,
+      'aria-labelledby': bench ? `lab-tab-${tab}` : undefined,
+      hidden: bench && inspectorTab !== tab,
+      tabIndex: bench ? 0 : undefined,
+    };
   }
 
   return (
@@ -442,6 +470,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             </div>
           )}
           {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
+          {bench && workflow === 'make' && makeSrc?.audio && (
+            <button type="button" class="btn" aria-controls="lab-encoder" aria-expanded={encoderOpen} onClick={() => setEncoderOpen(!encoderOpen)}>{t('lab.makeTitle')}</button>
+          )}
         </div>
         {ready.length > 0 && <NativeSplitter pane="files" label={t('lab.filesPane')} />}
         <div class="lab__stage">
@@ -454,23 +485,48 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
                 </div>
               </div>
-              {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
-                runJob={runJob} workspaceBytes={workspaceBytes}
-                onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />}
+              {workflow === 'make' && makeSrc?.audio && <div id="lab-encoder" hidden={bench && !encoderOpen}>
+                <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
+                  runJob={runJob} workspaceBytes={workspaceBytes}
+                  onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />
+              </div>}
               <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
-              {currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
+              {!(bench && abxOpen) && currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
                 sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
                 displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
                 settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}
-              {currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
+              {!(bench && abxOpen) && currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
             </div>
           )}
+          {abxOpen && pair && <div class="lab__inline-abx"><AbxTest locale={locale} files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]} /></div>}
         </div>
         {ready.length > 0 && <NativeSplitter pane="inspector" label={t('lab.inspectorPane')} />}
         <div id="lab-inspector-pane" class="lab__inspector">
+          {bench && current?.audio && <div class="lab__tabs" role="tablist" aria-label={t('lab.inspectorPane')}>
+            {inspectorTabs.map((tab, index) => (
+              <button key={tab} type="button" role="tab" id={`lab-tab-${tab}`}
+                aria-selected={inspectorTab === tab} aria-controls={`lab-panel-${tab}`}
+                tabIndex={inspectorTab === tab ? 0 : -1}
+                onClick={() => setInspectorTab(tab)}
+                onKeyDown={(event) => {
+                  const last = inspectorTabs.length - 1;
+                  let next: number;
+                  if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+                  else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+                  else if (event.key === 'Home') next = 0;
+                  else if (event.key === 'End') next = last;
+                  else return;
+                  event.preventDefault();
+                  const nextTab = inspectorTabs[next];
+                  setInspectorTab(nextTab);
+                  document.getElementById(`lab-tab-${nextTab}`)?.focus();
+                }}>{t(`lab.tab_${tab}`)}</button>
+            ))}
+          </div>}
           {current?.audio && <>
             <div class="lab__cols">
-              <section class="panel">
+              <section class="panel" hidden={bench && inspectorTab !== 'loudness' && inspectorTab !== 'spectrum'}>
+                <div {...inspectorPanel('loudness')}>
                 <div class="section-row"><h3>{selection ? t('lab.selAnalysis') : t('lab.wholeFile')}</h3>
                   <div class="cluster"><button type="button" class="btn btn--small" onClick={exportJson} disabled={analysisPending} aria-describedby={analysisPending ? 'lab-export-pending' : undefined}>{t('lab.exportJson')}</button><button type="button" class="btn btn--small" onClick={exportCsv} disabled={!spec}>{t('lab.exportCsv')}</button></div></div>
                 {analysisPending && <p id="lab-export-pending" class="small" role="status">{t('lab.exportPending')}</p>}
@@ -483,12 +539,15 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   </dl>
                 )}
                 {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
+                </div>
+                <div {...inspectorPanel('spectrum')}>
                 <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>
                 {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
                 {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
                 <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
+                </div>
               </section>
-              <section class="panel">
+              <section class="panel" {...inspectorPanel('file')}>
                 <h3>{t('lab.inspect')}</h3>
                 <table class="data lab__table"><tbody>
                   {(() => {
@@ -509,10 +568,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 </tbody></table>
               </section>
             </div>
-            <ProvenancePanel key={current.key} locale={locale} audio={current.audio} />
+            <div {...inspectorPanel('provenance')}>
+              <ProvenancePanel key={current.key} locale={locale} audio={current.audio} />
+            </div>
           </>}
-          {ready.length >= 2 && (
-            <section class="panel lab__compare">
+          {(bench || ready.length >= 2) && (
+            <section class="panel lab__compare" {...inspectorPanel('compare')}>
               <h3>{t('lab.compareTitle')}</h3>
               {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
               {cmp ? (
@@ -533,7 +594,6 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             </section>
           )}
         </div>
-        {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]} />}
       </div>
     </div>
   );

@@ -485,6 +485,11 @@ const es: Dict = {
   lab: {
     filesPane: 'Panel de archivos',
     inspectorPane: 'Inspector de mediciones',
+    tab_file: 'Archivo',
+    tab_loudness: 'Sonoridad',
+    tab_spectrum: 'Espectro',
+    tab_compare: 'Comparar',
+    tab_provenance: 'Procedencia',
     dsdRate: 'flujo de un bit (se analiza tras la conversión, abajo)',
     dsdConverted: 'Analizado como',
     dsdConvertedValue: 'PCM de 88,2 kHz, convertido en tu navegador (filtrado pasa bajos, 0 dB DSD → −12 dBFS)',
