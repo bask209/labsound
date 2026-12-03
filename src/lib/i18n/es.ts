@@ -483,6 +483,8 @@ const es: Dict = {
     protocol: 'Protocolo: labsound.abx@1. X se asigna de forma independiente en cada ensayo con el generador aleatorio criptográfico del navegador. El número de ensayos se fija de antemano. Todas las versiones pasan por una misma ruta, con compensación de ganancia constante y fundidos cruzados idénticos de 5 ms.',
   },
   lab: {
+    filesPane: 'Panel de archivos',
+    inspectorPane: 'Inspector de mediciones',
     dsdRate: 'flujo de un bit (se analiza tras la conversión, abajo)',
     dsdConverted: 'Analizado como',
     dsdConvertedValue: 'PCM de 88,2 kHz, convertido en tu navegador (filtrado pasa bajos, 0 dB DSD → −12 dBFS)',

@@ -482,6 +482,8 @@ const en = {
     protocol: 'Protocol: labsound.abx@1. X is assigned independently each trial with the browser’s cryptographic random generator. The number of trials is fixed in advance. All versions play through one identical path with constant gain compensation and identical 5 ms crossfades.',
   },
   lab: {
+    filesPane: 'Files pane',
+    inspectorPane: 'Measurement inspector',
     dsdRate: 'one-bit stream (analysed after conversion, below)',
     dsdConverted: 'Analysed as',
     dsdConvertedValue: '88.2 kHz PCM, converted in your browser (low-pass filtered, 0 dB DSD → −12 dBFS)',

@@ -28,6 +28,7 @@ import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
+import { NativeSplitter } from './NativeSplitter';
 import ProvenancePanel from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
@@ -391,140 +392,149 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         <p class="small lab__privacy">{t('lab.privacy')}</p>
       </section>
 
-      {workflow === 'examples' && (
-        <section class="panel lab__ex">
-          <div class="field"><label for="ex-clip">{t('samples.choose')}</label>
-            <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
-          {(['a', 'b'] as const).map((k) => (
-            <div class="field"><label for={`ex-${k}`}>{t(k === 'a' ? 'lab.versionA' : 'lab.versionB')}</label>
-              <select id={`ex-${k}`} value={ex[k]} onChange={(e) => setEx({ ...ex, [k]: (e.target as HTMLSelectElement).value })}>
-                {Object.keys(VERSION_LABEL).map((v) => <option value={v}>{VERSION_LABEL[v]}</option>)}</select></div>
-          ))}
-          <button type="button" class="btn btn--solid" onClick={loadExamples} disabled={!clips.length}>{t('lab.load')}</button>
-        </section>
-      )}
-
-      {(workflow === 'files' || workflow === 'make') && (
-        <div class={`lab__drop${drag ? ' is-drag' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
-          <button type="button" class="btn btn--solid" onClick={() => input.current?.click()}>{t('lab.open')}</button>
-          <span>{t('lab.drop')}</span>
-          <span class="small">{t('lab.accepted')}</span>
-        </div>
-      )}
-      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
-        const files = Array.from(e.currentTarget.files ?? []);
-        e.currentTarget.value = '';
-        onFiles(files);
-      }} />
-
-      {items.length > 0 && (
-        <div class="lab__files">
-          <div class="section-row">
-            {items.some((x) => !x.builtin) && <label class="fu__check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames((e.target as HTMLInputElement).checked)} /> {t('lab.fileNameShown')}</label>}
-            <button type="button" class="btn btn--small" onClick={clear}>{t('lab.clearAll')}</button>
-          </div>
-          <ul class="lab__list">
-            {items.map((it) => (
-              <li class={it.key === current?.key ? 'is-current' : ''}>
-                <button type="button" class="lab__pick" onClick={() => setSel(it.key)} aria-pressed={it.key === current?.key}>
-                  <strong>{label(it)}</strong>
-                  <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
-                </button>
-                <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it)}`}>{t('lab.remove')}</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
-
-      {current?.audio && (
-        <div class="lab__ws">
-          <div class="lab__transport">
-            {playback && <ClipPlayer key={current.key} locale={locale} audio={playback.audio} label={label(current)} loopSec={loop ? selection : null} />}
-            <div class="cluster">
-              <button type="button" class="btn btn--small" aria-pressed={loop} disabled={!selection} onClick={() => setLoop(!loop)}>{t('lab.playSelection')}</button>
-              <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
-            </div>
-          </div>
-          {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
-            runJob={runJob} workspaceBytes={workspaceBytes}
-            onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />}
-          <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
-          {currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
-            sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
-            displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
-            settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}
-          {currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
-
-          <div class="lab__cols">
-            <section class="panel">
-              <div class="section-row"><h3>{selection ? t('lab.selAnalysis') : t('lab.wholeFile')}</h3>
-                <div class="cluster"><button type="button" class="btn btn--small" onClick={exportJson} disabled={analysisPending} aria-describedby={analysisPending ? 'lab-export-pending' : undefined}>{t('lab.exportJson')}</button><button type="button" class="btn btn--small" onClick={exportCsv} disabled={!spec}>{t('lab.exportCsv')}</button></div></div>
-              {analysisPending && <p id="lab-export-pending" class="small" role="status">{t('lab.exportPending')}</p>}
-              {loud && (
-                <dl class="readouts">
-                  <div><dt>{t('lab.loudness')}</dt><dd>{formatDb(loud.integratedLufs, 'LUFS', locale)}</dd></div>
-                  <div><dt>{t('lab.truePeak')}</dt><dd>{formatDb(loud.truePeakDbtp, 'dBTP', locale)}</dd></div>
-                  <div><dt>{t('lab.lra')}</dt><dd>{formatDb(loud.loudnessRangeLu, 'LU', locale, 1, false)}</dd></div>
-                  <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
-                </dl>
-              )}
-              {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
-              <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>
-              {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
-              {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
-              <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
+      <div class="lab__bench" data-ready={ready.length > 0 ? '' : undefined}>
+        <div id="lab-files-pane" class="lab__files-pane">
+          {workflow === 'examples' && (
+            <section class="panel lab__ex">
+              <div class="field"><label for="ex-clip">{t('samples.choose')}</label>
+                <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+              {(['a', 'b'] as const).map((k) => (
+                <div class="field"><label for={`ex-${k}`}>{t(k === 'a' ? 'lab.versionA' : 'lab.versionB')}</label>
+                  <select id={`ex-${k}`} value={ex[k]} onChange={(e) => setEx({ ...ex, [k]: (e.target as HTMLSelectElement).value })}>
+                    {Object.keys(VERSION_LABEL).map((v) => <option value={v}>{VERSION_LABEL[v]}</option>)}</select></div>
+              ))}
+              <button type="button" class="btn btn--solid" onClick={loadExamples} disabled={!clips.length}>{t('lab.load')}</button>
             </section>
-            <section class="panel">
-              <h3>{t('lab.inspect')}</h3>
-              <table class="data lab__table"><tbody>
-                {(() => {
-                  const d = current.audio!.descriptor, lossy = d.bitsPerSample === null;
-                  const rows: [string, string, string][] = [
-                    [t('lab.container'), d.container.toUpperCase(), 'measured'], [t('lab.codec'), d.codec, 'measured'],
-                    [t('lab.rate'), d.codec === 'dsd' ? `${formatRate(d.sampleRate, locale)} — ${t('lab.dsdRate')}` : `${formatRate(d.sampleRate, locale)} — ${t('lab.nativeRate')}`, 'measured'],
-                    [t('lab.bits'), lossy ? t('lab.bitsLossy') : `${d.bitsPerSample}`, lossy ? 'unavailable' : 'measured'],
-                    [t('lab.channels'), String(d.channels), 'measured'], [t('lab.duration'), `${formatFixed(d.durationSeconds, 3, locale)} s`, 'measured'],
-                    [t('lab.size'), formatBytes(d.byteLength, locale), 'measured'],
-                    [t('lab.avgBitrate'), `${formatNumber(Math.round((d.byteLength * 8) / d.durationSeconds / 1000), locale)} kbps`, 'measured'],
-                    [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, d.decoder.path === 'ts-native' ? 'measured' : 'reported'],
-                  ];
-                  if (d.codec === 'dsd') rows.push([t('lab.dsdConverted'), t('lab.dsdConvertedValue'), 'measured']);
-                  if (d.codec === 'flac') rows.push([t('lab.integrity'), d.valid ? t('lab.md5ok') : t('lab.md5none'), d.valid ? 'measured' : 'unverified']);
-                  return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);
-                })()}
-              </tbody></table>
-            </section>
-          </div>
-          <ProvenancePanel key={current.key} locale={locale} audio={current.audio} />
-        </div>
-      )}
+          )}
 
-      {ready.length >= 2 && (
-        <section class="panel lab__compare">
-          <h3>{t('lab.compareTitle')}</h3>
-          {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
-          {cmp ? (
-            <dl class="readouts">
-              <div><dt>{t('lossy.alignment')}</dt><dd>{t('common.samples', { count: cmp.integerLag })}</dd><dd class="small">r = {formatFixed(cmp.alignment.peakCorrelation, 4, locale)} · {cmp.alignment.status}</dd></div>
-              <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
-              <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lab.compareUncertain')}</dd></div>
-            </dl>
-          ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
-          {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
-          {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
-          {pair && (
-            <div class="lab__abx">
-              <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxPair(abxOpen ? null : pairKey)}>{t('lab.toAbx')}</button>
-              <p class="small">{t('lab.toAbxNote')}</p>
+          {(workflow === 'files' || workflow === 'make') && (
+            <div class={`lab__drop${drag ? ' is-drag' : ''}`}
+              onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+              onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
+              <button type="button" class="btn btn--solid" onClick={() => input.current?.click()}>{t('lab.open')}</button>
+              <span>{t('lab.drop')}</span>
+              <span class="small">{t('lab.accepted')}</span>
             </div>
           )}
-        </section>
-      )}
-      {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]} />}
+          <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
+            const files = Array.from(e.currentTarget.files ?? []);
+            e.currentTarget.value = '';
+            onFiles(files);
+          }} />
+
+          {items.length > 0 && (
+            <div class="lab__files">
+              <div class="section-row">
+                {items.some((x) => !x.builtin) && <label class="fu__check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames((e.target as HTMLInputElement).checked)} /> {t('lab.fileNameShown')}</label>}
+                <button type="button" class="btn btn--small" onClick={clear}>{t('lab.clearAll')}</button>
+              </div>
+              <ul class="lab__list">
+                {items.map((it) => (
+                  <li class={it.key === current?.key ? 'is-current' : ''}>
+                    <button type="button" class="lab__pick" onClick={() => setSel(it.key)} aria-pressed={it.key === current?.key}>
+                      <strong>{label(it)}</strong>
+                      <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
+                    </button>
+                    <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it)}`}>{t('lab.remove')}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
+        </div>
+        {ready.length > 0 && <NativeSplitter pane="files" label={t('lab.filesPane')} />}
+        <div class="lab__stage">
+          {current?.audio && (
+            <div class="lab__ws">
+              <div class="lab__transport">
+                {playback && <ClipPlayer key={current.key} locale={locale} audio={playback.audio} label={label(current)} loopSec={loop ? selection : null} />}
+                <div class="cluster">
+                  <button type="button" class="btn btn--small" aria-pressed={loop} disabled={!selection} onClick={() => setLoop(!loop)}>{t('lab.playSelection')}</button>
+                  <button type="button" class="btn btn--small" disabled={!selection} onClick={() => { setSelection(null); setLoop(false); }}>{t('lab.clearSelection')}</button>
+                </div>
+              </div>
+              {workflow === 'make' && makeSrc?.audio && <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
+                runJob={runJob} workspaceBytes={workspaceBytes}
+                onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />}
+              <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
+              {currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
+                sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
+                displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
+                settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}
+              {currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
+            </div>
+          )}
+        </div>
+        {ready.length > 0 && <NativeSplitter pane="inspector" label={t('lab.inspectorPane')} />}
+        <div id="lab-inspector-pane" class="lab__inspector">
+          {current?.audio && <>
+            <div class="lab__cols">
+              <section class="panel">
+                <div class="section-row"><h3>{selection ? t('lab.selAnalysis') : t('lab.wholeFile')}</h3>
+                  <div class="cluster"><button type="button" class="btn btn--small" onClick={exportJson} disabled={analysisPending} aria-describedby={analysisPending ? 'lab-export-pending' : undefined}>{t('lab.exportJson')}</button><button type="button" class="btn btn--small" onClick={exportCsv} disabled={!spec}>{t('lab.exportCsv')}</button></div></div>
+                {analysisPending && <p id="lab-export-pending" class="small" role="status">{t('lab.exportPending')}</p>}
+                {loud && (
+                  <dl class="readouts">
+                    <div><dt>{t('lab.loudness')}</dt><dd>{formatDb(loud.integratedLufs, 'LUFS', locale)}</dd></div>
+                    <div><dt>{t('lab.truePeak')}</dt><dd>{formatDb(loud.truePeakDbtp, 'dBTP', locale)}</dd></div>
+                    <div><dt>{t('lab.lra')}</dt><dd>{formatDb(loud.loudnessRangeLu, 'LU', locale, 1, false)}</dd></div>
+                    <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
+                  </dl>
+                )}
+                {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
+                <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>
+                {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
+                {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
+                <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
+              </section>
+              <section class="panel">
+                <h3>{t('lab.inspect')}</h3>
+                <table class="data lab__table"><tbody>
+                  {(() => {
+                    const d = current.audio!.descriptor, lossy = d.bitsPerSample === null;
+                    const rows: [string, string, string][] = [
+                      [t('lab.container'), d.container.toUpperCase(), 'measured'], [t('lab.codec'), d.codec, 'measured'],
+                      [t('lab.rate'), d.codec === 'dsd' ? `${formatRate(d.sampleRate, locale)} — ${t('lab.dsdRate')}` : `${formatRate(d.sampleRate, locale)} — ${t('lab.nativeRate')}`, 'measured'],
+                      [t('lab.bits'), lossy ? t('lab.bitsLossy') : `${d.bitsPerSample}`, lossy ? 'unavailable' : 'measured'],
+                      [t('lab.channels'), String(d.channels), 'measured'], [t('lab.duration'), `${formatFixed(d.durationSeconds, 3, locale)} s`, 'measured'],
+                      [t('lab.size'), formatBytes(d.byteLength, locale), 'measured'],
+                      [t('lab.avgBitrate'), `${formatNumber(Math.round((d.byteLength * 8) / d.durationSeconds / 1000), locale)} kbps`, 'measured'],
+                      [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, d.decoder.path === 'ts-native' ? 'measured' : 'reported'],
+                    ];
+                    if (d.codec === 'dsd') rows.push([t('lab.dsdConverted'), t('lab.dsdConvertedValue'), 'measured']);
+                    if (d.codec === 'flac') rows.push([t('lab.integrity'), d.valid ? t('lab.md5ok') : t('lab.md5none'), d.valid ? 'measured' : 'unverified']);
+                    return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);
+                  })()}
+                </tbody></table>
+              </section>
+            </div>
+            <ProvenancePanel key={current.key} locale={locale} audio={current.audio} />
+          </>}
+          {ready.length >= 2 && (
+            <section class="panel lab__compare">
+              <h3>{t('lab.compareTitle')}</h3>
+              {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
+              {cmp ? (
+                <dl class="readouts">
+                  <div><dt>{t('lossy.alignment')}</dt><dd>{t('common.samples', { count: cmp.integerLag })}</dd><dd class="small">r = {formatFixed(cmp.alignment.peakCorrelation, 4, locale)} · {cmp.alignment.status}</dd></div>
+                  <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
+                  <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lab.compareUncertain')}</dd></div>
+                </dl>
+              ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
+              {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
+              {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
+              {pair && (
+                <div class="lab__abx">
+                  <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxPair(abxOpen ? null : pairKey)}>{t('lab.toAbx')}</button>
+                  <p class="small">{t('lab.toAbxNote')}</p>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+        {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]} />}
+      </div>
     </div>
   );
 }
