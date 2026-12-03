@@ -16,6 +16,7 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
   const controller = new AbortController();
   const { signal } = controller;
   const pointers = new Map<number, { clientX: number; clientY: number }>();
+  let anchor = 0.5;
   let gesture: { view: View; start: Point; distance: number; selecting: boolean; moved: boolean } | null = null;
 
   function relative(event: { clientX: number; clientY: number }) {
@@ -41,13 +42,18 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
     return a < b ? [a, b] : [b, a];
   }
 
+  function probe(point: Point, seek = false) {
+    anchor = point.x;
+    input.probe(point, seek);
+  }
+
   element.addEventListener('keydown', (event) => {
     const view = input.get();
     const width = input.plot()?.w;
     if (!width) return;
     let next: View;
-    if (event.key === '+' || event.key === '=') next = zoomAround(view, view.zoom * 1.25, 0.5);
-    else if (event.key === '-') next = zoomAround(view, view.zoom * 0.8, 0.5);
+    if (event.key === '+' || event.key === '=') next = zoomAround(view, view.zoom * 1.25, anchor);
+    else if (event.key === '-') next = zoomAround(view, view.zoom * 0.8, anchor);
     else if (event.key === '0') next = homeView;
     else if (event.key === 'ArrowLeft') next = boundedView({ ...view, x: view.x + 24 / width });
     else if (event.key === 'ArrowRight') next = boundedView({ ...view, x: view.x - 24 / width });
@@ -63,7 +69,7 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
     const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
     const view = input.get();
     input.set(zoomAround(view, view.zoom * Math.exp(-event.deltaY * units * 0.002), point.x));
-    input.probe(point);
+    probe(point);
   }, { passive: false, signal });
 
   element.addEventListener('pointerdown', (event) => {
@@ -76,21 +82,21 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
     const pair = pinch();
     if (pair) input.preview(null);
     gesture = { view: input.get(), start: pair?.center ?? point, distance: pair?.distance ?? 0, selecting: !pair && event.shiftKey, moved: !!pair };
-    if (!pair) input.probe(point);
+    if (!pair) probe(point);
   }, { signal });
 
   element.addEventListener('pointermove', (event) => {
     const point = relative(event);
     if (!point) return;
     if (!gesture || !pointers.has(event.pointerId)) {
-      if (!gesture && inside(point)) input.probe(point);
+      if (!gesture && inside(point)) probe(point);
       return;
     }
     pointers.set(event.pointerId, event);
     const pair = pinch();
     if (pair && gesture.distance) {
       input.set(zoomAround(gesture.view, gesture.view.zoom * pair.distance / gesture.distance, gesture.start.x, pair.center.x));
-      input.probe(pair.center);
+      if (inside(pair.center)) probe(pair.center);
       return;
     }
     const dx = point.x - gesture.start.x;
@@ -98,7 +104,7 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
     if (!gesture.moved) return;
     if (gesture.selecting) input.preview(interval(gesture.start, point));
     else input.set(boundedView({ ...gesture.view, x: gesture.view.x + dx }));
-    if (inside(point)) input.probe(point);
+    if (inside(point)) probe(point);
   }, { signal });
 
   function finish(event: PointerEvent) {
@@ -108,7 +114,7 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
       if (gesture.selecting && gesture.moved) {
         const selected = interval(gesture.start, point);
         if (selected[1] > selected[0]) input.select(selected);
-      } else if (!gesture.selecting && !gesture.moved && inside(point)) input.probe(point, true);
+      } else if (!gesture.selecting && !gesture.moved && inside(point)) probe(point, true);
     }
     input.preview(null);
     const remaining = pointers.values().next().value;

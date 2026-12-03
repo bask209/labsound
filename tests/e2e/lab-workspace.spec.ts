@@ -133,7 +133,8 @@ for (const locale of locales) {
       const window = page.getByRole('slider', { name: locale.window });
       await plot.scrollIntoViewIfNeeded();
       const rect = (await plot.boundingBox())!;
-      const x = rect.x + rect.width / 2;
+      const probeFraction = 0.42;
+      const x = rect.x + rect.width * probeFraction;
       const y = rect.y + rect.height * Math.log((sampleRate / 2) / toneHz) / Math.log((sampleRate / 2) / 20);
       const assertProbe = async () => {
         await expect(readout).toContainText('dBFS');
@@ -142,13 +143,12 @@ for (const locale of locales) {
         const time = Number(values![1].replace(',', '.'));
         const hz = Number(values![2].replace(/[^\d]/g, ''));
         const level = Number(values![3].replace(',', '.').replace('−', '-'));
-        expect(Math.abs(time - duration / 2)).toBeLessThanOrEqual(hop / sampleRate);
+        expect(Math.abs(time - duration * probeFraction)).toBeLessThanOrEqual(hop / sampleRate);
         expect(Math.abs(hz - toneHz)).toBeLessThanOrEqual(Math.ceil(sampleRate / fftSize));
         // A periodic Hann halves the coherent amplitude in either directly adjacent bin.
         expect(Math.abs(level - 20 * Math.log10(toneAmplitude * (hz === toneHz ? 1 : 0.5)))).toBeLessThan(0.15);
       };
       await page.mouse.move(x, y);
-      await expect(readout).toHaveText(/(?:1[.,]99\d|2[.,]00\d) s/);
       await assertProbe();
       await page.mouse.wheel(0, -350);
       await expect(window).toBeVisible();
@@ -157,13 +157,13 @@ for (const locale of locales) {
       await canvas.press('+');
       await expect.poll(async () => +(await window.getAttribute('aria-valuenow'))!).toBeGreaterThan(wheelStart);
       const afterKey = (await plot.boundingBox())!;
-      const probeX = afterKey.x + afterKey.width / 2;
+      const probeX = afterKey.x + afterKey.width * probeFraction;
       const probeY = afterKey.y + afterKey.height * Math.log((sampleRate / 2) / toneHz) / Math.log((sampleRate / 2) / 20);
       await page.mouse.move(probeX + 1, probeY);
       await page.mouse.move(probeX, probeY);
       await assertProbe();
       await page.mouse.click(probeX, probeY);
-      await expect.poll(async () => Math.abs(Number(await page.locator('.clip-player__seek').inputValue()) - 500)).toBeLessThanOrEqual(2);
+      await expect.poll(async () => Math.abs(Number(await page.locator('.clip-player__seek').inputValue()) - 1000 * probeFraction)).toBeLessThanOrEqual(2);
       await canvas.press('ArrowRight');
       const before = +(await window.getAttribute('aria-valuenow'))!;
       await window.scrollIntoViewIfNeeded();

@@ -166,6 +166,7 @@ export default function SpectroView(p: Props) {
         setPlotBox((old) => old?.w === f.plot.w && old.h === f.plot.h ? old : f.plot);
         return;
       }
+      heatmap.current = null;
       const img = new ImageData(W, H);
       const span = dbMax - dbMin;
       // Pool all bins covered by a pixel so narrow lines remain visible.

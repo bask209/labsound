@@ -42,8 +42,9 @@ type ComparisonReadout = Pick<Comparison, 'integerLag' | 'alignment' | 'gain' | 
 type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string; attemptedBytes: number };
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
 const DISPLAY_COLUMNS = 1024;
-// One grid on screen and room for a replacement, including FFT and plot scratch.
-const DISPLAY_BYTES = 10 * 2 ** 20;
+// One grid on screen, room for a replacement, and scratch for the viewport raster.
+const DISPLAY_GRID_BYTES = 5 * 2 ** 20;
+const DISPLAY_BYTES = 2 * DISPLAY_GRID_BYTES + 8 * 2 ** 20;
 const inspectorTabs = ['file', 'loudness', 'spectrum', 'compare', 'provenance'] as const;
 type InspectorTab = typeof inspectorTabs[number];
 let counter = 0;
@@ -316,7 +317,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       };
       // The display reserve covers both grids. Admit the mixed channel and worker copy here.
       const estimate = estimateStftBytes(audio.frames, config);
-      const retained = workspaceBytes() - DISPLAY_BYTES / 2;
+      const retained = workspaceBytes() - DISPLAY_GRID_BYTES;
       requireBudget(retained + estimate);
       const result = await client.displayStft(midSignal(audio, 0, audio.frames), sr, config, displayPreference,
         { signal: ac.signal, workspaceBytes: retained });
@@ -424,7 +425,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           <button type="button" class="wf wf--files" aria-pressed={workflow === 'files'} onClick={() => setWorkflow('files')}>
             <strong>{t('lab.wfFiles')}</strong><span>{t('lab.wfFilesBody')}</span>
           </button>
-          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => setWorkflow('make')}>
+          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => { setWorkflow('make'); setEncoderOpen(true); }}>
             <strong>{t('lab.wfMake')}</strong><span>{t('lab.wfMakeBody')}</span>
           </button>
         </div>
