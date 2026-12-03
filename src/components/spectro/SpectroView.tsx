@@ -10,6 +10,7 @@ import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { stft } from '../../lib/dsp/stft';
 import { setupPlot, drawSeries, colormap, formatHz, themeColors } from '../../lib/viz/plot2d';
 import { onPosition, requestSeek } from '../../lib/state/transport';
+import { AnalysisClient } from '../../lib/worker-client';
 import { differenceReadout, poolSpectroPixel, type DifferenceSpectrogram } from './difference';
 import { frameAtTime, framesInPixel, frequencyAtRow, plotExtent, visibleBin } from './coordinates';
 
@@ -57,10 +58,31 @@ export default function SpectroView(p: Props) {
   const [tick, setTick] = useState(0);
   const playhead = useRef<HTMLDivElement>(null);
 
-  const spec = useMemo<Spectrogram | DifferenceSpectrogram | null>(() =>
-    p.spectrogram ?? (p.signal ? computeSpectro(p.signal, p.sampleRate, p.settings) : null),
-  [p.signal, p.spectrogram, p.sampleRate, p.settings.fftSize, p.settings.hop, p.settings.window]);
-  const difference = spec && 'bounds' in spec ? spec : null;
+  const request = useMemo(() => p.signal && !p.spectrogram ? {
+    input: p.signal, sampleRate: p.sampleRate, fftSize: p.settings.fftSize,
+    hopSize: p.settings.hop, window: p.settings.window,
+  } : null, [p.signal, p.spectrogram, p.sampleRate, p.settings.fftSize, p.settings.hop, p.settings.window]);
+  const [computed, setComputed] = useState<{ request: typeof request; spec?: Spectrogram } | null>(null);
+  useEffect(() => {
+    if (!request) return;
+    const client = new AnalysisClient();
+    const controller = new AbortController();
+    const { input, sampleRate, ...geometry } = request;
+    void client.stft(input, sampleRate, {
+      ...geometry, scaling: 'amplitude', center: true, dbFloor: -200,
+    }, { signal: controller.signal }).then((spec) => {
+      if (!controller.signal.aborted) setComputed({ request, spec });
+    }).catch(() => {
+      if (!controller.signal.aborted) setComputed({ request });
+    }).finally(() => client.dispose());
+    return () => {
+      controller.abort();
+      client.dispose();
+    };
+  }, [request]);
+  const local = computed?.request === request ? computed : null;
+  const spec = p.spectrogram ?? local?.spec ?? null;
+  const difference = spec && 'bounds' in spec ? spec as DifferenceSpectrogram : null;
   const sr = spec?.sampleRate ?? p.sampleRate;
   const nyq = sr / 2;
   const fMin = p.settings.log ? Math.min(FMIN_LOG, nyq / 2) : 0;
@@ -226,7 +248,7 @@ export default function SpectroView(p: Props) {
           </div>
         )}
       </div>
-      {!spec && <p class="spectro__loading" role="status">{t('spectro.computing')}</p>}
+      {!spec && <p class="spectro__loading" role="status">{t(local ? 'lab.analysisFailed' : 'spectro.computing')}</p>}
       {mode === '2d' ? (
         <div class="spectro__stage">
         <div ref={playhead} class="spectro__playhead" hidden aria-hidden="true" />

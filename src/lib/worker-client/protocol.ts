@@ -2,6 +2,7 @@ import type { AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogr
 import type { FileAudio } from '../audio/decode';
 import type { Comparison } from '../compare/pipeline';
 import type { AveragedSpectrum } from '../dsp/avgspec';
+import type { ProvenanceAssessment } from '../provenance';
 import type { measureLoudness } from '../loudness/bs1770';
 
 export const ANALYSIS_VERSION = 1;
@@ -14,6 +15,7 @@ interface Operations {
   stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig }; result: Spectrogram };
   averageSpectrum: { payload: { input: Float32Array; sampleRate: number }; result: AveragedSpectrum | null };
   compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number }; result: Comparison };
+  provenance: { payload: { audio: DecodedAudio }; result: ProvenanceAssessment };
   loudness: {
     payload: { channels: Float32Array[]; sampleRate: number; config?: LoudnessConfig };
     result: LoudnessReport;

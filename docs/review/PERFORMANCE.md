@@ -45,3 +45,14 @@ The Playwright test sends signed 24-bit stereo PCM through `PlaybackEngine` and 
 | 44.1 → 48 kHz | −133.70 / −143.37 | −133.70 / −143.37 |
 
 Both engines reported zero worklet underruns in these captures. The volume and switch residuals are within Float32 rounding. The loop residual measures source-index continuity across wraps with no smoothing applied. The capture observes digital browser samples before output routing. The OS mixer, analog signal and physical DAC output require independent measurement. [Raw null-test evidence](evidence/null-tests.json)
+
+## Playback continuity under concurrent work
+
+Playwright played the library’s 48 kHz `piano-nocturne` through `ClipPlayer` and the shared engine. While playback ran, the production workers encoded MP3 and then Opus, ran provenance inference, computed a 32 s spectrogram (4,096-point FFT, 256-frame hop, 6,001 time bins), and imported a 90 s stereo WAV (17,280,044 bytes). The test dragged the global-volume and clip-seek controls and orbited the Frequency Universe spectrogram when its 3D renderer was available. The window below is from worker dispatch through completion, with a minimum observation time of 1.8 s. The longest gap measures delivery of state reports to the page.
+
+| Local Linux headless browser | Window / concurrent job overlap | Underruns | Position reports / regressions | Longest report gap | Main-thread long tasks | 3D frames | Encoded bytes MP3 / Opus |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Chromium 159.0.8154.6 | 1,800 ms / 116 ms | 0 | 57 / 0 | 42.8 ms | 0 | 108 (WebGL 2) | 192,768 / 193,580 |
+| Firefox 159.0 | 1,874 ms / 122 ms | 0 | 61 / 0 | 43 ms | Unavailable | Unavailable | 192,768 / 262,545 |
+
+Both runs observed the intended forward seek. The overlap is the intersection of the four dispatched worker job intervals. MP3 and Opus run in succession on the encoder path. Moving provenance and on-demand spectrogram calculation into analysis workers removes synchronous compute from those views’ interaction handlers. The seek thumb now follows the drag until release while playback positions keep updating. Firefox did not expose Long Tasks entries or a usable 3D renderer on this host. The WebKit site project runs the scenario in CI. Playwright attaches the full measurements as `playback-continuity.json`.

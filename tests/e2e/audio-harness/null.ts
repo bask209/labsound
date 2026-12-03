@@ -60,7 +60,7 @@ async function render(scenario: Scenario, captureModule: string) {
     const b = source('B', renderRate);
     // Redirect only the production transport node's destination connection in
     // this test context. The capture node forwards the same PCM to destination.
-    AudioNode.prototype.connect = function (destination: AudioNode, output?: number, input?: number) {
+    AudioNode.prototype.connect = function (this: AudioNode, destination: AudioNode, output?: number, input?: number) {
       const target = this.context === context && this instanceof AudioWorkletNode && destination === context.destination
         ? tap : destination;
       return Reflect.apply(connect, this, [target, output ?? 0, input ?? 0]);

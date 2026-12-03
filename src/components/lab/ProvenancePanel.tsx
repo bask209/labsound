@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { analyzeProvenance, type ProvenanceAssessment } from '../../lib/provenance';
+import type { ProvenanceAssessment } from '../../lib/provenance';
+import { AnalysisClient } from '../../lib/worker-client';
 import { setupPlot, formatHz } from '../../lib/viz/plot2d';
 
 export function provenanceEligible(a: DecodedAudio): boolean {
@@ -19,12 +20,37 @@ export default function ProvenancePanel({ locale, audio }: { locale: Locale; aud
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [res, setRes] = useState<ProvenanceAssessment | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const job = useRef<AnalysisClient | null>(null);
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { setRes(null); }, [audio]);
+  useEffect(() => {
+    setRes(null);
+    setBusy(false);
+    setFailed(false);
+    return () => {
+      job.current?.dispose();
+      job.current = null;
+    };
+  }, [audio]);
 
   async function run() {
-    setBusy(true); await new Promise((r) => setTimeout(r, 20));
-    setRes(analyzeProvenance(audio)); setBusy(false);
+    if (job.current) return;
+    const client = new AnalysisClient();
+    job.current = client;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await client.provenance(audio);
+      if (job.current === client) setRes(result);
+    } catch {
+      if (job.current === client) setFailed(true);
+    } finally {
+      client.dispose();
+      if (job.current === client) {
+        job.current = null;
+        setBusy(false);
+      }
+    }
   }
 
   useEffect(() => {
@@ -60,6 +86,7 @@ export default function ProvenancePanel({ locale, audio }: { locale: Locale; aud
       {!eligible ? <p class="small note">{t('lab.provIneligible')}</p> : (
         <button type="button" class="btn btn--solid" disabled={busy} onClick={run}>{busy ? t('lab.provBusy') : t('lab.provRun')}</button>
       )}
+      {failed && <p class="error" role="alert">{t('lab.analysisFailed')}</p>}
       {res && (
         <div class="prov__result" data-status={res.status}>
           <p role="status" aria-live="polite" class="prov__verdict" data-testid="prov-verdict"><strong>{t(`lab.provStatus_${res.status}`)}</strong>{res.status === 'inconclusive' && <> {t(`lab.provReason_${res.reason}`)}</>}</p>

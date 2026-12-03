@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { build } from 'esbuild';
+import { build as viteBuild } from 'vite';
 
 const manifestPath = new URL('../../fixtures/media/native-lossless/manifest.json', import.meta.url);
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as typeof import('../../fixtures/media/native-lossless/manifest.json');
@@ -76,5 +80,93 @@ test('phase3 audio digital null at the browser destination', async ({ page, brow
   for (const result of results) {
     if (result.scenario === 'unity' || result.scenario === 'loop') expect(result.peak, result.scenario).toBe(0);
     else expect(result.peak, result.scenario).toBeLessThanOrEqual(result.scenario === 'resample' ? 2e-6 : 2 ** -24);
+  }
+});
+
+test('phase3 audio continuity during concurrent Lab and Frequency Universe work', async ({ page, browser }, info) => {
+  const output = await mkdtemp(join(tmpdir(), 'labsound-load-'));
+  try {
+    await viteBuild({
+      configFile: false, publicDir: false, logLevel: 'error', cacheDir: join(output, 'cache'),
+      worker: { format: 'es' },
+      build: {
+        outDir: output, modulePreload: false, assetsInlineLimit: 0,
+        rollupOptions: {
+          input: fileURLToPath(new URL('./audio-harness/load.ts', import.meta.url)),
+          preserveEntrySignatures: 'strict',
+          output: { entryFileNames: 'load.js' },
+        },
+      },
+    });
+    await page.route('**/__phase3/load', (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Playback under load</title><style>.spectro__3d,.spectro__canvas{width:620px;height:260px}input[type=range]{width:240px}</style>'
+        + '<div id="player"></div><label>Volume <input id="volume" type="range" min="-60" max="-6" value="-18"></label><div id="view"></div>',
+    }));
+    await page.route(/\/(?:load\.js|assets\/[\w.-]+\.(?:js|wasm))$/, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      await route.fulfill({
+        contentType: path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
+        body: await readFile(join(output, path.slice(1))),
+      });
+    });
+    await page.goto('/__phase3/load');
+    await page.evaluate(async () => {
+      const url = '/load.js';
+      await (await import(url) as typeof import('./audio-harness/load')).prepare();
+    });
+    await expect(page.locator('#view .spectro__loading')).toHaveCount(0);
+    const view = page.getByRole('button', { name: '3D landscape' });
+    await view.click();
+    const canvas = page.locator('.spectro__3d canvas');
+    await expect.poll(async () => await canvas.count() > 0 || await view.isDisabled()).toBe(true);
+    const plot = await canvas.count() ? await canvas.boundingBox() : null;
+    await page.locator('.clip-player__play').click();
+    await expect(page.locator('.clip-player__play')).toHaveAttribute('aria-pressed', 'true');
+    const volume = (await page.locator('#volume').boundingBox())!;
+    const seekInput = page.locator('.clip-player__seek');
+    const seek = (await seekInput.boundingBox())!;
+    await page.mouse.move(volume.x + volume.width * 0.77, volume.y + volume.height / 2);
+    await page.mouse.down();
+    const run = page.evaluate(async () => {
+      const url = '/load.js';
+      return (await import(url) as typeof import('./audio-harness/load')).runLoad();
+    });
+    // The real range inputs emit user interaction events while compute workers run.
+    await page.mouse.move(volume.x + volume.width * 0.62, volume.y + volume.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.mouse.move(seek.x + seek.width * 0.32, seek.y + seek.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(seek.x + seek.width * 0.44, seek.y + seek.height / 2, { steps: 5 });
+    await page.mouse.up();
+    if (plot) {
+      await page.mouse.move(plot.x + 90, plot.y + 90);
+      await page.mouse.down();
+      await page.mouse.move(plot.x + 150, plot.y + 115, { steps: 4 });
+      await page.mouse.up();
+    }
+    const result = await run;
+    const caption = await page.locator('.spectro__caption').innerText();
+    const graphics = plot ? (/3D view uses (WebGPU|WebGL 2 \(fallback\))/.exec(caption)?.[1] ?? '3D') : 'unavailable';
+    const report = { project: info.project.name, version: browser.version(), graphics, ...result };
+    console.log(JSON.stringify(report));
+    await info.attach('playback-continuity.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
+    expect(result.errorCode).toBeUndefined();
+    expect(result.underruns).toBe(0);
+    expect(result.positionReports).toBeGreaterThan(8);
+    expect(result.positionRegressions).toBe(0);
+    expect(result.overlapMs).toBeGreaterThan(0);
+    expect(result.sliderEvents).toBeGreaterThan(0);
+    expect(result.seekValues).toHaveLength(1);
+    expect(result.seekValues[0]).toBeGreaterThan(380);
+    expect(result.forwardPositionJumps).toBeGreaterThan(0);
+    if (graphics !== 'unavailable') expect(result.renderedFrames).toBeGreaterThan(0);
+    expect(result.encoded.mp3).toBeGreaterThan(0);
+    if (result.encoded.opus === null) expect(result.encoded.opusReason).toMatch(/^(webcodecs-unavailable|config-unsupported)$/);
+    else expect(result.encoded.opus).toBeGreaterThan(0);
+    expect(result.spectrogramFrames).toBe(6001);
+    expect(result.importFrames).toBe(4320000);
+  } finally {
+    await rm(output, { recursive: true, force: true });
   }
 });

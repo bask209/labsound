@@ -68,6 +68,12 @@ export async function runAnalysis(
     case 'compare':
       result = await compareInChunks(task.payload.ref, task.payload.cand, checkpoint, task.payload.workspaceBytes);
       break;
+    case 'provenance': {
+      const { analyzeProvenance } = await import('../provenance');
+      checkCancelled(signal);
+      result = analyzeProvenance(task.payload.audio);
+      break;
+    }
     case 'loudness': {
       const { channels, sampleRate, config } = task.payload;
       const batches = loudnessBatches(channels, sampleRate, config);
