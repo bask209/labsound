@@ -1116,28 +1116,31 @@ test.describe('Audio Lab A6', () => {
   }
 
   test('retries a memory-refused comparison and keeps the successful pair', async ({ page }) => {
+    // Give encoding room on the page and set a 64 MiB budget in the analysis worker.
+    // The stereo pair fits alignment. Measuring it requires releasing the unrelated PCM.
+    const sourceFrames = 720000, largeFrames = 800000;
     await page.route('**/*analysis.worker*.js', async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });\n${await response.text()}` });
     });
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });
+    await page.addInitScript((frames) => {
+      Object.defineProperty(navigator, 'deviceMemory', { value: 1 });
       const attempts: number[] = [];
       Object.assign(window, { labComparisonAttempts: attempts });
       window.Worker = class extends Worker {
         postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
-          if (message.op === 'compare' && message.payload.ref.frames === 512000 && message.payload.cand.frames === 512000) {
+          if (message.op === 'compare' && message.payload.ref.frames === frames && message.payload.cand.frames === frames) {
             attempts.push(message.payload.workspaceBytes);
           }
           super.postMessage(message, transfer as Transferable[]);
         }
       };
-    });
+    }, sourceFrames);
     const attempts = () => page.evaluate(() => (window as unknown as { labComparisonAttempts: number[] }).labComparisonAttempts);
     await page.goto('/en/lab');
     await page.getByRole('button', { name: /Make versions of your file/ }).click();
     await page.locator('.lab input[type=file]').first().setInputFiles([
-      wav('large-unrelated.wav', 1600000), wav('small-unrelated.wav', 16000), wav('source.wav', 512000, 1, true),
+      wav('large-unrelated.wav', largeFrames), wav('small-unrelated.wav', 16000), wav('source.wav', sourceFrames, 2, true),
     ]);
     const make = page.locator('.lab__make');
     await make.getByLabel('Format').selectOption('flac-16');
@@ -1145,6 +1148,7 @@ test.describe('Audio Lab A6', () => {
     const compare = page.locator('.lab__compare');
     const retry = compare.getByRole('button', { name: 'Retry comparison' });
     await expect(retry).toBeVisible({ timeout: 30_000 });
+    await expect(compare.locator('summary')).toContainText('Alignment by segment');
     const [initial] = await attempts();
     expect(initial).toBeGreaterThan(0);
     await retry.click();
@@ -1153,9 +1157,10 @@ test.describe('Audio Lab A6', () => {
 
     await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
     const readout = compare.locator('dl');
-    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout.getByText('Level match', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible();
     await expect(readout).toContainText('r = 1.0000');
-    expect(await attempts()).toEqual([initial, initial, initial - 1600000 * 8]);
+    expect(await attempts()).toEqual([initial, initial, initial - largeFrames * 8]);
     await expect(retry).toHaveCount(0);
 
     const result = await readout.innerText();
