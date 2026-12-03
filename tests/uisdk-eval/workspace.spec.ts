@@ -26,6 +26,6 @@ for (const variant of ['d', 'b', 'c']) {
     await page.reload();
     await expect(left).toHaveAttribute('aria-valuenow', '202');
     await expect(right).toHaveAttribute('aria-valuenow', '279');
-    expect((await page.locator('#pane-left').boundingBox())!.width).toBe(202);
+    expect(await page.locator('#pane-left').evaluate((el) => getComputedStyle(el).width)).toBe('202px');
   });
 }

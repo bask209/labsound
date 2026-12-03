@@ -44,7 +44,7 @@ for (const variant of ['d', 'b', 'c']) {
       await expect(device).toBeFocused();
       await expect(device).toContainText('USB headphones');
       await sample.press('Space');
-      await page.getByRole('option', { name: /cymbal/i }).click();
+      await page.getByRole('option', { name: 'Bright percussion, transients and pre-echo' }).click();
       await expect(codec).toContainText('FLAC');
       await device.press('Space');
       await expect(popup).toBeVisible();

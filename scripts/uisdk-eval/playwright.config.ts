@@ -12,16 +12,16 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL },
   webServer: {
-    command: `npx astro ${preview ? 'preview' : 'dev'} --config astro.proto.config.mjs ${preview ? '' : '--ignore-lock'} --host 127.0.0.1 --port ${port}`,
+    command: `npx astro ${preview ? 'preview' : 'dev'} --config astro.proto.config.mjs --ignore-lock --host 127.0.0.1 --port ${port}`,
     cwd: '../..',
     url: `${baseURL}/dev/uisdk/d/load`,
     reuseExistingServer: process.env.UISDK_REUSE === '1',
     timeout: 60_000,
   },
   projects: [
-    { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'firefox', use: devices['Desktop Firefox'] },
-    { name: 'webkit', use: devices['Desktop Safari'] },
+    { name: 'chromium', use: devices['Desktop Chrome'], testIgnore: /touch\.spec\.ts/ },
+    { name: 'firefox', use: devices['Desktop Firefox'], testIgnore: /touch\.spec\.ts/ },
+    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: /touch\.spec\.ts/ },
     { name: 'touch', use: devices['Pixel 7'], testMatch: /touch\.spec\.ts/ },
   ],
 });

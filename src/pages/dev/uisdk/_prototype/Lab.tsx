@@ -1,5 +1,5 @@
 import type { ComponentType } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PlaybackState } from '../../../../contracts';
 import type { FileAudio } from '../../../../lib/audio/decode';
 import { stft } from '../../../../lib/dsp/stft';
@@ -24,6 +24,7 @@ export function Lab({ Splitter, Surface, Pick }: {
   const [error, setError] = useState('');
   const [transport, setTransport] = useState<PlaybackState | null>(null);
   const [starting, setStarting] = useState(false);
+  const [underrunEvidence, setUnderrunEvidence] = useState<string>();
   const engine = useRef<PlaybackEngine | null>(null);
   const loadedAudio = useRef<FileAudio | null>(null);
   const playbackModule = useRef<Promise<typeof import('../../../../lib/playback/engine')> | null>(null);
@@ -37,6 +38,12 @@ export function Lab({ Splitter, Surface, Pick }: {
   const spectrum = useMemo(() => signal && audio ? stft(signal, audio.sampleRate, {
     fftSize: 2048, hopSize: 512, window: 'hann', scaling: 'amplitude', center: true, dbFloor: -200,
   }) : null, [signal, audio]);
+
+  useLayoutEffect(() => {
+    if (spectrum && !performance.getEntriesByName('labsound-uisdk-audio-ready').length) {
+      performance.mark('labsound-uisdk-audio-ready');
+    }
+  }, [spectrum]);
 
   useEffect(() => {
     performance.mark('labsound-uisdk-hydrated');
@@ -97,6 +104,7 @@ export function Lab({ Splitter, Surface, Pick }: {
         loadedAudio.current = audio;
       }
       await engine.current.play();
+      setUnderrunEvidence(engine.current.diagnostics().underruns.evidence);
     } catch (failure) {
       setError(String(failure));
     } finally {
@@ -126,7 +134,8 @@ export function Lab({ Splitter, Surface, Pick }: {
       <button type="button" onClick={() => void play()} disabled={!audio || starting}>
         {transport?.status === 'playing' ? 'Pause library clip' : 'Play library clip'}
       </button>
-      <p data-transport={transport?.status ?? 'idle'} data-frames={transport?.positionFrames} data-underruns={transport?.underruns}>
+      <p data-transport={transport?.status ?? 'idle'} data-frames={transport?.positionFrames}
+        data-underruns={transport?.underruns} data-underrun-evidence={underrunEvidence}>
         {transport ? `Underruns: ${transport.underruns}` : 'Playback ready when audio loads.'}
       </p>
     </>}
