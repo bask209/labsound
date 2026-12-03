@@ -3,8 +3,8 @@
 .spatial__header h3 { margin-block: 0; }
 .spatial { --spatial-background: #120a2e; min-width: 0; }
 .spatial__presets { display: flex; flex-wrap: wrap; gap: .375rem; margin-block: .75rem .5rem; }
-.spatial__presets .btn { min-height: 38px; }
-.spatial__presets [aria-pressed='true'] { background: var(--ink); color: var(--wall); }
+.spatial__presets .btn { --btn-bg: var(--wall); min-height: 38px; }
+.spatial__presets [aria-pressed='true'] { --btn-bg: var(--room); --btn-fg: var(--room-fg); --btn-bd: var(--room); }
 .spatial__viewport {
   position: relative;
   overflow: hidden;

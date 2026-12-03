@@ -70,7 +70,7 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
 
   const load = useCallback(async (host: HTMLElement) => {
     const { makeNoiseScene } = await import('./noiseScene');
-    return makeNoiseScene(host, data!, selected, { frequency: text.frequency, order: text.dsdOrder,
+    return makeNoiseScene(host, data!, selected, { order: text.dsdOrder,
       level: text.dsdLevel, audible: text.dsdAudible }, select);
   }, [data, selected, text]);
 
