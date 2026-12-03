@@ -26,7 +26,8 @@ function exactStft(): Spectrogram {
 }
 
 const expectedLag: AlignmentResult = {
-  refId: 'ref', candId: 'cand', coarseLag: 17, fineLag: 17, polarityInverted: true, peakCorrelation: -1,
+  method: 'labsound.align.xcorr@1', referenceId: 'ref', candidateId: 'cand',
+  coarseLag: 17, fineLag: 17, polarityInverted: true, peakCorrelation: -1,
   sampleRate: PROBE_RATE, lagUncertainty: 0, driftPpm: null, channelsSwapped: false, status: 'aligned-provenance-unknown',
   overlap: { start: 0, end: 384, sampleRate: PROBE_RATE }, confidence: 1, reasonCodes: [], transformations: [],
 };
