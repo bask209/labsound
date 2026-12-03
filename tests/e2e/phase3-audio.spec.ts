@@ -170,3 +170,72 @@ test('phase3 audio continuity during concurrent Lab and Frequency Universe work'
     await rm(output, { recursive: true, force: true });
   }
 });
+
+for (const labels of [
+  {
+    locale: 'en', url: '/en/audio-quality', run: 'Check my audio path',
+    section: 'Optional USB DAC and interface check',
+    connected: 'I connected an external DAC or audio interface.',
+    export: 'Download hardware observations (JSON)', limits: 'require independent measurement',
+  },
+  {
+    locale: 'es', url: '/es/calidad-de-audio', run: 'Revisar mi ruta de audio',
+    section: 'Comprobación opcional de un DAC USB o una interfaz',
+    connected: 'Conecté un DAC externo o una interfaz de audio.',
+    export: 'Descargar observaciones del equipo (JSON)', limits: 'requieren medición independiente',
+  },
+]) {
+  test(`phase3 audio optional hardware observations in ${labels.locale}`, async ({ page }) => {
+    const response = await page.goto(labels.url);
+    expect(response?.headers()['permissions-policy']).toContain('microphone=()');
+    const hardware = page.getByRole('region', { name: labels.section });
+    const connected = hardware.getByRole('checkbox', { name: labels.connected });
+    const exportButton = hardware.getByRole('button', { name: labels.export });
+    await expect(connected).not.toBeChecked();
+    await expect(exportButton).toHaveCount(0);
+    await expect(hardware).toContainText(labels.limits);
+    await hardware.getByRole('button', { name: labels.run }).click();
+    await connected.check();
+    const received = page.waitForEvent('download');
+    await exportButton.click();
+    const download = await received;
+    expect(download.suggestedFilename()).toBe('labsound-audio-hardware.json');
+    const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+    expect(exported.schema).toBe(1);
+    expect(exported.contextSampleRateHz.evidence).toBe('reported');
+    expect(exported.contextSampleRateHz.value).toBeGreaterThan(0);
+    expect(exported.contextOutputChannels.evidence).toBe('reported');
+    expect(exported.contextOutputChannels.value).toBeGreaterThan(0);
+    expect(exported.connectedExternalInterface).toEqual({ value: true, evidence: 'user-confirmed' });
+    expect(exported.physicalDacSampleRateHz).toEqual({ value: null, evidence: 'unavailable' });
+    expect(exported.physicalBitTransparency).toEqual({ value: null, evidence: 'unavailable' });
+  });
+}
+
+test('phase3 audio applies an explicitly chosen output to the shared context', async ({ page }) => {
+  // Exercise the browser API boundary with one synthetic device. The context
+  // still runs normally and supplies its own sample rate and channels.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'selectAudioOutput', { value: undefined });
+    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', { value: async () => [
+      { kind: 'audiooutput', deviceId: 'test-output', label: 'Test USB interface' },
+    ] });
+    Object.defineProperty(AudioContext.prototype, 'setSinkId', { value: async function (this: AudioContext, id: string) {
+      Object.defineProperty(this, 'sinkId', { value: id, configurable: true });
+    } });
+  });
+  await page.goto('/en/audio-quality');
+  const hardware = page.getByRole('region', { name: 'Optional USB DAC and interface check' });
+  await hardware.getByRole('button', { name: 'Choose output device' }).click();
+  await hardware.getByRole('combobox').selectOption({ label: 'Test USB interface' });
+  await hardware.getByRole('button', { name: 'Use this output' }).click();
+  await expect(page.locator('.qc__table')).toContainText('Test USB interface');
+  const received = page.waitForEvent('download');
+  await hardware.getByRole('button', { name: 'Download hardware observations (JSON)' }).click();
+  const exported = JSON.parse(await readFile(await (await received).path(), 'utf8'));
+  expect(exported.browserOutput).toEqual({ value: 'selected', label: 'Test USB interface', evidence: 'reported' });
+  expect(JSON.stringify(exported)).not.toContain('test-output');
+  await hardware.getByRole('combobox').selectOption({ label: 'System default' });
+  await hardware.getByRole('button', { name: 'Use this output' }).click();
+  await expect(page.locator('.qc__table')).toContainText('System default');
+});

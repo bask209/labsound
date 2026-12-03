@@ -4,20 +4,39 @@ import type { Evidence, Locale } from '../contracts';
 import { translate, formatRate, formatFixed } from '../lib/i18n';
 import { getAudioContext, peekAudioContext } from '../lib/state/audio';
 import { getRouteStats } from '../lib/state/route';
+import { downloadText } from '../lib/state/depth';
 
 interface Row { key: string; value: string; evidence: Evidence; note?: string }
 const LIBRARY_RATE = 48000;
 
 type SelectAudioOutput = (opts?: { deviceId?: string }) => Promise<MediaDeviceInfo>;
+type RoutedContext = AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: string | { type: 'none' } };
+interface OutputOption { id: string; label: string }
+interface HardwareReadout {
+  contextSampleRateHz: number;
+  contextOutputChannels: number;
+  reportedMaximumChannels: number | null;
+  output: 'default' | 'selected' | 'unverified';
+  label: string | null;
+}
 
 export default function QualityCenter({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [device, setDevice] = useState<string | null>(null);
+  const [device, setDevice] = useState<OutputOption | null>(null);
+  const [outputs, setOutputs] = useState<OutputOption[] | null>(null);
+  const [outputChoice, setOutputChoice] = useState('');
+  const [switching, setSwitching] = useState(false);
+  const [routeIssue, setRouteIssue] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [hardware, setHardware] = useState<HardwareReadout | null>(null);
   const [busy, setBusy] = useState(false);
   const [rate, setRate] = useState<number | null>(null);
-  const picker = typeof navigator !== 'undefined' && (navigator.mediaDevices as any)?.selectAudioOutput as SelectAudioOutput | undefined;
+  const [canChoose, setCanChoose] = useState(false);
+  const media = typeof navigator !== 'undefined' ? navigator.mediaDevices as (MediaDevices & { selectAudioOutput?: SelectAudioOutput }) | undefined : undefined;
+  const picker = media?.selectAudioOutput;
   const sinkSupported = typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
+  const supportsRouteSelection = sinkSupported && !!(picker || media?.enumerateDevices);
 
   async function gpuStatus(): Promise<Row> {
     const gpu = (navigator as any).gpu;
@@ -28,10 +47,18 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
     } catch { return { key: 'quality.webgpu', value: t('common.no'), evidence: 'reported' }; }
   }
 
-  async function run() {
+  async function run(selected = device) {
     setBusy(true);
     try {
-      const ctx = await getAudioContext();
+      const ctx = await getAudioContext() as RoutedContext;
+      const explicit = selected && selected.id !== '' && selected.id === ctx.sinkId ? selected : null;
+      const output = explicit ? 'selected' : ctx.sinkId === '' || ctx.sinkId === 'default' ? 'default' : 'unverified';
+      const readout: HardwareReadout = {
+        contextSampleRateHz: ctx.sampleRate,
+        contextOutputChannels: ctx.destination.channelCount,
+        reportedMaximumChannels: ctx.destination.maxChannelCount > 0 ? ctx.destination.maxChannelCount : null,
+        output, label: explicit?.label ?? null,
+      };
       const stats = getRouteStats();
       const ms = (s: number | undefined) => (typeof s === 'number' && Number.isFinite(s) ? `${formatFixed(s * 1000, 1, locale)} ms` : '—');
       const out: Row[] = [
@@ -42,43 +69,106 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         { key: 'quality.osRate', value: t('quality.osRateValue'), evidence: 'unavailable' },
         { key: 'quality.baseLatency', value: ms(ctx.baseLatency), evidence: typeof ctx.baseLatency === 'number' ? 'reported' : 'unavailable' },
         { key: 'quality.outputLatency', value: ms((ctx as any).outputLatency), evidence: typeof (ctx as any).outputLatency === 'number' && (ctx as any).outputLatency > 0 ? 'reported' : 'unavailable' },
-        { key: 'quality.channelsOut', value: ctx.destination.maxChannelCount > 0 ? String(ctx.destination.maxChannelCount) : '—', evidence: ctx.destination.maxChannelCount > 0 ? 'reported' : 'unavailable' },
-        { key: 'quality.sinkSupport', value: sinkSupported ? t('quality.sinkSupported') : t('quality.sinkUnsupported'), evidence: 'reported' },
-        { key: 'quality.device', value: device ?? t('quality.deviceDefault'), evidence: device ? 'user-confirmed' : 'unverified' },
-        { key: 'quality.appProcessing', value: t('quality.appProcessingNone'), evidence: 'measured' },
+        { key: 'quality.contextChannels', value: String(readout.contextOutputChannels), evidence: 'reported' },
+        { key: 'quality.channelsOut', value: readout.reportedMaximumChannels === null ? '—' : String(readout.reportedMaximumChannels), evidence: readout.reportedMaximumChannels === null ? 'unavailable' : 'reported' },
+        { key: 'quality.sinkSupport', value: supportsRouteSelection ? t('quality.sinkSupported') : t('quality.sinkUnsupported'), evidence: 'reported' },
+        { key: 'quality.device', value: explicit?.label ?? (output === 'default' ? t('quality.deviceDefault') : t('quality.hardwareRouteUnknown')), evidence: output === 'unverified' ? 'unverified' : 'reported' },
+        { key: 'quality.appProcessing', value: t('quality.appProcessingPure'), evidence: 'reported' },
         { key: 'quality.underruns', value: String(stats.underruns), evidence: stats.engineStarted ? 'measured' : 'unavailable' },
         { key: 'quality.routeChanges', value: String(stats.routeChanges), evidence: 'reported' },
         { key: 'quality.bitPerfect', value: t('quality.bitPerfectValue'), evidence: 'unavailable' },
         await gpuStatus(),
         { key: 'quality.isolation', value: crossOriginIsolated ? t('common.yes') : t('common.no'), evidence: 'reported' },
       ];
-      setRows(out); setRate(ctx.sampleRate);
+      setRows(out); setRate(ctx.sampleRate); setHardware(readout);
     } catch {
       setRows([{ key: 'quality.contextRate', value: t('errors.E_NO_AUDIO_CONTEXT'), evidence: 'unavailable' }]);
+      setHardware(null);
     } finally { setBusy(false); }
   }
 
-  async function choose() {
-    if (!picker) return;
+  async function changeOutput(option: OutputOption) {
+    setSwitching(true);
+    setRouteIssue(false);
     try {
-      const info = await picker.call(navigator.mediaDevices);
-      const ctx = await getAudioContext();
-      if (sinkSupported) await (ctx as any).setSinkId(info.deviceId);
-      setDevice(info.label || info.deviceId.slice(0, 8));
-      run();
-    } catch { /* user cancelled the browser picker */ }
+      const ctx = await getAudioContext() as RoutedContext;
+      if (!ctx.setSinkId) throw new Error('setSinkId');
+      await ctx.setSinkId(option.id);
+      setDevice(option);
+      await run(option);
+    } catch { setRouteIssue(true); }
+    finally { setSwitching(false); }
   }
 
-  useEffect(() => { if (peekAudioContext()) run(); }, [locale, device]);
+  async function choose() {
+    if (!media || !canChoose) return;
+    setSwitching(true);
+    setRouteIssue(false);
+    try {
+      if (picker) {
+        const info = await picker.call(media);
+        await changeOutput({ id: info.deviceId === 'default' ? '' : info.deviceId, label: info.label || t('quality.hardwareOutput', { number: 1 }) });
+      } else {
+        const devices = (await media.enumerateDevices()).filter((entry) =>
+          entry.kind === 'audiooutput' && entry.deviceId && entry.deviceId !== 'default');
+        const options = [{ id: '', label: t('quality.deviceDefault') }, ...devices.map((entry, i) => ({
+          id: entry.deviceId, label: entry.label || t('quality.hardwareOutput', { number: i + 1 }),
+        }))];
+        setOutputs(options);
+        setOutputChoice(device && options.some((entry) => entry.id === device.id) ? device.id : '');
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setRouteIssue(true);
+    } finally { setSwitching(false); }
+  }
+
+  function exportHardware() {
+    if (!hardware) return;
+    const reported = (value: number | string | null) => ({ value, evidence: value === null ? 'unavailable' : 'reported' });
+    downloadText('labsound-audio-hardware.json', JSON.stringify({
+      schema: 1,
+      contextSampleRateHz: reported(hardware.contextSampleRateHz),
+      contextOutputChannels: reported(hardware.contextOutputChannels),
+      reportedMaximumChannels: reported(hardware.reportedMaximumChannels),
+      browserOutput: { value: hardware.output, label: hardware.label, evidence: hardware.output === 'unverified' ? 'unverified' : 'reported' },
+      connectedExternalInterface: { value: connected ? true : null, evidence: connected ? 'user-confirmed' : 'unverified' },
+      physicalDacSampleRateHz: { value: null, evidence: 'unavailable' },
+      physicalBitTransparency: { value: null, evidence: 'unavailable' },
+    }, null, 2));
+  }
+
+  useEffect(() => {
+    setCanChoose(supportsRouteSelection);
+    if (peekAudioContext()) void run();
+  }, [locale, supportsRouteSelection]);
 
   return (
     <div class="qc">
       <p class="qc__honest">{t('quality.honest')}</p>
-      <div class="cluster">
-        <button type="button" class="btn btn--solid" onClick={run} disabled={busy}>{t('quality.run')}</button>
-        {picker && sinkSupported && <button type="button" class="btn" onClick={choose}>{t('quality.chooseDevice')}</button>}
-      </div>
-      <p class="small">{t('quality.runNote')}</p>
+      <section class="panel" aria-labelledby="qc-hardware-title">
+        <h2 id="qc-hardware-title">{t('quality.hardwareTitle')}</h2>
+        <p>{t('quality.hardwareIntro')} <a href="#guide-title">{t('quality.hardwareOsSteps')}</a></p>
+        <label class="fu__check"><input type="checkbox" checked={connected} onChange={(event) => setConnected(event.currentTarget.checked)} /> {t('quality.hardwareConfirm')}</label>
+        <div class="cluster">
+          <button type="button" class="btn btn--solid" onClick={() => void run()} disabled={busy || switching}>{t('quality.run')}</button>
+          {canChoose && <button type="button" class="btn" onClick={choose} disabled={busy || switching}>{t('quality.chooseDevice')}</button>}
+          {hardware && <button type="button" class="btn" onClick={exportHardware} disabled={busy || switching}>{t('quality.hardwareExport')}</button>}
+        </div>
+        {outputs && (
+          <div class="cluster">
+            <label>{t('quality.device')} <select value={outputChoice} onChange={(event) => setOutputChoice(event.currentTarget.value)} disabled={switching}>
+              {outputs.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select></label>
+            <button type="button" class="btn" disabled={busy || switching} onClick={() => {
+              const option = outputs.find((entry) => entry.id === outputChoice);
+              if (option) void changeOutput(option);
+            }}>{t('quality.hardwareApply')}</button>
+          </div>
+        )}
+        {outputs?.length === 1 && <p class="small" role="status">{t('quality.hardwareNoOther')}</p>}
+        {routeIssue && <p class="error" role="alert">{t('quality.hardwareRouteError')}</p>}
+        <p class="small">{t('quality.runNote')} {t('quality.hardwareLimits')}</p>
+      </section>
       {rows && (
         <table class="data qc__table">
           <tbody>
