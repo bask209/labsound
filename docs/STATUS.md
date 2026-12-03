@@ -1,24 +1,24 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-02 12:20. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-03 02:40. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
 Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
 
 | § | Item | State | Evidence / owner |
 |---|---|---|---|
-| 1 | Reconciliation vs external review (a880375) | in progress | Astra A7 (Codex limit; now resets 20:20) |
-| 2 | UI SDK evaluation (@ui-sdk 0.1.0-beta.23, Apache-2.0, zero runtime deps; React adapter needs React ≥19) | in progress, isolated | `wp/uisdk-eval` with its own node_modules; skill reviewed and installed project-scoped (skills@1.10.0, telemetry off); Sol prototypes queued |
-| 3 | Dev-only agent bridge (snapshot/query/act/WebMCP) | in progress | part of the Sol UI SDK package; never in production builds |
+| 1 | Reconciliation vs external review (a880375) | **verified (Astra A7)** | docs/review/ASTRA_A7.md: external metrics reproduced, model artifacts byte-identical, 12 rooms EN/ES render; **4 P1 blockers found → fixed by Opus (5dc1d95), Astra A9 retest queued** |
+| 2 | UI SDK evaluation | **decided: defer (ADR-008)** | Sol `wp/uisdk-eval`: 3 prototypes (native / Web Components / React compat), +61 KB gzip startup for the SDK, React path cannot prerender, 0 underruns; Lab workspace builds on native Preact |
+| 3 | Dev-only agent bridge | **evaluated, not merged** | snapshot/query/act with redaction + deny-by-default allowlist, absent from production (0 hits / 159 files); ADR-008 rules |
 | 4 | Room identity | **integrated** | compact heroes, each room's mathematics as its signature, per-room surfaces (ce6c901); axe light/dark pass |
 | 5 | Museum atlas + six guided journeys | **integrated, tested** | 75e8906; e2e EN+ES Chromium+Firefox, axe |
-| 6 | Audio Lab professional workspace | planned | waits for the UI SDK decision (resizable panels, viewport) |
-| 7 | Meaningful 3D (Fourier helix, DSD noise-shaping landscape, stereo phase space) | queued | Sol `wp/sol-3d` |
-| 8 | WebGPU integration + visitor diagnostic | in progress | Sol `wp/sol-gpu2` (CPU stays authoritative) |
-| 9 | ML improvements with a sealed fresh test set | queued | sealed set committed (docs/ml/SEALED_TEST_SET.md, encrypted); Sol `wp/sol-ml3` queued |
-| 10 | Library to ~24 excerpts | **implemented, staged** (`wp/opus-lib`, 8f8da34) | 8 synthetic + 13 real (acoustic, electronic, field, 2 historical); deterministic build; licences verified live; Astra A8 licence audit queued — publishes only if it passes. Freesound charango/cajón need the owner's login |
-| 11 | Analytics isolation | **integrated, tested** | ADR-007: beacon refused by CSP on Lab, tests, results, hearing, quality (6d5993c); CI green in all three engines. Stronger options (separate origin) need the owner |
-| 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | queued | Sol `wp/sol-fmt` |
+| 6 | Audio Lab professional workspace | planned (unblocked) | native Preact, from prototype D (ADR-008) |
+| 7 | Meaningful 3D (Fourier helix, DSD noise-shaping landscape, stereo phase space) | in progress | Sol `wp/sol-3d` |
+| 8 | WebGPU integration + visitor diagnostic | **integrated, tested** | b75ad01: parity-verified GPU display only, CPU authoritative, CPU-only switch, EN/ES diagnostic with local JSON export (analytics off); real-GPU run pending (owner RTX 5080) |
+| 9 | ML improvements with a sealed fresh test set | in progress | sealed set committed (encrypted); Sol `wp/sol-ml3` running; sealed evaluation runs once afterwards |
+| 10 | Library to ~24 excerpts | **implemented, staged** (`wp/opus-lib`, 8f8da34) | 8 synthetic + 13 real; Astra A8 licence audit running — publishes only if it passes. Freesound charango/cajón need the owner's login |
+| 11 | Analytics isolation | **integrated, tested** | ADR-007; Perception and Loudness Illusion also excluded after A7 (5dc1d95). Stronger options (separate origin) need the owner |
+| 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | in progress | Sol `wp/sol-fmt` |
 | 13 | Visitor-journey testing EN/ES | planned | Astra review after A7 |
 | 14 | Release report | planned | after A7 |
 
