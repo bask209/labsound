@@ -3,10 +3,9 @@ import type { Locale } from '../../contracts';
 import { formatFixed, translate } from '../../lib/i18n';
 import type { RecordingMatch } from '../../lib/ml/recording-confidence';
 
-export default function AlignmentEvidence({ locale, match, measured }: {
+export default function AlignmentEvidence({ locale, match }: {
   locale: Locale;
   match: RecordingMatch;
-  measured: boolean;
 }) {
   const t = (key: string, params?: Record<string, string | number>) => translate(locale, `lab.${key}`, params);
   const fmt = (value: number, digits = 2) => formatFixed(value, digits, locale);
@@ -17,7 +16,7 @@ export default function AlignmentEvidence({ locale, match, measured }: {
       {match.alignment.driftPpm !== null && <p class="note small">{t('matchDrift', {
         ppm: fmt(match.alignment.driftPpm, 1), uncertainty: fmt(match.driftUncertaintyPpm ?? 0, 1),
       })}</p>}
-      {!measured && match.condition === 'stable' && <p class="small">{t('matchNoMeasurement')}</p>}
+      {match.layout === 'mixed-mid' && match.condition === 'stable' && <p class="small">{t('matchNoMeasurement')}</p>}
       {match.advisoryScore !== null && <p class="small">{t(match.advisoryAbstains ? 'matchModelAbstains' : 'matchModelScore', {
         score: fmt(match.advisoryScore),
       })}</p>}

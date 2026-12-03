@@ -519,7 +519,7 @@ const en = {
     matchDownmix: "Alignment uses the mono signal. Stereo is averaged as (left + right) ÷ 2.",
     matchMaster: "Level or spectral balance differs. The recordings can align even when their masters differ.",
     matchDrift: "Estimated drift {ppm} ± {uncertainty} ppm. LabSound leaves the timing as recorded.",
-    matchNoMeasurement: "Gain and residual measurements require matching channel layouts and a shorter pair.",
+    matchNoMeasurement: "Gain and residual measurements require matching channel layouts.",
     matchModelScore: "Model confidence score {score} on a 0–1 scale.",
     matchModelAbstains: "The confidence model abstained. Score {score} on a 0–1 scale.",
     matchCandidates: "Candidate offsets in seconds ({lags})",

@@ -213,8 +213,8 @@ test('format matrix: lossy formats actually decode in this browser at native rat
 });
 
 /** Two 3 s stereo WAVs of the same band-limited signal; B is delayed 300 samples and −2 dB. */
-function wavPair() {
-  const sr = 48000, n = sr * 3, D = 300, g = Math.pow(10, -2 / 20);
+function wavPair(seconds = 3) {
+  const sr = 48000, n = sr * seconds, D = 300, g = Math.pow(10, -2 / 20);
   // exact 32-bit LCG via Math.imul (plain * loses precision above 2^53 and makes the sequence periodic)
   let s = 12345; const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32) * 2 - 1;
   const x = new Float64Array(n + D); let p = 0;
@@ -252,6 +252,39 @@ test('Audio Lab hands two loaded files to an in-page blind ABX test', async ({ p
   await page.getByRole('button', { name: 'Load and check' }).click();
   await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
 });
+
+for (const [lang, route, segment, run, evidence, exportButton] of [
+  ['en', '/en/lab', /Alignment by segment/, /Check for signs of past lossy encoding/, 'Evidence across the recording', 'Export analysis (JSON)'],
+  ['es', '/es/laboratorio', /Alineación por segmento/, /Buscar señales de una codificación con pérdida anterior/, 'Indicios a lo largo de la grabación', 'Exportar análisis (JSON)'],
+] as const) {
+  test(`Audio Lab recording evidence shows alignment and provenance in ${lang}`, async ({ page }) => {
+    const bad = auditNetwork(page);
+    const [a, b] = wavPair(9);
+    await page.goto(route);
+    await page.locator('.lab input[type=file]').first().setInputFiles([
+      { name: 'recording-a.wav', mimeType: 'audio/wav', buffer: a },
+      { name: 'recording-b.wav', mimeType: 'audio/wav', buffer: b },
+    ]);
+    const summary = page.locator('.lab__compare summary').filter({ hasText: segment });
+    await expect(summary).toBeVisible({ timeout: 30_000 });
+    await summary.focus();
+    await summary.press('Enter');
+    await expect(page.locator('.lab__compare').getByRole('columnheader')).toHaveCount(5);
+    await page.getByRole('button', { name: run }).click();
+    const table = page.getByRole('table', { name: evidence });
+    await expect(table.getByRole('rowheader')).toHaveCount(2, { timeout: 30_000 });
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: exportButton }).click(),
+    ]);
+    const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+    expect(report.comparison.lagSamples).toBe(300);
+    expect(report.comparison.matching.segments.filter((item: { agrees: boolean }) => item.agrees).length).toBeGreaterThan(1);
+    expect(report.provenance.intervals.map(({ startSeconds, endSeconds }: { startSeconds: number; endSeconds: number }) =>
+      [startSeconds, endSeconds])).toEqual([[0, 4], [5, 9]]);
+    expect(bad).toEqual([]);
+  });
+}
 
 test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the source, all local', async ({ page }) => {
   const bad = auditNetwork(page);

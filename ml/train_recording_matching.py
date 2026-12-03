@@ -92,7 +92,8 @@ def collect(sources, runner, v1=True):
             v2 = measured["v2"]
             v2["decision"] = 1 if v2["condition"] == "stable" else 0 if v2["condition"] == "incompatible" else -1
             rows.append(dict(source=source, session=session, split=split, variant=name, expectedLag=lag,
-                             expectedCondition=condition, **measured))
+                             expectedCondition=condition, candidateSession=other["session"] if name == "different-source" else session,
+                             **measured))
     return rows
 
 
@@ -145,16 +146,52 @@ def evaluate(rows, methods=METHODS):
         }
     report["cases"] = [
         {**{key: row[key] for key in ("source", "session", "variant", "expectedLag", "expectedCondition")},
+         **({"candidateSession": row["candidateSession"]} if "candidateSession" in row else {}),
          **{m: {key: v for key, v in row[m].items() if key not in ("segments", "candidates", "features")}
             for m in methods}} for row in rows]
     return report
 
 
+def long_validation(sources, runner):
+    """Exercise whole-recording search with three source excerpts spread across ten minutes."""
+    duration = 600
+    lag = 7.375
+    shift = round(lag * RATE)
+    rows = []
+    for lineage, pcm in sources:
+        if pcm is None or lineage["split"] != "validation":
+            continue
+        print(f"matching 10 minutes: {lineage['source']}", flush=True)
+        reference = np.zeros((duration * RATE, 1), np.float32)
+        size = 2 * RATE
+        for time, start in zip((31, 279, 586), (0, (len(pcm) - size) // 2, len(pcm) - size)):
+            reference[time * RATE:time * RATE + size, 0] = pcm[start:start + size].mean(axis=1)
+        candidate = np.zeros((len(reference) + shift, 1), np.float32)
+        candidate[shift:] = reference
+        measured = runner.run(lineage["source"], reference, candidate, RATE)
+        result = measured["v2"]
+        result["decision"] = 1 if result["condition"] == "stable" else 0 if result["condition"] == "incompatible" else -1
+        rows.append(dict(**lineage, variant="ten-minutes-sparse", expectedLag=lag, expectedCondition="stable", **measured))
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw", type=Path, required=True)
+    parser.add_argument("--long-only", action="store_true", help="Add 10-minute validation to the existing evaluation without refitting")
     args = parser.parse_args()
     sources = list(development_sources(args.raw))
+    path = ROOT / "docs/ml/evaluation-matching-v2.json"
+    if args.long_only:
+        model = json.loads((ROOT / "public/models/matching-v2.json").read_text())
+        with tempfile.TemporaryDirectory(prefix="labsound-matching-long-") as tmp, MatchingRunner(Path(tmp)) as runner:
+            rows = long_validation(sources, runner)
+        from train_recording_provenance import exported_predict
+        apply_calibration(rows, lambda x: exported_predict(model["predictor"], x), model["threshold"])
+        report = json.loads(path.read_text())
+        report["longValidation"] = evaluate(rows)
+        write_json(path, report)
+        return
     with tempfile.TemporaryDirectory(prefix="labsound-matching-v2-") as tmp, MatchingRunner(Path(tmp)) as runner:
         rows = collect(sources, runner)
     train = [row for row in rows if row["split"] == "train"]
@@ -174,7 +211,7 @@ def main():
     write_json(ROOT / "ml/parity-matching-v2.json", [
         dict(features=row["v2"]["features"], score=predict(row["v2"]["features"]))
         for row in validation[::max(1, len(validation)//12)][:12]])
-    write_json(ROOT / "docs/ml/evaluation-matching-v2.json", dict(
+    write_json(path, dict(
         method=model["method"], sources=[src for src, _ in sources], seed=SEED,
         offsetToleranceSeconds=TOLERANCE, scoreThreshold=ADVISORY_THRESHOLD, trainingCases=len(train),
         validation=report))

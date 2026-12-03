@@ -520,7 +520,7 @@ const es: Dict = {
     matchDownmix: "La alineación usa la señal mono. Para estéreo, se promedia (izquierda + derecha) ÷ 2.",
     matchMaster: "El nivel o el balance espectral difieren. Dos grabaciones pueden alinearse aunque provengan de másteres distintos.",
     matchDrift: "Deriva estimada de {ppm} ± {uncertainty} ppm. LabSound conserva la temporización original.",
-    matchNoMeasurement: "Para medir la ganancia y el residuo se necesita un par más corto con la misma disposición de canales.",
+    matchNoMeasurement: "Las mediciones de ganancia y residuo requieren la misma disposición de canales.",
     matchModelScore: "Confianza del modelo de {score} en una escala de 0 a 1.",
     matchModelAbstains: "El modelo de confianza se abstuvo. Puntuación de {score} en una escala de 0 a 1.",
     matchCandidates: "Desplazamientos candidatos en segundos ({lags})",

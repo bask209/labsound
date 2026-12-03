@@ -38,7 +38,7 @@ import { PlaybackEngine } from '../../lib/playback/engine';
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
 type ComparisonReadout = Pick<Comparison, 'integerLag' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
-type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | null };
+type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | null; measurementError?: string };
 type ComparisonState = { key: string; result: PairReadout } | { key: string; error: string; attemptedBytes: number };
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
 const DISPLAY_COLUMNS = 1024;
@@ -336,15 +336,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       const options = { signal: ac.signal, workspaceBytes: attemptedBytes };
       const match = await client.matching(a, b, options);
       let measurement: ComparisonReadout | null = null;
-      // Full-length gain and residual require comparable layouts and admitted PCM scratch.
-      if (match.condition === 'stable' && a.channels === b.channels &&
-          Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) <= 30 &&
-          Math.max(a.frames / a.sampleRate, b.frames / b.sampleRate) <= 60) {
-        const { integerLag, gain, loudness, residualRelDb, eligible, method } =
-          await client.compare(a, b, { ...options, prealigned: match.alignment });
-        measurement = { integerLag, gain, loudness, residualRelDb, eligible, method };
+      let measurementError: string | undefined;
+      if (match.condition === 'stable' && a.channels === b.channels) {
+        try {
+          const { integerLag, gain, loudness, residualRelDb, eligible, method } =
+            await client.compare(a, b, { ...options, prealigned: match.alignment });
+          measurement = { integerLag, gain, loudness, residualRelDb, eligible, method };
+        } catch (error) {
+          measurementError = errorCode(error);
+        }
       }
-      if (!ac.signal.aborted) setComparison({ key: pairKey, result: { match, measurement } });
+      if (!ac.signal.aborted) setComparison({ key: pairKey, result: { match, measurement, measurementError } });
     }).catch((error) => {
       if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error), attemptedBytes });
     });
@@ -528,10 +530,12 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   <div><dt>{t('lossy.residualLevel')}</dt><dd>{formatDb(cmp.measurement.residualRelDb, 'dB', locale)}</dd></div>
                 </>}
               </dl>
-              <AlignmentEvidence locale={locale} match={cmp.match} measured={cmp.measurement !== null} />
+              <AlignmentEvidence locale={locale} match={cmp.match} />
+              {cmp.measurementError && <p role="status">{t(labComparisonError(cmp.measurementError))}</p>}
             </>
           ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
-          {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
+          {(cmpError === 'E_TOO_LARGE' || cmp?.measurementError === 'E_TOO_LARGE') &&
+            <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
           {cmp?.measurement?.residualRelDb != null && cmp.measurement.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {pair && (
             <div class="lab__abx">
