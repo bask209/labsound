@@ -30,6 +30,7 @@ export function SpatialView({ locale, label, presets, load, onFallback, readout 
   const fallback = useRef(onFallback);
   fallback.current = onFallback;
   const [ready, setReady] = useState(false);
+  const [hasModel, setHasModel] = useState(false);
   const [preset, setPreset] = useState(0);
 
   useEffect(() => {
@@ -52,7 +53,10 @@ export function SpatialView({ locale, label, presets, load, onFallback, readout 
     let cancelled = false;
     load(host.current!).then((model) => {
       if (cancelled || !renderer.current) disposeModel(model);
-      else renderer.current.setModel(model);
+      else {
+        renderer.current.setModel(model);
+        setHasModel(true);
+      }
     }).catch(() => { if (!cancelled) fallback.current(); });
     return () => { cancelled = true; };
   }, [ready, load]);
@@ -60,10 +64,10 @@ export function SpatialView({ locale, label, presets, load, onFallback, readout 
   return <div class="spatial" data-testid="spatial-view">
     <div class="spatial__presets" role="group" aria-label={t.camera}>
       {presets.map((name, index) => <button type="button" key={name} class="btn btn--small"
-        disabled={!ready} aria-pressed={preset === index} onClick={() => renderer.current?.preset(index)}>{name}</button>)}
+        disabled={!hasModel} aria-pressed={preset === index} onClick={() => renderer.current?.preset(index)}>{name}</button>)}
     </div>
     <div class="spatial__viewport" ref={host} tabIndex={0} role="group" aria-label={label}
-      aria-describedby="spatial-keys" data-testid="spatial-viewport" />
+      aria-describedby="spatial-keys" aria-busy={!hasModel} data-testid="spatial-viewport" />
     <p class="spatial__status" role="status" aria-atomic="true" data-testid="spatial-readout">{readout || t.pick}</p>
     <p id="spatial-keys" class="small spatial__keys">{t.keys}</p>
   </div>;

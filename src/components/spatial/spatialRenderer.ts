@@ -17,14 +17,15 @@ export function createSpatialRenderer(host: HTMLElement, onPreset: (index: numbe
   controls.enablePan = false;
   controls.minZoom = 0.65;
   controls.maxZoom = 3;
-  controls.minPolarAngle = 0.06;
-  controls.maxPolarAngle = Math.PI - 0.06;
+  controls.minPolarAngle = 0.001;
+  controls.maxPolarAngle = Math.PI - 0.001;
   const ray = new Raycaster();
   const cursor = new Vector2();
   const projection = new Vector3();
   const offset = new Vector3();
   const angles = new Spherical();
   let frame = 0, visible = false, disposed = false, chosen = 0;
+  let width = 0, height = 0, pixelRatio = 1;
   let down: { x: number; y: number } | undefined;
   let model: SpatialModel | undefined;
   let unsubscribe: (() => void) | undefined;
@@ -59,8 +60,13 @@ export function createSpatialRenderer(host: HTMLElement, onPreset: (index: numbe
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
     ray.params.Line!.threshold = extent * 0.035 / camera.zoom;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-    renderer.setSize(w, h, false);
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
+    if (w !== width || h !== height || ratio !== pixelRatio) {
+      width = w;
+      height = h;
+      pixelRatio = ratio;
+      renderer.setDrawingBufferSize(w, h, ratio);
+    }
     invalidate();
   }
 

@@ -11,6 +11,7 @@ import { drawSeries, formatHz, setupPlot } from '../../lib/viz/plot2d';
 import { SpatialToggle, SpatialView, type SpatialMode } from '../spatial/SpatialView';
 
 let sessionNoise: NoiseLandscapeData | undefined;
+const noiseCacheKey = 'labsound.dsd.noiseLandscape.v1';
 type NoiseResponse = { completed: number } | { result: NoiseLandscapeData } | { error: true };
 
 export default function NoiseLandscape({ locale }: { locale: Locale }) {
@@ -26,6 +27,20 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
   const order = selected?.[0] ?? 0, band = selected?.[1] ?? 58;
 
   useEffect(() => {
+    if (sessionNoise) return;
+    try {
+      const cached = sessionStorage.getItem(noiseCacheKey);
+      if (!cached) return;
+      const { frequency, levels } = JSON.parse(cached) as { frequency: number[]; levels: number[][] };
+      if (frequency.length <= band || levels.length !== DSD_ORDERS.length ||
+          levels.some((row) => row.length !== frequency.length)) return;
+      sessionNoise = { frequency: Float64Array.from(frequency), levels: levels.map((row) => Float64Array.from(row)) };
+      setData(sessionNoise);
+      setStarted(true);
+    } catch { /* The landscape also works when session storage is unavailable. */ }
+  }, []);
+
+  useEffect(() => {
     if (!started || data || failed) return;
     let worker: Worker | undefined;
     try {
@@ -36,6 +51,12 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
         if ('result' in response) {
           sessionNoise = response.result;
           setData(response.result);
+          try {
+            const { frequency, levels } = response.result;
+            sessionStorage.setItem(noiseCacheKey, JSON.stringify({
+              frequency: Array.from(frequency), levels: levels.map((row) => Array.from(row)),
+            }));
+          } catch { /* Keep the in-memory result. */ }
         } else if ('error' in response) setFailed(true);
         else setProgress(response.completed);
       };
