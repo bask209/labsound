@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 // PW_PORT lets parallel worktrees test their own dist without reusing another checkout's server.
 const port = Number(process.env.PW_PORT ?? 47831);
+const headed3d = process.env.PW_HEADED_3D === '1';
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
@@ -10,12 +11,15 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   webServer: { command: `node scripts/serve.mjs ${port}`, url: `http://127.0.0.1:${port}/en`, reuseExistingServer: !process.env.CI, timeout: 60_000 },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium', launchOptions: { args: [
+      '--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader',
+    ] } } },
     // Cross-browser evidence suite only (full suite stays on Chromium). WebKit runs in CI (needs system deps).
     { name: 'firefox', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } } },
     { name: 'webkit', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
     // Full site suite in the other engines (CI job "cross-browser"; locally: npx playwright test --project=firefox-site).
-    { name: 'firefox-site', testMatch: /site\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } } },
-    { name: 'webkit-site', testMatch: /site\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
+    { name: 'firefox-site', testMatch: /(?:site|spatial)\.spec\.ts/, use: { ...devices['Desktop Firefox'], headless: !headed3d,
+      launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0, 'webgl.force-enabled': headed3d } } } },
+    { name: 'webkit-site', testMatch: /(?:site|spatial)\.spec\.ts/, use: { ...devices['Desktop Safari'], headless: !headed3d } },
   ],
 });
