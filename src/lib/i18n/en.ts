@@ -61,6 +61,15 @@ const en = {
     understandHint: 'Adds the technical concepts behind each result.',
     investigateHint: 'Adds equations, parameters, raw data and limitations.',
   },
+  spatial: {
+    view: 'Instrument view', camera: 'Camera presets', pick: 'Select a point to read its values.',
+    keys: 'Drag or use the arrow keys to orbit. + / − zoom, 1–3 change the camera, Home resets it.',
+    fallback: '3D is unavailable. The 2D instrument has the same data.',
+    fourierTitle: 'Harmonic helices', fourierQuarter: 'Three-quarter', fourierSide: 'From the side', fourierEnd: 'From the end',
+    fourierIntro: 'Along time, each turn takes one period. From the side, the bright sum traces the waveform. From the end, the same curves become circles.',
+    fourierReadout: 'Harmonic {n} · {hz} Hz · amplitude {amp} · phase {phase} rad · period {period} ms',
+    fourierSelect: 'Inspect a harmonic', fourierTable: 'Harmonic values', real: 'Real', imaginary: 'Imaginary', time: 'Time', period: 'Period (ms)',
+  },
   common: {
     play: 'Play',
     pause: 'Pause',

@@ -62,6 +62,15 @@ const es: Dict = {
     understandHint: 'Suma los conceptos técnicos detrás de cada resultado.',
     investigateHint: 'Suma ecuaciones, parámetros, datos crudos y limitaciones.',
   },
+  spatial: {
+    view: 'Vista del instrumento', camera: 'Posiciones de cámara', pick: 'Selecciona un punto para consultar sus valores.',
+    keys: 'Arrastra o usa las flechas para girar. + / − acerca o aleja, 1–3 cambia de cámara e Inicio la restablece.',
+    fallback: 'La vista 3D no está disponible. El instrumento 2D muestra los mismos datos.',
+    fourierTitle: 'Hélices armónicas', fourierQuarter: 'Tres cuartos', fourierSide: 'Desde el costado', fourierEnd: 'Desde el extremo',
+    fourierIntro: 'A lo largo del tiempo, cada vuelta dura un período. De lado, la suma brillante dibuja la onda. Desde el extremo, las mismas curvas son círculos.',
+    fourierReadout: 'Armónico {n} · {hz} Hz · amplitud {amp} · fase {phase} rad · período {period} ms',
+    fourierSelect: 'Inspeccionar un armónico', fourierTable: 'Valores de los armónicos', real: 'Real', imaginary: 'Imaginario', time: 'Tiempo', period: 'Período (ms)',
+  },
   common: {
     play: 'Reproducir',
     pause: 'Pausa',
