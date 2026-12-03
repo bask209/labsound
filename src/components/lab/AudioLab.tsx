@@ -15,6 +15,8 @@ import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber
 import type { FileAudio } from '../../lib/audio/decode';
 import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
 import { addLabVersion, currentLabItem, encodeSource, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, retainedLabPcmBytes, type LabAnalysisStatus, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
+import type { RecordingMatch } from '../../lib/ml/recording-confidence';
+import type { RecordingProvenance } from '../../lib/provenance/recording';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { averageSpectrumScratchBytes, type AveragedSpectrum } from '../../lib/dsp/avgspec';
 import { estimateStftBytes, requireBudget } from '../../lib/memory/budget';
@@ -26,6 +28,7 @@ import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
 import WaveformOverview from './WaveformOverview';
+import AlignmentEvidence from './AlignmentEvidence';
 import ProvenancePanel from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
@@ -34,8 +37,9 @@ import { PlaybackEngine } from '../../lib/playback/engine';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
-type ComparisonReadout = Pick<Comparison, 'integerLag' | 'alignment' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
-type ComparisonState = { key: string; result: ComparisonReadout } | { key: string; error: string; attemptedBytes: number };
+type ComparisonReadout = Pick<Comparison, 'integerLag' | 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'>;
+type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | null };
+type ComparisonState = { key: string; result: PairReadout } | { key: string; error: string; attemptedBytes: number };
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
 const DISPLAY_COLUMNS = 1024;
 // One grid on screen and room for a replacement, including FFT and plot scratch.
@@ -69,6 +73,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [comparison, setComparison] = useState<ComparisonState | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [retentionChange, setRetentionChange] = useState(0);
+  const [provenance, setProvenance] = useState<{ key: string; result: RecordingProvenance } | null>(null);
   const [abxPair, setAbxPair] = useState<string | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
@@ -327,9 +332,19 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     let attemptedBytes = 0;
     void runJob(ac.signal, async (client) => {
       attemptedBytes = workspaceBytes();
-      const { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } =
-        await client.compare(pair[0].audio!, pair[1].audio!, { signal: ac.signal, workspaceBytes: attemptedBytes });
-      if (!ac.signal.aborted) setComparison({ key: pairKey, result: { integerLag, alignment, gain, loudness, residualRelDb, eligible, method } });
+      const a = pair[0].audio!, b = pair[1].audio!;
+      const options = { signal: ac.signal, workspaceBytes: attemptedBytes };
+      const match = await client.matching(a, b, options);
+      let measurement: ComparisonReadout | null = null;
+      // Full-length gain and residual require comparable layouts and admitted PCM scratch.
+      if (match.condition === 'stable' && a.channels === b.channels &&
+          Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) <= 30 &&
+          Math.max(a.frames / a.sampleRate, b.frames / b.sampleRate) <= 60) {
+        const { integerLag, gain, loudness, residualRelDb, eligible, method } =
+          await client.compare(a, b, { ...options, prealigned: match.alignment });
+        measurement = { integerLag, gain, loudness, residualRelDb, eligible, method };
+      }
+      if (!ac.signal.aborted) setComparison({ key: pairKey, result: { match, measurement } });
     }).catch((error) => {
       if (!ac.signal.aborted) setComparison({ key: pairKey, error: errorCode(error), attemptedBytes });
     });
@@ -345,7 +360,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       interval: { startSample: s0, endSample: s1, sampleRateHz: sr },
       analysisStatus,
       loudness: loud ?? null, averageSpectrum: spec ? { method: 'power-averaged STFT', window: 'hann (periodic)', fftSize: 4096, hop: 1024, channel: 'mid (L+R)/2', scaling: 'amplitude dBFS (full-scale sine = 0 dBFS)', frames: spec.frames, bins: spec.freqs.length } : null,
-      comparison: cmp ? { lagSamples: cmp.integerLag, peakCorrelation: cmp.alignment.peakCorrelation, status: cmp.alignment.status, gainsDb: cmp.gain.gainsDb, residualRelDb: cmp.residualRelDb, method: cmp.method } : null,
+      comparison: cmp ? {
+        lagSamples: cmp.match.condition === 'stable' ? Math.round(cmp.match.alignment.fineLag) : null,
+        peakCorrelation: cmp.match.alignment.peakCorrelation, status: cmp.match.alignment.status,
+        gainsDb: cmp.measurement?.gain.gainsDb ?? null, residualRelDb: cmp.measurement?.residualRelDb ?? null,
+        method: cmp.measurement?.method ?? cmp.match.method, matching: cmp.match,
+      } : null,
+      provenance: current.key === provenance?.key ? provenance.result : null,
     }, null, 2));
   };
   const exportCsv = () => {
@@ -485,7 +506,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               </tbody></table>
             </section>
           </div>
-          <ProvenancePanel locale={locale} audio={current.audio} />
+          <ProvenancePanel key={current.key} locale={locale} audio={current.audio}
+            analyze={(signal) => runJob(signal, client => client.provenance(current.audio!, { signal, workspaceBytes: workspaceBytes() }))}
+            onResult={(result) => setProvenance({ key: current.key, result })} />
         </div>
       )}
 
@@ -494,23 +517,38 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           <h3>{t('lab.compareTitle')}</h3>
           {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
           {cmp ? (
-            <dl class="readouts">
-              <div><dt>{t('lossy.alignment')}</dt><dd>{t('common.samples', { count: cmp.integerLag })}</dd><dd class="small">r = {formatFixed(cmp.alignment.peakCorrelation, 4, locale)} · {cmp.alignment.status}</dd></div>
-              <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
-              <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRelDb !== null ? formatDb(cmp.residualRelDb, 'dB', locale) : '—'}</dd><dd class="small">{cmp.eligible ? '' : t('lab.compareUncertain')}</dd></div>
-            </dl>
+            <>
+              <dl class="readouts">
+                <div><dt>{t('lossy.alignment')}</dt>
+                  <dd>{cmp.match.condition === 'stable' ? t('common.samples', { count: Math.round(cmp.match.alignment.fineLag) }) : '—'}</dd>
+                  <dd class="small">{t(`lab.matchCondition_${cmp.match.condition}`)}</dd>
+                </div>
+                {cmp.measurement && <>
+                  <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.measurement.gain.gainsDb.cand ?? 0) - (cmp.measurement.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.measurement.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.measurement.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
+                  <div><dt>{t('lossy.residualLevel')}</dt><dd>{formatDb(cmp.measurement.residualRelDb, 'dB', locale)}</dd></div>
+                </>}
+              </dl>
+              <AlignmentEvidence locale={locale} match={cmp.match} measured={cmp.measurement !== null} />
+            </>
           ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
           {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
-          {cmp?.residualRelDb != null && cmp.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
+          {cmp?.measurement?.residualRelDb != null && cmp.measurement.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}
           {pair && (
             <div class="lab__abx">
-              <button type="button" class="btn btn--solid" aria-expanded={abxOpen} onClick={() => setAbxPair(abxOpen ? null : pairKey)}>{t('lab.toAbx')}</button>
+              <button type="button" class="btn btn--solid" aria-expanded={abxOpen} disabled={!cmp?.measurement?.eligible} onClick={() => setAbxPair(abxOpen ? null : pairKey)}>{t('lab.toAbx')}</button>
               <p class="small">{t('lab.toAbxNote')}</p>
             </div>
           )}
         </section>
       )}
-      {abxOpen && pair && <AbxTest locale={locale} files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]} />}
+      {abxOpen && pair && cmp?.measurement?.eligible && <AbxTest locale={locale}
+        files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]}
+        preparePair={(a, b) => {
+          const signal = new AbortController().signal;
+          return runJob(signal, client => client.compare(a, b, {
+            signal, workspaceBytes: workspaceBytes(), prealigned: cmp.match.alignment,
+          }));
+        }} />}
     </div>
   );
 }

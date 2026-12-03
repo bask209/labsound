@@ -37,36 +37,48 @@ export interface RecordingAlignment {
 
 type Point = Omit<AlignmentSegment, 'agrees'>;
 
-function supported(audio: DecodedAudio) {
-  return Number.isSafeInteger(audio.sampleRate) && audio.sampleRate >= RATE &&
-    audio.channels >= 1 && audio.channels <= 2 && audio.float.length === audio.channels &&
-    audio.frames >= 3 && audio.float.every(channel => channel.length === audio.frames);
+export type AlignmentSource = Pick<DecodedAudio, 'sourceId' | 'sampleRate' | 'channels' | 'frames'>;
+export interface AlignmentRead { source: 0 | 1; start: number; end: number }
+type Batches<T> = Generator<AlignmentRead | null, T, Float32Array>;
+
+export function readAlignmentPcm(audio: DecodedAudio, start: number, end: number): Float32Array {
+  const [left, right] = audio.float;
+  if (!right) return left.slice(start, end);
+  return Float32Array.from({ length: end - start }, (_, i) => (left[start + i] + right[start + i]) * .5);
 }
 
-function midAt(audio: DecodedAudio, i: number) {
-  const [left, right] = audio.float;
-  return right ? (left[i] + right[i]) * .5 : left[i];
+export function alignmentScratchBytes(ref: AlignmentSource, cand: AlignmentSource): number {
+  // Downsampled mono, band fingerprints, and a single bounded native PCM/FFT request.
+  return Math.ceil((ref.frames / ref.sampleRate + cand.frames / cand.sampleRate) * 34500) + 20 * 2 ** 20;
+}
+
+function supported(audio: AlignmentSource) {
+  return Number.isSafeInteger(audio.sampleRate) && audio.sampleRate >= RATE && audio.sampleRate <= 384000 &&
+    (audio.channels === 1 || audio.channels === 2) && audio.frames >= 3;
 }
 
 /** Fractional box integration, chunked at the caller. PCM scratch scales at 8 kHz. */
-function* reduced(audio: DecodedAudio): Generator<void, Float32Array> {
+function* reduced(audio: AlignmentSource, source: 0 | 1): Batches<Float32Array> {
   const ratio = audio.sampleRate / RATE;
   const output = new Float32Array(Math.floor(audio.frames / ratio));
   for (let start = 0; start < output.length; start += RATE * 4) {
-    for (let i = start; i < Math.min(output.length, start + RATE * 4); i++) {
+    const end = Math.min(output.length, start + RATE * 4);
+    const first = Math.floor(start * ratio);
+    const pcm = yield { source, start: first, end: Math.min(audio.frames, Math.ceil(end * ratio)) };
+    for (let i = start; i < end; i++) {
       const lo = i * ratio, hi = (i + 1) * ratio;
       let sum = 0;
       for (let at = Math.floor(lo); at < hi && at < audio.frames; at++) {
-        sum += midAt(audio, at) * (Math.min(hi, at + 1) - Math.max(lo, at));
+        sum += pcm[at - first] * (Math.min(hi, at + 1) - Math.max(lo, at));
       }
       output[i] = sum / ratio;
     }
-    yield;
+    yield null;
   }
   return output;
 }
 
-function* fingerprint(signal: Float32Array): Generator<void, { bands: Float32Array; active: Uint8Array }> {
+function* fingerprint(signal: Float32Array): Batches<{ bands: Float32Array; active: Uint8Array }> {
   const frames = Math.max(0, 1 + Math.floor((signal.length - FFT) / HOP));
   const bands = new Float32Array(frames * (BANDS.length - 1));
   const active = new Uint8Array(frames);
@@ -83,12 +95,12 @@ function* fingerprint(signal: Float32Array): Generator<void, { bands: Float32Arr
       total += energy;
     }
     active[i] = Number(total > .001);
-    if (i % 256 === 255) yield;
+    if (i % 256 === 255) yield null;
   }
   return { bands, active };
 }
 
-type Fingerprint = ReturnType<typeof fingerprint> extends Generator<void, infer T> ? T : never;
+type Fingerprint = ReturnType<typeof fingerprint> extends Batches<infer T> ? T : never;
 
 function anchors({ active }: Fingerprint) {
   const margin = TAPS[TAPS.length - 1];
@@ -186,20 +198,21 @@ function point(ref: Float32Array, cand: Float32Array, rate: number, rt: number, 
   };
 }
 
-function windowAt(audio: DecodedAudio, center: number, rate: number) {
+function* windowAt(audio: AlignmentSource, source: 0 | 1, center: number, rate: number): Batches<{ start: number; pcm: Float32Array }> {
   const start = Math.max(0, Math.round((center - .25) * audio.sampleRate));
   const end = Math.min(audio.frames, Math.round((center + .25) * audio.sampleRate));
-  const pcm = Float32Array.from({ length: end - start }, (_, i) => midAt(audio, start + i));
+  const pcm = yield { source, start, end };
   return {
     start: start / audio.sampleRate,
     pcm: audio.sampleRate === rate ? pcm : resample(pcm, audio.sampleRate, rate, { quality: 'high' }),
   };
 }
 
-function refine(ref: DecodedAudio, cand: DecodedAudio, match: Point) {
+function* refine(ref: AlignmentSource, cand: AlignmentSource, match: Point): Batches<Point> {
   const { referenceSeconds: rt, candidateSeconds: ct } = match;
   const rate = ref.sampleRate;
-  const a = windowAt(ref, rt, rate), b = windowAt(cand, ct, rate);
+  const a = yield* windowAt(ref, 0, rt, rate);
+  const b = yield* windowAt(cand, 1, ct, rate);
   const precise = point(a.pcm, b.pcm, rate, rt - a.start, ct - b.start, .0025);
   if (!precise) return match;
   const lagSeconds = precise.lagSeconds + b.start - a.start;
@@ -247,7 +260,7 @@ function line(points: Point[]) {
   return { slope, intercept, fit, uncertainty };
 }
 
-export function* alignmentBatches(ref: DecodedAudio, cand: DecodedAudio): Generator<void, RecordingAlignment> {
+export function* alignmentBatches(ref: AlignmentSource, cand: AlignmentSource): Batches<RecordingAlignment> {
   const sr = ref.sampleRate;
   const result: RecordingAlignment = {
     method: RECORDING_ALIGNMENT,
@@ -262,8 +275,8 @@ export function* alignmentBatches(ref: DecodedAudio, cand: DecodedAudio): Genera
   };
   if (!supported(ref) || !supported(cand)) return result;
   result.layout = ref.channels !== cand.channels ? 'mixed-mid' : ref.channels === 1 ? 'mono' : 'stereo-mid';
-  const a = yield* reduced(ref);
-  const b = yield* reduced(cand);
+  const a = yield* reduced(ref, 0);
+  const b = yield* reduced(cand, 1);
   const fa = yield* fingerprint(a);
   const fb = yield* fingerprint(b);
   const points: Point[] = [];
@@ -276,13 +289,13 @@ export function* alignmentBatches(ref: DecodedAudio, cand: DecodedAudio): Genera
         const found = point(a, b, RATE, reverse ? other : time, reverse ? time : other, SEARCH);
         if (found) points.push(found);
       }
-      yield;
+      yield null;
     }
   }
   // Very short excerpts have too few fingerprint frames for independent anchors.
   if (Math.max(a.length, b.length) <= RATE * 1.65) {
-    const reference = Float32Array.from({ length: ref.frames }, (_, i) => midAt(ref, i));
-    const candidate = Float32Array.from({ length: cand.frames }, (_, i) => midAt(cand, i));
+    const reference = yield { source: 0, start: 0, end: ref.frames };
+    const candidate = yield { source: 1, start: 0, end: cand.frames };
     const adapted = sr === cand.sampleRate ? candidate : resample(candidate, cand.sampleRate, sr);
     const alignment = estimateLag(reference, adapted, sr, { maxLagSamples: Math.round(sr * .5) });
     if (alignment.status === 'aligned-provenance-unknown') {
@@ -311,7 +324,12 @@ export function* alignmentBatches(ref: DecodedAudio, cand: DecodedAudio): Genera
     }
     return result;
   }
-  const precise = groups.slice(0, 8).map(group => group.map(p => refine(ref, cand, p)));
+  const precise: Point[][] = [];
+  for (const group of groups.slice(0, 8)) {
+    const local: Point[] = [];
+    for (const p of group) local.push(yield* refine(ref, cand, p));
+    precise.push(local);
+  }
   const primary = precise[0];
   const model = line(primary);
   const lag = median(primary.map(p => p.lagSeconds));
@@ -358,6 +376,9 @@ export function* alignmentBatches(ref: DecodedAudio, cand: DecodedAudio): Genera
 export function alignRecording(ref: DecodedAudio, cand: DecodedAudio): RecordingAlignment {
   const batches = alignmentBatches(ref, cand);
   let progress = batches.next();
-  while (!progress.done) progress = batches.next();
+  while (!progress.done) {
+    const read = progress.value;
+    progress = batches.next(read ? readAlignmentPcm(read.source === 0 ? ref : cand, read.start, read.end) : new Float32Array());
+  }
   return progress.value;
 }

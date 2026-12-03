@@ -1,3 +1,6 @@
+import { alignmentBatches, alignmentScratchBytes, type AlignmentRead } from '../alignment/recording';
+import { assessRecordingConfidence } from '../ml/recording-confidence';
+import { provenanceBatches } from '../provenance/recording';
 import { LabSoundError, type Spectrogram } from '../../contracts';
 import { decodeFile, decodeFileWithinBudget } from '../audio/decode';
 import { guardBytes } from '../audio/pcm';
@@ -33,6 +36,33 @@ async function stftInChunks(
     }
   }
   return { config: { ...config }, sampleRate, frames, bins, db, frameCentres };
+}
+
+function pullPcm(port: MessagePort, request: AlignmentRead, signal: AbortSignal): Promise<Float32Array> {
+  return new Promise((resolve, reject) => {
+    checkCancelled(signal);
+    const finish = () => {
+      signal.removeEventListener('abort', abort);
+      port.onmessage = null;
+      port.onmessageerror = null;
+    };
+    const fail = (code: 'E_CANCELLED' | 'E_INTERNAL') => {
+      finish();
+      reject(new LabSoundError(code));
+    };
+    const abort = () => fail('E_CANCELLED');
+    signal.addEventListener('abort', abort, { once: true });
+    port.onmessage = ({ data }) => {
+      if (!(data instanceof Float32Array) || data.length !== request.end - request.start) {
+        fail('E_INTERNAL');
+        return;
+      }
+      finish();
+      resolve(data);
+    };
+    port.onmessageerror = () => fail('E_INTERNAL');
+    port.postMessage(request);
+  });
 }
 
 export async function runAnalysis(
@@ -74,8 +104,40 @@ export async function runAnalysis(
       break;
     }
     case 'compare':
-      result = await compareInChunks(task.payload.ref, task.payload.cand, checkpoint, task.payload.workspaceBytes);
+      result = await compareInChunks(task.payload.ref, task.payload.cand, checkpoint, task.payload.workspaceBytes,
+        task.payload.prealigned);
       break;
+    case 'matching': {
+      const { ref, cand, pcmPort, workspaceBytes } = task.payload;
+      try {
+        requireBudget(workspaceBytes + alignmentScratchBytes(ref, cand));
+        const batches = alignmentBatches(ref, cand);
+        let next = batches.next();
+        while (!next.done) {
+          const request = next.value;
+          if (request) next = batches.next(await pullPcm(pcmPort, request, signal));
+          else {
+            await checkpoint();
+            next = batches.next();
+          }
+        }
+        result = assessRecordingConfidence(next.value);
+      } finally {
+        pcmPort.close();
+      }
+      break;
+    }
+    case 'provenance': {
+      const batches = provenanceBatches(task.payload.excerpts);
+      let next = batches.next();
+      let measured = 0;
+      while (!next.done) {
+        await checkpoint(++measured / task.payload.excerpts.length);
+        next = batches.next();
+      }
+      result = next.value;
+      break;
+    }
     case 'loudness': {
       const { channels, sampleRate, config } = task.payload;
       const batches = loudnessBatches(channels, sampleRate, config);

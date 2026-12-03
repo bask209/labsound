@@ -1,30 +1,46 @@
 /** @jsxImportSource preact */
-/**
- * "Was this lossless file ever lossy?" — Sol's CPU-trained provenance analyzer (labsound.provenance@1), run
- * locally on the visitor's own decoded file. The model abstains when unsure and never shows a probability for
- * these weights; the accuracy panel quotes the held-out evaluation from docs/ml/MODEL_CARD_provenance.md.
- * Nothing about the file or the result is stored or sent.
- */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { analyzeProvenance, type ProvenanceAssessment } from '../../lib/provenance';
+import type { RecordingProvenance } from '../../lib/provenance/recording';
 import { setupPlot, formatHz } from '../../lib/viz/plot2d';
 
 export function provenanceEligible(a: DecodedAudio): boolean {
   return (a.bitsPerSample === 16 || a.bitsPerSample === 24) && !!a.int && (a.sampleRate === 44100 || a.sampleRate === 48000) && a.channels <= 2 && a.frames >= 4 * a.sampleRate;
 }
 
-export default function ProvenancePanel({ locale, audio }: { locale: Locale; audio: DecodedAudio }) {
+interface Props {
+  locale: Locale;
+  audio: DecodedAudio;
+  analyze: (signal: AbortSignal) => Promise<RecordingProvenance>;
+  onResult: (result: RecordingProvenance) => void;
+}
+
+export default function ProvenancePanel({ locale, audio, analyze, onResult }: Props) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [res, setRes] = useState<ProvenanceAssessment | null>(null);
+  const [res, setRes] = useState<RecordingProvenance | null>(null);
   const [busy, setBusy] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { setRes(null); }, [audio]);
+  const request = useRef<AbortController | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => () => request.current?.abort(), []);
 
   async function run() {
-    setBusy(true); await new Promise((r) => setTimeout(r, 20));
-    setRes(analyzeProvenance(audio)); setBusy(false);
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await analyze(controller.signal);
+      if (!controller.signal.aborted) {
+        setRes(result);
+        onResult(result);
+      }
+    } catch {
+      if (!controller.signal.aborted) setError(true);
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -57,13 +73,32 @@ export default function ProvenancePanel({ locale, audio }: { locale: Locale; aud
     <section class="panel prov" aria-labelledby="prov-title">
       <h3 id="prov-title">{t('lab.provTitle')}</h3>
       <p>{t('lab.provIntro')}</p>
+      {error && <p role="alert">{t('lab.provError')}</p>}
       {!eligible ? <p class="small note">{t('lab.provIneligible')}</p> : (
         <button type="button" class="btn btn--solid" disabled={busy} onClick={run}>{busy ? t('lab.provBusy') : t('lab.provRun')}</button>
       )}
       {res && (
         <div class="prov__result" data-status={res.status}>
           <p role="status" aria-live="polite" class="prov__verdict" data-testid="prov-verdict"><strong>{t(`lab.provStatus_${res.status}`)}</strong>{res.status === 'inconclusive' && <> {t(`lab.provReason_${res.reason}`)}</>}</p>
+          <div class="table-wrap">
+            <table>
+              <caption>{t('lab.provIntervals')}</caption>
+              <thead><tr>
+                <th scope="col">{t('lab.evidenceInterval')}</th>
+                <th scope="col">{t('lab.provClueScore')}</th>
+                <th scope="col">{t('lab.provCutoff')}</th>
+                <th scope="col">{t('lab.evidenceStatus')}</th>
+              </tr></thead>
+              <tbody>{res.intervals.map(interval => <tr key={interval.startSeconds}>
+                <th scope="row">{formatFixed(interval.startSeconds, 2, locale)}–{formatFixed(interval.endSeconds, 2, locale)} s</th>
+                <td>{interval.score === null ? '—' : formatFixed(interval.score, 2, locale)}</td>
+                <td>{interval.cutoffHz === null ? '—' : `${formatFixed(interval.cutoffHz / 1000, 1, locale)} kHz`}</td>
+                <td>{t(`lab.provStatus_${interval.status}`)}{interval.score === null && <> {t(`lab.provReason_${interval.reason}`)}</>}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
           {res.evidence && <>
+            <p class="small">{t('lab.provChartInterval', { start: formatFixed(res.intervals[res.evidenceInterval!].startSeconds, 2, locale) })}</p>
             <dl class="readouts">
               <div><dt>{t('lab.provCutoff')}</dt><dd>{res.evidence.cutoff ? `${formatFixed(res.evidence.cutoff.estimateHz / 1000, 1, locale)} kHz (${formatFixed(res.evidence.cutoff.lowerHz / 1000, 1, locale)}–${formatFixed(res.evidence.cutoff.upperHz / 1000, 1, locale)})` : t('lab.provNoCutoff')}</dd></div>
               <div><dt>{t('lab.provBits')}</dt><dd>{formatFixed(res.evidence.effectiveBits, 1, locale)}</dd></div>

@@ -1,4 +1,7 @@
-import type { AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogram } from '../../contracts';
+import type { AlignmentResult, AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogram } from '../../contracts';
+import type { AlignmentSource } from '../alignment/recording';
+import type { RecordingMatch } from '../ml/recording-confidence';
+import type { ProvenanceExcerpt, RecordingProvenance } from '../provenance/recording';
 import type { FileAudio } from '../audio/decode';
 import type { Comparison } from '../compare/pipeline';
 import type { AveragedSpectrum } from '../dsp/avgspec';
@@ -13,7 +16,12 @@ interface Operations {
   decode: { payload: { bytes: Uint8Array; workspaceBytes?: number }; result: FileAudio };
   stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig }; result: Spectrogram };
   averageSpectrum: { payload: { input: Float32Array; sampleRate: number }; result: AveragedSpectrum | null };
-  compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number }; result: Comparison };
+  compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number; prealigned?: AlignmentResult }; result: Comparison };
+  matching: {
+    payload: { ref: AlignmentSource; cand: AlignmentSource; pcmPort: MessagePort; workspaceBytes: number };
+    result: RecordingMatch;
+  };
+  provenance: { payload: { excerpts: ProvenanceExcerpt[]; workspaceBytes: number }; result: RecordingProvenance };
   loudness: {
     payload: { channels: Float32Array[]; sampleRate: number; config?: LoudnessConfig };
     result: LoudnessReport;
