@@ -1,5 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
+import SampleCaveat from '../SampleCaveat';
 import type { Locale, WindowName } from '../../contracts';
 import { translate, formatRate } from '../../lib/i18n';
 import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
@@ -44,7 +46,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
         <div class="field">
           <label for="fu-clip">{t('samples.choose')}</label>
           <select id="fu-clip" value={s.clip} onChange={(e) => { setCursor(null); setS({ ...s, clip: (e.target as HTMLSelectElement).value }); }}>
-            {clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}
+            <ClipOptions clips={clips} locale={locale} />
           </select>
         </div>
         <div class="field">
@@ -88,15 +90,17 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
         )}
       </div>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      <SampleCaveat clip={clip} locale={locale} />
       {clip && audio && <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />}
       <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings} workspaceBytes={workspaceBytes}
         title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice linkTransport height={420} />
       {clip && audio && (
         <p class="small fu__src">
           {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(audio.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}
-          {t('samples.credit')} <span class="evidence" data-e="measured">{t('common.measured')}</span>
+          {!clip.kind && t('samples.credit')} <span class="evidence" data-e="measured">{t('common.measured')}</span>
         </p>
       )}
+      <ClipCredit clip={clip} locale={locale} />
       <div class="explain">
         <p>{t('frequency.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('frequency.understand')}</p>}

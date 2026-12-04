@@ -2,7 +2,7 @@
 
 LabSound is licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE), published on the site as [/LICENSE.txt](https://labsound.org/LICENSE.txt) and [/NOTICE.txt](https://labsound.org/NOTICE.txt).
 
-This inventory covers third-party code and fonts shipped by the production build. See the [sample credits](docs/SAMPLES.md) for the CC0-1.0 audio.
+This inventory covers third-party code and fonts shipped by the production build. The [sample credits](docs/SAMPLES.md) document CC0, public-domain and CC BY 3.0 recordings.
 
 See the [model weights, model cards and training-source credits](scripts/notices/model-licenses.txt).
 

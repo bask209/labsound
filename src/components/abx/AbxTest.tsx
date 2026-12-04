@@ -6,9 +6,10 @@
  * value derived from the hidden assignment (including aria labels).
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, ExperimentResult, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
@@ -78,7 +79,7 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   useEffect(() => {
     let active = true;
-    loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL'));
+    loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
     if (!files) void readAbxResume().then((r) => {
       if (!active || !r) return;
       const meta = r.status === 'ready' ? r.protection.meta : r.meta;
@@ -387,7 +388,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       ) : (
       <div class="abx__grid">
         <div class="field"><label for="abx-clip">{t('abx.material')}</label>
-          <select id="abx-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+          <select id="abx-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
         <div class="field"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">{t('abx.fixedA')}</p></div>
         <div class="field"><label for="abx-var">{t('abx.versionB')}</label>
           <select id="abx-var" value={variantId} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{v === 'flac' ? t('abx.nullOption') : LABEL[v]}</option>)}</select></div>
@@ -395,6 +396,7 @@ export default function AbxTest({ locale, files, preparePair }: {
           <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
       </div>
       )}
+      {source === 'library' && <ClipCredit clip={clip} locale={locale} />}
       {source === 'files' && <p class="small note">{t('abx.filesHint')}</p>}
       {source === 'library' && variantId === 'flac' && <p class="small note">{t('abx.nullNote')}</p>}
       <p class="small">{t('abx.trialsNote')}</p>

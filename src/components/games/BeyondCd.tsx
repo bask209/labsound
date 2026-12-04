@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { forBeyondCd, loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { getEngine, claim } from '../../lib/state/session';
 import { resample } from '../../lib/dsp/resample';
 import { quantize } from '../../lib/dsp/quantize';
@@ -39,7 +39,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const unsub = useRef<(() => void) | null>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forBeyondCd))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
 
   async function prepare() {
     setState('preparing'); setPicked(null); setErr(null);

@@ -10,10 +10,12 @@
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
+import SampleCaveat from '../SampleCaveat';
 import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
-import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
+import { asReference, loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
 import { addLabVersion, currentLabItem, encodeSource, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, retainedLabPcmBytes, type LabAnalysisStatus, type LabItem as Item, type LabWorkspace } from '../../lib/state/lab-workspace';
 import type { RecordingMatch } from '../../lib/ml/recording-confidence';
 import type { RecordingProvenance } from '../../lib/provenance/recording';
@@ -79,6 +81,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [abxPair, setAbxPair] = useState<string | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
+  const example = clips.find((clip) => clip.id === ex.clip);
   const [picked, setPicked] = useState<{ key: string; bounds: [number, number] } | null>(null);
   const [loop, setLoop] = useState(false);
   const [intervalResult, setIntervalResult] = useState<IntervalResult | null>(null);
@@ -137,11 +140,11 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     return client.loudness(channels, audio.sampleRate, { signal });
   }
 
-  function loadItem(name: string, selected: boolean, decode: (client: AnalysisClient, signal: AbortSignal) => Promise<FileAudio>, builtin = false) {
+  function loadItem(name: string, selected: boolean, decode: (client: AnalysisClient, signal: AbortSignal) => Promise<FileAudio>, clip?: Clip) {
     const key = `f${++counter}`, ac = new AbortController();
     files.current.set(key, ac);
     changeWorkspace((ws) => ({
-      items: [...ws.items, { key, name, status: 'decoding', builtin }],
+      items: [...ws.items, { key, name, status: 'decoding', builtin: !!clip, referenceEligible: clip ? asReference(clip) : undefined }],
       selected: selected ? key : ws.selected,
     }));
     void runJob(ac.signal, async (client) => {
@@ -192,7 +195,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }
 
   function loadExamples() {
-    const clip = clips.find((c) => c.id === ex.clip); if (!clip) return;
+    const clip = example;
+    if (!clip) return;
     clear();
     for (const vid of [ex.a, ex.b]) {
       const v = clip.variants.find((x) => x.id === vid); if (!v) continue;
@@ -202,7 +206,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         if (!response.ok) throw new LabSoundError('E_DECODE_FAILED');
         const bytes = new Uint8Array(await response.arrayBuffer());
         return client.decode(bytes, { signal, workspaceBytes: workspaceBytes() });
-      }, true);
+      }, clip);
     }
   }
   const remove = (key: string) => {
@@ -420,7 +424,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       {workflow === 'examples' && (
         <section class="panel lab__ex">
           <div class="field"><label for="ex-clip">{t('samples.choose')}</label>
-            <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+            <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}><ClipOptions clips={clips} locale={locale} /></select></div>
+          <SampleCaveat clip={example} locale={locale} />
+          <ClipCredit clip={example} locale={locale} />
           {(['a', 'b'] as const).map((k) => (
             <div class="field"><label for={`ex-${k}`}>{t(k === 'a' ? 'lab.versionA' : 'lab.versionB')}</label>
               <select id={`ex-${k}`} value={ex[k]} onChange={(e) => setEx({ ...ex, [k]: (e.target as HTMLSelectElement).value })}>
@@ -559,7 +565,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <AlignmentEvidence locale={locale} match={cmp.match} />
               {cmp.measurementError && <p role="status">{t(labComparisonError(cmp.measurementError))}</p>}
             </>
-          ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing' : 'lab.compareHint')}</p>}
+          ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing'
+            : ready[0].referenceEligible === false ? 'lab.referenceUnavailable' : 'lab.compareHint')}</p>}
           {cmpError === 'E_TOO_LARGE' &&
             <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
           {cmp?.measurement?.residualRelDb != null && cmp.measurement.residualRelDb > -12 && <p class="note small">{t('lossy.noiseNote')}</p>}

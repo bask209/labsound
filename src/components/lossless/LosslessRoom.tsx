@@ -5,6 +5,8 @@
  * per-frame encoder decisions from LabSound's decoder (decodeFlac stats).
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
+import SampleCaveat from '../SampleCaveat';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { loadManifest, type Clip } from '../../lib/state/library';
@@ -51,6 +53,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('piano-nocturne');
+  const clip = clips.find((entry) => entry.id === clipId);
   const [src, setSrc] = useState<Src>('clip');
   const [pcm, setPcm] = useState<{ x: Int32Array; bits: number; stats: FlacFrameStats[]; fileBytes: number; frames: number } | null>(null);
   const [order, setOrder] = useState(2);
@@ -131,8 +134,9 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           <button type="button" aria-pressed={src === 'silence'} onClick={() => { setSrc('silence'); setCheck(null); }}>{t('lossless.srcSilence')}</button>
         </div>
         {src === 'clip' && <label class="field"><span class="visually-hidden">{t('stereo.recording')}</span>
-          <select value={clipId} onChange={(ev) => setClipId((ev.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{translate(locale, `samples.${c.id}`)}</option>)}</select></label>}
+          <select value={clipId} onChange={(ev) => setClipId((ev.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></label>}
       </div>
+      {src === 'clip' && <><SampleCaveat clip={clip} locale={locale} /><ClipCredit clip={clip} locale={locale} /></>}
       {!pcm ? <p role="status">{t('common.loading')}</p> : (
         <>
           <div class="ll__flow">

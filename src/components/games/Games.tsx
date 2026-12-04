@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatNumber } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { compare } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 import { toneSamples } from '../../lib/dsp/stimuli';
@@ -29,7 +29,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState({ k: 0, n: 0 });
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))); }, []);
 
   async function next() {
     setBusy(true); setPicked(null); setErr(null);

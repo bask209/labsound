@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkHtmlScripts } from './inline-scripts.mjs';
 
@@ -30,9 +31,14 @@ function assetSource(id, file, rootDirectory) {
   if (css ? page || isStyleModule(id) : extname(source) === extname(file)) return path;
 }
 
+function resolvePackage(name, rootDirectory) {
+  const require = createRequire(join(rootDirectory, 'package.json'));
+  return { name, dir: dirname(require.resolve(`${name}/package.json`)) };
+}
+
 function modulePackage(id, rootDirectory) {
   const virtual = id.match(/^\0(vite|rolldown)\//);
-  if (virtual) return { name: virtual[1], dir: join(rootDirectory, 'node_modules', virtual[1]) };
+  if (virtual) return resolvePackage(virtual[1], rootDirectory);
 
   const path = id.replaceAll('\\', '/').replace(/^\0/, '');
   const match = [...path.matchAll(/(?:^|\/)node_modules\/(@[^/]+\/[^/?]+|[^/?]+)/g)].at(-1);
@@ -132,7 +138,7 @@ export function emittedInventory({
       inlineChunks,
       accountForChunks,
       addRuntimePackage(name, bundled) {
-        addPackage({ name, bundled, dir: join(rootDirectory, 'node_modules', name) });
+        addPackage({ ...resolvePackage(name, rootDirectory), bundled });
       },
       sha256,
     });

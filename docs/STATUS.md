@@ -1,13 +1,13 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-03 02:40. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-04. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
 Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
 
 | § | Item | State | Evidence / owner |
 |---|---|---|---|
-| 1 | Reconciliation vs external review (a880375) | **verified (Astra A7)** | docs/review/ASTRA_A7.md: external metrics reproduced, model artifacts byte-identical, 12 rooms EN/ES render; **4 P1 blockers found → fixed by Opus (5dc1d95), Astra A9 retest queued** |
+| 1 | Reconciliation vs external review (a880375) | **verified (Astra A7, A9)** | docs/review/ASTRA_A7.md: external metrics reproduced, model artifacts byte-identical, 12 rooms EN/ES render; 4 P1 blockers → fixed (5dc1d95). A9 retest cleared provenance/analytics/JSON; the 2 remaining ABX P1s (seal-vs-Clear race, volume/output change across pages) fixed with regression tests in 8ea2db1; Astra retest of 8ea2db1 queued |
 | 2 | UI SDK evaluation | **decided: defer (ADR-008)** | Sol `wp/uisdk-eval`: 3 prototypes (native / Web Components / React compat), +61 KB gzip startup for the SDK, React path cannot prerender, 0 underruns; Lab workspace builds on native Preact |
 | 3 | Dev-only agent bridge | **evaluated, not merged** | snapshot/query/act with redaction + deny-by-default allowlist, absent from production (0 hits / 159 files); ADR-008 rules |
 | 4 | Room identity | **integrated** | compact heroes, each room's mathematics as its signature, per-room surfaces (ce6c901); axe light/dark pass |
@@ -15,8 +15,8 @@ Status words: **implemented** (code exists) → **integrated** (on `integration`
 | 6 | Audio Lab professional workspace | in progress | Sol `wp/sol-ws` from Opus's bench brief (files · stage · inspector, splitters, spectrogram zoom/pan, native Preact per ADR-008) |
 | 7 | Meaningful 3D (Fourier helix, DSD noise-shaping landscape, stereo phase space) | in progress | Sol `wp/sol-3d` |
 | 8 | WebGPU integration + visitor diagnostic | **integrated, tested** | b75ad01: parity-verified GPU display only, CPU authoritative, CPU-only switch, EN/ES diagnostic with local JSON export (analytics off); real-GPU run pending (owner RTX 5080) |
-| 9 | ML improvements with a sealed fresh test set | in progress | sealed set committed (encrypted); Sol `wp/sol-ml3` running; sealed evaluation runs once afterwards |
-| 10 | Library to ~24 excerpts | **implemented, staged** (`wp/opus-lib`, 8f8da34) | 8 synthetic + 13 real; Astra A8 licence audit running — publishes only if it passes. Freesound charango/cajón need the owner's login |
+| 9 | ML improvements with a sealed fresh test set | **integration pending A10 fixes** | v2 frozen at 72ac10d; sealed set evaluated once (docs/ml/SEALED_EVALUATION.md): matching v2 P/R 100%, 0 false matches; provenance v2 0/56 false alarms, recall 50% [33–70], abstains on ~half. Astra A10: merge-with-fixes; Sol `wp/sol-ml3` round 4 (model-card rights text, Lab confidence text + card links, source-identity safety, README) running; weights must stay byte-identical |
+| 10 | Library to ~24 excerpts | **integrated, tested** (c73074f) | Astra A8 licence audit: 7 real recordings published (piano Bach/Ishizaka, Spanish guitar, Figaro orchestra + flute/trumpet stems as mono-with-bleed, jazz CC BY, Xedone never a reference) with CREDITS.txt and caveats; 5 held for rights (Scarlatti K10, BWV 1001, Suk, de Nava 1907, Clark 1913) and rain pending the owner's listening check. Squash-merged so held audio never entered `integration`. Gate: unit 653, Chromium 194, Firefox 114. Freesound charango/cajón need the owner's login. **Owner: delete remote branch `wp/opus-lib`** (contains held recordings) |
 | 11 | Analytics isolation | **integrated, tested** | ADR-007; Perception and Loudness Illusion also excluded after A7 (5dc1d95). Stronger options (separate origin) need the owner |
 | 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | **integrated, tested** | f56516f: ALAC + WavPack decoders (PCM = FFmpeg on 9 fixtures), destination digital null (Chromium + Firefox), 0 underruns under encode + 3D load, hardware check with local export; physical DAC transparency still needs an external measurement |
 | 13 | Visitor-journey testing EN/ES | planned | Astra review after A7 |

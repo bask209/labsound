@@ -11,6 +11,7 @@ export interface LabItem {
   error?: string;
   errorParams?: Record<string, string | number>;
   builtin?: boolean;
+  referenceEligible?: boolean;
   from?: string;
   made?: string;
 }
@@ -66,13 +67,13 @@ export function labComparisonPair(current: LabItem | undefined, ready: LabItem[]
   if (current?.status === 'ready') {
     if (current.from) {
       const source = ready.find((item) => item.key === current.from);
-      if (source) return [source, current];
+      if (source && source.referenceEligible !== false) return [source, current];
     } else {
       const latest = ready.findLast((item) => item.from === current.key);
-      if (latest) return [current, latest];
+      if (latest && current.referenceEligible !== false) return [current, latest];
     }
   }
-  return ready.length === 2 ? [ready[0], ready[1]] : null;
+  return ready.length === 2 && ready[0].referenceEligible !== false ? [ready[0], ready[1]] : null;
 }
 
 export function labComparisonError(code: string): string {

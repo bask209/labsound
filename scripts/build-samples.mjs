@@ -156,7 +156,10 @@ function buildClip(recording) {
 
 try {
   const clips = recordings.map(buildClip);
-  const manifest = JSON.stringify({ version: 1, ffmpeg: versions.ffmpeg, ffprobe: versions.ffprobe, clips }, null, 2) + '\n';
+  // Keep the real-recording clips built by scripts/library/build-real.mjs (they carry a `kind`).
+  let real = [];
+  try { real = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8')).clips.filter((c) => c.kind); } catch { /* first build */ }
+  const manifest = JSON.stringify({ version: 1, ffmpeg: versions.ffmpeg, ffprobe: versions.ffprobe, clips: [...clips, ...real] }, null, 2) + '\n';
   const assets = clips.flatMap((clip) => clip.variants.map((variant) => ({ ...variant, clip: clip.id })));
   const total = assets.reduce((bytes, variant) => bytes + variant.byteLength, Buffer.byteLength(manifest));
   if (total >= 40_000_000 || assets.some((variant) => variant.byteLength >= 10 * 2 ** 20)) {
