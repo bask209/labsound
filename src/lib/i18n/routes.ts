@@ -3,7 +3,8 @@ import type { Locale, RouteId } from '../../contracts';
 export const LOCALES: readonly Locale[] = ['en', 'es'] as const;
 export const DEFAULT_LOCALE: Locale = 'en';
 
-export type SiteRouteId = RouteId | 'quality.gpuDiagnostic';
+export type ModelCardRoute = 'science.matchingV2' | 'science.provenanceV2';
+export type SiteRouteId = RouteId | 'quality.gpuDiagnostic' | ModelCardRoute;
 
 /** Stable route id -> localized path (without locale prefix, no leading slash). */
 export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
@@ -16,6 +17,8 @@ export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
   quality: { en: 'audio-quality', es: 'calidad-de-audio' },
   'quality.gpuDiagnostic': { en: 'audio-quality/gpu-diagnostic', es: 'calidad-de-audio/diagnostico-gpu' },
   science: { en: 'open-science', es: 'ciencia-abierta' },
+  'science.matchingV2': { en: 'open-science/matching-v2', es: 'ciencia-abierta/alineacion-v2' },
+  'science.provenanceV2': { en: 'open-science/provenance-v2', es: 'ciencia-abierta/procedencia-v2' },
   glossary: { en: 'glossary', es: 'glosario' },
   privacy: { en: 'privacy', es: 'privacidad' },
   'exhibit.waves': { en: 'museum/waves', es: 'museo/ondas' },
@@ -52,6 +55,7 @@ export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
  */
 export const LIVE_ROUTES = new Set<SiteRouteId>([
   'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'quality.gpuDiagnostic', 'science', 'glossary', 'privacy',
+  'science.matchingV2', 'science.provenanceV2',
   'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'exhibit.mastering', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
 ]);
 

@@ -16,6 +16,14 @@ plots measured high-band evidence for one representative interval. The JSON
 export includes the interval results. Scores are on a 0–1 scale. The full
 encoding history remains unknown, including for a low-scoring file.
 
+## Recording rights / Derechos de las grabaciones
+
+> **EN** — Training used the Suk quartet, the Arturo de Nava tango and Scarlatti K.10. Validation used the BWV 1001 violin recording and the Clark recording. For provenance, validation also informed calibration and model selection. All five recordings are on hold for public redistribution. These model files contain numerical parameters learned from audio measurements. Permission to distribute the model files conveys no permission to use or redistribute the recordings. Worldwide clearance for all development recordings and uses has not been established. See the source ledger for credits, licence claims and unresolved rights.
+
+> **ES** — El entrenamiento utilizó el cuarteto de Suk, el tango de Arturo de Nava y la sonata K.10 de Scarlatti. La validación utilizó la grabación de violín de la BWV 1001 y la grabación de Clark. En el modelo de procedencia, la validación también sirvió para calibrar el modelo y seleccionar su familia. La redistribución pública de las cinco grabaciones sigue en suspenso. Estos archivos de modelo contienen parámetros numéricos aprendidos a partir de mediciones de audio. El permiso para distribuir los modelos no otorga permiso para usar ni redistribuir las grabaciones. No se ha acreditado la autorización mundial para todas las grabaciones y todos los usos durante el desarrollo. El registro de fuentes detalla los créditos, las licencias declaradas y los derechos pendientes de aclaración.
+
+[Source ledger / Registro de fuentes](../../scripts/library/sources.json) · [Development splits / Particiones de desarrollo](DEVELOPMENT_SPLITS.md) · [A8 rights findings / Revisión de derechos de A8](../review/ASTRA_A8.md#high--training-permissions-and-label-quality)
+
 ## Development data and validation
 
 The [source/session split](DEVELOPMENT_SPLITS.md) includes the 1907 historical
@@ -48,10 +56,7 @@ represented. Uniformly spaced intervals can miss short changes, and natural
 band limits or processing can mimic codec artifacts.
 [Per-source calls and interval scores](evaluation-provenance-v2.json)
 
-Reproduce with `python ml/train_recording_provenance.py --raw <real-v2-raw>`
-using the fixture Python environment, one BLAS/OpenMP thread, local FFmpeg
-7.0.2, and the installed WASM encoder package. See the
-[frozen evaluation procedure](FROZEN_EVALUATION.md).
+See the [development reproduction instructions](../../ml/README.md).
 
 ## V1 numbers cited by the external review
 
@@ -61,8 +66,34 @@ categories under `test.ml`. Among 260 variants from five sources it reported
 (78.31% precision), 18 false positives in 120 lossless controls (15.00%),
 and 121 abstentions (46.54%). Its probability release was disabled. The
 old holdout was evaluated again after a feature refinement and therefore
-provides historical development evidence. The fresh custodian evaluation
-is still pending.
+provides historical development evidence.
+
+## Current limitations
+
+The [completed sealed evaluation](SEALED_EVALUATION.md) used held-out recordings
+and sessions. The sealed Allemande violinist may also play on the BWV 1001
+validation recording, so performer independence remains unresolved.
+
+## Límites actuales de v2
+
+El análisis admite PCM entero nativo de 16 o 24 bits, mono o estéreo, a 44,1
+o 48 kHz. Examina hasta siete intervalos de cuatro segundos y puede pasar por
+alto cambios breves. La señal débil y los datos fuera de los límites de
+entrenamiento pueden causar abstención. Un límite natural de banda, la
+restauración o la conversión de frecuencia de muestreo pueden imitar
+artefactos de codificación con pérdida.
+
+«No concluyente» significa que el modelo se abstiene. Una puntuación baja
+indica ausencia de indicios en los intervalos examinados. La historia de
+codificación del archivo sigue siendo desconocida y el modelo no certifica
+que sea un máster. El número reducido de sesiones y la escasa representación
+de cadenas de transferencia históricas y versiones de codificadores limitan
+la generalización.
+
+La [evaluación sellada concluida](SEALED_EVALUATION.md) utilizó grabaciones y
+sesiones reservadas. Es posible que el violinista de la Allemande sellada también
+toque en la grabación de validación de la BWV 1001. La independencia de los
+intérpretes sigue sin resolverse.
 
 ## Archived v1 model card
 

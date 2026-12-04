@@ -787,6 +787,8 @@ const es: Dict = {
   },
   science: {
     title: 'Ciencia abierta',
+    matchingCard: 'Ficha del modelo de alineación (v2)',
+    provenanceCard: 'Ficha del modelo de procedencia (v2)',
     metaTitle: 'Métodos, evidencia y limitaciones | LabSound',
     lede: 'Cómo calcula LabSound cada número que muestra, qué se verificó y qué sigue sin saberse.',
   },

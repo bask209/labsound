@@ -31,6 +31,7 @@ import Lab from '../../views/Lab.astro';
 import GpuDiagnostic from '../../views/GpuDiagnostic.astro';
 import Quality from '../../views/Quality.astro';
 import Science from '../../views/Science.astro';
+import ModelCard from '../../views/ModelCard.astro';
 import Glossary from '../../views/Glossary.astro';
 import Privacy from '../../views/Privacy.astro';
 import Results from '../../views/Results.astro';
@@ -51,6 +52,7 @@ const { routeId } = Astro.props as { routeId: SiteRouteId };
 const VIEWS: Partial<Record<SiteRouteId, any>> = {
   home: Home, museum: Museum, 'exhibit.waves': Waves, 'exhibit.microscope': Microscope, 'exhibit.stereo': Stereo, 'exhibit.lossless': Lossless, 'exhibit.fourier': Fourier, 'exhibit.frequency': Frequency, 'exhibit.lossy': Lossy, 'exhibit.dsd': Dsd, 'exhibit.mastering': Mastering, 'exhibit.loudness': Loudness, 'exhibit.hardware': Hardware, 'exhibit.perception': Perception, hearing: Hearing,
   challenges: Challenges, 'challenge.abx': Abx, 'challenge.spot': Spot, 'challenge.codec': Game, 'challenge.pitch': Game, 'challenge.memory': Game, 'challenge.volume': Game, 'challenge.stereo': Game, 'challenge.beyondcd': Game, 'challenge.detective': Game, guides: Guides, 'guide.flacmp3': Guide, 'guide.abx': Guide, 'guide.spectrogram': Guide, lab: Lab, quality: Quality, 'quality.gpuDiagnostic': GpuDiagnostic, science: Science, glossary: Glossary, privacy: Privacy, results: Results,
+  'science.matchingV2': ModelCard, 'science.provenanceV2': ModelCard,
 };
 const View = VIEWS[routeId];
 if (!View) throw new Error(`No view for live route ${routeId}`);

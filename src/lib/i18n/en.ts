@@ -786,6 +786,8 @@ const en = {
   },
   science: {
     title: 'Open Science',
+    matchingCard: 'Matching model card (v2)',
+    provenanceCard: 'Provenance model card (v2)',
     metaTitle: 'Methods, evidence and limitations | LabSound',
     lede: 'How LabSound computes every number it shows, what has been verified, and what remains unknown.',
   },

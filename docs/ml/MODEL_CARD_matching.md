@@ -25,6 +25,14 @@ result gets a confidence score and the model abstains below 0.80. DSP alone
 sets offset, playback eligibility and gain. Training used 234 generated cases
 from the [development source/session split](DEVELOPMENT_SPLITS.md).
 
+## Recording rights / Derechos de las grabaciones
+
+> **EN** — Training used the Suk quartet, the Arturo de Nava tango and Scarlatti K.10. Validation used the BWV 1001 violin recording and the Clark recording. For provenance, validation also informed calibration and model selection. All five recordings are on hold for public redistribution. These model files contain numerical parameters learned from audio measurements. Permission to distribute the model files conveys no permission to use or redistribute the recordings. Worldwide clearance for all development recordings and uses has not been established. See the source ledger for credits, licence claims and unresolved rights.
+
+> **ES** — El entrenamiento utilizó el cuarteto de Suk, el tango de Arturo de Nava y la sonata K.10 de Scarlatti. La validación utilizó la grabación de violín de la BWV 1001 y la grabación de Clark. En el modelo de procedencia, la validación también sirvió para calibrar el modelo y seleccionar su familia. La redistribución pública de las cinco grabaciones sigue en suspenso. Estos archivos de modelo contienen parámetros numéricos aprendidos a partir de mediciones de audio. El permiso para distribuir los modelos no otorga permiso para usar ni redistribuir las grabaciones. No se ha acreditado la autorización mundial para todas las grabaciones y todos los usos durante el desarrollo. El registro de fuentes detalla los créditos, las licencias declaradas y los derechos pendientes de aclaración.
+
+[Source ledger / Registro de fuentes](../../scripts/library/sources.json) · [Development splits / Particiones de desarrollo](DEVELOPMENT_SPLITS.md) · [A8 rights findings / Revisión de derechos de A8](../review/ASTRA_A8.md#high--training-permissions-and-label-quality)
+
 ## Development validation
 
 108 pairs from six sessions, including 78 stable-offset positives and 30 cases
@@ -84,11 +92,31 @@ drift and edit checks have been validated for controlled single transforms.
 Strong long-duration drift can split across coarse groups, and small or complex
 edits may produce an insufficient or ambiguous result.
 
-Reproduce the development benchmark with
-`python ml/train_recording_matching.py --raw <real-v2-raw>` and then repeat
-with `--long-only` for the separate long-recording validation. Use the fixture
-Python environment, one BLAS/OpenMP thread, and local ffmpeg 7.0.2. The frozen
-evaluator is documented in [the custodian procedure](FROZEN_EVALUATION.md).
+The [completed sealed evaluation](SEALED_EVALUATION.md) used held-out recordings
+and sessions. The sealed Allemande violinist may also play on the BWV 1001
+validation recording, so performer independence remains unresolved.
+See the [development reproduction instructions](../../ml/README.md).
+
+## Límites actuales de v2
+
+El modelo estima la probabilidad de que el desfase calculado por DSP sea
+correcto con un margen de 0,125 ms en las condiciones evaluadas. Se abstiene
+por debajo de 0,80. El DSP determina el desfase, la aptitud para la reproducción
+comparada y la ganancia. Una correlación alta deja abierta la identidad del máster.
+
+Las señales casi periódicas, débiles o con poco solapamiento y las coincidencias
+en conflicto pueden dar lugar a una abstención. El análisis admite mono y estéreo
+de 8 a 384 kHz. La mezcla de los canales puede cancelar señales en oposición de
+fase y deja indeterminado el orden de los canales. El PCM decodificado debe
+caber en la memoria del dispositivo. Las pruebas de deriva y edición abarcan
+transformaciones individuales controladas. Una deriva intensa y prolongada,
+o una edición pequeña o compleja, pueden producir resultados insuficientes
+o ambiguos.
+
+La [evaluación sellada concluida](SEALED_EVALUATION.md) utilizó grabaciones y
+sesiones reservadas. Es posible que el violinista de la Allemande sellada también
+toque en la grabación de validación de la BWV 1001. La independencia de los
+intérpretes sigue sin resolverse.
 
 ## Archived v1 model card
 
