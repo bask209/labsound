@@ -62,11 +62,36 @@ export async function protectAbxResume(session: AbxSession, meta: ResumeMeta): P
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const choices = Uint8Array.from(trials, ({ xIs }) => Number(xIs === 'B'));
     const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: associatedData(config, meta) }, key, choices);
-    await keyTransaction('readwrite', (store) => store.add(key, config.id));
+    await keyTransaction('readwrite', (store) => store.add({ key, at: Date.now() } satisfies StoredKey, config.id));
+    void sweepAbxKeys();
     return { meta, sealed: { iv: Array.from(iv), ciphertext: Array.from(new Uint8Array(ciphertext)) } };
   } catch {
     return { meta, sealed: null };
   }
+}
+
+/** Keys live in origin-wide IndexedDB, but resume records in per-tab sessionStorage, which a tab opened from this
+ *  one inherits. Abandoning a record therefore never deletes its key (it may still be another tab's run, A11);
+ *  keys are deleted when their own run ends, and abandoned ones are swept once they are older than any session. */
+interface StoredKey { key: CryptoKey; at: number }
+const KEY_MAX_AGE_MS = 48 * 3600 * 1000;
+function keyOf(value: unknown): CryptoKey | undefined {
+  if (value && typeof value === 'object' && 'key' in value) return (value as StoredKey).key;
+  return value instanceof CryptoKey ? value : undefined;
+}
+async function sweepAbxKeys(now = Date.now()): Promise<void> {
+  try {
+    await keyTransaction('readwrite', (store) => {
+      const req = store.openCursor();
+      req.onsuccess = () => {
+        const c = req.result; if (!c) return;
+        const at = (c.value as Partial<StoredKey>)?.at;
+        if (typeof at !== 'number' || now - at > KEY_MAX_AGE_MS) c.delete();
+        c.continue();
+      };
+      return req;
+    });
+  } catch { /* storage unavailable */ }
 }
 
 /** Retire the key of a run that never started (its mount went away while it was being sealed). */
@@ -91,14 +116,13 @@ function removeResume(raw: string, keyId?: string): void {
   if (keyId) void keyTransaction('readwrite', (store) => store.delete(keyId)).catch(() => {});
 }
 
-export function discardAbxResume(): void {
+/** Drop this tab's resume record. Pass the id of the run this tab is ending to also delete that run's key. */
+export function discardAbxResume(endedRunId?: string): void {
   try {
     const raw = sessionStorage.getItem(RESUME_KEY);
-    if (!raw) return;
-    let id: unknown;
-    try { id = JSON.parse(raw)?.snap?.config?.id; } catch { /* unreadable snapshot */ }
-    removeResume(raw, typeof id === 'string' ? id : undefined);
+    if (raw) removeResume(raw);
   } catch { /* storage unavailable */ }
+  if (endedRunId) retireAbxKey(endedRunId);
 }
 
 function validProgress(snap: ResumeSnapshot): boolean {
@@ -138,7 +162,7 @@ export async function readAbxResume(): Promise<AbxResume | null> {
         !validBytes(sealed.iv, 12) || !validBytes(sealed.ciphertext, snap.config.trials + 16)) {
       throw new Error(RESUME_LOST);
     }
-    const key = await keyTransaction<CryptoKey | undefined>('readonly', (store) => store.get(id));
+    const key = keyOf(await keyTransaction<unknown>('readonly', (store) => store.get(id)));
     if (!key) throw new Error(RESUME_LOST);
     const { iv, ciphertext } = sealed;
     const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: Uint8Array.from(iv),
