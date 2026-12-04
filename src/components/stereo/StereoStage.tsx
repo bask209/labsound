@@ -7,7 +7,7 @@ import { dict, translate, formatFixed } from '../../lib/i18n';
 import { requireBudget } from '../../lib/memory/budget';
 import { downloadText } from '../../lib/state/depth';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
-import { SpatialToggle, SpatialView, type SpatialMode } from '../spatial/SpatialView';
+import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialView';
 import { useRoomLoop } from '../spatial/useRoomLoop';
 import { processStereo, readSample, stereoCsv, TRAIL_SIZE, trailStart, wrapFrame, type StereoParams, type StereoSample } from './stereoTrail';
 
@@ -21,8 +21,8 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const [whole, setWhole] = useState<ReturnType<typeof processStereo> | null>(null);
   const [failed, setFailed] = useState(false);
   const [p, setP] = useState<StereoParams>({ w: 1, b: 0, inv: false, mono: false });
-  const [mode, setMode] = useState<SpatialMode>('2d');
-  const [fallback, setFallback] = useState(false);
+  const spatial = useSpatialView(locale);
+  const { mode, setMode } = spatial;
   const [sample, setSample] = useState<StereoSample>();
   const [offset, setOffset] = useState(0);
   const [corr, setCorr] = useState<number | null>(null);
@@ -181,20 +181,20 @@ export default function StereoStage({ locale }: { locale: Locale }) {
       <div class="st__right">
         <div class="spatial__header">
           <h3>{text.stereoTitle}</h3>
-          <SpatialToggle locale={locale} mode={mode} setMode={(next) => { setFallback(false); setMode(next); }} />
+          <SpatialToggle locale={locale} mode={mode} setMode={setMode} />
         </div>
         {mode === '3d' && <p class="small">{text.stereoIntro}</p>}
-        {mode === '3d' && whole ? <SpatialView locale={locale} label={text.stereoTitle} load={loadScene}
+        {spatial.mountScene && whole && <SpatialView locale={locale} label={text.stereoTitle} load={loadScene}
           presets={[text.stereoTime, text.stereoMs, text.stereoFront]} readout={readout}
-          onFallback={() => { setMode('2d'); setFallback(true); }} />
-          : mode === '2d' ? <>
-            {fallback && <p role="status">{text.fallback}</p>}
+          hidden={mode === '2d'} onFallback={spatial.onFallback} onContextChange={spatial.onContextChange} />}
+        {mode === '2d' ? <>
+            {spatial.notice && <p role="status">{spatial.notice}</p>}
             <figure class="st__scope">
               <canvas ref={scope} role="img" aria-label={t('stereo.vectorscope')} />
               <figcaption class="small">{t('stereo.vectorscope')} · {playing ? t('stereo.liveOut') : t('stereo.staticOut')}</figcaption>
             </figure>
             {readout && <p role="status">{readout}</p>}
-          </> : <p role="status">{t(failed ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p>}
+          </> : !whole && <p role="status">{t(failed ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p>}
         {whole && <details class="spatial__data"><summary>{text.stereoValues}</summary>
           <label class="field">{text.stereoSample}
             <input type="range" min={0} max={Math.min(TRAIL_SIZE, whole.audio.frames) - 1}

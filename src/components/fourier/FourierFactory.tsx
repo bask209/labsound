@@ -4,7 +4,7 @@ import type { Locale } from '../../contracts';
 import { translate, dict, formatFixed, formatNumber } from '../../lib/i18n';
 import { seriesCoefficients, synthesize } from '../../lib/dsp/fourier';
 import { normalizePeak } from '../../lib/state/synth';
-import { SpatialToggle, SpatialView, type SpatialMode } from '../spatial/SpatialView';
+import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialView';
 import { useRoomLoop } from '../spatial/useRoomLoop';
 import { harmonicAngle, mixTime } from './helixMath';
 import { useDepth, atLeast, usePersisted, prefersReducedMotion, downloadText } from '../../lib/state/depth';
@@ -30,9 +30,9 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   const [depth] = useDepth();
   const [mix, setMix] = usePersisted<MixState>('fourier.mix', INITIAL);
   const [moving, setMoving] = useState(true);
-  const [mode, setMode] = useState<SpatialMode>('2d');
+  const spatial = useSpatialView(locale);
+  const { mode, setMode } = spatial;
   const [selection, setSelection] = useState<number>();
-  const [fallback, setFallback] = useState(false);
   const labels = dict(locale).spatial;
   const phasorCanvas = useRef<HTMLCanvasElement>(null);
   const waveCanvas = useRef<HTMLCanvasElement>(null);
@@ -198,20 +198,19 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
         <figure class="ff__phasors panel">
           <figcaption class="ff__figtitle">
             <h3>{t('fourier.phasorsTitle')}</h3>
-            <SpatialToggle locale={locale} mode={mode} setMode={(value) => { setFallback(false); setMode(value); }} />
+            <SpatialToggle locale={locale} mode={mode} setMode={setMode} />
           </figcaption>
-          {mode === '3d' ? <>
-            <p class="small">{labels.fourierIntro}</p>
-            <SpatialView locale={locale} label={labels.fourierTitle} load={loadHelix}
+          {mode === '3d' && <p class="small">{labels.fourierIntro}</p>}
+          {spatial.mountScene && <SpatialView locale={locale} label={labels.fourierTitle} load={loadHelix}
               presets={[labels.fourierQuarter, labels.fourierSide, labels.fourierEnd]}
-              onFallback={() => { setFallback(true); setMode('2d'); }}
+              hidden={mode === '2d'} onFallback={spatial.onFallback} onContextChange={spatial.onContextChange}
               readout={selected ? t('spatial.fourierReadout', {
                 n: selected.n, hz: formatFixed(selected.n * mix.f0, 0, locale),
                 amp: formatFixed(selected.amp, 5, locale), phase: formatFixed(selected.phase, 4, locale),
                 period: formatFixed(1000 / (selected.n * mix.f0), 3, locale),
-              }) : ''} />
-          </> : <>
-            {fallback && <p role="status">{labels.fallback}</p>}
+              }) : ''} />}
+          {mode === '2d' && <>
+            {spatial.notice && <p role="status">{spatial.notice}</p>}
             <canvas ref={phasorCanvas} class="ff__phasor-canvas" role="img" aria-label={t('fourier.phasorsCaption')} />
             <p class="ff__caption">{t('fourier.phasorsCaption')}</p>
             <button type="button" class="btn btn--small" aria-pressed={!moving} onClick={() => setMoving(!moving)}>

@@ -2,6 +2,9 @@ import {
   BufferAttribute, BufferGeometry, Color, Group, Line, LineBasicMaterial, LineSegments,
   Mesh, MeshBasicMaterial, SphereGeometry, Vector3,
 } from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import type { RoomPositions } from '../spatial/useRoomLoop';
 import type { SpatialModel } from '../spatial/types';
 import { harmonicAngle, mixTime, type Harmonic } from './helixMath';
@@ -17,7 +20,6 @@ export function makeHelix(
   const accent = new Color(style.getPropertyValue('--room').trim()).lerp(ink, 0.42);
   const grid = accent.clone().multiplyScalar(0.42);
   const amplitude = Math.max(1.35, ...partials.map((p) => p.amp));
-  const bound = 1.96;
   const depth = 1.48;
   const curves: Line[] = [];
   const vectors = new Float32Array((partials.length + 1) * 6);
@@ -29,6 +31,7 @@ export function makeHelix(
   const bead = new Mesh(new SphereGeometry(0.03, 12, 8), new MeshBasicMaterial({ color: ink }));
   group.add(bead);
   const composite = Array.from({ length: 769 }, (_, i) => new Vector3(0, 0, depth * (i / 384 - 1)));
+  const fitPoints = [...composite];
   for (const p of partials) {
     const curve = composite.map((sum, i) => {
       const angle = harmonicAngle(p, f0, i / (384 * f0));
@@ -39,15 +42,17 @@ export function makeHelix(
     });
     const material = new LineBasicMaterial({
       color: p.n === selection ? new Color(style.getPropertyValue('--lemon').trim()) : accent,
-      transparent: true, opacity: p.n === selection ? 1 : 0.62,
+      transparent: true, opacity: p.n === selection ? 0.85 : 0.32,
     });
     const line = new Line(new BufferGeometry().setFromPoints(curve), material);
     line.userData.harmonic = p.n;
     curves.push(line);
     group.add(line);
+    for (let i = 0; i < curve.length; i += 4) fitPoints.push(curve[i]);
   }
-  const sum = new Line(new BufferGeometry().setFromPoints(composite), new LineBasicMaterial({ color: ink, depthTest: false }));
-  sum.renderOrder = 1;
+  const sum = new Line2(new LineGeometry().setFromPoints(composite),
+    new LineMaterial({ color: ink, linewidth: 3.5, depthTest: false, depthWrite: false }));
+  sum.renderOrder = 2;
   group.add(sum);
 
   const axes = [
@@ -63,13 +68,12 @@ export function makeHelix(
     group.add(new Line(new BufferGeometry().setFromPoints(points), new LineBasicMaterial({ color: grid })));
   }
   group.add(new LineSegments(new BufferGeometry().setFromPoints(axes), new LineBasicMaterial({ color: grid })));
-  const radius = Math.max(bound, ...composite.map((p) => p.length()));
   return {
-    object: group, radius,
+    object: group, fitPoints,
     presets: [{ direction: [3, 2.15, 3.9] }, { direction: [-1, 0, 0] }, { direction: [0, 0, 1] }],
-    labels: [{ at: [-0.23, -0.18, depth], text: labels.time },
-      { at: [1.2, 0, -depth], text: labels.real },
-      { at: [0, 1.39, -depth], text: labels.imaginary }],
+    labels: [{ at: [0, 0, depth], text: labels.time, edge: 'bottom' },
+      { at: [1, 0, -depth], text: labels.real, edge: 'top' },
+      { at: [0, 1.23, -depth], text: labels.imaginary, edge: 'top' }],
     subscribe: positions.subscribe,
     update() {
       const position = positions.get();

@@ -8,7 +8,7 @@ import {
 import { requireBudget } from '../../lib/memory/budget';
 import { downloadText } from '../../lib/state/depth';
 import { drawSeries, formatHz, setupPlot } from '../../lib/viz/plot2d';
-import { SpatialToggle, SpatialView, type SpatialMode } from '../spatial/SpatialView';
+import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialView';
 
 let sessionNoise: NoiseLandscapeData | undefined;
 const noiseCacheKey = 'labsound.dsd.noiseLandscape.v1';
@@ -16,12 +16,12 @@ type NoiseResponse = { completed: number } | { result: NoiseLandscapeData } | { 
 
 export default function NoiseLandscape({ locale }: { locale: Locale }) {
   const text = dict(locale).spatial;
-  const [mode, setMode] = useState<SpatialMode>('2d');
+  const spatial = useSpatialView(locale);
+  const { mode, setMode } = spatial;
   const [data, setData] = useState(sessionNoise);
   const [started, setStarted] = useState(Boolean(sessionNoise));
   const [failed, setFailed] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [fallback, setFallback] = useState(false);
   const [selected, select] = useState<[number, number] | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const order = selected?.[0] ?? 0, band = selected?.[1] ?? 58;
@@ -108,13 +108,12 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
     <div class="spatial__header">
       <h3 id="dsd-landscape">{text.dsdTitle}</h3>
       <SpatialToggle locale={locale} mode={mode} setMode={(next) => {
-        setFallback(false);
         setMode(next);
         if (next === '3d') { setStarted(true); setFailed(false); }
       }} />
     </div>
     <p>{text.dsdIntro}</p>
-    {fallback && <p role="status">{text.fallback}</p>}
+    {spatial.notice && <p role="status">{spatial.notice}</p>}
     {!data && <div class="lw__controls">
       {started && !failed
         ? <><p role="status">{translate(locale, 'spatial.dsdProgress', { order: progress })}</p>
@@ -124,10 +123,10 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
     </div>}
     {failed && <p role="status">{text.dsdError}</p>}
     {data && <>
-      {mode === '3d' ? <SpatialView locale={locale} label={text.dsdTitle} load={load}
+      {spatial.mountScene && <SpatialView locale={locale} label={text.dsdTitle} load={load}
         presets={[text.dsdQuarter, text.dsdFront, text.dsdAbove]}
-        onFallback={() => { setMode('2d'); setFallback(true); }} readout={readout} />
-        : <><canvas class="ff__plot dsd__plot" ref={canvas} role="img" aria-label={text.dsdTitle} data-testid="dsd-landscape-2d" />
+        hidden={mode === '2d'} onFallback={spatial.onFallback} onContextChange={spatial.onContextChange} readout={readout} />}
+      {mode === '2d' && <><canvas class="ff__plot dsd__plot" ref={canvas} role="img" aria-label={text.dsdTitle} data-testid="dsd-landscape-2d" />
           <p class="small"><span class="k k--c">{text.dsdAudible} · 20 Hz–20 kHz</span></p>
           <p role="status">{readout}</p></>}
       <div class="lw__controls">

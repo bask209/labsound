@@ -7,6 +7,27 @@ import './spatial.css';
 
 export type SpatialMode = '2d' | '3d';
 
+export function useSpatialView(locale: Locale) {
+  const [state, setState] = useState<SpatialMode | 'lost' | 'unavailable'>('2d');
+  const text = dict(locale).spatial;
+  return {
+    mode: state === '3d' ? '3d' : '2d',
+    mountScene: state === '3d' || state === 'lost',
+    notice: state === 'lost' ? text.contextLost : state === 'unavailable' ? text.fallback : '',
+    setMode(mode: SpatialMode) {
+      setState((current) => current === 'lost' && mode === '3d' ? current : mode);
+    },
+    onFallback: () => setState('unavailable'),
+    onContextChange(lost: boolean) {
+      setState((current) => {
+        if (lost && current === '3d') return 'lost';
+        if (!lost && current === 'lost') return '3d';
+        return current;
+      });
+    },
+  } as const;
+}
+
 export function SpatialToggle({ locale, mode, setMode }: {
   locale: Locale; mode: SpatialMode; setMode: (mode: SpatialMode) => void;
 }) {
@@ -16,12 +37,14 @@ export function SpatialToggle({ locale, mode, setMode }: {
   </div>;
 }
 
-export function SpatialView({ locale, label, presets, load, onFallback, readout }: {
+export function SpatialView({ locale, label, presets, load, onFallback, onContextChange, hidden, readout }: {
   locale: Locale;
   label: string;
   presets: readonly [string, string, string];
   load: (host: HTMLElement) => Promise<SpatialModel>;
   onFallback: () => void;
+  onContextChange: (lost: boolean) => void;
+  hidden: boolean;
   readout: string;
 }) {
   const t = dict(locale).spatial;
@@ -29,6 +52,8 @@ export function SpatialView({ locale, label, presets, load, onFallback, readout 
   const renderer = useRef<ReturnType<typeof createSpatialRenderer> | undefined>(undefined);
   const fallback = useRef(onFallback);
   fallback.current = onFallback;
+  const contextChange = useRef(onContextChange);
+  contextChange.current = onContextChange;
   const [ready, setReady] = useState(false);
   const [hasModel, setHasModel] = useState(false);
   const [preset, setPreset] = useState(0);
@@ -38,7 +63,7 @@ export function SpatialView({ locale, label, presets, load, onFallback, readout 
     const target = host.current!;
     import('./spatialRenderer').then(({ createSpatialRenderer }) => {
       if (cancelled) return;
-      renderer.current = createSpatialRenderer(target, setPreset, () => fallback.current());
+      renderer.current = createSpatialRenderer(target, setPreset, (lost) => contextChange.current(lost));
       setReady(true);
     }).catch(() => { if (!cancelled) fallback.current(); });
     return () => {
@@ -61,7 +86,7 @@ export function SpatialView({ locale, label, presets, load, onFallback, readout 
     return () => { cancelled = true; };
   }, [ready, load]);
 
-  return <div class="spatial" data-testid="spatial-view">
+  return <div class="spatial" hidden={hidden} data-testid="spatial-view">
     <div class="spatial__presets" role="group" aria-label={t.camera}>
       {presets.map((name, index) => <button type="button" key={name} class="btn btn--small"
         disabled={!hasModel} aria-pressed={preset === index} onClick={() => renderer.current?.preset(index)}>{name}</button>)}

@@ -1,15 +1,22 @@
-import type { Object3D, OrthographicCamera, Raycaster } from 'three';
+import type { Object3D, OrthographicCamera, Raycaster, Vector3 } from 'three';
 
 export type Point3 = readonly [number, number, number];
 export interface ViewPreset {
   direction: Point3;
   up?: Point3;
 }
+export interface SpatialLabel {
+  at: Point3;
+  text: string;
+  edge: 'top' | 'bottom';
+  wideOnly?: boolean;
+}
 export interface SpatialModel {
   object: Object3D;
-  radius: number;
+  /** Samples of the visible data in world coordinates, excluding guides and labels. */
+  fitPoints: Vector3[];
   presets: readonly [ViewPreset, ViewPreset, ViewPreset];
-  labels?: { at: Point3; text: string }[];
+  labels?: SpatialLabel[];
   pick: (ray: Raycaster, camera: OrthographicCamera) => void;
   subscribe?: (invalidate: () => void) => () => void;
   update?: () => void;

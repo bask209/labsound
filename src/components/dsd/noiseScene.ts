@@ -65,16 +65,16 @@ export function makeNoiseScene(
   marker.renderOrder = 2;
   group.add(marker);
   return {
-    object: group, radius: 1.96,
+    object: group,
+    fitPoints: [...points, ...floor].map((point) => new Vector3(point.x, point.z, -point.y)),
     presets: [{ direction: [2.7, 2, 4] }, { direction: [0, 0, 1] }, { direction: [0, 1, 0.001], up: [0, 0, -1] }],
     labels: [
-      { at: [-1.34, bottom - 0.23, -near], text: '20 Hz' },
-      { at: [edge, bottom - 0.23, -near], text: '20 kHz' },
-      { at: [1.32, bottom - 0.39, -near], text: '1.41 MHz' },
-      { at: [-1.57, 0.68, -far], text: text.level },
-      { at: [1.36, bottom + 0.25, -0.22], text: text.order },
-      { at: [-0.74, bottom + 0.06, 0.39], text: text.audible },
-      ...data.levels.map((_, i) => ({ at: [1.69, bottom, -yAt(i)] as const, text: String(i + 1) })),
+      { at: [-halfWidth, bottom, -near], text: '20 Hz', edge: 'bottom' },
+      { at: [edge, bottom, -near], text: '20 kHz', edge: 'bottom', wideOnly: true },
+      { at: [halfWidth, bottom, -near], text: '1.41 MHz', edge: 'bottom' },
+      { at: [-halfWidth, height / 2, -far], text: text.level, edge: 'top', wideOnly: true },
+      { at: [halfWidth, bottom, -far], text: text.order, edge: 'top', wideOnly: true },
+      { at: [(edge - halfWidth) / 2, bottom, -far], text: text.audible, edge: 'top' },
     ],
     pick(ray) {
       const hit = ray.intersectObject(surface)[0];

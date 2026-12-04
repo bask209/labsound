@@ -66,6 +66,7 @@ const es: Dict = {
     view: 'Vista del instrumento', camera: 'Posiciones de cámara', pick: 'Selecciona un punto para consultar sus valores.',
     keys: 'Arrastra o usa las flechas para girar. + / − acerca o aleja, 1–3 cambia de cámara e Inicio la restablece.',
     fallback: 'La vista 3D no está disponible. El instrumento 2D muestra los mismos datos.',
+    contextLost: 'La vista 3D perdió la conexión. Se muestra la vista 2D mientras se recupera.',
     fourierTitle: 'Hélices armónicas', fourierQuarter: 'Tres cuartos', fourierSide: 'Desde el costado', fourierEnd: 'Desde el extremo',
     fourierIntro: 'A lo largo del tiempo, cada vuelta dura un período. De lado, la suma brillante dibuja la onda. Desde el extremo, las mismas curvas son círculos.',
     fourierReadout: 'Armónico {n} · {hz} Hz · amplitud {amp} · fase {phase} rad · período {period} ms',

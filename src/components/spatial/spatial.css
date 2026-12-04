@@ -25,6 +25,14 @@
   white-space: nowrap;
   pointer-events: none;
 }
+.spatial__leader {
+  position: absolute;
+  height: 1px;
+  background: #c1b1e3;
+  opacity: .36;
+  transform-origin: left center;
+  pointer-events: none;
+}
 .spatial__status { margin-block: .55rem .2rem; font-weight: 650; }
 .spatial__keys { margin-block: 0 .8rem; }
 .spatial__selection { background: var(--wall-2); outline: 2px solid var(--room); border-radius: var(--radius-field); }
