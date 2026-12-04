@@ -1,0 +1,210 @@
+{
+ "note": "Inputs for the curated real-recording library (spec/15 §10). Originals live in git-ignored fixtures/datasets/real-v2/raw/<id>/ (or the archive.org item folder). Nothing here is published until Astra's licence audit.",
+ "items": [
+  {
+   "id": "piano-bach-ishizaka",
+   "title": "J.S. Bach, The Art of Fugue BWV 1080, Contrapunctus 1",
+   "performer": "Kimiko Ishizaka",
+   "source": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac",
+   "license": "CC0-1.0",
+   "basis": "CC0 dedication (Libre Art of the Fugue)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "90ae30d4cafe8aed8fe2c428b95674147457d390d8a54ed5ebf59335751c6af3"
+   }
+  },
+  {
+   "id": "harpsichord-scarlatti-k10",
+   "title": "D. Scarlatti, Sonata K. 10",
+   "performer": "D. J. Stith (uploader)",
+   "source": "https://commons.wikimedia.org/wiki/File:Domenico_Scarlatti_Sonata_K10.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 by uploader (own work)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "uploader-as-performer not explicit",
+   "sha256": {
+    "original.wav": "c2f08057c6b464f18bc6cd3e9d5f13ba06d1a45b9c177c1a3dce691e3e2db5eb"
+   }
+  },
+  {
+   "id": "guitar-spanish-chords-08",
+   "title": "Spanish guitar chords 08",
+   "performer": "Wilfredor",
+   "source": "https://commons.wikimedia.org/wiki/File:Audio_files_of_spanish_guitar_chords_08.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 (own work)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "chords, not a piece",
+   "sha256": {
+    "original.wav": "4e2a97b74ed2f1f86517f3896572c84b52c3d29ba84f6f4b0a31eab7af0d891e"
+   }
+  },
+  {
+   "id": "orchestra-figaro-musopen",
+   "title": "W. A. Mozart, Le nozze di Figaro K. 492, Overture",
+   "performer": "Musopen Symphony",
+   "source": "https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac",
+   "license": "PD",
+   "basis": "Musopen public-domain dedication of the recording; composition PD",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "484cb77a1a5ba764c17128e385058baefc0cf2076c542bc07cb91b05450d121d"
+   }
+  },
+  {
+   "id": "strings-suk-musopen",
+   "title": "J. Suk, Meditation on the Old Czech Chorale \"St Wenceslas\" Op. 35a",
+   "performer": "Musopen String Quartet",
+   "source": "https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac",
+   "license": "PD",
+   "basis": "Musopen public-domain dedication; composition PD (Suk d. 1935)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "6a8015cef8733a9755eec9ac7ac23a1afa90fc8bdae605e8c64d0855248e9e92"
+   }
+  },
+  {
+   "id": "trumpet-figaro-stem",
+   "title": "Figaro overture session, trumpet stem 02",
+   "performer": "Musopen Symphony",
+   "source": "https://commons.wikimedia.org/wiki/File:Trumpet_02.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 (archive.org Musopen item)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "stem with bleed; same session as orchestra-figaro-musopen and flute-figaro-stem",
+   "sha256": {
+    "original.wav": "31c1e5112314e31a6900538a1c230e1c9f174b831e29714b4ece76bc1ea4655f"
+   }
+  },
+  {
+   "id": "jazz-revolution-void",
+   "title": "As We May Think",
+   "performer": "Revolution Void",
+   "source": "https://commons.wikimedia.org/wiki/File:Revolution_Void_-_As_We_May_Think.flac",
+   "license": "CC-BY-3.0",
+   "basis": "CC BY 3.0: attribution \"Revolution Void — As We May Think (CC BY 3.0)\"",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "caveat": "nu-jazz, partly programmed",
+   "sha256": {
+    "original.flac": "d55af3eb7b19d6da7ff9f8bc6152e16ba5953bf040e7e3d41d0fea421b6da4d5"
+   }
+  },
+  {
+   "id": "electronic-xedone-inter1",
+   "title": "Inter Album, Track 1",
+   "performer": "Xedone",
+   "source": "https://commons.wikimedia.org/wiki/File:Inter_Album_-_Track_1.flac",
+   "license": "CC0-1.0",
+   "basis": "CC0 (own work)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "4298afec704cc2202f7e27804030673b4ae6d03d7b35b546a2824fd4a65456e8"
+   }
+  },
+  {
+   "id": "ambient-rain-street",
+   "title": "Urban Street on a Rainy Afternoon",
+   "performer": "Extemporalist",
+   "source": "https://commons.wikimedia.org/wiki/File:Urban_Street_on_a_Rainy_Afternoon.flac",
+   "license": "CC0-1.0",
+   "basis": "CC0 (own work)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "ef0511593b1bb0ba47d5c5dafd83eb07ba854b5a65fd5d41b8c76a1b3ff2c22a"
+   }
+  },
+  {
+   "id": "violin-bach-bwv1001",
+   "title": "J.S. Bach, Violin Sonata No. 1 BWV 1001, I. Adagio (raw XY pair, take 08)",
+   "performer": "unnamed violinist (recorded at Goodenough College, London, 2014)",
+   "source": "https://archive.org/details/Bach1stViolinSonata_092014",
+   "license": "CC0-1.0",
+   "basis": "archive.org licenseurl CC0; Commons mirror CC0",
+   "use": "library",
+   "files": [
+    "Bach1stViolinSonata_092014/XyL08.aiff",
+    "Bach1stViolinSonata_092014/XyR08.aiff"
+   ],
+   "caveat": "performer unnamed; uploader appears to be the engineer",
+   "sha256": {
+    "Bach1stViolinSonata_092014/XyL08.aiff": "4f3a9d16b23e9a7337970dc8c6fde3c8c78ef6cedeb8359fafbf6d8cbb456d00",
+    "Bach1stViolinSonata_092014/XyR08.aiff": "89e3c83f9a91798e1b3a33ef5a1a8dad6d994b683aa26092b9b4e33492bb71ab"
+   }
+  },
+  {
+   "id": "flute-figaro-stem",
+   "title": "Figaro overture session, flute stem 02 L",
+   "performer": "Musopen Symphony",
+   "source": "https://commons.wikimedia.org/wiki/File:Flute_02_L.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 + Musopen",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "stem with rests/bleed; same session as orchestra-figaro-musopen",
+   "sha256": {
+    "original.wav": "9586d94944babeb8cb3bcc2b49af2002d67bdc6f5b2ca0bc81fd8d151b9bb8ec"
+   }
+  },
+  {
+   "id": "tango-de-nava-1907",
+   "title": "\"Tango de los negros\" (Victor 62206, Buenos Aires 1907)",
+   "performer": "Arturo de Nava, baritone, with guitar",
+   "source": "https://commons.wikimedia.org/wiki/File:PDP-UY_-_Arturo_de_Nava,_baritone_solo_with_guitar_-_Tango_de_los_negros_-_Victor-62206a-f87.flac",
+   "license": "PD",
+   "basis": "PD-US-record-expired (published 1908) + PD-AR-Music; composition PD-old",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "caveat": "historical 78 rpm transfer: naturally band-limited",
+   "sha256": {
+    "original.flac": "ad0bb65b0534dda5ad293f8821be2e376e35827ba86a7c752379cbe728ced6e2"
+   }
+  },
+  {
+   "id": "voice-clark-belmont-1913",
+   "title": "\"On an Afternoon in June\" (Victor 17488, 1913)",
+   "performer": "Helen Clark (soprano), Joe Belmont (whistling), orchestra",
+   "source": "https://commons.wikimedia.org/wiki/File:Helen_Clark_and_Joe_Belmont_-_On_an_Afternoon_in_June_(Victor_17488,_1913).wav",
+   "license": "PD",
+   "basis": "PD-US-record-expired (issued 1914); composition PD (composer d. 1949)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "historical acoustic recording (Library of Congress National Jukebox transfer)",
+   "sha256": {
+    "original.wav": "517952b3c3bb35528642f23cefd4c77c640a1e8773f72357b2fc703a78aeec40"
+   }
+  }
+ ]
+}

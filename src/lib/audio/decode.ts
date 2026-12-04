@@ -1,12 +1,16 @@
 import { LabSoundError, type DecodedAudio, type SourceDescriptor } from '../../contracts';
 import { parseAiff } from './aiff';
+import { decodeAlac } from './alac';
 import { decodeFlac } from './flac';
 import { allocateChannels, guardBytes, type NativeAudio } from './pcm';
 import { probeLossy, type LossyProbe } from './probe';
+import { probeMp4Audio } from './probe-mp4';
 import { sniffContainer } from './sniff';
+import { decodeWavPack } from './wavpack';
 import { parseWav } from './wav';
 import { requireBudget } from '../memory/budget';
 import { checkCancelled } from '../worker-client/checkpoint';
+import { MAIN_THREAD_AUDIO_REASON } from '../worker-client/protocol';
 
 export type FileAudio = DecodedAudio & { descriptor: SourceDescriptor };
 
@@ -129,20 +133,24 @@ export async function decodeFile(bytes: Uint8Array, ctx?: BaseAudioContext): Pro
 }
 
 /** Lab worker entry point. Account for caller-owned allocations alongside decode scratch. */
-export async function decodeFileWithinBudget(bytes: Uint8Array, workspaceBytes: number, signal: AbortSignal): Promise<FileAudio> {
-  return decode(bytes, undefined, (estimate) => requireBudget(workspaceBytes + estimate), signal);
+export async function decodeFileWithinBudget(bytes: Uint8Array, workspaceBytes: number, signal: AbortSignal, inWorker = false): Promise<FileAudio> {
+  return decode(bytes, undefined, (estimate) => requireBudget(workspaceBytes + estimate), signal, inWorker);
 }
 
-async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (bytes: number) => void, signal?: AbortSignal): Promise<FileAudio> {
+async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (bytes: number) => void, signal?: AbortSignal, inWorker = false): Promise<FileAudio> {
   guardBytes(bytes.byteLength);
   checkBytes?.(bytes.byteLength * 2);
   const container = sniffContainer(bytes);
+  const mp4 = container === 'mp4' ? probeMp4Audio(bytes) : undefined;
+  const checkpoint = () => { if (signal) checkCancelled(signal); };
   let native: NativeAudio | undefined;
   const checkPcm = (samples: number, bits: number, floating: boolean) =>
     checkBytes?.(bytes.byteLength * 2 + samples * (floating ? 4 : 8 + Math.ceil(bits / 8) * 2));
   if (container === 'wav' || container === 'rf64') native = parseWav(bytes, checkPcm);
   else if (container === 'aiff') native = parseAiff(bytes, checkPcm);
   else if (container === 'flac') native = decodeFlac(bytes, { checkBytes: checkBytes && ((estimate: number) => checkBytes(estimate + bytes.byteLength)) });
+  else if (mp4?.codec === 'alac') native = decodeAlac(bytes, mp4, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
+  else if (container === 'wv') native = decodeWavPack(bytes, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'unknown') throw new LabSoundError('E_UNSUPPORTED_FORMAT');
   if (native) {
     guardBytes(bytes.byteLength * 2 + native.channels * native.frames * (native.int ? 8 : 4));
@@ -155,7 +163,10 @@ async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (b
     };
   }
 
-  const probe = probeLossy(bytes, container);
+  if (inWorker && (container === 'mp3' || container === 'ogg' || container === 'mp4' || container === 'webm')) {
+    throw new LabSoundError('E_UNSUPPORTED_CODEC', { reason: MAIN_THREAD_AUDIO_REASON, container });
+  }
+  const probe = (mp4?.codec === 'aac' ? mp4 : undefined) ?? probeLossy(bytes, container);
   checkBytes?.(bytes.byteLength * 2 + (Math.max(probe.rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * probe.channels * 8);
   const sha = await sha256(bytes);
   if (signal) checkCancelled(signal);

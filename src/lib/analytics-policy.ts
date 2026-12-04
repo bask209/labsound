@@ -11,7 +11,8 @@ export const BEACON_SOURCE = 'https://static.cloudflareinsights.com/beacon.min.j
 const PUBLIC_ROUTES: ReadonlySet<RouteId> = new Set<RouteId>([
   'home', 'museum', 'challenges', 'science', 'glossary', 'privacy', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
   'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.lossless', 'exhibit.lossy',
-  'exhibit.dsd', 'exhibit.loudness', 'exhibit.perception', 'exhibit.stereo', 'exhibit.mastering', 'exhibit.hardware',
+  // Perception and Loudness Illusion are NOT here: they show a visitor's own thresholds, equipment notes and choices (A7).
+  'exhibit.dsd', 'exhibit.stereo', 'exhibit.mastering', 'exhibit.hardware',
 ]);
 
 export const analyticsAllowed = (route: RouteId): boolean => PUBLIC_ROUTES.has(route);

@@ -16,17 +16,17 @@ export interface FftResult { re: Float64Array; im: Float64Array }
 const gpuSize = (n: number) => n >= MIN_GPU_FFT && n <= MAX_GPU_FFT;
 // Provisional hardware threshold, adjustable using scripts/bench-gpu.mjs.
 // Auto always uses CPU on detected software adapters.
-const AUTO_WORK = 2 ** 20;
+export const AUTO_WORK = 2 ** 20;
 
 export class GpuCompute {
   #session?: Promise<GpuDevice | undefined>;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly autoWork = AUTO_WORK) {}
+  constructor(private readonly autoWork = AUTO_WORK, private readonly connect = GpuDevice.create) {}
 
   #connect(): Promise<GpuDevice | undefined> {
     if (this.#session) return this.#session;
-    const session = GpuDevice.create().catch(() => undefined).then((gpu) => {
+    const session = this.connect().catch(() => undefined).then((gpu) => {
       if (!gpu) {
         if (this.#session === session) this.#session = undefined;
         return;
@@ -72,7 +72,6 @@ export class GpuCompute {
         if (!gpu || this.#session !== session) throw new CpuRequired('WebGPU adapter or device unavailable');
         metrics.adapter = gpu.adapter;
         metrics.softwareAdapter = gpu.softwareAdapter;
-        if (backend === 'auto' && gpu.softwareAdapter) throw new CpuRequired('Software WebGPU adapter');
         try {
           return await accelerated(gpu, metrics);
         } catch (error) {
@@ -142,7 +141,7 @@ export class GpuCompute {
           }
           data[2 * i] = sample;
         }
-        const tile = await gpu.transform(n, data, { kind: 'fft', batches: length / n }, metrics, signal, Boolean(onMetrics));
+        const tile = await gpu.transform(n, data, { kind: 'fft', batches: length / n }, metrics, signal, options.measurePhases ?? Boolean(onMetrics));
         for (let i = 0; i < length; i++) {
           result.re[offset + i] = tile[2 * i];
           result.im[offset + i] = tile[2 * i + 1];
@@ -198,7 +197,7 @@ export class GpuCompute {
           scales[f] = scale * scale;
           for (let i = 0; i < n; i++) data[2 * (f * n + i)] = ((x[start + i] ?? 0) / scale) * w[i];
         }
-        const tile = await gpu.transform(n, data, { kind: 'stft', batches: count }, metrics, signal, Boolean(onMetrics));
+        const tile = await gpu.transform(n, data, { kind: 'stft', batches: count }, metrics, signal, options.measurePhases ?? Boolean(onMetrics));
         for (let i = 0; i < bins * count; i++) {
           const bin = i % bins;
           const scale = bin === 0 || bin === half ? edge : interior;
@@ -218,7 +217,7 @@ export class GpuCompute {
     const work = plan ? 2 * plan.tiles * plan.size * Math.log2(plan.size) : 0;
     return this.#run(work, options,
       async () => cpuEstimateLag(ref, cand, sampleRate, { maxLagSamples: range.requested }),
-      (gpu, metrics) => gpuEstimateLag(gpu, ref, cand, sampleRate, range, plan!, metrics, options.signal, Boolean(options.onMetrics)));
+      (gpu, metrics) => gpuEstimateLag(gpu, ref, cand, sampleRate, range, plan!, metrics, options.signal, options.measurePhases ?? Boolean(options.onMetrics)));
   }
 }
 

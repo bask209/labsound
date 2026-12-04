@@ -14,7 +14,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   const [depth] = useDepth();
   const [s, setS] = usePersisted<S>('frequency', { clip: 'piano-nocturne', channel: 'mid', settings: DEFAULT_SPECTRO });
   const [clips, setClips] = useState<Clip[]>([]);
-  const [audio, setAudio] = useState<Awaited<ReturnType<typeof loadVariant>> | null>(null);
+  const [loaded, setLoaded] = useState<{ clip: string; audio: Awaited<ReturnType<typeof loadVariant>> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
 
@@ -22,11 +22,19 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   const clip = clips.find((c) => c.id === s.clip);
   useEffect(() => {
     if (!clip) return;
-    setAudio(null); setErr(null);
+    let cancelled = false;
+    setLoaded(null); setErr(null);
     const master = clip.variants.find((v) => v.id === 'flac')!;
-    loadVariant(clip, master).then(setAudio).catch((e) => setErr(e?.code ?? 'E_DECODE_FAILED'));
+    void loadVariant(clip, master).then((audio) => {
+      if (!cancelled) setLoaded({ clip: clip.id, audio });
+    }).catch((e) => {
+      if (!cancelled) setErr(e?.code ?? 'E_DECODE_FAILED');
+    });
+    return () => { cancelled = true; };
   }, [clip?.id]);
 
+  const audio = loaded?.clip === clip?.id ? loaded?.audio : null;
+  const workspaceBytes = audio?.float.reduce((bytes, channel) => bytes + channel.byteLength, 0);
   const signal = useMemo(() => (audio ? analysisChannel(audio, s.channel) : null), [audio, s.channel]);
   const set = (patch: Partial<SpectroSettings>) => setS({ ...s, settings: { ...s.settings, ...patch } });
 
@@ -81,7 +89,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
       </div>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       {clip && audio && <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />}
-      <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings}
+      <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings} workspaceBytes={workspaceBytes}
         title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice linkTransport height={420} />
       {clip && audio && (
         <p class="small fu__src">

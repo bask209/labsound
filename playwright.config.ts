@@ -18,8 +18,8 @@ export default defineConfig({
     { name: 'firefox', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } } },
     { name: 'webkit', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
     // Full site suite in the other engines (CI job "cross-browser"; locally: npx playwright test --project=firefox-site).
-    { name: 'firefox-site', testMatch: /(?:site|spatial)\.spec\.ts/, use: { ...devices['Desktop Firefox'], headless: !headed3d,
+    { name: 'firefox-site', testMatch: /(?:site|phase3-audio|spatial)\.spec\.ts/, use: { ...devices['Desktop Firefox'], headless: !headed3d,
       launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0, 'webgl.force-enabled': headed3d } } } },
-    { name: 'webkit-site', testMatch: /(?:site|spatial)\.spec\.ts/, use: { ...devices['Desktop Safari'], headless: !headed3d } },
+    { name: 'webkit-site', testMatch: /(?:site|phase3-audio|spatial)\.spec\.ts/, use: { ...devices['Desktop Safari'], headless: !headed3d } },
   ],
 });

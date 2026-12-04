@@ -11,3 +11,4 @@ build-cache/
 .env*
 /private/
 fixtures/datasets/
+fixtures/sealed-v1/
