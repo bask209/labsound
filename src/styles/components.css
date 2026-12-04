@@ -401,6 +401,7 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
     background-image: linear-gradient(to right, var(--data-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--data-grid) 1px, transparent 1px);
     background-size: 32px 32px;
     --data-grid: color-mix(in srgb, var(--lilac) 13%, transparent);
+    container-type: inline-size;
   }
   .lab__bench[data-ready] .lab__ws { min-width: 0; gap: var(--s-2); }
   .lab__bench[data-ready] .lab__transport { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-panel); }
@@ -547,6 +548,14 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
   .lab__tabs button:focus-visible { outline-offset: -3px; }
   .lab__tabs button[aria-selected='true'] { border-color: var(--line-strong); background: var(--wall-2); }
   .lab__tabs button:hover { text-decoration: underline; }
+
+  @container (width < 560px) {
+    .lab__bench[data-ready] .lab__transport .clip-player { gap: var(--s-2); }
+    .lab__bench[data-ready] .clip-player__seek { flex-basis: 150px; }
+    .lab__bench[data-ready] .spectro__title { font-size: 1.05rem; }
+    .lab__bench[data-ready] .spectro__bar .seg button { min-height: 34px; font-size: .8rem; }
+    .lab__bench[data-ready] .spectro__canvas { height: clamp(180px, calc(100dvh - 660px), 520px); }
+  }
 }
 @media (min-width: 1200px) and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .lab__bench[data-ready] > .lab__stage { background-color: var(--wall); }
