@@ -38,15 +38,18 @@ class DevelopmentInputsTest(unittest.TestCase):
         )
 
     def test_integrated_public_clips_preserve_acquisition_identity(self):
-        expected = development_inputs(self.root)
+        originals = {item["id"]: item for item in self.read(ACQUISITION)["items"]}
         public = self.read(PUBLIC)
-        known = {clip["id"] for clip in public["clips"]}
+        public["clips"] = [clip for clip in public["clips"] if clip["id"] not in originals]
         public["clips"].extend(
-            {"id": item["id"], "source": {"originalSha256": item["sha256"]}}
-            for item in self.read(ACQUISITION)["items"] if item["id"] not in known
+            {"id": name, "source": {"originalSha256": item["sha256"]}}
+            for name, item in originals.items()
         )
         self.write(PUBLIC, public)
-        self.assertEqual(development_inputs(self.root), expected)
+        files_by_id = {row["source"]: files for row, files in development_inputs(self.root)}
+        for name, item in originals.items():
+            with self.subTest(source=name):
+                self.assertEqual(files_by_id[name], tuple(item["files"]))
 
     def test_unexpected_collision_is_rejected(self):
         public = self.read(PUBLIC)
