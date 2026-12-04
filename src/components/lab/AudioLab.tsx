@@ -475,7 +475,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 {items.map((it) => (
                   <li class={it.key === current?.key ? 'is-current' : ''}>
                     <button type="button" class="lab__pick" onClick={() => setSel(it.key)} aria-pressed={it.key === current?.key}>
-                      <strong>{label(it)}</strong>
+                      <strong title={label(it)}>{label(it)}</strong>
                       <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
                     </button>
                     <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it)}`}>{t('lab.remove')}</button>
