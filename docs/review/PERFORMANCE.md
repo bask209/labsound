@@ -80,15 +80,15 @@ Isolated Firefox tests reproduced a content-process crash during axe on the Four
 
 The 390 px viewport captures show page content through the navigation after scrolling. The sticky header mixes the wall color at 86% with transparency and applies a backdrop blur. [Viewport capture](../evidence/shots/3d/fourier-es-390.jpg) · [Header style](../../src/styles/shell.css#L2-L4)
 
-## Room 3D playback (2026-12-03)
+## Room 3D playback (2026-12-04)
 
 The [Playwright timing tests](../../tests/e2e/spatial.spec.ts) sampled `requestAnimationFrame` intervals in Firefox on a 1440 × 900 virtual Wayland display with Mesa software WebGL, four CPU cores, one test worker and a virtual PipeWire audio sink. The Fourier and Stereo windows followed the shared transport for three seconds each. The DSD test continuously orbited the landscape for 1.25 seconds while the converted fixture played. All three received advancing position reports from the audio worklet and reported zero underruns.
 
 | Room | Frame intervals | p50 (ms) | p95 (ms) | Max (ms) | Engine position updates | Underruns |
 |---|---:|---:|---:|---:|---:|---:|
-| Fourier Factory | 165 | 18.0 | 36.0 | 50.0 | 86 | 0 |
-| DSD World | 51 | 23.0 | 34.0 | 51.0 | 35 | 0 |
-| Stereo Space | 136 | 21.0 | 50.0 | 57.0 | 81 | 0 |
+| Fourier Factory | 179 | 17.0 | 28.0 | 45.0 | 87 | 0 |
+| DSD World | 52 | 22.0 | 44.0 | 50.0 | 36 | 0 |
+| Stereo Space | 145 | 19.0 | 46.0 | 67.0 | 82 | 0 |
 
 The intervals include browser scheduling and compositing. Hardware frame time and physical audio-device continuity remain unverified.
 

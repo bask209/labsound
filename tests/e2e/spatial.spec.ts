@@ -102,7 +102,7 @@ test.describe('3D scenes', () => {
       await viewport.and(page.locator('[aria-busy="false"]')).waitFor({ state: 'visible', timeout: 30_000 });
       expect(imports.length).toBeGreaterThan(0);
       await viewport.scrollIntoViewIfNeeded();
-      await auditRoom(page, browserName);
+      if (browserName === 'firefox') await auditRoom(page, browserName);
       await viewport.focus();
       const preset = (i: number) => page.getByRole('button', { name: scene.presets[i], exact: true });
       // The axis overlays share the scene's camera. Read their projected positions without a GPU readback.
@@ -146,6 +146,7 @@ test.describe('3D scenes', () => {
       }
       await expect(readout).toHaveText(scene.pick);
       if (scene.slug === 'fourier') await expect(page.locator('.ff__fader.spatial__selection')).toHaveCount(1);
+      if (browserName !== 'firefox') await auditRoom(page, browserName);
       expect(errors).toEqual([]);
     });
 
