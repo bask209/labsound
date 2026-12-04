@@ -137,6 +137,7 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
           <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>
           <li><a href="/third-party-licenses.txt">{d.footer.thirdParty}</a></li>
+          <li><a href={pathFor('sampleCredits', locale)}>{d.sampleCredits.title}</a></li>
           <li><a href={pathFor('glossary', locale)}>{d.nav.glossary}</a></li>
           <li><a href={pathFor('quality', locale)}>{d.nav.quality}</a></li>
         </ul>

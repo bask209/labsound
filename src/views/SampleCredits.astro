@@ -1,0 +1,34 @@
+---
+import type { Locale } from '../contracts';
+import Base from '../layouts/Base.astro';
+import Prose from '../components/Prose.astro';
+import { ClipCredit } from '../components/ClipOptions';
+import { dict, translate } from '../lib/i18n';
+import type { Manifest } from '../lib/state/library';
+import manifest from '../../public/audio/manifest.json';
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const d = dict(locale).sampleCredits;
+const { clips } = manifest as Manifest;
+const doc = { title: d.title, lede: d.intro, sections: [] };
+---
+<Base locale={locale} routeId="sampleCredits" title={d.title} description={d.intro}>
+  <Prose doc={doc}>
+    <p><a href="/audio/CREDITS.txt">{d.plainText}</a></p>
+    {clips.filter((clip) => clip.kind).map((clip) => (
+      <section id={clip.id}>
+        <h2>{translate(locale, `samples.${clip.id}`)}</h2>
+        <ClipCredit clip={clip} locale={locale} />
+        <p>{clip.concept[locale]}</p>
+        {clip.credit && <p><a href={`/audio/${clip.id}/LICENSE.txt`}>{d.fileCredit}</a></p>}
+      </section>
+    ))}
+    <section>
+      <h2>{d.procedural}</h2>
+      <p>{d.proceduralCredit} <a href="https://creativecommons.org/publicdomain/zero/1.0/legalcode">{d.cc0}</a></p>
+      <ul>{clips.filter((clip) => !clip.kind).map((clip) => <li>{translate(locale, `samples.${clip.id}`)}</li>)}</ul>
+      <p>{d.dsdCredit}</p>
+    </section>
+  </Prose>
+</Base>

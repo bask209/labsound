@@ -8,9 +8,10 @@
  * only its lost dynamics. Every number on screen is measured on the audio that is actually played.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { measureLoudness, decideGain } from '../../lib/loudness/bs1770';
 import { shortTermSeries, limit } from '../../lib/loudness/series';
 import { getEngine, claim } from '../../lib/state/session';
@@ -55,7 +56,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const job = useRef(0);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL')); return () => { unsub.current?.(); }; }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => { unsub.current?.(); }; }, []);
 
   // 1. load and measure the lossless master
   useEffect(() => {
@@ -182,12 +183,13 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
       <p>{t('loudness.warIntro')}</p>
       <div class="lw__controls">
         <div class="field"><label for="lw-clip">{t('samples.choose')}</label>
-          <select id="lw-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+          <select id="lw-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
         <div class="field lw__drive"><label for="lw-drive">{t('loudness.warDrive', { db: formatFixed(pending, 0, locale) })}</label>
           <input id="lw-drive" type="range" min="0" max="18" step="1" value={pending} aria-valuetext={`${formatFixed(pending, 0, locale)} dB`}
             onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setDrive(+(e.target as HTMLInputElement).value)} /></div>
         <label class="lw__switch"><input type="checkbox" checked={norm} onChange={(e) => setNorm((e.target as HTMLInputElement).checked)} /> <span>{t('loudness.warNorm')}</span></label>
       </div>
+      <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
       <p class="small note note--safety">{t('safety.short')}</p>
       <div class="lw__pair">{card('M', master, gains.M, waveM)}{card('C', crushed, gains.C, waveC)}</div>
       <figure class="lw__fig">
