@@ -99,7 +99,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       // and drop an unfinished inline run's resume record. Navigation (language switch) never unmounts, so the
       // pagehide-persisted resume of the standalone test is unaffected.
       releaseSlots();
-      if (files && session.current && session.current.state !== 'completed' && session.current.state !== 'invalid') discardAbxResume();
+      if (files && session.current && session.current.state !== 'completed' && session.current.state !== 'invalid') discardAbxResume(session.current.exportState().config.id);
     };
   }, []);
   useEffect(() => { heading.current?.focus(); }, [phase]);
@@ -241,7 +241,12 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await protectAbxResume(next, meta);
       // Removed while sealing (the Lab's Clear/Remove): the run never starts and leaves nothing to resume (A9).
-      if (!alive.current) { retireAbxKey(next.exportState().config.id); return; }
+      const id = next.exportState().config.id;
+      if (!alive.current) { retireAbxKey(id); return; }
+      // The gain or output may have changed while sealing, before any listener for this run existed (A11):
+      // nothing has been heard yet, so the run is withdrawn and the visitor begins again under one set of conditions.
+      if (engine.volumeDb !== meta.volumeDb || outChannels.current !== meta.outChannels) { retireAbxKey(id); setErr('E_CONDITIONS_CHANGED'); return; }
+      // Replace this tab's resume record only. Its key may belong to another tab that inherited the record (A11).
       discardAbxResume();
       session.current = next; protection.current = sealed;
       resetGate(); setTrialIndex(0); setPhase('trial'); persist();
@@ -264,6 +269,13 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     if (!sess || sess.state === 'completed' || sess.state === 'invalid' || !xHeard || answering.current) return;
     answering.current = true; setXHeard(false);
     try {
+      // Every scored answer is made under the consented conditions, whatever events were missed (A11).
+      const m = protection.current?.meta;
+      if (m) {
+        const now = await getEngine();
+        if (now.volumeDb !== m.volumeDb) { invalidate('reasonVolume'); return; }
+        if (outChannels.current !== m.outChannels) { invalidate('reasonDevice'); return; }
+      }
       sess.answer(a);
       if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
       const engine = await getEngine();
@@ -273,7 +285,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   }
 
   function finish() {
-    discardAbxResume();
+    discardAbxResume(session.current?.exportState().config.id);
     publishResult(session.current!.result(), protection.current?.meta);
   }
   const record = useRef<(ExperimentResult & Record<string, unknown>) | null>(null);

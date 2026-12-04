@@ -1477,6 +1477,7 @@ const es: Dict = {
     E_ALIGNMENT_UNCERTAIN: 'No fue posible alinear los dos archivos con confianza, así que no pueden usarse en una prueba formal.',
     E_LOUDNESS_UNDEFINED: 'La sonoridad no está definida para esta selección (por ejemplo, casi silencio), así que no se igualaron los niveles.',
     E_INTERNAL: 'Algo falló dentro de LabSound. Recargar la página suele resolverlo.',
+    E_CONDITIONS_CHANGED: 'El volumen o la salida de audio cambió mientras empezaba la prueba. No se registró nada. Revisa tu configuración y vuelve a pulsar Comenzar la prueba.',
   },
 };
 
