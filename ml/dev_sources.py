@@ -21,6 +21,11 @@ SPLITS = {
     ],
 }
 FIGARO = {"orchestra-figaro-musopen", "trumpet-figaro-stem", "flute-figaro-stem"}
+SYNTHETIC = {
+    "brushed-cymbals", "plucked-guitar", "sweep-tones", "choir-pad", "piano-nocturne",
+    "castanets-transients", "jazz-trio", "synth-pulse",
+}
+FROZEN_EXCLUDED = {"electronic-xedone-inter1", "ambient-rain-street"}
 
 
 def excerpt(path, max_seconds=18):
@@ -34,41 +39,93 @@ def excerpt(path, max_seconds=18):
     return convert(pcm, rate, RATE) if rate != RATE else pcm
 
 
-def development_sources(raw: Path):
-    catalog = ROOT / "public/audio"
-    originals = json.loads((ROOT / "scripts/library/sources.json").read_text())["items"]
-    synthetic = json.loads((catalog / "manifest.json").read_text())["clips"]
-    entries = {x["id"]: x for x in originals + synthetic}
-    assert set(entries) == set(sum(SPLITS.values(), []))
+def indexed_sources(path, key):
+    rows = json.loads(path.read_text())[key]
+    by_id = {row["id"]: row for row in rows}
+    if len(by_id) != len(rows):
+        raise ValueError(f"Duplicate source ID in {path}")
+    return by_id
+
+
+def development_inputs(root=ROOT):
+    """Resolve frozen lineage and acquisition filenames without reading audio."""
+    originals = indexed_sources(root / "scripts/library/sources.json", "items")
+    public = indexed_sources(root / "public/audio/manifest.json", "clips")
+    frozen = {name for ids in SPLITS.values() for name in ids}
+    for name in originals.keys() & public.keys():
+        if name in SYNTHETIC or public[name].get("source", {}).get("originalSha256") != originals[name]["sha256"]:
+            raise ValueError(f"Unexpected public/acquisition source ID collision: {name}")
+    if set(originals) != frozen - SYNTHETIC or not SYNTHETIC <= public.keys() <= frozen:
+        raise ValueError("Source IDs differ from the frozen development splits")
+
+    inputs = []
     for split, ids in SPLITS.items():
         for name in ids:
-            item = entries[name]
-            session = "figaro-musopen" if name in FIGARO else name
-            synthetic_source = "files" not in item
-            paths = ([catalog / name / "master.flac"] if synthetic_source else
-                     [next((p for p in [raw / name / f, raw / f] if p.is_file()), raw / name / f)
-                      for f in item["files"]])
-            present = all(p.is_file() and p.stat().st_size > 0 for p in paths)
-            verified = synthetic_source or all(item["sha256"].get(f) for f in item["files"])
-            available = present and verified
-            hashes = {p.name: file_hash(p) for p in paths} if available else {}
-            if available and not synthetic_source:
-                for p, f in zip(paths, item["files"]):
-                    if item["sha256"][f] != hashes[p.name]:
-                        raise ValueError(f"SHA-256 mismatch: {name}/{f}")
-            lineage = dict(source=name, session=session, split=split, available=available,
+            item = originals[name] if name in originals else public[name]
+            available = name not in FROZEN_EXCLUDED
+            files = tuple(item["files"]) if name in originals else ()
+            hashes = {}
+            if available and name in SYNTHETIC:
+                master = next(v for v in item["variants"] if v["id"] == "flac")
+                if master["url"] != f"/audio/{name}/master.flac":
+                    raise ValueError(f"Unexpected synthetic master URL: {name}")
+                hashes["master.flac"] = master["sha256"]
+            elif available:
+                hashes = {Path(f).name: item["sha256"].get(f) for f in files}
+                if len(hashes) != len(files) or not hashes or not all(hashes.values()):
+                    raise ValueError(f"Missing or ambiguous original SHA-256: {name}")
+            lineage = dict(source=name, session="figaro-musopen" if name in FIGARO else name,
+                           split=split, available=available,
                            license=item["license"], origin=item.get("source") or item.get("sourceUrl"),
                            performer=item.get("performer") or item.get("author"), sha256=hashes)
             if not available:
-                lineage["reason"] = "missing-file" if not present else "no-audited-sha256"
-                yield lineage, None
-                continue
-            decoded = [excerpt(p) for p in paths]
-            size = min(map(len, decoded))
-            pcm = np.column_stack([p[:size] for p in decoded])
-            if pcm.shape[1] not in (1, 2):
-                raise ValueError(f"Unsupported combined layout: {name}")
-            yield lineage, pcm
+                lineage["reason"] = "no-audited-sha256"
+            inputs.append((lineage, files))
+
+    fields = ("source", "session", "split", "available", "sha256", "reason")
+    for model in ("matching", "provenance"):
+        path = root / f"docs/ml/evaluation-{model}-v2.json"
+        recorded = json.loads(path.read_text())["sources"]
+        if len(recorded) != len(inputs):
+            raise ValueError(f"Source count differs from {path.name}")
+        for (lineage, _), expected in zip(inputs, recorded):
+            changed = [key for key in fields if lineage.get(key) != expected.get(key)]
+            if changed:
+                raise ValueError(f"{lineage['source']} differs from {path.name}: {', '.join(changed)}")
+    return inputs
+
+
+def development_sources(raw: Path):
+    catalog = ROOT / "public/audio"
+    verified = []
+    for lineage, files in development_inputs():
+        name = lineage["source"]
+        paths = []
+        if lineage["available"]:
+            for filename in files or ("master.flac",):
+                if name in SYNTHETIC:
+                    path = catalog / name / filename
+                else:
+                    path = raw / name / filename
+                    if not path.is_file():
+                        path = raw / filename
+                if not path.is_file():
+                    raise ValueError(f"Missing frozen input: {name}/{filename} ({path})")
+                if file_hash(path) != lineage["sha256"][path.name]:
+                    raise ValueError(f"SHA-256 mismatch: {name}/{filename}")
+                paths.append(path)
+        verified.append((lineage, paths))
+
+    for lineage, paths in verified:
+        if not paths:
+            yield lineage, None
+            continue
+        decoded = [excerpt(path) for path in paths]
+        size = min(map(len, decoded))
+        pcm = np.column_stack([p[:size] for p in decoded])
+        if pcm.shape[1] not in (1, 2):
+            raise ValueError(f"Unsupported combined layout: {lineage['source']}")
+        yield lineage, pcm
 
 
 def restored(pcm, rate):
