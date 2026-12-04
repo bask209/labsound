@@ -12,8 +12,9 @@ const science = dict(locale).science;
 const isMatching = routeId === 'science.matchingV2';
 const title = isMatching ? science.matchingCard : science.provenanceCard;
 const repository = 'https://github.com/bask209/labsound/blob/main/docs/ml/';
+const content = await (isMatching ? matching() : provenance());
 // Keep the checked-in Markdown links relative for repository readers.
-const html = (isMatching ? matching() : provenance()).replace(
+const html = content.replace(
   /href="((?![a-z][a-z\d+.-]*:|[\/#])[^"]+)"/gi,
   (_, href: string) => `href="${new URL(href, repository)}"`,
 );
