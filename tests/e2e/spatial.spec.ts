@@ -105,8 +105,8 @@ test.describe('3D scenes', () => {
       if (browserName === 'firefox') await auditRoom(page, browserName);
       await viewport.focus();
       const preset = (i: number) => page.getByRole('button', { name: scene.presets[i], exact: true });
-      // The axis overlays share the scene's camera. Read their projected positions without a GPU readback.
-      const pose = () => viewport.locator('.spatial__axis').evaluateAll((axes: HTMLElement[]) =>
+      // The visible axis overlays show the camera projection. Hidden labels keep their last positions.
+      const pose = () => viewport.locator('.spatial__axis:not([hidden])').evaluateAll((axes: HTMLElement[]) =>
         axes.filter((axis) => axis.style.left).map((axis) => `${axis.style.left} ${axis.style.top}`));
       await expect(preset(0)).toHaveAttribute('aria-pressed', 'true');
       await expect.poll(async () => (await pose()).length).toBeGreaterThan(0);
@@ -126,6 +126,7 @@ test.describe('3D scenes', () => {
       await expect(preset(2)).toHaveAttribute('aria-pressed', 'true');
       await viewport.press('1');
       await expect(preset(0)).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(pose).toEqual(home);
       await viewport.press('ArrowRight');
       await viewport.press('ArrowUp');
       await viewport.press('+');
