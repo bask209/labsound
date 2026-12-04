@@ -23,6 +23,18 @@ SAME_KIND = [
 ]
 
 
+def run_baseline(directory, commands):
+    bundle = directory / "baseline.mjs"
+    subprocess.run(["node", "--input-type=module", "-e",
+                    "import {build} from 'esbuild'; await build({entryPoints:[process.argv[1]],"
+                    "outfile:process.argv[2],bundle:true,platform:'node',format:'esm',logLevel:'error'})",
+                    str(ROOT / "ml/baseline.mts"), str(bundle)], cwd=ROOT, check=True)
+    process = subprocess.run(["node", str(bundle)],
+                             input="".join(f"{json.dumps(command)}\n" for command in commands),
+                             text=True, check=True, stdout=subprocess.PIPE)
+    return process.stdout.splitlines()
+
+
 def build_rows(dataset, directory):
     rng = np.random.default_rng(SEED)
     sources = list(load_sources(dataset))
@@ -59,10 +71,7 @@ def build_rows(dataset, directory):
                 b.astype(np.float64).mean(axis=1).astype("<f4").tofile(cand)
                 commands.append((len(rows)-1, dict(ref=str(cand if reference is repeat else ref), candidate=str(cand),
                                                    refRate=RATE, candRate=rate)))
-    process = subprocess.run(["node", str(ROOT / "ml/baseline.mts")],
-                             input="\n".join(json.dumps(command) for _, command in commands) + "\n",
-                             text=True, check=True, stdout=subprocess.PIPE)
-    results = process.stdout.splitlines()
+    results = run_baseline(directory, (command for _, command in commands))
     if len(results) != len(commands):
         raise RuntimeError("Unexpected baseline results")
     for (index, _), result in zip(commands, results):
