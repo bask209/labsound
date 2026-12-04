@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { getEngine, claim } from '../../lib/state/session';
 
 const ROUNDS = 5, DELTA = 1.0;
@@ -26,7 +26,7 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const unsub = useRef<(() => void) | null>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
 
   async function prepare() {
     setState('preparing'); setErr(null);

@@ -7,9 +7,10 @@
  * processed audio, loudness-matched by default and verified by re-measurement; it never feeds pure playback.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { measureLoudness, decideGain } from '../../lib/loudness/bs1770';
 import { getEngine, claim } from '../../lib/state/session';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
@@ -67,7 +68,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const key = JSON.stringify(p) + clipId;
 
   useEffect(() => {
-    loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL'));
+    loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
     return () => { worker.current?.terminate(); unsub.current?.(); getEngine().then((e) => { e.stop(); }).catch(() => {}); };
   }, []);
   useEffect(() => {
@@ -170,11 +171,12 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
       <p>{t('mastering.studioIntro')}</p>
       <div class="cluster ms__top">
         <div class="field"><label for="ms-clip">{t('samples.choose')}</label>
-          <select id="ms-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}>{clips.map((c) => <option value={c.id}>{t(`samples.${c.id}`)}</option>)}</select></div>
+          <select id="ms-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
         <div class="seg" role="group" aria-label={t('mastering.presets')}>
           {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => <button type="button" aria-pressed={JSON.stringify(PRESETS[k]) === JSON.stringify(p)} onClick={() => setP(PRESETS[k])}>{t(`mastering.preset_${k}`)}</button>)}
         </div>
       </div>
+      <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
       <ol class="ms__rack">
         <li><fieldset><legend>{t('mastering.stEq')}</legend>{sw(t('mastering.on'), p.eqOn, (v) => set({ eqOn: v }))}
           {sl('ms-low', t('mastering.low'), p.low, -12, 12, 0.5, (v) => set({ low: v }), !p.eqOn)}

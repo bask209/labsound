@@ -690,14 +690,25 @@ test('Stereo detective: four cases with find + name steps and a final score', as
 
 test('Beyond CD: CD version is built in the browser and the measured difference is shown', async ({ page }) => {
   test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    // Index 14 of the full manifest is Xedone. The native-capture pool draws the flute spot mic.
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 14;
+        return array;
+      }
+      return random(array);
+    };
+  });
   await page.goto('/en/challenges/beyond-cd');
   await page.getByRole('button', { name: 'Start five rounds' }).click();
   await expect(page.getByText('Round 1 of 5')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Flute spot mic (mono, orchestra bleed)', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Version 2 is the CD' }).click();
   const diff = await page.locator('.bcd .spot__fb p').nth(1).innerText();
   const db = Number(/(−?[\d.]+) dB relative/.exec(diff)![1].replace('−', '-'));
-  // Random clip: synthetic cymbals carry broadband energy up to 24 kHz, which CD conversion removes (≈ −10…−20 dB);
-  // tonal clips sit near the −87 dB dither floor. Exact behaviour is covered by tests/unit/beyond-cd.test.ts.
+  // Exact processing behavior is covered by tests/unit/beyond-cd.test.ts.
   expect(db).toBeLessThan(-5); expect(db).toBeGreaterThan(-100);
 });
 

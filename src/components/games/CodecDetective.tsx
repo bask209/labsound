@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, pathFor, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { averageSpectrum, bandEdge } from '../../lib/dsp/avgspec';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 
@@ -41,7 +41,7 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const cv = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL')); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
 
   async function prepare() {
     setState('preparing'); setPicked(null); setErr(null);

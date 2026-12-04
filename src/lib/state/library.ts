@@ -17,7 +17,32 @@ export interface Clip {
   concept: { en: string; es: string };
   source: { sampleRate: number; bitsPerSample: number; channels: number; frames: number; integratedLufs: number; truePeakDbtp: number; sha256: string; pcmSha256: string };
   variants: Variant[];
+  /** synthetic (generated) | acoustic | historical | electronic | field; absent on the original synthetic clips. */
+  kind?: string;
+  /** Real clips require an explicit true to serve as lossless references. */
+  referenceGrade?: boolean;
+  stereoScoring?: boolean;
+  native?: { sampleRate: number; bitsPerSample: number; channels: number; format: string };
+  title?: string; attribution?: string; sourcePage?: string; caveats?: string | null;
+  credit?: {
+    text: { en: string; es: string };
+    sourceUrl: string;
+    licenseUrl: { en: string; es: string };
+    licenseLabel: string;
+  };
 }
+/** Clips fit to be the lossless reference of a comparison (test signals allowed). */
+export function asReference(c: Clip): boolean {
+  return !c.kind || c.kind === 'synthetic' ? c.referenceGrade !== false : c.referenceGrade === true;
+}
+/** Clips fit for codec/quality listening: real music or musical synthetic, with a trustworthy lossless master. */
+export const forListening = (c: Clip) => c.id !== 'sweep-tones' && asReference(c);
+/** Scored width, swap and fold-down rounds need meaningful L/R differences. */
+export const forStereoScoring = (c: Clip) =>
+  forListening(c) && c.stereoScoring !== false && (c.native?.channels ?? c.source.channels) === 2;
+/** Beyond CD needs original capture resolution rather than the playback master's format. */
+export const forBeyondCd = (c: Clip) =>
+  asReference(c) && !!c.native && (c.native.sampleRate > 48000 || c.native.bitsPerSample > 16);
 export interface Manifest { version: number; ffmpeg: string; clips: Clip[] }
 
 let manifestP: Promise<Manifest> | null = null;

@@ -28,6 +28,14 @@ describe('comparison identity', () => {
     expect(labComparisonPair(made, [made])).toBeNull();
   });
 
+  it('keeps inspection-only examples out of the reference role', () => {
+    const lossless = { ...original, builtin: true, referenceEligible: false };
+    const encoded = { ...other, builtin: true, referenceEligible: false };
+    expect(labComparisonPair(lossless, [lossless, encoded])).toBeNull();
+    expect(labComparisonPair(encoded, [lossless, encoded])).toBeNull();
+    expect(labComparisonPair(made, [lossless, made])).toBeNull();
+  });
+
   it.each([
     ['E_TOO_LARGE', 'lab.compareTooLarge'],
     ['E_CANCELLED', 'lab.compareCancelled'],
