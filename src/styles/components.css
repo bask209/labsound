@@ -554,7 +554,7 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
     .lab__bench[data-ready] .clip-player__seek { flex-basis: 150px; }
     .lab__bench[data-ready] .spectro__title { font-size: 1.05rem; }
     .lab__bench[data-ready] .spectro__bar .seg button { min-height: 34px; font-size: .8rem; }
-    .lab__bench[data-ready] .spectro__canvas { height: clamp(180px, calc(100dvh - 660px), 520px); }
+    .lab__bench[data-ready] .spectro__canvas { height: clamp(180px, calc(100dvh - 678px), 520px); }
   }
 }
 @media (min-width: 1200px) and (prefers-color-scheme: dark) {
