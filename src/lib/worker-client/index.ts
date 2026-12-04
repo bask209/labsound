@@ -4,6 +4,7 @@ import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { averageSpectrumScratchBytes } from '../dsp/avgspec';
 import { cachedAdapterFailure, rememberAdapterFailure } from '../gpu/preference';
 import type { DisplayPreference } from '../gpu/select';
+import { PROVENANCE_SECONDS } from '../provenance/features';
 import { checkCancelled } from './checkpoint';
 import { runAnalysis } from './operations';
 import {
@@ -78,6 +79,19 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Ar
       const channels = task.payload.channels.map(channel => new Float32Array(channel));
       return { task: { ...task, payload: { ...task.payload, channels } }, buffers: channels.map(channel => channel.buffer) };
     }
+    case 'provenance': {
+      const { sourceId, sampleRate, channels, frames, bitsPerSample, float, int } = task.payload.audio;
+      const count = [44100, 48000].includes(sampleRate) ? sampleRate * PROVENANCE_SECONDS : 0;
+      const excerpt: DecodedAudio = {
+        sourceId, sampleRate, channels, frames: Math.min(frames, count), bitsPerSample,
+        float: float.length === channels && channels <= 2
+          ? float.map((channel) => new Float32Array(channel.subarray(0, count))) : [],
+        int: int?.length === channels && channels <= 2
+          ? int.map((channel) => new Int32Array(channel.subarray(0, count))) : undefined,
+      };
+      const buffers = [...excerpt.float, ...(excerpt.int ?? [])].map((channel) => channel.buffer as ArrayBuffer);
+      return { task: { ...task, payload: { audio: excerpt } }, buffers };
+    }
   }
 }
 
@@ -134,6 +148,10 @@ export class AnalysisClient {
     const { range, channelWeights } = options;
     const config = { range: range && { ...range }, channelWeights: channelWeights?.slice() };
     return this.#request({ op: 'loudness', payload: { channels, sampleRate, config } }, options);
+  }
+
+  provenance(audio: DecodedAudio, options: AnalysisOptions = {}): Promise<AnalysisResult<'provenance'>> {
+    return this.#request({ op: 'provenance', payload: { audio } }, options);
   }
 
   /** Wait for the active worker to release its scratch after a cancellation. */

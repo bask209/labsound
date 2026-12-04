@@ -159,7 +159,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       if (ac.signal.aborted) return;
       const item = liveWorkspace.current.items.find((item) => item.key === key);
       if (item?.status === 'ready') update(key, { loudError: errorCode(error) });
-      else update(key, { status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED' });
+      else update(key, {
+        status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED',
+        errorParams: error instanceof LabSoundError ? error.params : undefined,
+      });
     }).finally(() => files.current.delete(key));
   }
 
@@ -456,7 +459,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <span class="small">{t('lab.accepted')}</span>
             </div>
           )}
-          <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
+          <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.wv,.opus,.ogg,.dsf,.dff" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
             const files = Array.from(e.currentTarget.files ?? []);
             e.currentTarget.value = '';
             onFiles(files);
@@ -481,7 +484,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               </ul>
             </div>
           )}
-          {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
+          {current?.status === 'error' && <p class="error" role="alert">{t(
+            current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit'
+              : current.error === 'E_UNSUPPORTED_CODEC' && current.errorParams?.codec === 'WavPack' ? 'lab.wavpackUnsupported'
+              : current.error === 'E_UNSUPPORTED_CODEC' && current.errorParams?.codec === 'ALAC' ? 'lab.alacUnsupported'
+              : `errors.${current.error ?? 'E_DECODE_FAILED'}`,
+            { codec: '?', channels: '?', bits: '?', size: '?', ...current.errorParams },
+          )}</p>}
           {bench && makeSrc?.audio && (
             <button type="button" class="btn" aria-controls={workflow === 'make' ? 'lab-encoder' : undefined}
               aria-expanded={workflow === 'make' && encoderOpen} onClick={() => {

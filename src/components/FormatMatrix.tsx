@@ -13,8 +13,8 @@ const ROWS: Row[] = [
   { format: 'AAC-LC (M4A)', sup: 'browser', ver: 'none', probe: '/audio/piano-nocturne/aac-128.m4a' },
   { format: 'Opus (Ogg)', sup: 'browser', ver: 'e2e', probe: '/audio/piano-nocturne/opus-64.opus' },
   { format: 'Vorbis (Ogg)', sup: 'browser', ver: 'none', probe: '/audio/piano-nocturne/vorbis-q3.ogg' },
-  { format: 'ALAC', sup: 'none', ver: 'none' },
-  { format: 'WavPack', sup: 'none', ver: 'none' },
+  { format: 'ALAC (M4A, 1–2 ch)', sup: 'native', ver: 'exact' },
+  { format: 'WavPack (.wv, 1–2 ch)', sup: 'native', ver: 'exact' },
   { format: 'DSF / DFF (DSD64–512, uncompressed, 1–2 ch)', sup: 'convert', ver: 'dsd' },
 ];
 

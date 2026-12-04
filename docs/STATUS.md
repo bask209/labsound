@@ -12,13 +12,13 @@ Status words: **implemented** (code exists) → **integrated** (on `integration`
 | 3 | Dev-only agent bridge | **evaluated, not merged** | snapshot/query/act with redaction + deny-by-default allowlist, absent from production (0 hits / 159 files); ADR-008 rules |
 | 4 | Room identity | **integrated** | compact heroes, each room's mathematics as its signature, per-room surfaces (ce6c901); axe light/dark pass |
 | 5 | Museum atlas + six guided journeys | **integrated, tested** | 75e8906; e2e EN+ES Chromium+Firefox, axe |
-| 6 | Audio Lab professional workspace | planned (unblocked) | native Preact, from prototype D (ADR-008) |
+| 6 | Audio Lab professional workspace | in progress | Sol `wp/sol-ws` from Opus's bench brief (files · stage · inspector, splitters, spectrogram zoom/pan, native Preact per ADR-008) |
 | 7 | Meaningful 3D (Fourier helix, DSD noise-shaping landscape, stereo phase space) | in progress | Sol `wp/sol-3d` |
 | 8 | WebGPU integration + visitor diagnostic | **integrated, tested** | b75ad01: parity-verified GPU display only, CPU authoritative, CPU-only switch, EN/ES diagnostic with local JSON export (analytics off); real-GPU run pending (owner RTX 5080) |
 | 9 | ML improvements with a sealed fresh test set | in progress | sealed set committed (encrypted); Sol `wp/sol-ml3` running; sealed evaluation runs once afterwards |
 | 10 | Library to ~24 excerpts | **implemented, staged** (`wp/opus-lib`, 8f8da34) | 8 synthetic + 13 real; Astra A8 licence audit running — publishes only if it passes. Freesound charango/cajón need the owner's login |
 | 11 | Analytics isolation | **integrated, tested** | ADR-007; Perception and Loudness Illusion also excluded after A7 (5dc1d95). Stronger options (separate origin) need the owner |
-| 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | in progress | Sol `wp/sol-fmt` |
+| 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | **integrated, tested** | f56516f: ALAC + WavPack decoders (PCM = FFmpeg on 9 fixtures), destination digital null (Chromium + Firefox), 0 underruns under encode + 3D load, hardware check with local export; physical DAC transparency still needs an external measurement |
 | 13 | Visitor-journey testing EN/ES | planned | Astra review after A7 |
 | 14 | Release report | planned | after A7 |
 

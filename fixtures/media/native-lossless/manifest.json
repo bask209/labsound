@@ -1,0 +1,74 @@
+{
+  "alac-16-1ch-44100.m4a": {
+    "codec": "alac",
+    "bits": 16,
+    "channels": 1,
+    "rate": 44100,
+    "frames": 723,
+    "sha256": "b3dfb78b46f4c82673ccc041bc4cabb1148df4b1b676199a97bc2791183e5611"
+  },
+  "alac-24-2ch-96000.m4a": {
+    "codec": "alac",
+    "bits": 24,
+    "channels": 2,
+    "rate": 96000,
+    "frames": 4353,
+    "sha256": "a784b352d83e5027d2f9ca39189cc605a9ff1b689b86423ec24a84dc66723fd9"
+  },
+  "alac-silence-24-2ch-48000.m4a": {
+    "codec": "alac",
+    "bits": 24,
+    "channels": 2,
+    "rate": 48000,
+    "frames": 513,
+    "sha256": "88b650c804fdc81dd9de13b25783064d9eab6f4c73942b2253a454a5a67a2ee2"
+  },
+  "wavpack-16-1ch-44100.wv": {
+    "codec": "wavpack",
+    "bits": 16,
+    "channels": 1,
+    "rate": 44100,
+    "frames": 723,
+    "sha256": "b3dfb78b46f4c82673ccc041bc4cabb1148df4b1b676199a97bc2791183e5611"
+  },
+  "wavpack-32-2ch-48000.wv": {
+    "codec": "wavpack",
+    "bits": 32,
+    "channels": 2,
+    "rate": 48000,
+    "frames": 577,
+    "sha256": "ead4bcfc791856ff536936a982155be5668d7f712b16606d5b89cee6889b6384"
+  },
+  "wavpack-identical-16-2ch-48000.wv": {
+    "codec": "wavpack",
+    "bits": 16,
+    "channels": 2,
+    "rate": 48000,
+    "frames": 97,
+    "sha256": "72799c3995b43c22b55f9a75d90b09adad422e5cba8affdb1cedd7dcd95ee7f9"
+  },
+  "wavpack-multiblock-16-2ch-176400.wv": {
+    "codec": "wavpack",
+    "bits": 16,
+    "channels": 2,
+    "rate": 176400,
+    "frames": 2131,
+    "sha256": "8c35e3fb4523d4cacabc1cfd1d42108104fb1ef1337a8ce4fa235fe7698b4f12"
+  },
+  "wavpack-packed-24-2ch-96000.wv": {
+    "codec": "wavpack",
+    "bits": 24,
+    "channels": 2,
+    "rate": 96000,
+    "frames": 4353,
+    "sha256": "a784b352d83e5027d2f9ca39189cc605a9ff1b689b86423ec24a84dc66723fd9"
+  },
+  "wavpack-padded-32-2ch-96000.wv": {
+    "codec": "wavpack",
+    "bits": 32,
+    "channels": 2,
+    "rate": 96000,
+    "frames": 4353,
+    "sha256": "83fbbdce150ebf6331feace2fc080660456224ad2883f574c9001dd7919e34d7"
+  }
+}

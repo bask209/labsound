@@ -1,14 +1,13 @@
 import { LabSoundError, type Spectrogram } from '../../contracts';
 import { decodeFile, decodeFileWithinBudget } from '../audio/decode';
 import { guardBytes } from '../audio/pcm';
-import { sniffContainer } from '../audio/sniff';
 import { createSpectrumWriter } from '../dsp/spectral-frame';
 import { averageSpectrumBatches, averageSpectrumScratchBytes } from '../dsp/avgspec';
 import { loudnessBatches } from '../loudness/bs1770';
 import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { checkCancelled, createCheckpoint, type Checkpoint } from './checkpoint';
 import { compareInChunks } from './compare';
-import { MAIN_THREAD_AUDIO_REASON, type AnalysisResult, type AnalysisTask } from './protocol';
+import { type AnalysisResult, type AnalysisTask } from './protocol';
 
 async function stftInChunks(
   { input, sampleRate, config }: Extract<AnalysisTask, { op: 'stft' }>['payload'],
@@ -41,21 +40,14 @@ export async function runAnalysis(
   progress: (fraction: number) => void,
   inWorker: boolean,
 ): Promise<AnalysisResult> {
-  if (inWorker && task.op === 'decode') {
-    const container = sniffContainer(task.payload.bytes);
-    if (container === 'mp3' || container === 'ogg' || container === 'mp4' || container === 'webm') {
-      throw new LabSoundError('E_UNSUPPORTED_CODEC', { reason: MAIN_THREAD_AUDIO_REASON, container });
-    }
-  }
-
   const checkpoint = createCheckpoint(signal, progress);
   await checkpoint(0);
   let result: AnalysisResult;
   switch (task.op) {
     case 'decode': {
       const { bytes, workspaceBytes } = task.payload;
-      result = workspaceBytes === undefined ? await decodeFile(bytes)
-        : await decodeFileWithinBudget(bytes, workspaceBytes + (inWorker ? bytes.byteLength : 0), signal);
+      result = workspaceBytes === undefined && !inWorker ? await decodeFile(bytes)
+        : await decodeFileWithinBudget(bytes, (workspaceBytes ?? 0) + (inWorker ? bytes.byteLength : 0), signal, inWorker);
       break;
     }
     case 'stft':
@@ -91,6 +83,12 @@ export async function runAnalysis(
     case 'compare':
       result = await compareInChunks(task.payload.ref, task.payload.cand, checkpoint, task.payload.workspaceBytes);
       break;
+    case 'provenance': {
+      const { analyzeProvenance } = await import('../provenance');
+      checkCancelled(signal);
+      result = analyzeProvenance(task.payload.audio);
+      break;
+    }
     case 'loudness': {
       const { channels, sampleRate, config } = task.payload;
       const batches = loudnessBatches(channels, sampleRate, config);

@@ -353,7 +353,7 @@ export default function SpectroView(p: Props) {
           </div>
         )}
       </div>
-      {!spec && <p class="spectro__loading" role="status">{t('spectro.computing')}</p>}
+      {!spec && <p class="spectro__loading" role="status">{t(displayed?.error ? 'lab.analysisFailed' : 'spectro.computing')}</p>}
       {mode === '2d' ? (
         <div class="spectro__stage">
         <div ref={playhead} class="spectro__playhead" hidden aria-hidden="true" />

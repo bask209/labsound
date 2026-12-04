@@ -12,7 +12,7 @@ import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
-  discardAbxResume, protectAbxResume, readAbxResume, RESUME_LOST, saveAbxResume,
+  discardAbxResume, protectAbxResume, readAbxResume, retireAbxKey, RESUME_LOST, saveAbxResume,
   type AbxResume, type ResumeMeta, type ResumeProtection,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
@@ -210,9 +210,13 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
       if (!meta.fileHashes || h[0] !== meta.fileHashes[0] || h[1] !== meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
-    await loadEngine();
-    resetGate(); session.current = r.session; protection.current = r.protection;
-    setTrialIndex(r.session.current()); setResume(null); setPhase('trial');
+    const engine = await loadEngine();
+    resetGate(); session.current = r.session; protection.current = r.protection; setResume(null);
+    // One scored run, one set of listening conditions (A9): a gain or output-layout change since consent
+    // (e.g. made on the other language's page) ends the run as invalid instead of mixing conditions.
+    if (meta.volumeDb === undefined || engine.volumeDb !== meta.volumeDb) { invalidate('reasonVolume'); return; }
+    if (meta.outChannels === undefined || outChannels.current !== meta.outChannels) { invalidate('reasonDevice'); return; }
+    setTrialIndex(r.session.current()); setPhase('trial');
   }
 
   async function begin() {
@@ -232,8 +236,11 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         createdAt: new Date().toISOString(),
       });
       const a = userFiles[0]?.audio.descriptor.sha256, b = userFiles[1]?.audio.descriptor.sha256;
-      const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined };
+      const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined,
+        volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await protectAbxResume(next, meta);
+      // Removed while sealing (the Lab's Clear/Remove): the run never starts and leaves nothing to resume (A9).
+      if (!alive.current) { retireAbxKey(next.exportState().config.id); return; }
       discardAbxResume();
       session.current = next; protection.current = sealed;
       resetGate(); setTrialIndex(0); setPhase('trial'); persist();
