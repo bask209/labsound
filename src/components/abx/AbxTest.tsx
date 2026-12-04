@@ -12,10 +12,11 @@ import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
-  discardAbxResume, protectAbxResume, readAbxResume, RESUME_LOST, saveAbxResume,
+  discardAbxResume, protectAbxResume, readAbxResume, retireAbxKey, RESUME_LOST, saveAbxResume,
   type AbxResume, type ResumeMeta, type ResumeProtection,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { PlaybackEngine } from '../../lib/playback/engine';
 import { getAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
 import { saveResult, getActiveProfile } from '../../lib/state/results';
@@ -95,7 +96,14 @@ export default function AbxTest({ locale, files, preparePair }: {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
     } catch { /* ignore */ }
-    return () => { active = false; unsub.current?.(); };
+    return () => {
+      active = false; alive.current = false; unsub.current?.();
+      // Removed from the page (e.g. the Lab's Clear/Remove): retire the private slots and any queued loads now,
+      // and drop an unfinished inline run's resume record. Navigation (language switch) never unmounts, so the
+      // pagehide-persisted resume of the standalone test is unaffected.
+      releaseSlots();
+      if (files && session.current && session.current.state !== 'completed' && session.current.state !== 'invalid') discardAbxResume();
+    };
   }, []);
   useEffect(() => { heading.current?.focus(); }, [phase]);
 
@@ -128,6 +136,8 @@ export default function AbxTest({ locale, files, preparePair }: {
       if (!c.eligible || c.gain.status === 'refused') { setErr(c.eligible ? 'E_LOUDNESS_UNDEFINED' : 'E_ALIGNMENT_UNCERTAIN'); setPhase('configure'); return; }
       cmp.current = c;
       if (resume) { await continueResume(); return; }
+      // Disclose a known mono fold-down before consent, not only after an optional preview.
+      monoShown.current = await readOutput();
       setPhase('setup');
     } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase('configure'); }
   }
@@ -135,29 +145,49 @@ export default function AbxTest({ locale, files, preparePair }: {
   /** Output channels the browser reports (0 = unknown). Recorded with results; a known mono route is disclosed in setup. */
   const outChannels = useRef(0);
   const [monoRoute, setMonoRoute] = useState(false);
+  /** Set once the mono fold-down warning has been on screen for this comparison: Begin never skips past it. */
+  const monoShown = useRef(false);
+  const alive = useRef(true);
+  const slotScopes = useRef<(() => boolean)[]>([]);
+  function releaseSlots() { for (const r of slotScopes.current.splice(0)) r(); }
+  async function readOutput(): Promise<boolean> {
+    try { outChannels.current = (await getAudioContext()).destination.maxChannelCount; } catch { outChannels.current = 0; }
+    const mono = outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1;
+    setMonoRoute(mono);
+    return mono;
+  }
   async function loadEngine() {
     const c = cmp.current!;
     const engine = await getEngine();
-    try { outChannels.current = (await getAudioContext()).destination.maxChannelCount; } catch { outChannels.current = 0; }
-    setMonoRoute(outChannels.current === 1 && c.ref.length > 1);
+    await readOutput();
+    if (!alive.current) throw { code: 'E_CANCELLED' };
     claim('abx');
     engine.stop();
-    const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'abx', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
+    releaseSlots();
+    // Each slot is bound to this mount: unmounting releases it and cancels a load still in the queue.
+    const mk = (ch: Float32Array[]): DecodedAudio => {
+      const scoped = PlaybackEngine.scopeSource({ sourceId: 'abx', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null }, () => {});
+      slotScopes.current.push(scoped.release);
+      return scoped.audio;
+    };
     const gA = c.gain.gainsDb.ref ?? 0, gB = c.gain.gainsDb.cand ?? 0;
     // Identical preparation for every slot: same length, same rate path, constant gain.
     await engine.load('A', mk(c.ref), gA);
     await engine.load('B', mk(c.cand), gB);
     await engine.load('XA', mk(c.ref), gA);
     await engine.load('XB', mk(c.cand), gB);
+    if (!alive.current) { releaseSlots(); throw { code: 'E_CANCELLED' }; }
     engine.switchTo('A');
     unsub.current?.();
     unsub.current = engine.onState((s: PlaybackState, ev) => {
+      const sess = session.current;
+      const running = !!sess && sess.state !== 'completed' && sess.state !== 'invalid';
+      // Output-device changes and system interruptions affect the listening conditions whoever owns the transport.
+      if (running && ev?.type === 'route-change') { invalidate('reasonDevice'); return; }
+      if (running && ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
       if (currentOwner() !== 'abx') { setPlaying(false); xTrack.current.last = null; return; } // another player's transport
       setPlaying(s.status === 'playing');
-      const sess = session.current;
-      if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
-      if (ev?.type === 'route-change') { invalidate('reasonDevice'); return; }
-      if (ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
+      if (!running) return;
       if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
       if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: null }; setXHeard(false); return; }
@@ -185,9 +215,13 @@ export default function AbxTest({ locale, files, preparePair }: {
       const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
       if (!meta.fileHashes || h[0] !== meta.fileHashes[0] || h[1] !== meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
-    await loadEngine();
-    resetGate(); session.current = r.session; protection.current = r.protection;
-    setTrialIndex(r.session.current()); setResume(null); setPhase('trial');
+    const engine = await loadEngine();
+    resetGate(); session.current = r.session; protection.current = r.protection; setResume(null);
+    // One scored run, one set of listening conditions (A9): a gain or output-layout change since consent
+    // (e.g. made on the other language's page) ends the run as invalid instead of mixing conditions.
+    if (meta.volumeDb === undefined || engine.volumeDb !== meta.volumeDb) { invalidate('reasonVolume'); return; }
+    if (meta.outChannels === undefined || outChannels.current !== meta.outChannels) { invalidate('reasonDevice'); return; }
+    setTrialIndex(r.session.current()); setPhase('trial');
   }
 
   async function begin() {
@@ -196,6 +230,10 @@ export default function AbxTest({ locale, files, preparePair }: {
       const c = cmp.current!;
       const engine = await loadEngine();
       engine.pause(); engine.seek(0);
+      if (outChannels.current === 1 && c.ref.length > 1 && !monoShown.current) {
+        // The output became mono after setup was shown: show the warning and require a second, informed Begin.
+        monoShown.current = true; return;
+      }
       const next = createAbx({
         id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: n,
         sourceA: source === 'files' ? 'user-file-A' : `${clipId}/flac`, sourceB: source === 'files' ? 'user-file-B' : `${clipId}/${variantId}`,
@@ -203,8 +241,11 @@ export default function AbxTest({ locale, files, preparePair }: {
         createdAt: new Date().toISOString(),
       });
       const a = userFiles[0]?.audio.descriptor.sha256, b = userFiles[1]?.audio.descriptor.sha256;
-      const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined };
+      const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined,
+        volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await protectAbxResume(next, meta);
+      // Removed while sealing (the Lab's Clear/Remove): the run never starts and leaves nothing to resume (A9).
+      if (!alive.current) { retireAbxKey(next.exportState().config.id); return; }
       discardAbxResume();
       session.current = next; protection.current = sealed;
       resetGate(); setTrialIndex(0); setPhase('trial'); persist();
@@ -239,20 +280,23 @@ export default function AbxTest({ locale, files, preparePair }: {
     discardAbxResume();
     publishResult(session.current!.result(), protection.current?.meta);
   }
+  const record = useRef<(ExperimentResult & Record<string, unknown>) | null>(null);
   function publishResult(r: ExperimentResult, meta?: ResumeMeta) {
     setResult(r);
     setInvalidReason(r.invalidReason ?? null);
     const context = meta ?? { source, clipId, variantId, checks };
-    void saveResult({ ...r,
+    // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
+    record.current = { ...r,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
-    });
+    };
+    void saveResult(record.current);
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
   function invalidate(key: string) {
     session.current?.invalidate(key);
-    getEngine().then((e) => e.pause());
+    if (currentOwner() === 'abx') getEngine().then((e) => e.pause());
     finish();
   }
   function abort() {
@@ -260,6 +304,15 @@ export default function AbxTest({ locale, files, preparePair }: {
     invalidate('abort');
   }
   function restart() { resetGate(); discardAbxResume(); setResume(null); session.current = null; protection.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+
+  // A change of LabSound's own digital volume breaks the fixed-volume condition: the run ends as invalid (A7).
+  // Stop-all and the safety controls stay usable; they pause, they don't change the gain.
+  useEffect(() => {
+    if (phase !== 'trial') return;
+    const onVolume = () => { const sess = session.current; if (sess && sess.state !== 'completed' && sess.state !== 'invalid') invalidate('reasonVolume'); };
+    window.addEventListener('labsound:volume', onVolume);
+    return () => window.removeEventListener('labsound:volume', onVolume);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'trial') return;
@@ -400,7 +453,7 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   // completed or invalid
   const r = result;
-  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, declaredConditions: { sameDevice: checks[0], fixedVolume: checks[1], effectsOff: checks[2] }, protocol: 'labsound.abx@1' }, null, 2)); };
+  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...(record.current ?? r), protocol: 'labsound.abx@1' }, null, 2)); };
   return (
     <section class="abx abx--result" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{phase === 'completed' ? t('abx.done') : t('abx.step4')}</h2>

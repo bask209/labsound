@@ -5,6 +5,7 @@
  * Runs entirely on the device: a visitor's file is processed here and nothing is sent anywhere.
  */
 import { parseDff, parseDsf, decimateToPcm, type DsdPcmRate } from './index.ts';
+import { requireBudget } from '../memory/budget';
 
 self.onmessage = async (e: MessageEvent<{ url?: string; bytes?: Uint8Array; container?: 'dsf' | 'dff'; rate: DsdPcmRate }>) => {
   const { url, rate } = e.data;
@@ -19,7 +20,9 @@ self.onmessage = async (e: MessageEvent<{ url?: string; bytes?: Uint8Array; cont
     const d = dff ? parseDff(bytes) : parseDsf(bytes);
     const t0 = performance.now();
     const channels: Float32Array[] = [];
-    const total = Math.ceil((d.sampleCount * rate) / d.sampleRate), CHUNK = 2 ** 22; // decimateToPcm returns ≤ 2^22 frames per call
+    const total = Math.ceil(d.sampleCount / (d.sampleRate / rate));
+    const CHUNK = 2 ** 22; // decimateToPcm returns at most this many frames per call.
+    requireBudget(bytes.byteLength + total * d.channels * 4 + Math.min(total, CHUNK) * 4 + 16 * 2 ** 20);
     for (let c = 0; c < d.channels; c++) {
       const out = new Float32Array(total), bits = d.channelBits(c);
       for (let start = 0; start < total; start += CHUNK) out.set(decimateToPcm(bits, d.sampleRate, rate, { startFrame: start, frameCount: Math.min(CHUNK, total - start) }), start);

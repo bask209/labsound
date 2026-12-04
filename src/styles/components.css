@@ -155,12 +155,12 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .room-related a:hover strong { text-decoration: underline; }
 
 /* ---------- Audio Quality Center ---------- */
-.qc { display: grid; gap: var(--s-3); }
+.qc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
 .qc__honest { font: 700 var(--step-2)/1.2 var(--font-display); max-width: 30ch; }
 .qc__table { max-width: 880px; margin-top: var(--s-4); }
-.qc__table th { text-align: left; font-weight: 600; white-space: normal; }
-.qc__table td { text-align: left; white-space: normal; }
-.qc__table td:last-child { text-align: right; }
+table.data.qc__table th { text-align: left; font-weight: 600; white-space: normal; }
+table.data.qc__table td { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+table.data.qc__table td:last-child { text-align: right; }
 
 /* ---------- Spectrogram ---------- */
 .spectro { margin: 0; background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); padding: var(--s-4); display: grid; gap: var(--s-3); }

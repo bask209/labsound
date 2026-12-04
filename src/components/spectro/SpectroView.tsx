@@ -8,6 +8,9 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale, Spectrogram, WindowName } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { stft } from '../../lib/dsp/stft';
+import { useDisplayPreference } from '../../lib/gpu/preference';
+import type { DisplayResult } from '../../lib/gpu/display';
+import type { AnalysisClient } from '../../lib/worker-client';
 import { setupPlot, drawSeries, colormap, formatHz, themeColors } from '../../lib/viz/plot2d';
 import { onPosition, requestSeek } from '../../lib/state/transport';
 import { differenceReadout, poolSpectroPixel, type DifferenceSpectrogram } from './difference';
@@ -25,6 +28,10 @@ interface Props {
   spectrogram?: Spectrogram | DifferenceSpectrogram | null;
   /** Duration in seconds of the source for a precomputed spectrogram. */
   sourceDuration?: number;
+  /** GPU grids supply pixels. The cursor reads the matching original PCM frame on CPU. */
+  workspaceBytes?: number;
+  displayBackend?: 'cpu' | 'gpu';
+  readSamples?: (start: number, end: number) => Float32Array;
   title?: string;
   height?: number;
   allow3d?: boolean;
@@ -38,8 +45,12 @@ interface Props {
 
 const FMIN_LOG = 20;
 
-export function computeSpectro(x: Float32Array, sr: number, s: SpectroSettings): Spectrogram {
-  return stft(x, sr, { fftSize: s.fftSize, hopSize: s.hop, window: s.window, scaling: 'amplitude', center: true, dbFloor: -200 });
+function spectroConfig({ fftSize, hop, window }: SpectroSettings) {
+  return { fftSize, hopSize: hop, window, scaling: 'amplitude' as const, center: true, dbFloor: -200 };
+}
+
+export function computeSpectro(x: Float32Array, sr: number, settings: SpectroSettings): Spectrogram {
+  return stft(x, sr, spectroConfig(settings));
 }
 
 export default function SpectroView(p: Props) {
@@ -57,10 +68,30 @@ export default function SpectroView(p: Props) {
   const [tick, setTick] = useState(0);
   const playhead = useRef<HTMLDivElement>(null);
 
-  const spec = useMemo<Spectrogram | DifferenceSpectrogram | null>(() =>
-    p.spectrogram ?? (p.signal ? computeSpectro(p.signal, p.sampleRate, p.settings) : null),
-  [p.signal, p.spectrogram, p.sampleRate, p.settings.fftSize, p.settings.hop, p.settings.window]);
-  const difference = spec && 'bounds' in spec ? spec : null;
+  const preference = useDisplayPreference();
+  const client = useRef<Promise<AnalysisClient> | null>(null);
+  const getClient = () => client.current ??= import('../../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient());
+  const [display, setDisplay] = useState<{ request: object; result?: DisplayResult; error?: string } | null>(null);
+  const { fftSize, hop, window: windowName } = p.settings;
+  const request = useMemo(() => ({ input: p.signal, sampleRate: p.sampleRate, config: spectroConfig(p.settings), preference, workspaceBytes: p.workspaceBytes }),
+    [p.signal, p.sampleRate, fftSize, hop, windowName, preference, p.workspaceBytes]);
+  useEffect(() => () => { void client.current?.then((analysis) => analysis.dispose()); }, []);
+  useEffect(() => {
+    if (!request.input || p.spectrogram) return;
+    const controller = new AbortController();
+    const { input, sampleRate, config, preference, workspaceBytes } = request;
+    void getClient().then((analysis) => analysis.displayStft(input, sampleRate, config, preference, { signal: controller.signal, workspaceBytes }))
+      .then((result) => {
+        if (!controller.signal.aborted) setDisplay({ request, result });
+      }).catch((error) => {
+        if (!controller.signal.aborted) setDisplay({ request, error: error?.code ?? 'E_INTERNAL' });
+      });
+    return () => controller.abort();
+  }, [request, p.spectrogram]);
+  const displayed = display?.request === request ? display : null;
+  const spec: Spectrogram | DifferenceSpectrogram | null = p.spectrogram ?? displayed?.result?.spectrogram ?? null;
+  const gpuPixels = (p.displayBackend ?? displayed?.result?.evidence.backend) === 'gpu';
+  const difference = spec && 'bounds' in spec ? spec as DifferenceSpectrogram : null;
   const sr = spec?.sampleRate ?? p.sampleRate;
   const nyq = sr / 2;
   const fMin = p.settings.log ? Math.min(FMIN_LOG, nyq / 2) : 0;
@@ -149,15 +180,36 @@ export default function SpectroView(p: Props) {
   }, [p.linkTransport, duration, spec]);
 
   /* ---- slice at cursor ---- */
+  const frame = spec && cursor ? frameAtTime(spec, cursor[0]) : -1;
+  const [cpuFrame, setCpuFrame] = useState<{ spec: Spectrogram; frame: number; db: Float32Array } | null>(null);
+  useEffect(() => {
+    if (!gpuPixels || !spec || frame < 0 || (!p.signal && !p.readSamples)) return;
+    const controller = new AbortController();
+    const config = spec.config;
+    const start = spec.frameCentres[frame] - Math.floor(config.fftSize / 2);
+    const from = Math.max(0, start);
+    const end = start + config.fftSize;
+    const samples = p.readSamples ? p.readSamples(from, end) : p.signal!.subarray(from, end);
+    const input = new Float32Array(config.fftSize);
+    input.set(samples, from - start);
+    void getClient().then((analysis) => analysis.stft(input, spec.sampleRate, { ...config, center: false }, { signal: controller.signal }))
+      .then(({ db }) => {
+        if (!controller.signal.aborted) setCpuFrame({ spec, frame, db });
+      }).catch(() => { /* A cancelled or unavailable frame has no numeric readout. */ });
+    return () => controller.abort();
+  }, [spec, frame, gpuPixels, p.signal, p.readSamples]);
+
   const sliceData = useMemo(() => {
-    if (!spec || !cursor) return null;
-    const fr = frameAtTime(spec, cursor[0]);
-    const xs = new Float64Array(spec.bins), ys = new Float64Array(spec.bins);
-    for (let b = 0; b < spec.bins; b++) { xs[b] = (b * sr) / ((spec.bins - 1) * 2); ys[b] = spec.db[fr * spec.bins + b]; }
+    if (!spec || !cursor || frame < 0) return null;
+    const levels = gpuPixels
+      ? cpuFrame?.spec === spec && cpuFrame.frame === frame ? cpuFrame.db : null
+      : spec.db.subarray(frame * spec.bins, (frame + 1) * spec.bins);
+    if (!levels) return null;
+    const xs = Float64Array.from({ length: spec.bins }, (_, bin) => (bin * sr) / ((spec.bins - 1) * 2));
     const bin = visibleBin(spec, cursor[1], p.settings.log);
-    const cell = fr * spec.bins + bin;
-    return { xs, ys, level: spec.db[cell], bound: difference?.bounds[cell] ?? 0, binHz: xs[bin], timeS: spec.frameCentres[fr] / sr };
-  }, [spec, cursor, difference, p.settings.log]);
+    const cell = frame * spec.bins + bin;
+    return { xs, ys: levels, level: levels[bin], bound: difference?.bounds[cell] ?? 0, binHz: xs[bin], timeS: spec.frameCentres[frame] / sr };
+  }, [spec, cursor, frame, difference, p.settings.log, gpuPixels, cpuFrame, sr]);
 
   useEffect(() => {
     if (!p.showSlice || !slice.current || !spec) return;
@@ -168,7 +220,7 @@ export default function SpectroView(p: Props) {
       const start = p.settings.log ? 1 : 0;
       drawSeries(f, sliceData.xs.subarray(start), sliceData.ys.subarray(start), f.colors.a, 1.5);
     }
-  }, [sliceData, p.settings.log, p.settings.dbMin, p.settings.dbMax, tick, p.locale]);
+  }, [sliceData, spec, p.settings.log, p.settings.dbMin, p.settings.dbMax, tick, p.locale]);
 
   /* ---- 3D (lazy) ---- */
   useEffect(() => {
@@ -226,7 +278,7 @@ export default function SpectroView(p: Props) {
           </div>
         )}
       </div>
-      {!spec && <p class="spectro__loading" role="status">{t('spectro.computing')}</p>}
+      {!spec && <p class="spectro__loading" role="status">{t(displayed?.error ? 'lab.analysisFailed' : 'spectro.computing')}</p>}
       {mode === '2d' ? (
         <div class="spectro__stage">
         <div ref={playhead} class="spectro__playhead" hidden aria-hidden="true" />
@@ -240,6 +292,7 @@ export default function SpectroView(p: Props) {
         </div>
       )}
       <figcaption class="spectro__caption">
+        {displayed?.error && <span role="alert">{t(`errors.${displayed.error}`)}</span>}
         <span aria-live="polite">{readout}</span>
         {p.linkTransport && <span>{t('spectro.seekHint')}</span>}
         <span>{difference ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>

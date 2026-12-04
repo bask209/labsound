@@ -575,12 +575,13 @@ test('analytics exception is narrow: on a public page only the official beacon r
 });
 
 test('analytics policy covers every route: beacon allowed only on public content pages (ADR-007)', async ({ request }) => {
+  const ROOM_PRIVATE = /\/(museum|museo)\/(perception|percepcion|loudness-illusion|ilusion-de-sonoridad)$/;
   const PUBLIC = /^\/(en|es)(\/(museum|museo)(\/[a-z0-9-]+)?|\/(guides|guias)(\/[a-z0-9-]+)?|\/(glossary|glosario|privacy|privacidad|open-science|ciencia-abierta|challenges|retos))?$/;
   for (const path of PAIRS.flat()) {
     const html = await (await request.get(path)).text();
     const csp = html.match(/<meta http-equiv="content-security-policy" content="([^"]+)"/i)?.[1] ?? '';
     expect(csp, path).toContain("script-src 'self'");
-    expect(csp.includes('static.cloudflareinsights.com/beacon.min.js/'), path).toBe(PUBLIC.test(path));
+    expect(csp.includes('static.cloudflareinsights.com/beacon.min.js/'), path).toBe(PUBLIC.test(path) && !ROOM_PRIVATE.test(path));
   }
 });
 
@@ -593,7 +594,7 @@ test('private workflows refuse the analytics beacon even when the edge injects i
   let rum = 0;
   await page.route('**/cdn-cgi/rum*', (r) => { rum++; return r.fulfill({ status: 204 }); });
   const inject = async (r: any) => { const res = await r.fetch(); const html = (await res.text()).replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script></body>'); await r.fulfill({ response: res, body: html }); };
-  const PRIVATE = ['/en/lab', '/es/laboratorio', '/en/challenges/abx', '/es/retos/abx', '/en/my-results', '/es/mis-resultados', '/en/your-hearing', '/es/tu-audicion', '/en/audio-quality', '/es/calidad-de-audio', '/en/challenges/guess-the-codec', '/es/retos/encuentra-la-comprimida'];
+  const PRIVATE = ['/en/lab', '/es/laboratorio', '/en/challenges/abx', '/es/retos/abx', '/en/my-results', '/es/mis-resultados', '/en/your-hearing', '/es/tu-audicion', '/en/audio-quality', '/es/calidad-de-audio', '/en/challenges/guess-the-codec', '/es/retos/encuentra-la-comprimida', '/en/museum/perception', '/es/museo/percepcion', '/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'];
   for (const path of PRIVATE) await page.route(`**${path}`, inject);
   await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
   for (const path of PRIVATE) {
@@ -1266,5 +1267,166 @@ test.describe('museum atlas and guided journeys (spec/15 §5)', () => {
     await page.getByRole('button', { name: 'Entiende tu equipo de audio' }).click();
     await expect.poll(() => page.locator('.atlas__scroll').evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  });
+});
+
+/** A noise WAV (16-bit PCM) with the given length and channel count. */
+function noiseWav(seconds: number, channels: number, seed = 7) {
+  const sr = 48000, n = Math.round(sr * seconds), bpf = 2 * channels;
+  let s = seed; const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32) * 2 - 1;
+  const b = Buffer.alloc(44 + n * bpf);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * bpf, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(channels, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * bpf, 28); b.writeUInt16LE(bpf, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * bpf, 40);
+  for (let i = 0; i < n; i++) for (let c = 0; c < channels; c++) b.writeInt16LE(Math.round(rnd() * 0.25 * 32767), 44 + i * bpf + c * 2);
+  return b;
+}
+
+test.describe('A7 release blockers (Opus)', () => {
+  async function startInlineAbx(page: any) {
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
+    for (const box of await page.locator('.abx__checks input').all()) await box.check();
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    await expect(page.getByRole('heading', { name: 'Trial 1 of 16' })).toBeVisible();
+  }
+
+  test('Lab Clear during an inline ABX run stops its audio, drops its resume record and frees the output layout', async ({ page }) => {
+    await startInlineAbx(page);
+    await page.getByRole('button', { name: /Play A/ }).click();
+    await expect(page.locator('[data-stop-all]')).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).not.toBeNull();
+    await page.getByRole('button', { name: 'Clear all files' }).click();
+    await expect(page.locator('.abx')).toHaveCount(0);
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    expect(await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).toBeNull();
+    // a different layout (mono) plays straight away: the four stereo slots are gone
+    await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'mono.wav', mimeType: 'audio/wav', buffer: noiseWav(2, 1) });
+    const play = page.locator('.lab .clip-player__play').first();
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.lab .error')).toHaveCount(0);
+    await page.locator('[data-stop-all]').click();
+  });
+
+  test('ABX: a change of LabSound volume during the run ends it as invalid', async ({ page }) => {
+    await startInlineAbx(page);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
+    await expect(page.getByText(/LabSound’s volume setting changed during the test/)).toBeVisible();
+    await expect(page.getByText(/You answered/)).toHaveCount(0);
+    // the download is the same record that was saved: conditions, output layout and the invalid status
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export result (JSON)' }).click();
+    const json = JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
+    expect(json.status).toBe('invalid');
+    expect(json.invalidReason).toBe('reasonVolume');
+    expect(json.output).toHaveProperty('foldedToMono', false);
+    expect(json.declaredConditions).toEqual({ sameDevice: true, fixedVolume: true, effectsOff: true });
+    expect(json.pValue ?? null).toBeNull();
+  });
+
+  test('ABX: a known mono output is disclosed on the setup screen, before consent and without the preview', async ({ page }) => {
+    await page.addInitScript(() => { Object.defineProperty(AudioDestinationNode.prototype, 'maxChannelCount', { configurable: true, get: () => 1 }); });
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
+    // shown on the setup screen itself, without the optional volume preview
+    await expect(page.getByText(/single-channel \(mono\) output/)).toBeVisible();
+  });
+
+  test('A9: Clear while Begin is still sealing leaves no resume record and nothing to continue', async ({ page }) => {
+    // Hold the AES-GCM seal of the hidden assignments until the test releases it.
+    await page.addInitScript(() => {
+      const w = window as any; const enc = SubtleCrypto.prototype.encrypt; w.__held = [];
+      SubtleCrypto.prototype.encrypt = function (this: SubtleCrypto, ...args: any[]) {
+        return new Promise((res, rej) => w.__held.push(() => (enc as any).apply(this, args).then(res, rej)));
+      } as any;
+    });
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
+    for (const box of await page.locator('.abx__checks input').all()) await box.check();
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__held.length)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Clear all files' }).click();
+    await expect(page.locator('.abx')).toHaveCount(0);
+    await page.evaluate(() => { for (const f of (window as any).__held.splice(0)) f(); });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).toBeNull();
+    await page.goto('/en/challenges/abx');
+    await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toHaveCount(0);
+  });
+
+  async function abxToTrial3(page: any) {
+    await page.goto('/en/challenges/abx');
+    await page.selectOption('#abx-n', '10');
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
+    for (const box of await page.locator('.abx__checks input').all()) await box.check();
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: 'Play X' }).click(); await page.getByRole('button', { name: 'X is A' }).click(); }
+    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+  }
+  async function continueInSpanish(page: any) {
+    await page.locator('[data-lang-switch]').click();
+    await expect(page).toHaveURL(/\/es\/retos\/abx$/);
+    await page.getByRole('button', { name: 'Continuar la prueba' }).click();
+  }
+
+  test('A9: a volume change between pages ends the resumed run as invalid, not as one mixed result', async ({ page }) => {
+    await abxToTrial3(page);
+    await page.evaluate(() => localStorage.setItem('labsound.volumeDb', '-40'));
+    await continueInSpanish(page);
+    await expect(page.getByText(/el ajuste de volumen de LabSound cambió durante la prueba/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /Ensayo 3 de 10/ })).toHaveCount(0);
+  });
+
+  test('A9: an output-layout change between pages ends the resumed run as invalid', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(AudioDestinationNode.prototype, 'maxChannelCount', { configurable: true, get: () => Number(sessionStorage.getItem('__ch') ?? 2) });
+    });
+    await abxToTrial3(page);
+    await page.evaluate(() => sessionStorage.setItem('__ch', '1'));
+    await continueInSpanish(page);
+    await expect(page.getByText(/cambió la salida de audio/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /Ensayo 3 de 10/ })).toHaveCount(0);
+  });
+
+  test('provenance: a late verdict for one file never appears under another', async ({ page }) => {
+    // Slow the analysis start so the selection can change while it is pending.
+    await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...r: any[]) => st(f, ms === 20 ? 1500 : ms, ...r); });
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([
+      { name: 'long.wav', mimeType: 'audio/wav', buffer: noiseWav(5, 2, 3) },
+      { name: 'short.wav', mimeType: 'audio/wav', buffer: noiseWav(2, 2, 9) },
+    ]);
+    const picks = page.locator('.lab__pick');
+    await expect(picks).toHaveCount(2);
+    await expect(page.locator('.lab__list .small').filter({ hasText: 'Loading' })).toHaveCount(0, { timeout: 30_000 });
+    await picks.nth(0).click();
+    const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
+    await run.click();
+    await picks.nth(1).click();
+    await page.waitForTimeout(2500);
+    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
+    // back on the eligible file: no stale verdict either; a fresh run works
+    await picks.nth(0).click();
+    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
+    await run.click();
+    await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });
 });

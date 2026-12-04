@@ -10,7 +10,7 @@
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport, type Spectrogram } from '../../contracts';
+import { LabSoundError, type AnalysisConfig, type Locale, type LoudnessReport } from '../../contracts';
 import { translate, formatRate, formatBytes, formatDb, formatFixed, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
 import { loadManifest, variantUrl, analysisChannel, type Clip } from '../../lib/state/library';
@@ -21,6 +21,8 @@ import type { Comparison } from '../../lib/compare/pipeline';
 import { averageSpectrumScratchBytes, type AveragedSpectrum } from '../../lib/dsp/avgspec';
 import { estimateStftBytes, requireBudget } from '../../lib/memory/budget';
 import { checkCancelled } from '../../lib/worker-client/checkpoint';
+import type { DisplayResult } from '../../lib/gpu/display';
+import { useDisplayPreference } from '../../lib/gpu/preference';
 import type { AnalysisClient } from '../../lib/worker-client';
 import { downloadText } from '../../lib/state/depth';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
@@ -80,7 +82,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [picked, setPicked] = useState<{ key: string; bounds: [number, number] } | null>(null);
   const [loop, setLoop] = useState(false);
   const [intervalResult, setIntervalResult] = useState<IntervalResult | null>(null);
-  const [display, setDisplay] = useState<{ key: string; spec?: Spectrogram; error?: string } | null>(null);
+  const displayPreference = useDisplayPreference();
+  const [display, setDisplay] = useState<{ key: string; preference: typeof displayPreference; result?: DisplayResult; error?: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
   const clientP = useRef<Promise<AnalysisClient> | null>(null);
@@ -152,7 +155,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       if (ac.signal.aborted) return;
       const item = liveWorkspace.current.items.find((item) => item.key === key);
       if (item?.status === 'ready') update(key, { loudError: errorCode(error) });
-      else update(key, { status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED' });
+      else update(key, {
+        status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED',
+        errorParams: error instanceof LabSoundError ? error.params : undefined,
+      });
     }).finally(() => files.current.delete(key));
   }
 
@@ -286,6 +292,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     return () => ac.abort();
   }, [intervalKey]);
 
+  const readDisplaySamples = useMemo(() => audio
+    ? (start: number, end: number) => midSignal(audio, start, Math.min(audio.frames, end))
+    : undefined, [audio]);
+
   useLayoutEffect(() => {
     if (!audio || !current) return;
     const ac = new AbortController(), key = current.key;
@@ -296,14 +306,18 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       };
       // The display reserve covers both grids. Admit the mixed channel and worker copy here.
       const estimate = estimateStftBytes(audio.frames, config);
-      requireBudget(workspaceBytes() - DISPLAY_BYTES / 2 + estimate);
-      const spec = await client.stft(midSignal(audio, 0, audio.frames), sr, config, { signal: ac.signal });
-      if (!ac.signal.aborted) setDisplay({ key, spec });
+      const retained = workspaceBytes() - DISPLAY_BYTES / 2;
+      requireBudget(retained + estimate);
+      const result = await client.displayStft(midSignal(audio, 0, audio.frames), sr, config, displayPreference,
+        { signal: ac.signal, workspaceBytes: retained });
+      if (!ac.signal.aborted) setDisplay({ key, preference: displayPreference, result });
     }).catch((error) => {
-      if (!ac.signal.aborted) setDisplay({ key, error: errorCode(error) });
+      if (!ac.signal.aborted) setDisplay({ key, preference: displayPreference, error: errorCode(error) });
     });
     return () => ac.abort();
-  }, [current?.key, audio]);
+  }, [current?.key, audio, displayPreference]);
+
+  const currentDisplay = display?.key === current?.key && display?.preference === displayPreference ? display : null;
 
   useEffect(() => {
     const c = specCanvas.current; if (!c || !spec) return;
@@ -425,7 +439,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           <span class="small">{t('lab.accepted')}</span>
         </div>
       )}
-      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
+      <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.wv,.opus,.ogg,.dsf,.dff" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
         const files = Array.from(e.currentTarget.files ?? []);
         e.currentTarget.value = '';
         onFiles(files);
@@ -450,7 +464,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           </ul>
         </div>
       )}
-      {current?.status === 'error' && <p class="error" role="alert">{t(current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : `errors.${current.error ?? 'E_DECODE_FAILED'}`, { codec: '?', channels: '?', bits: '?', size: '?' })}</p>}
+      {current?.status === 'error' && <p class="error" role="alert">{t(
+        current.error === 'E_TOO_LARGE' ? 'lab.memoryLimit'
+          : current.error === 'E_UNSUPPORTED_CODEC' && current.errorParams?.codec === 'WavPack' ? 'lab.wavpackUnsupported'
+          : current.error === 'E_UNSUPPORTED_CODEC' && current.errorParams?.codec === 'ALAC' ? 'lab.alacUnsupported'
+          : `errors.${current.error ?? 'E_DECODE_FAILED'}`,
+        { codec: '?', channels: '?', bits: '?', size: '?', ...current.errorParams },
+      )}</p>}
 
       {current?.audio && (
         <div class="lab__ws">
@@ -465,8 +485,11 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             runJob={runJob} workspaceBytes={workspaceBytes}
             onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />}
           <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)} />
-          {display?.key === current.key && display.spec && <SpectroView locale={locale} signal={null} spectrogram={display.spec} sourceDuration={current.audio.frames / sr} sampleRate={sr} settings={{ ...DEFAULT_SPECTRO, hop: display.spec.config.hopSize }} title={label(current)} linkTransport />}
-          {display?.key === current.key && display.error && <p class="error" role="alert">{t(display.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
+          {currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
+            sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
+            displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
+            settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}
+          {currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
 
           <div class="lab__cols">
             <section class="panel">

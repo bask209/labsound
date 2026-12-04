@@ -10,7 +10,7 @@ export function validateSize(n: number): void {
 }
 
 export function admitStft(input: Float32Array, sampleRate: number, config: AnalysisConfig,
-  backend: GpuBackend | undefined, workerCopy = false): number {
+  backend: GpuBackend | undefined, workerCopy = false, workspaceBytes = 0): number {
   const { fftSize, hopSize, center } = config;
   if (!Number.isSafeInteger(hopSize) || hopSize <= 0) throw new RangeError('Invalid STFT hop size');
   validateSize(fftSize);
@@ -30,15 +30,15 @@ export function admitStft(input: Float32Array, sampleRate: number, config: Analy
     const tileBytes = tileFrames * (3 * COMPLEX_BYTES * (size + size / 2 + 1) + 8);
     return base - length * 8 + backingBytes + tileBytes;
   };
-  const size = estimate(input.length, hopSize, fftSize, inputBytes);
+  const size = workspaceBytes + estimate(input.length, hopSize, fftSize, inputBytes);
   if (admit(size, budget).status === 'ok') return frameCount(input.length, hopSize, fftSize);
 
   let low = hopSize;
   let high = Math.max(hopSize, input.length - (center ? 0 : fftSize) + 1);
-  if (admit(estimate(input.length, high, fftSize, inputBytes), budget).status === 'ok') {
+  if (admit(workspaceBytes + estimate(input.length, high, fftSize, inputBytes), budget).status === 'ok') {
     while (low < high) {
       const mid = Math.floor((low + high) / 2);
-      if (admit(estimate(input.length, mid, fftSize, inputBytes), budget).status === 'ok') high = mid;
+      if (admit(workspaceBytes + estimate(input.length, mid, fftSize, inputBytes), budget).status === 'ok') high = mid;
       else low = mid + 1;
     }
     throw new LabSoundError('E_TOO_LARGE', { size, minHopSize: low });
@@ -48,7 +48,7 @@ export function admitStft(input: Float32Array, sampleRate: number, config: Analy
   // give the excerpt limit together with the FFT size it requires.
   let excerptFftSize = fftSize;
   const excerptFits = (frames: number) =>
-    admit(estimate(frames, hopSize, excerptFftSize, frames * 4 * copies), budget).status === 'ok';
+    admit(workspaceBytes + estimate(frames, hopSize, excerptFftSize, frames * 4 * copies), budget).status === 'ok';
   while (excerptFftSize > 1 && !excerptFits(center ? 1 : excerptFftSize)) excerptFftSize /= 2;
   low = 0;
   high = input.length;

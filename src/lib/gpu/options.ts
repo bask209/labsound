@@ -20,6 +20,8 @@ export interface GpuOptions {
   backend?: GpuBackend;
   signal?: AbortSignal;
   onMetrics?: (metrics: GpuMetrics) => void;
+  /** Avoid queue timing fences when the caller only needs the selected backend. */
+  measurePhases?: boolean;
 }
 
 export function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {

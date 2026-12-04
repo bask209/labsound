@@ -9,6 +9,7 @@ export interface LabItem {
   loud?: LoudnessReport | null;
   loudError?: string;
   error?: string;
+  errorParams?: Record<string, string | number>;
   builtin?: boolean;
   from?: string;
   made?: string;

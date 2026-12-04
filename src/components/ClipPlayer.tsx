@@ -14,6 +14,7 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const id = useRef(`clip-${++seq}`);
   const [st, setSt] = useState<PlaybackState | null>(null);
+  const [seekPreview, setSeekPreview] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const loadedFor = useRef<DecodedAudio | null>(null);
@@ -120,9 +121,16 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, loopSec =
       <button type="button" class="btn btn--solid clip-player__play" onClick={toggle} disabled={busy} aria-pressed={playing}>
         {playing ? t('common.pause') : t('common.play')}
       </button>
-      <input type="range" class="clip-player__seek" min={0} max={1000} value={total ? Math.round((pos / total) * 1000) : 0}
-        aria-label={t('abx.position')} aria-valuetext={`${formatFixed(pos / ctxRate, 1, locale)} s`}
-        onChange={(e) => seek(+(e.target as HTMLInputElement).value / 1000)} />
+      <input type="range" class="clip-player__seek" min={0} max={1000}
+        value={seekPreview ?? (total ? Math.round((pos / total) * 1000) : 0)}
+        aria-label={t('abx.position')} aria-valuetext={`${formatFixed((seekPreview === null ? pos : seekPreview * total / 1000) / ctxRate, 1, locale)} s`}
+        onInput={(e) => setSeekPreview(e.currentTarget.valueAsNumber)}
+        onPointerCancel={() => setSeekPreview(null)} onBlur={() => setSeekPreview(null)}
+        onChange={(e) => {
+          const fraction = e.currentTarget.valueAsNumber / 1000;
+          setSeekPreview(null);
+          void seek(fraction);
+        }} />
       <span class="clip-player__time">{formatFixed(pos / ctxRate, 1, locale)} / {formatFixed(total / ctxRate, 1, locale)} s</span>
       <span class="small clip-player__safety">{t('safety.short')}</span>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}

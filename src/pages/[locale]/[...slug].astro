@@ -3,8 +3,9 @@
  * Generates every localized static route from the single route table.
  * Only LIVE_ROUTES are built (unfinished rooms are never published).
  */
-import type { Locale, RouteId } from '../../contracts';
+import type { Locale } from '../../contracts';
 import { LOCALES, LIVE_ROUTES, ROUTES } from '../../lib/i18n';
+import type { SiteRouteId } from '../../lib/i18n/routes';
 import Home from '../../views/Home.astro';
 import Museum from '../../views/Museum.astro';
 import Fourier from '../../views/exhibits/Fourier.astro';
@@ -27,6 +28,7 @@ import Game from '../../views/Game.astro';
 import Guide from '../../views/Guide.astro';
 import Guides from '../../views/Guides.astro';
 import Lab from '../../views/Lab.astro';
+import GpuDiagnostic from '../../views/GpuDiagnostic.astro';
 import Quality from '../../views/Quality.astro';
 import Science from '../../views/Science.astro';
 import Glossary from '../../views/Glossary.astro';
@@ -45,10 +47,10 @@ export function getStaticPaths() {
 }
 
 const { locale } = Astro.params as { locale: Locale };
-const { routeId } = Astro.props as { routeId: RouteId };
-const VIEWS: Partial<Record<RouteId, any>> = {
+const { routeId } = Astro.props as { routeId: SiteRouteId };
+const VIEWS: Partial<Record<SiteRouteId, any>> = {
   home: Home, museum: Museum, 'exhibit.waves': Waves, 'exhibit.microscope': Microscope, 'exhibit.stereo': Stereo, 'exhibit.lossless': Lossless, 'exhibit.fourier': Fourier, 'exhibit.frequency': Frequency, 'exhibit.lossy': Lossy, 'exhibit.dsd': Dsd, 'exhibit.mastering': Mastering, 'exhibit.loudness': Loudness, 'exhibit.hardware': Hardware, 'exhibit.perception': Perception, hearing: Hearing,
-  challenges: Challenges, 'challenge.abx': Abx, 'challenge.spot': Spot, 'challenge.codec': Game, 'challenge.pitch': Game, 'challenge.memory': Game, 'challenge.volume': Game, 'challenge.stereo': Game, 'challenge.beyondcd': Game, 'challenge.detective': Game, guides: Guides, 'guide.flacmp3': Guide, 'guide.abx': Guide, 'guide.spectrogram': Guide, lab: Lab, quality: Quality, science: Science, glossary: Glossary, privacy: Privacy, results: Results,
+  challenges: Challenges, 'challenge.abx': Abx, 'challenge.spot': Spot, 'challenge.codec': Game, 'challenge.pitch': Game, 'challenge.memory': Game, 'challenge.volume': Game, 'challenge.stereo': Game, 'challenge.beyondcd': Game, 'challenge.detective': Game, guides: Guides, 'guide.flacmp3': Guide, 'guide.abx': Guide, 'guide.spectrogram': Guide, lab: Lab, quality: Quality, 'quality.gpuDiagnostic': GpuDiagnostic, science: Science, glossary: Glossary, privacy: Privacy, results: Results,
 };
 const View = VIEWS[routeId];
 if (!View) throw new Error(`No view for live route ${routeId}`);
