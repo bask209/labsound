@@ -2,6 +2,7 @@
 .spatial__header { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }
 .spatial__header h3 { margin-block: 0; }
 .spatial { --spatial-background: #120a2e; min-width: 0; }
+.dsd__landscape .spatial { max-width: 42rem; margin-inline: auto; }
 .spatial__presets { display: flex; flex-wrap: wrap; gap: .375rem; margin-block: .75rem .5rem; }
 .spatial__presets .btn { --btn-bg: var(--wall); min-height: 38px; }
 .spatial__presets [aria-pressed='true'] { --btn-bg: var(--room); --btn-fg: var(--room-fg); --btn-bd: var(--room); }

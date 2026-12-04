@@ -104,7 +104,7 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
     hz: formatFixed(data.frequency[band], 2, locale), order: order + 1,
     db: formatFixed(data.levels[order][band], 2, locale),
   }) : '';
-  return <section class="panel" aria-labelledby="dsd-landscape">
+  return <section class="panel dsd__landscape" aria-labelledby="dsd-landscape">
     <div class="spatial__header">
       <h3 id="dsd-landscape">{text.dsdTitle}</h3>
       <SpatialToggle locale={locale} mode={mode} setMode={(next) => {
