@@ -378,7 +378,12 @@ export default function SpectroView(p: Props) {
       <figcaption class="spectro__caption">
         {displayed?.error && <span role="alert">{t(`errors.${displayed.error}`)}</span>}
         <span class="spectro__readout" aria-live="polite">{readout}</span>
-        {interactive && mode === '2d' && <span id="lab-viewport-hint">{t('lab.viewportHint')}</span>}
+        {interactive && mode === '2d' && (
+          <details class="spectro__keys">
+            <summary>{t('lab.viewportKeys')}</summary>
+            <span id="lab-viewport-hint">{t('lab.viewportHint')}</span>
+          </details>
+        )}
         {p.linkTransport && !interactive && <span>{t('spectro.seekHint')}</span>}
         <span>{difference ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
         {p.settings.log && <span>{t('spectro.logNote')}</span>}

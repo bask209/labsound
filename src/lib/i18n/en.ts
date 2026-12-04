@@ -489,6 +489,7 @@ const en = {
     tab_spectrum: 'Spectrum',
     tab_compare: 'Compare',
     tab_provenance: 'Provenance',
+    viewportKeys: 'Keys and gestures',
     viewportHint: 'Wheel or pinch to zoom time. Drag or use ←/→ to pan. Shift-drag selects an interval. +/− zoom, 0 resets, click or Enter seeks.',
     viewWindow: 'Visible time window',
     viewWindowRange: '{a} to {b} seconds',

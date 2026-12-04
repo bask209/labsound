@@ -490,6 +490,7 @@ const es: Dict = {
     tab_spectrum: 'Espectro',
     tab_compare: 'Comparar',
     tab_provenance: 'Procedencia',
+    viewportKeys: 'Teclas y gestos',
     viewportHint: 'Acerca el tiempo con la rueda o con dos dedos. Arrastra o usa ←/→ para desplazar. Mayús + arrastrar selecciona un intervalo. +/− amplían, 0 restablece, clic o Intro salta al punto.',
     viewWindow: 'Intervalo de tiempo visible',
     viewWindowRange: 'De {a} a {b} segundos',
