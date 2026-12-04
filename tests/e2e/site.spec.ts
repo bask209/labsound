@@ -1376,6 +1376,43 @@ test.describe('A7 release blockers (Opus)', () => {
     await expect(page.getByRole('heading', { name: /Ensayo 3 de 10/ })).toHaveCount(0);
   });
 
+  test('A11: a volume change while Begin is sealing withdraws the run; nothing is scored under mixed gain', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as any; const enc = SubtleCrypto.prototype.encrypt; w.__held = []; w.__pass = false;
+      SubtleCrypto.prototype.encrypt = function (this: SubtleCrypto, ...args: any[]) {
+        if (w.__pass) return (enc as any).apply(this, args);
+        return new Promise((res, rej) => w.__held.push(() => (enc as any).apply(this, args).then(res, rej)));
+      } as any;
+    });
+    await page.goto('/en/challenges/abx');
+    await page.selectOption('#abx-n', '10');
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
+    for (const box of await page.locator('.abx__checks input').all()) await box.check();
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__held.length)).toBeGreaterThan(0);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -40 })));
+    await page.evaluate(() => { const w = window as any; w.__pass = true; for (const f of w.__held.splice(0)) f(); });
+    await expect(page.getByText(/changed while the test was starting/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).toBeNull();
+    // Begin again: one run under one gain
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+  });
+
+  test('A11: a tab opened from this one can begin its own run without losing the opener\'s resumable run', async ({ page }) => {
+    await abxToTrial3(page);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open('/en/lab'); })]);
+    await popup.waitForLoadState();
+    expect(await popup.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).not.toBeNull();
+    await startInlineAbx(popup);
+    await popup.close();
+    await page.reload();
+    await page.getByRole('button', { name: 'Continue the test' }).click();
+    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible({ timeout: 45_000 });
+  });
+
   test('provenance: a late verdict for one file never appears under another', async ({ page }) => {
     // Slow the analysis start so the selection can change while it is pending.
     await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...r: any[]) => st(f, ms === 20 ? 1500 : ms, ...r); });

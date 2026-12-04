@@ -1486,6 +1486,7 @@ const en = {
     E_ALIGNMENT_UNCERTAIN: 'The two files could not be aligned with confidence, so they cannot be used for a formal test.',
     E_LOUDNESS_UNDEFINED: 'Loudness is undefined for this selection (for example, near silence), so levels were not matched.',
     E_INTERNAL: 'Something went wrong inside LabSound. Reloading the page usually helps.',
+    E_CONDITIONS_CHANGED: 'The volume or the audio output changed while the test was starting. Nothing was recorded. Check your setup and select Begin test again.',
   },
 } as const;
 
