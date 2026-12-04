@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
-import { translate, formatFixed } from '../../lib/i18n';
+import { translate, formatFixed, pathFor } from '../../lib/i18n';
 import type { RecordingProvenance } from '../../lib/provenance/recording';
 import { setupPlot, formatHz } from '../../lib/viz/plot2d';
 
@@ -110,6 +110,7 @@ export default function ProvenancePanel({ locale, audio, analyze, onResult }: Pr
         </div>
       )}
       <p class="small">{t('lab.provPrivacy')}</p>
+      <p class="small"><a href={pathFor('science.provenanceV2', locale)}>{t('science.provenanceCard')}</a></p>
     </section>
   );
 }

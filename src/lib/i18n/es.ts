@@ -524,6 +524,7 @@ const es: Dict = {
     matchNoMeasurement: "Las mediciones de ganancia y residuo requieren la misma disposición de canales.",
     matchModelScore: "Confianza del modelo de {score} en una escala de 0 a 1.",
     matchModelAbstains: "El modelo de confianza se abstuvo. Puntuación de {score} en una escala de 0 a 1.",
+    matchModelExplanation: 'La puntuación estima la probabilidad de que el desfase calculado por DSP esté como máximo a 0,125 ms del valor correcto en las condiciones evaluadas. Por debajo de 0,80 el modelo se abstiene. El DSP determina la alineación y la ganancia.',
     matchCandidates: "Desplazamientos candidatos en segundos ({lags})",
     matchSegments: "Alineación por segmento ({agreement} % de concordancia)",
     matchSegmentCaption: "Mediciones de alineación local",

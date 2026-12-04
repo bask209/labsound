@@ -257,7 +257,7 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
   ['en', '/en/lab', /Alignment by segment/, /Check for signs of past lossy encoding/, 'Evidence across the recording', 'Export analysis (JSON)'],
   ['es', '/es/laboratorio', /Alineación por segmento/, /Buscar señales de una codificación con pérdida anterior/, 'Indicios a lo largo de la grabación', 'Exportar análisis (JSON)'],
 ] as const) {
-  test(`Audio Lab recording evidence shows alignment and provenance in ${lang}`, async ({ page }) => {
+  test(`Audio Lab recording evidence shows alignment, provenance and v2 model cards in ${lang}`, async ({ page, request }) => {
     const bad = auditNetwork(page);
     const [a, b] = wavPair(9);
     await page.goto(route);
@@ -273,6 +273,17 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
     await page.getByRole('button', { name: run }).click();
     const table = page.getByRole('table', { name: evidence });
     await expect(table.getByRole('rowheader')).toHaveCount(2, { timeout: 30_000 });
+    const cardPaths = lang === 'en'
+      ? ['/en/open-science/matching-v2', '/en/open-science/provenance-v2']
+      : ['/es/ciencia-abierta/alineacion-v2', '/es/ciencia-abierta/procedencia-v2'];
+    for (const [index, panel] of ['.lab__compare', '.prov'].entries()) {
+      const link = page.locator(panel).getByRole('link', { name: /v2/ });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', cardPaths[index]);
+      const response = await request.get((await link.getAttribute('href'))!);
+      expect(response.status()).toBe(200);
+      expect(await response.text()).toContain('Recording rights / Derechos de las grabaciones');
+    }
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: exportButton }).click(),

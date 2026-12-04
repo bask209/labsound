@@ -1,6 +1,6 @@
 /** @jsxImportSource preact */
 import type { Locale } from '../../contracts';
-import { formatFixed, translate } from '../../lib/i18n';
+import { formatFixed, pathFor, translate } from '../../lib/i18n';
 import type { RecordingMatch } from '../../lib/ml/recording-confidence';
 
 export default function AlignmentEvidence({ locale, match }: {
@@ -20,6 +20,8 @@ export default function AlignmentEvidence({ locale, match }: {
       {match.advisoryScore !== null && <p class="small">{t(match.advisoryAbstains ? 'matchModelAbstains' : 'matchModelScore', {
         score: fmt(match.advisoryScore),
       })}</p>}
+      <p class="small">{t('matchModelExplanation')}</p>
+      <p class="small"><a href={pathFor('science.matchingV2', locale)}>{translate(locale, 'science.matchingCard')}</a></p>
       {match.candidates.length > 1 && <p class="small">{t('matchCandidates', {
         lags: match.candidates.map(candidate => fmt(candidate.lagSeconds, 4)).join(' / '),
       })}</p>}

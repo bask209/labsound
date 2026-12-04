@@ -523,6 +523,7 @@ const en = {
     matchNoMeasurement: "Gain and residual measurements require matching channel layouts.",
     matchModelScore: "Model confidence score {score} on a 0–1 scale.",
     matchModelAbstains: "The confidence model abstained. Score {score} on a 0–1 scale.",
+    matchModelExplanation: 'The score estimates how likely the DSP offset is to be within 0.125 ms under the tested conditions. Below 0.80 the model gives no opinion. DSP determines alignment and gain.',
     matchCandidates: "Candidate offsets in seconds ({lags})",
     matchSegments: "Alignment by segment ({agreement}% agreement)",
     matchSegmentCaption: "Local alignment measurements",
