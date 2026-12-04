@@ -6,7 +6,7 @@ import { disposeModel, type SpatialLabel, type SpatialModel } from './types';
 
 export function createSpatialRenderer(host: HTMLElement, onPreset: (index: number) => void, onContextChange: (lost: boolean) => void) {
   const canvas = document.createElement('canvas');
-  // Use the capped device pixel ratio for edge detail. Multisampling can crash CPU-only Chromium's WebGL process.
+  // Use the capped device pixel ratio for edge detail and keep the framebuffer single-sampled.
   const context = canvas.getContext('webgl2', { alpha: true, antialias: false });
   if (!context) throw new Error('WebGL 2 unavailable');
   let renderer: WebGLRenderer;

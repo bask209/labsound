@@ -34,15 +34,61 @@ test.describe('3D scenes', () => {
     return switchTo3d(page);
   }
 
-  async function auditRoom(page: Page) {
-    const results = await new AxeBuilder({ page }).include('.room-body')
-      .options({ resultTypes: ['violations'] })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  async function auditRoom(page: Page, browserName: string) {
+    const axe = new AxeBuilder({ page }).include('.room-body').options({ resultTypes: ['violations'] })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']);
+    // Scan Firefox's single-document rooms before the interaction assertions to
+    // avoid the content-process crash reproduced in docs/review/PERFORMANCE.md.
+    if (browserName === 'firefox') axe.setLegacyMode(true);
+    const results = await axe.analyze();
     expect(results.violations).toEqual([]);
+  }
+
+  async function requireWebGlDraw(page: Page) {
+    const unavailable = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const gl = canvas.getContext('webgl2', { antialias: false });
+      if (!gl) return 'Browser cannot create a WebGL 2 context';
+      try {
+        // Creating a context alone passes on hosts where the software shader compiler crashes.
+        const program = gl.createProgram();
+        if (!program) return 'Browser cannot create a WebGL 2 shader program';
+        const shaders = [
+          [gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(0,0,0,1);gl_PointSize=1.0;}'],
+          [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;out vec4 color;void main(){color=vec4(1,0,0,1);}'],
+        ] as const;
+        for (const [type, source] of shaders) {
+          const shader = gl.createShader(type)!;
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          gl.attachShader(program, shader);
+        }
+        gl.linkProgram(program);
+        gl.useProgram(program);
+        gl.drawArrays(gl.POINTS, 0, 1);
+        const pixel = new Uint8Array(4);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        if (pixel[0] !== 255 || pixel[3] !== 255) {
+          // Chromium reports a software GPU-process crash asynchronously after readPixels returns.
+          if (!gl.isContextLost()) await new Promise<void>((resolve) => {
+            canvas.addEventListener('webglcontextlost', () => resolve(), { once: true });
+            setTimeout(resolve, 1_000);
+          });
+          if (gl.isContextLost()) return 'Browser lost the WebGL 2 context during a minimal shader draw';
+          throw new Error(`WebGL 2 probe did not draw opaque red (GL error ${gl.getError()}): ${pixel}`);
+        }
+        return '';
+      } finally {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    });
+    test.skip(Boolean(unavailable), unavailable);
   }
 
   for (const scene of scenes) {
     test(`${scene.label} keyboard presets, picking, reduced motion and axe`, async ({ page, browserName }) => {
+      await requireWebGlDraw(page);
       const errors: string[] = [];
       const imports: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -51,19 +97,12 @@ test.describe('3D scenes', () => {
       });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto(scene.en);
-      if (browserName !== 'chromium' && !process.env.PW_HEADED_3D) {
-        const supported = await page.evaluate(() => {
-          const gl = document.createElement('canvas').getContext('webgl2');
-          gl?.getExtension('WEBGL_lose_context')?.loseContext();
-          return Boolean(gl);
-        });
-        test.skip(!supported, 'Headless browser has no WebGL 2 context');
-      }
       expect(imports).toEqual([]);
       const viewport = await switchTo3d(page);
-      await expect(viewport).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
+      await viewport.and(page.locator('[aria-busy="false"]')).waitFor({ state: 'visible', timeout: 30_000 });
       expect(imports.length).toBeGreaterThan(0);
       await viewport.scrollIntoViewIfNeeded();
+      await auditRoom(page, browserName);
       await viewport.focus();
       const preset = (i: number) => page.getByRole('button', { name: scene.presets[i], exact: true });
       // The axis overlays share the scene's camera. Read their projected positions without a GPU readback.
@@ -107,11 +146,10 @@ test.describe('3D scenes', () => {
       }
       await expect(readout).toHaveText(scene.pick);
       if (scene.slug === 'fourier') await expect(page.locator('.ff__fader.spatial__selection')).toHaveCount(1);
-      await auditRoom(page);
       expect(errors).toEqual([]);
     });
 
-    test(`${scene.label} localized fallback and axe with WebGL off`, async ({ page }) => {
+    test(`${scene.label} localized fallback and axe with WebGL off`, async ({ page, browserName }) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -122,13 +160,41 @@ test.describe('3D scenes', () => {
         } as typeof original;
       });
       await open3d(page, scene.es);
-      await expect(page.getByText('3D no está disponible', { exact: false })).toBeVisible({ timeout: 30_000 });
+      await page.getByText('3D no está disponible', { exact: false }).waitFor({ state: 'visible', timeout: 30_000 });
+      await auditRoom(page, browserName);
       await expect(page.getByRole('button', { name: '2D', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator(scene.fallback)).toBeVisible();
-      await auditRoom(page);
       expect(errors).toEqual([]);
     });
   }
+
+  test('restores the same context after showing the localized 2D instrument', async ({ page }) => {
+    await requireWebGlDraw(page);
+    await page.goto(scenes[0].es);
+    const viewport = await switchTo3d(page);
+    await expect(viewport).toHaveAttribute('aria-busy', 'false');
+    await viewport.scrollIntoViewIfNeeded();
+    const canvas = await viewport.locator('canvas').elementHandle();
+    expect(canvas).not.toBeNull();
+    await canvas!.evaluate((element) => {
+      const context = element.getContext('webgl2')!;
+      const extension = context.getExtension('WEBGL_lose_context')!;
+      element.addEventListener('test-restore-context', () => extension.restoreContext(), { once: true });
+      extension.loseContext();
+    });
+    const fallback = page.locator(scenes[0].fallback);
+    await expect(fallback).toBeVisible();
+    await expect(viewport).toBeHidden();
+    await expect(page.locator('[role="status"]').filter({ hasText: 'La vista 3D perdió la conexión' })).toBeVisible();
+    await canvas!.evaluate((element) => element.dispatchEvent(new Event('test-restore-context')));
+    await expect(viewport).toBeVisible();
+    await expect(fallback).toBeHidden();
+    expect(await canvas!.evaluate((element) => element.isConnected && !element.getContext('webgl2')!.isContextLost())).toBe(true);
+    await expect(viewport.locator('canvas')).toHaveCount(1);
+    await page.getByRole('button', { name: '2D', exact: true }).click();
+    await expect(viewport).toHaveCount(0);
+    await expect.poll(() => canvas!.evaluate((element) => element.getContext('webgl2')!.isContextLost())).toBe(true);
+  });
 
   test('screenshots at 1440 and 390 px in both languages', async ({ page }) => {
     test.skip(!process.env.SPATIAL_EVIDENCE, 'Opt-in screenshot evidence');
