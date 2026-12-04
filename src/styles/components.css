@@ -468,21 +468,32 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
   .lab__bench[data-ready] table.lab__table td:last-child { grid-column: 2; text-align: left; padding-top: 0; }
   .lab__tabs {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-1);
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-color: var(--ink-3) var(--wall-2);
     border-bottom: 1px solid var(--line-strong);
-    padding-bottom: var(--s-2);
+    padding-bottom: var(--s-1);
+    background:
+      linear-gradient(90deg, var(--paper) 55%, transparent) left / 16px 100% local,
+      linear-gradient(270deg, var(--paper) 55%, transparent) right / 16px 100% local,
+      linear-gradient(90deg, var(--line-strong), transparent) left / 8px 100% scroll,
+      linear-gradient(270deg, var(--line-strong), transparent) right / 8px 100% scroll;
+    background-repeat: no-repeat;
   }
   .lab__tabs button {
+    flex: 0 0 auto;
     min-height: 38px;
-    padding-inline: var(--s-2);
-    background: var(--paper);
+    padding-inline: 3px;
+    background: transparent;
     border: 1px solid transparent;
-    border-radius: var(--radius-panel);
+    border-radius: var(--radius-field);
     color: var(--ink);
-    font: 650 var(--step--1)/1.2 var(--font-text);
+    font: 650 .76rem/1.2 var(--font-text);
+    white-space: nowrap;
     cursor: pointer;
   }
+  .lab__tabs button:focus-visible { outline-offset: -3px; }
   .lab__tabs button[aria-selected='true'] { border-color: var(--line-strong); background: var(--wall-2); }
   .lab__tabs button:hover { text-decoration: underline; }
 }
