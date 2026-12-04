@@ -13,6 +13,9 @@ export interface ResumeMeta {
   n: number;
   checks: boolean[];
   fileHashes?: [string, string];
+  /** Listening conditions at consent (A9): LabSound's digital gain and the output channels the browser reported. */
+  volumeDb?: number;
+  outChannels?: number;
 }
 
 interface SealedAssignments { iv: number[]; ciphertext: number[] }
@@ -66,6 +69,11 @@ export async function protectAbxResume(session: AbxSession, meta: ResumeMeta): P
   }
 }
 
+/** Retire the key of a run that never started (its mount went away while it was being sealed). */
+export function retireAbxKey(id: string): void {
+  void keyTransaction('readwrite', (store) => store.delete(id)).catch(() => {});
+}
+
 export function saveAbxResume(session: AbxSession, protection: ResumeProtection): void {
   if (session.state !== 'ready' && session.state !== 'trial') return;
   const { config, index, trials } = session.exportState();
@@ -109,7 +117,9 @@ function validBytes(bytes: unknown, length: number): bytes is number[] {
 function validMeta(meta: ResumeMeta | undefined, config: ExperimentConfig | undefined): meta is ResumeMeta {
   return !!meta && (meta.source === 'library' || meta.source === 'files') &&
     typeof meta.clipId === 'string' && typeof meta.variantId === 'string' && meta.n === config?.trials &&
-    Array.isArray(meta.checks) && meta.checks.length === 3 && meta.checks.every((check) => typeof check === 'boolean');
+    Array.isArray(meta.checks) && meta.checks.length === 3 && meta.checks.every((check) => typeof check === 'boolean') &&
+    (meta.volumeDb === undefined || Number.isFinite(meta.volumeDb)) &&
+    (meta.outChannels === undefined || (Number.isSafeInteger(meta.outChannels) && meta.outChannels >= 0));
 }
 
 export async function readAbxResume(): Promise<AbxResume | null> {

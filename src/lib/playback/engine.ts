@@ -291,6 +291,9 @@ export class PlaybackEngine {
     this.send('switch', { slot });
   }
 
+  /** The digital output gain currently applied (dB). */
+  get volumeDb(): number { return this.state.volumeDb; }
+
   setVolumeDb(db: number): void {
     this.ensureOpen();
     if (Number.isNaN(db)) throw new LabSoundError('E_DECODE_FAILED');

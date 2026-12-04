@@ -1302,6 +1302,69 @@ test.describe('A7 release blockers (Opus)', () => {
     await expect(page.getByText(/single-channel \(mono\) output/)).toBeVisible();
   });
 
+  test('A9: Clear while Begin is still sealing leaves no resume record and nothing to continue', async ({ page }) => {
+    // Hold the AES-GCM seal of the hidden assignments until the test releases it.
+    await page.addInitScript(() => {
+      const w = window as any; const enc = SubtleCrypto.prototype.encrypt; w.__held = [];
+      SubtleCrypto.prototype.encrypt = function (this: SubtleCrypto, ...args: any[]) {
+        return new Promise((res, rej) => w.__held.push(() => (enc as any).apply(this, args).then(res, rej)));
+      } as any;
+    });
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
+    for (const box of await page.locator('.abx__checks input').all()) await box.check();
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__held.length)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Clear all files' }).click();
+    await expect(page.locator('.abx')).toHaveCount(0);
+    await page.evaluate(() => { for (const f of (window as any).__held.splice(0)) f(); });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).toBeNull();
+    await page.goto('/en/challenges/abx');
+    await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toHaveCount(0);
+  });
+
+  async function abxToTrial3(page: any) {
+    await page.goto('/en/challenges/abx');
+    await page.selectOption('#abx-n', '10');
+    await page.getByRole('button', { name: 'Load and check' }).click();
+    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 45_000 });
+    for (const box of await page.locator('.abx__checks input').all()) await box.check();
+    await page.getByRole('button', { name: 'Begin test' }).click();
+    for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: 'Play X' }).click(); await page.getByRole('button', { name: 'X is A' }).click(); }
+    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+  }
+  async function continueInSpanish(page: any) {
+    await page.locator('[data-lang-switch]').click();
+    await expect(page).toHaveURL(/\/es\/retos\/abx$/);
+    await page.getByRole('button', { name: 'Continuar la prueba' }).click();
+  }
+
+  test('A9: a volume change between pages ends the resumed run as invalid, not as one mixed result', async ({ page }) => {
+    await abxToTrial3(page);
+    await page.evaluate(() => localStorage.setItem('labsound.volumeDb', '-40'));
+    await continueInSpanish(page);
+    await expect(page.getByText(/el ajuste de volumen de LabSound cambió durante la prueba/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /Ensayo 3 de 10/ })).toHaveCount(0);
+  });
+
+  test('A9: an output-layout change between pages ends the resumed run as invalid', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(AudioDestinationNode.prototype, 'maxChannelCount', { configurable: true, get: () => Number(sessionStorage.getItem('__ch') ?? 2) });
+    });
+    await abxToTrial3(page);
+    await page.evaluate(() => sessionStorage.setItem('__ch', '1'));
+    await continueInSpanish(page);
+    await expect(page.getByText(/cambió la salida de audio/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /Ensayo 3 de 10/ })).toHaveCount(0);
+  });
+
   test('provenance: a late verdict for one file never appears under another', async ({ page }) => {
     // Slow the analysis start so the selection can change while it is pending.
     await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...r: any[]) => st(f, ms === 20 ? 1500 : ms, ...r); });
