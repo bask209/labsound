@@ -46,6 +46,15 @@ describe('shipped notice provenance', () => {
     expect(() => emittedInventory(options())).toThrow('Missing module IDs for executable chunk _assets/encoder.worker.js');
   });
 
+  it('resolves virtual package provenance from a shared parent installation', () => {
+    write('node_modules/vite/package.json', JSON.stringify({ name: 'vite', version: '1.2.3', license: 'MIT' }));
+    graph[0].ids = ['\0vite/modulepreload-polyfill.js'];
+    const result = emittedInventory({ ...options(), rootDirectory: join(rootDirectory, 'checkout') });
+    expect(result.packages).toEqual([
+      { name: 'vite', version: '1.2.3', license: 'MIT', dir: join(rootDirectory, 'node_modules', 'vite') },
+    ]);
+  });
+
   it.each(['page.css', 'font.woff2', 'encoder.wasm'])('rejects a traced asset %s with empty source IDs', (asset) => {
     const file = `_assets/${asset}`;
     write(`dist/${file}`, 'synthetic asset');

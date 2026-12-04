@@ -1,5 +1,6 @@
 /** Stereo Space sends the same matrix-processed PCM to the shared transport and both visualizations. */
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { correlation } from '../../lib/dsp/stereo';
 import { dict, translate, formatFixed } from '../../lib/i18n';
@@ -15,6 +16,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const text = dict(locale).spatial;
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('jazz-trio');
+  const clip = clips.find((entry) => entry.id === clipId);
   const [audio, setAudio] = useState<DecodedAudio | null>(null);
   const [whole, setWhole] = useState<ReturnType<typeof processStereo> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,13 +38,12 @@ export default function StereoStage({ locale }: { locale: Locale }) {
     return () => { live = false; };
   }, []);
   useEffect(() => {
-    const clip = clips.find((c) => c.id === clipId);
     const variant = clip?.variants.find((v) => v.id === 'flac');
     if (!clip || !variant) return;
     let live = true;
     loadVariant(clip, variant).then((a) => { if (live) setAudio(a); }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [clips, clipId]);
+  }, [clip]);
 
   useEffect(() => {
     if (!audio) return;
@@ -155,8 +156,10 @@ export default function StereoStage({ locale }: { locale: Locale }) {
       <div class="st__left">
         <label class="field"><span class="label">{t('stereo.recording')}</span>
           <select value={clipId} onChange={(e) => { stop(); setAudio(null); setWhole(null); setFailed(false); setSample(undefined); setClipId(e.currentTarget.value); }}>
-            {clips.map((cl) => <option value={cl.id}>{(translate(locale, `samples.${cl.id}`))}</option>)}
+            <ClipOptions clips={clips} locale={locale} />
           </select></label>
+        {clip?.native?.channels === 1 && <p class="small note">{clip.concept[locale]}</p>}
+        <ClipCredit clip={clip} locale={locale} />
         <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}
           onPointerMove={onStage} onPointerUp={() => { dragging.current = false; }} aria-hidden="true">
           <span class="st__spk st__spk--l">L</span><span class="st__spk st__spk--r">R</span>
