@@ -419,7 +419,7 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   expect(answers).toEqual(['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B']);
 });
 
-async function openInspector(page: Page, name: 'Loudness' | 'Provenance') {
+async function openInspector(page: Page, name: 'Loudness' | 'Spectrum' | 'Provenance') {
   if (await page.evaluate(() => matchMedia('(min-width: 1200px)').matches)) {
     await page.getByRole('tab', { name, exact: true }).click();
   }
@@ -1190,6 +1190,7 @@ test.describe('Audio Lab A6', () => {
     await page.mouse.up();
     await expect(page.getByRole('heading', { name: 'Selected interval' })).toBeVisible();
     const selected = await finishAndExport(2, true);
+    await openInspector(page, 'Spectrum');
     await expect(page.getByRole('alert').filter({ hasText: 'Average spectrum could not be measured.' })).toBeVisible();
     expect(selected.interval.startSample).toBeGreaterThan(0);
     expect(selected.interval.endSample).toBeLessThan(48000);
