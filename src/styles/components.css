@@ -426,8 +426,9 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
   }
   .lab__bench[data-ready] .spectro__title { overflow-wrap: anywhere; }
   .lab__bench[data-ready] .wov__canvas { height: 96px; }
-  .lab__bench[data-ready] .spectro__canvas { height: clamp(180px, calc(100dvh - 580px), 560px); }
+  .lab__bench[data-ready] .spectro__canvas { height: clamp(180px, calc(100dvh - 620px), 560px); }
   .lab__bench[data-ready] .spectro__bar { gap: var(--s-2); }
+  .lab__bench[data-ready] .spectro__caption { line-height: 1.35; }
   .lab__bench[data-ready] .spectro__readout { font-variant-numeric: tabular-nums; }
   .lab__bench[data-ready] .spectro__keys summary {
     width: fit-content;
