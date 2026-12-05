@@ -19,7 +19,7 @@ import {
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
-import { getAudioContext } from '../../lib/state/audio';
+import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
 import { saveResult, getActiveProfile } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
@@ -245,7 +245,11 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const sess = session.current;
       const running = !!sess && sess.state !== 'completed' && sess.state !== 'invalid';
       // Output-device changes and system interruptions affect the listening conditions whoever owns the transport.
-      if (running && ev?.type === 'route-change') { invalidate('reasonDevice'); return; }
+      if (running && ev?.type === 'route-change') {
+        outChannels.current = peekAudioContext()?.destination.maxChannelCount ?? 0;
+        invalidate('reasonDevice');
+        return;
+      }
       if (running && ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
       if (currentOwner() !== 'abx') { setPlaying(false); xTrack.current.last = null; return; } // another player's transport
       setPlaying(s.status === 'playing');
