@@ -80,7 +80,7 @@ export default function ProvenancePanel({ locale, audio, analyze, onResult }: Pr
       {res && (
         <div class="prov__result" data-status={res.status}>
           <p role="status" aria-live="polite" class="prov__verdict" data-testid="prov-verdict"><strong>{t(`lab.provStatus_${res.status}`)}</strong>{res.status === 'inconclusive' && <> {t(`lab.provReason_${res.reason}`)}</>}</p>
-          <div class="table-wrap">
+          <div class="table-wrap" tabIndex={0} role="region" aria-label={t('lab.provIntervals')}>
             <table>
               <caption>{t('lab.provIntervals')}</caption>
               <thead><tr>

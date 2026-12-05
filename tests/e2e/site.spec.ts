@@ -270,20 +270,27 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
     await summary.focus();
     await summary.press('Enter');
     await expect(page.locator('.lab__compare').getByRole('columnheader')).toHaveCount(5);
+    await page.locator('#lab-tab-provenance').click();
     await page.getByRole('button', { name: run }).click();
     const table = page.getByRole('table', { name: evidence });
     await expect(table.getByRole('rowheader')).toHaveCount(2, { timeout: 30_000 });
     const cardPaths = lang === 'en'
       ? ['/en/open-science/matching-v2', '/en/open-science/provenance-v2']
       : ['/es/ciencia-abierta/alineacion-v2', '/es/ciencia-abierta/procedencia-v2'];
-    for (const [index, panel] of ['.lab__compare', '.prov'].entries()) {
+    const panels = [
+      ['#lab-tab-compare', '.lab__compare', cardPaths[0]],
+      ['#lab-tab-provenance', '.prov', cardPaths[1]],
+    ] as const;
+    for (const [tab, panel, path] of panels) {
+      await page.locator(tab).click();
       const link = page.locator(panel).getByRole('link', { name: /v2/ });
       await expect(link).toBeVisible();
-      await expect(link).toHaveAttribute('href', cardPaths[index]);
+      await expect(link).toHaveAttribute('href', path);
       const response = await request.get((await link.getAttribute('href'))!);
       expect(response.status()).toBe(200);
       expect(await response.text()).toContain('Recording rights / Derechos de las grabaciones');
     }
+    await page.locator('#lab-tab-loudness').click();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: exportButton }).click(),
@@ -293,9 +300,12 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
     expect(report.comparison.matching.segments.filter((item: { agrees: boolean }) => item.agrees).length).toBeGreaterThan(1);
     expect(report.provenance.intervals.map(({ startSeconds, endSeconds }: { startSeconds: number; endSeconds: number }) =>
       [startSeconds, endSeconds])).toEqual([[0, 4], [5, 9]]);
-    const accessibility = await new AxeBuilder({ page }).include('.lab__compare').include('.prov')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-    expect(accessibility.violations).toEqual([]);
+    for (const [tab, panel] of panels) {
+      await page.locator(tab).click();
+      const accessibility = await new AxeBuilder({ page }).include(panel)
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      expect(accessibility.violations).toEqual([]);
+    }
     expect(bad).toEqual([]);
   });
 }
@@ -466,6 +476,12 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   expect(answers).toEqual(['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B']);
 });
 
+async function openInspector(page: Page, name: 'Loudness' | 'Spectrum' | 'Provenance') {
+  if (await page.evaluate(() => matchMedia('(min-width: 1200px)').matches)) {
+    await page.getByRole('tab', { name, exact: true }).click();
+  }
+}
+
 test('Audio Lab workflow A: prepared versions, interval selection drives the analysis, exports work', async ({ page }) => {
   await page.goto('/en/lab');
   await page.locator('.wf--examples').click();
@@ -477,6 +493,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
   await page.mouse.move(bx.x + bx.width * 0.5, bx.y + 40, { steps: 6 }); await page.mouse.up();
   await expect(page.locator('.wov figcaption')).toContainText('Selection:');
   await expect(page.locator('.lab__cols h3').first()).toHaveText('Selected interval');
+  await openInspector(page, 'Loudness');
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export spectrum (CSV)' }).click();
   const csv = await (await dl).path();
@@ -868,6 +885,7 @@ test('Audio Lab provenance: runs locally on a lossless file, answers with one of
   await page.goto('/en/lab');
   const flac = readFileSync('public/audio/jazz-trio/master.flac');
   await page.locator('input[type=file]').setInputFiles({ name: 'my-master.flac', mimeType: 'audio/flac', buffer: flac });
+  await openInspector(page, 'Provenance');
   const prov = page.locator('.prov');
   await prov.getByRole('button', { name: 'Check for signs of past lossy encoding' }).click({ timeout: 45_000 });
   await expect(page.getByTestId('prov-verdict')).toContainText(/Consistent with a past lossy encoding|No evidence of past lossy encoding|Inconclusive/, { timeout: 30_000 });
@@ -1215,6 +1233,7 @@ test.describe('Audio Lab A6', () => {
     type InstrumentedWindow = Window & { labSpectrumGate: { requests: number; finish: (fail: boolean) => void } };
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles(wav('exportable.wav', 48000));
+    await openInspector(page, 'Loudness');
     const json = page.getByRole('button', { name: 'Export analysis (JSON)' });
     const pending = page.getByRole('status').filter({ hasText: 'Analysis is in progress' });
     async function finishAndExport(requests: number, fail: boolean) {
@@ -1244,6 +1263,7 @@ test.describe('Audio Lab A6', () => {
     await page.mouse.up();
     await expect(page.getByRole('heading', { name: 'Selected interval' })).toBeVisible();
     const selected = await finishAndExport(2, true);
+    await openInspector(page, 'Spectrum');
     await expect(page.getByRole('alert').filter({ hasText: 'Average spectrum could not be measured.' })).toBeVisible();
     expect(selected.interval.startSample).toBeGreaterThan(0);
     expect(selected.interval.endSample).toBeLessThan(48000);
@@ -1477,6 +1497,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await expect(picks).toHaveCount(2);
     await expect(page.locator('.lab__list .small').filter({ hasText: 'Loading' })).toHaveCount(0, { timeout: 30_000 });
     await picks.nth(0).click();
+    await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
     await run.click();
     await picks.nth(1).click();
@@ -1485,6 +1506,7 @@ test.describe('A7 release blockers (Opus)', () => {
     // back on the eligible file: no stale verdict either; a fresh run works
     await picks.nth(0).click();
     await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
+    await openInspector(page, 'Provenance');
     await run.click();
     await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });
