@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { wavPair } from './audio-harness/wav-pair';
 
 const PAIRS: [string, string][] = [
   ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
@@ -211,24 +212,6 @@ test('format matrix: lossy formats actually decode in this browser at native rat
   await page.getByRole('button', { name: 'Test lossy formats in this browser' }).click();
   for (const f of ['MP3', 'Opus (Ogg)', 'Vorbis (Ogg)']) await expect(page.locator('tr', { hasText: f }).locator('td').last()).toHaveText('Works (48 kHz)', { timeout: 30_000 });
 });
-
-/** Two 3 s stereo WAVs of the same band-limited signal; B is delayed 300 samples and −2 dB. */
-function wavPair(seconds = 3) {
-  const sr = 48000, n = sr * seconds, D = 300, g = Math.pow(10, -2 / 20);
-  // exact 32-bit LCG via Math.imul (plain * loses precision above 2^53 and makes the sequence periodic)
-  let s = 12345; const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32) * 2 - 1;
-  const x = new Float64Array(n + D); let p = 0;
-  // broadband, non-periodic (a pure tone would be correctly rejected as ambiguous by the aligner)
-  for (let i = 0; i < x.length; i++) { p = 0.6 * p + 0.4 * rnd(); x[i] = 0.35 * p * (0.5 + 0.5 * Math.abs(Math.sin((2 * Math.PI * 1.3 * i) / sr))); }
-  const mk = (off: number, gain: number) => {
-    const b = Buffer.alloc(44 + n * 4);
-    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
-    b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
-    for (let i = 0; i < n; i++) { const v = Math.round(Math.max(-1, Math.min(1, (x[i + D - off] ?? 0) * gain)) * 32767); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
-    return b;
-  };
-  return [mk(0, 1), mk(D, g)];
-}
 
 test('ABX with your own two files: decoded, aligned and level-matched locally', async ({ page }) => {
   const bad = auditNetwork(page);

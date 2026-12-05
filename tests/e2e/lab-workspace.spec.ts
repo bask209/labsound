@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { wavPair } from './audio-harness/wav-pair';
 
 const sampleRate = 48_000, fftSize = 2048, hop = 512, duration = 4;
 const toneHz = 1500, toneAmplitude = 0.5;
@@ -94,8 +95,9 @@ for (const locale of locales) {
     });
 
     test('inspector tabs activate with the keyboard and switch to Compare when the pair forms', async ({ page }) => {
+      const [reference, candidate] = wavPair();
       await visit(page, locale.route);
-      await upload(page);
+      await upload(page, { name: 'reference.wav', mimeType: 'audio/wav', buffer: reference });
       const [file, loudness, spectrum, compare, provenance] = locale.tabs.map((name) => page.getByRole('tab', { name, exact: true }));
       await expect(file).toHaveAttribute('aria-selected', 'true');
       await file.press('ArrowLeft');
@@ -110,9 +112,10 @@ for (const locale of locales) {
       await expect(page.getByRole('tabpanel', { name: locale.tabs[2] }).locator('canvas')).toBeVisible();
       await spectrum.press('End');
       await expect(provenance).toBeFocused();
-      await upload(page, tone('quieter.wav', 0.25));
+      await upload(page, { name: 'candidate.wav', mimeType: 'audio/wav', buffer: candidate });
       await expect(compare).toHaveAttribute('aria-selected', 'true');
       const enter = page.getByRole('tabpanel', { name: locale.tabs[3] }).getByRole('button', { name: locale.abx });
+      await expect(enter).toBeEnabled({ timeout: 30_000 });
       await enter.click();
       const abx = page.locator('.lab__stage .abx');
       await expect(abx.locator('h2')).toBeVisible();
