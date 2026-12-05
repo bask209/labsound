@@ -5,6 +5,9 @@
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, relative, extname } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import approved from './library/approved.json' with { type: 'json' };
+import sources from './library/sources.json' with { type: 'json' };
+import { recordings } from './lib/sample-music.mjs';
 
 const DIST = 'dist';
 const CF_MAX_FILE = 25 * 1024 * 1024, CF_MAX_FILES = 20000;
@@ -13,6 +16,20 @@ const files = [];
 (function walk(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); e.isDirectory() ? walk(p) : files.push({ path: relative(DIST, p), bytes: statSync(p).size }); } })(DIST);
 files.sort((a, b) => b.bytes - a.bytes);
 const failures = [];
+const { clips } = JSON.parse(readFileSync(join(DIST, 'audio/manifest.json'), 'utf8'));
+const expectedIds = [...recordings.map(({ id }) => id), ...approved].sort();
+if (JSON.stringify(clips.map(({ id }) => id).sort()) !== JSON.stringify(expectedIds)) {
+  failures.push('built audio manifest does not match the procedural and approved clip IDs');
+}
+const heldIds = sources.items.filter(({ publication }) => publication === 'held').map(({ id }) => id);
+if (heldIds.length) {
+  const heldId = new RegExp(heldIds.join('|'));
+  for (const { path } of files) {
+    const textAsset = ['.html', '.js', '.json', '.txt'].includes(extname(path));
+    const match = heldId.exec(path) ?? (textAsset ? heldId.exec(readFileSync(join(DIST, path), 'utf8')) : null);
+    if (match) failures.push(`held clip ${match[0]} appears in built asset ${path}`);
+  }
+}
 if (files.length > CF_MAX_FILES) failures.push(`file count ${files.length} > ${CF_MAX_FILES}`);
 for (const f of files) {
   if (f.bytes > CF_MAX_FILE) failures.push(`${f.path} is ${f.bytes} B > 25 MiB Cloudflare cap`);

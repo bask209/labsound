@@ -1,0 +1,5901 @@
+{
+  "method": "labsound.provenance@2",
+  "sources": [
+    {
+      "source": "brushed-cymbals",
+      "session": "brushed-cymbals",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "dd14909fbaf52761ad126a81ad1ca93b8f16bb2d68977bcc42ac1ccd9cd34cee",
+        "pcmSha256": "9d47db6bf0789c8b52b279481541a6df07bdb5117a17e23ce723a35232a96287",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17,
+        "samplePeakDbfs": -4.1,
+        "truePeakDbtp": -2,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 271,
+        "targetLufs": -17,
+        "masterGainDb": 3.536674999206177
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "f23805ccae8f61630e2e97b9688468ec758b734c5ff1ac8a5610e6ae0b9432df"
+      }
+    },
+    {
+      "source": "plucked-guitar",
+      "session": "plucked-guitar",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "6b6fab9ddcb002bdb3d44592749d8c02f3d2f28ea4f64fb47a61fe10188053f8",
+        "pcmSha256": "75ca39972454761621661f2ff99cf134cd716499d2a4a9f5d4df6ce6424b9b52",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17.7,
+        "samplePeakDbfs": -5.1,
+        "truePeakDbtp": -1.8,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 359,
+        "targetLufs": -16.8,
+        "masterGainDb": 1.227233229655004
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "1869403d3f39897f3c9f7d5dc437d4a1e589cbcf5c4feb8debb386abfcc8526d"
+      }
+    },
+    {
+      "source": "sweep-tones",
+      "session": "sweep-tones",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "3b0cb8d228db2c24b36b0a079b3208a611a16bbdca42e253a09d53b3541ba5a1",
+        "pcmSha256": "eba0d8adf3d15d8b6a189982532ec1d77761ee18a593dcd2be688432cecf8af7",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17.7,
+        "samplePeakDbfs": -16.2,
+        "truePeakDbtp": -16,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 743,
+        "targetLufs": -17.7,
+        "masterGainDb": -6.775298657261816
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "502c80b79899fea7f7c757b0ca159809523feede814b5e18e127ef22d47fcbe9"
+      }
+    },
+    {
+      "source": "choir-pad",
+      "session": "choir-pad",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "d3cd4220cb48690c8075694bab00cc599247c7e832979886defe817fe4ad8dd9",
+        "pcmSha256": "6bf68f0847f4fae94e89f04bbd4c3c95d0d574dbc77cc50aa5205751de74f36f",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17.3,
+        "samplePeakDbfs": -8.4,
+        "truePeakDbtp": -8.4,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 617,
+        "targetLufs": -17.3,
+        "masterGainDb": -7.56011364282716
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "651c5a6c46ec561aa0701883f65098145c6fcdd205604fcce25c8ecb8c22054e"
+      }
+    },
+    {
+      "source": "piano-nocturne",
+      "session": "piano-nocturne",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "2930b6e6308e2b4bfde155bda5282e388befee43e096fefcad34c3f89b3253b1",
+        "pcmSha256": "c5c670be507dd98c1b387a48035d5430c1b3a34b5e19b6271430fcb56a97bbf7",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -16.2,
+        "samplePeakDbfs": -5.5,
+        "truePeakDbtp": -5.5,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 131,
+        "targetLufs": -16.2,
+        "masterGainDb": 0.6038139186700532
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "997f50a8f6113660464358aa325d71ecb99ddce47de21a13dd2cf72a5b9b871e"
+      }
+    },
+    {
+      "source": "guitar-spanish-chords-08",
+      "session": "guitar-spanish-chords-08",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Audio_files_of_spanish_guitar_chords_08.wav",
+      "performer": "Wilfredor",
+      "sha256": {
+        "original.wav": "4e2a97b74ed2f1f86517f3896572c84b52c3d29ba84f6f4b0a31eab7af0d891e"
+      }
+    },
+    {
+      "source": "strings-suk-musopen",
+      "session": "strings-suk-musopen",
+      "split": "train",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac",
+      "performer": "Musopen String Quartet",
+      "sha256": {
+        "original.flac": "6a8015cef8733a9755eec9ac7ac23a1afa90fc8bdae605e8c64d0855248e9e92"
+      }
+    },
+    {
+      "source": "orchestra-figaro-musopen",
+      "session": "figaro-musopen",
+      "split": "train",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac",
+      "performer": "Musopen Symphony",
+      "sha256": {
+        "original.flac": "484cb77a1a5ba764c17128e385058baefc0cf2076c542bc07cb91b05450d121d"
+      }
+    },
+    {
+      "source": "trumpet-figaro-stem",
+      "session": "figaro-musopen",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Trumpet_02.wav",
+      "performer": "Musopen Symphony",
+      "sha256": {
+        "original.wav": "31c1e5112314e31a6900538a1c230e1c9f174b831e29714b4ece76bc1ea4655f"
+      }
+    },
+    {
+      "source": "flute-figaro-stem",
+      "session": "figaro-musopen",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Flute_02_L.wav",
+      "performer": "Musopen Symphony",
+      "sha256": {
+        "original.wav": "9586d94944babeb8cb3bcc2b49af2002d67bdc6f5b2ca0bc81fd8d151b9bb8ec"
+      }
+    },
+    {
+      "source": "jazz-revolution-void",
+      "session": "jazz-revolution-void",
+      "split": "train",
+      "available": true,
+      "license": "CC-BY-3.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Revolution_Void_-_As_We_May_Think.flac",
+      "performer": "Revolution Void",
+      "sha256": {
+        "original.flac": "d55af3eb7b19d6da7ff9f8bc6152e16ba5953bf040e7e3d41d0fea421b6da4d5"
+      }
+    },
+    {
+      "source": "tango-de-nava-1907",
+      "session": "tango-de-nava-1907",
+      "split": "train",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:PDP-UY_-_Arturo_de_Nava,_baritone_solo_with_guitar_-_Tango_de_los_negros_-_Victor-62206a-f87.flac",
+      "performer": "Arturo de Nava, baritone, with guitar",
+      "sha256": {
+        "original.flac": "ad0bb65b0534dda5ad293f8821be2e376e35827ba86a7c752379cbe728ced6e2"
+      }
+    },
+    {
+      "source": "harpsichord-scarlatti-k10",
+      "session": "harpsichord-scarlatti-k10",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Domenico_Scarlatti_Sonata_K10.wav",
+      "performer": "D. J. Stith (uploader)",
+      "sha256": {
+        "original.wav": "c2f08057c6b464f18bc6cd3e9d5f13ba06d1a45b9c177c1a3dce691e3e2db5eb"
+      }
+    },
+    {
+      "source": "castanets-transients",
+      "session": "castanets-transients",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "5d65ccd48ca32bcdb0e6d99a7b74461cf3b88d27de9a96af16cb25cc22443a06",
+        "pcmSha256": "14ca45e45edbd1c784e5d6c9e75638cf35a1336399b0466b14bda721ef0aebf3",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -24,
+        "samplePeakDbfs": -1.9,
+        "truePeakDbtp": -1.8,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 523,
+        "targetLufs": -18,
+        "masterGainDb": -1.6976706936581079
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "e12d1c4d7a7a370c2c5c0aa4ec37787a787abd5e8351162a148c8d5707f861a7"
+      }
+    },
+    {
+      "source": "jazz-trio",
+      "session": "jazz-trio",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "b10dc02ebaae15159c61e62712eb4501666a3910a27817c7f28d6cc1e1185c53",
+        "pcmSha256": "7f1c7809220b01aa8e23efcbdce2c73434993f4fcb20b5350590a6bfdf758184",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -16.5,
+        "samplePeakDbfs": -4.2,
+        "truePeakDbtp": -2.8,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 839,
+        "targetLufs": -16.5,
+        "masterGainDb": 1.2998989820720226
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "48a36dea4e1ac4b8a97784d16ea0042e8e24611b202a1b663a5d9f7f1fe07e8b"
+      }
+    },
+    {
+      "source": "synth-pulse",
+      "session": "synth-pulse",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "4d41f3fe86e2ed0509408d79e5a151eb39bc1769e81e70c3691a1bb9b0d2c247",
+        "pcmSha256": "ee0fc8361e24c0df75196478ca30fdd57f738499571f7ec90c7c5be95228698f",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -16,
+        "samplePeakDbfs": -5.9,
+        "truePeakDbtp": -5.9,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 419,
+        "targetLufs": -16,
+        "masterGainDb": 2.5730704940530535
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "33a3ea2ae90d5ec129845754bd00a5eba1cb43cbd65367ef462158614b19f08b"
+      }
+    },
+    {
+      "source": "piano-bach-ishizaka",
+      "session": "piano-bach-ishizaka",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac",
+      "performer": "Kimiko Ishizaka",
+      "sha256": {
+        "original.flac": "90ae30d4cafe8aed8fe2c428b95674147457d390d8a54ed5ebf59335751c6af3"
+      }
+    },
+    {
+      "source": "electronic-xedone-inter1",
+      "session": "electronic-xedone-inter1",
+      "split": "validation",
+      "available": false,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Inter_Album_-_Track_1.flac",
+      "performer": "Xedone",
+      "sha256": {},
+      "reason": "no-audited-sha256"
+    },
+    {
+      "source": "ambient-rain-street",
+      "session": "ambient-rain-street",
+      "split": "validation",
+      "available": false,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Urban_Street_on_a_Rainy_Afternoon.flac",
+      "performer": "Extemporalist",
+      "sha256": {},
+      "reason": "no-audited-sha256"
+    },
+    {
+      "source": "violin-bach-bwv1001",
+      "session": "violin-bach-bwv1001",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://archive.org/details/Bach1stViolinSonata_092014",
+      "performer": "unnamed violinist (recorded at Goodenough College, London, 2014)",
+      "sha256": {
+        "XyL08.aiff": "4f3a9d16b23e9a7337970dc8c6fde3c8c78ef6cedeb8359fafbf6d8cbb456d00",
+        "XyR08.aiff": "89e3c83f9a91798e1b3a33ef5a1a8dad6d994b683aa26092b9b4e33492bb71ab"
+      }
+    },
+    {
+      "source": "voice-clark-belmont-1913",
+      "session": "voice-clark-belmont-1913",
+      "split": "validation",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:Helen_Clark_and_Joe_Belmont_-_On_an_Afternoon_in_June_(Victor_17488,_1913).wav",
+      "performer": "Helen Clark (soprano), Joe Belmont (whistling), orchestra",
+      "sha256": {
+        "original.wav": "517952b3c3bb35528642f23cefd4c77c640a1e8773f72357b2fc703a78aeec40"
+      }
+    }
+  ],
+  "seed": 20261201,
+  "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+  "wasm": true,
+  "selected": "hist-gradient-boosting",
+  "selection": {
+    "logistic": {
+      "fit_seconds": 0.02220453298650682,
+      "validation_log_loss": 0.4624308047336608,
+      "validation_brier": 0.14555472670489963
+    },
+    "hist-gradient-boosting": {
+      "fit_seconds": 0.06905454490333796,
+      "validation_log_loss": 0.3622561713778212,
+      "validation_brier": 0.11538669137078976
+    }
+  },
+  "thresholds": {
+    "low": 0.18,
+    "high": 0.88
+  },
+  "minimumCoverage": 0.6,
+  "trainingIntervals": 1645,
+  "validationIntervals": 630,
+  "validation": {
+    "v1": {
+      "tp": 78,
+      "fp": 20,
+      "tn": 22,
+      "fn": 1,
+      "precision": 0.7959183673469388,
+      "recall": 0.6190476190476191,
+      "falseMatchRate": 0.23809523809523808,
+      "abstentionRate": 0.4238095238095238,
+      "controls": 84,
+      "positives": 126,
+      "ci95": {
+        "precision": [
+          0.7032967032967034,
+          0.9286129568106313
+        ],
+        "recall": [
+          0.3013888888888889,
+          0.8888888888888888
+        ],
+        "falsePositiveRate": [
+          0.047619047619047616,
+          0.4523809523809524
+        ],
+        "abstentionRate": [
+          0.16666666666666666,
+          0.7142857142857143
+        ]
+      }
+    },
+    "v2": {
+      "tp": 61,
+      "fp": 4,
+      "tn": 32,
+      "fn": 1,
+      "precision": 0.9384615384615385,
+      "recall": 0.48412698412698413,
+      "falseMatchRate": 0.047619047619047616,
+      "abstentionRate": 0.5333333333333333,
+      "controls": 84,
+      "positives": 126,
+      "ci95": {
+        "precision": [
+          0.8367346938775511,
+          1.0
+        ],
+        "recall": [
+          0.20634920634920634,
+          0.7619047619047619
+        ],
+        "falsePositiveRate": [
+          0.0,
+          0.14285714285714285
+        ],
+        "abstentionRate": [
+          0.2619047619047619,
+          0.8095238095238095
+        ]
+      }
+    },
+    "bySource": {
+      "castanets-transients": [
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "reference",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "gradual-eq",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "lowpass-12000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "lowpass-15250",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "lowpass-18500",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "lowpass-19800",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "restored-noise-reduced",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "polyphase-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "hold-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "polyphase-src-22050",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "hold-src-22050",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "polyphase-src-32000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "hold-src-32000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "reference-44100",
+          "label": 0,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "mp3-64",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "mp3-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "mp3-320",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "aac-64",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "aac-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "aac-256",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "opus-48",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "opus-192",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "vorbis-64",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "vorbis-112",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "vorbis-192",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "mp3-128-44100",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "aac-128-44100",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "vorbis-112-44100",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "eq-before-mp3-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "eq-before-aac-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "eq-before-opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "eq-before-vorbis-112",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "wasm-mp3",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        },
+        {
+          "source": "castanets-transients",
+          "session": "castanets-transients",
+          "variant": "wasm-ogg",
+          "label": 1,
+          "v1": -1,
+          "v1Score": null,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ],
+            [
+              -1,
+              null
+            ]
+          ]
+        }
+      ],
+      "jazz-trio": [
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "reference",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.06633780071169472,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.031518651246584206
+            ],
+            [
+              0,
+              0.010949650150859564
+            ],
+            [
+              0,
+              0.025640817336132354
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "gradual-eq",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.07039300660756208,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.031518651246584206
+            ],
+            [
+              0,
+              0.008959660275519013
+            ],
+            [
+              0,
+              0.021037645927577966
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "lowpass-12000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.11451304174703468,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.018096514657347837
+            ],
+            [
+              0,
+              0.05468829172475785
+            ],
+            [
+              0,
+              0.06126579235907291
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "lowpass-15250",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.01578565684386087,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.030068357927955022
+            ],
+            [
+              0,
+              0.04317758581708041
+            ],
+            [
+              0,
+              0.05106351157264862
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "lowpass-18500",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.01716658350544767,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.04408266633493071
+            ],
+            [
+              0,
+              0.04452861177584505
+            ],
+            [
+              0,
+              0.04311646433680175
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "lowpass-19800",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.05004118134819835,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.050177491451236816
+            ],
+            [
+              0,
+              0.04744545891535834
+            ],
+            [
+              0,
+              0.049497729987259
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "restored-noise-reduced",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.014377783681679154,
+          "v2": -1,
+          "intervals": [
+            [
+              0,
+              0.1755631517751278
+            ],
+            [
+              -1,
+              0.2936960321322368
+            ],
+            [
+              -1,
+              0.37145237492022903
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "polyphase-src-16000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.13302409700784676,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.02054641267618099
+            ],
+            [
+              0,
+              0.015160844564640818
+            ],
+            [
+              0,
+              0.016890325559510255
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "hold-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.36912995136822835,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.02183159781089881
+            ],
+            [
+              0,
+              0.0168713457664855
+            ],
+            [
+              0,
+              0.052520548951144566
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "polyphase-src-22050",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.4340375071103221,
+          "v2": -1,
+          "intervals": [
+            [
+              0,
+              0.11713577480250777
+            ],
+            [
+              -1,
+              0.2132858267032546
+            ],
+            [
+              -1,
+              0.22946143862366267
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "hold-src-22050",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.07766689399570263,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.009976995698860954
+            ],
+            [
+              0,
+              0.0110908129778265
+            ],
+            [
+              0,
+              0.01022330142170977
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "polyphase-src-32000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.018477249682090892,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.04053852017175792
+            ],
+            [
+              0,
+              0.057806033356767796
+            ],
+            [
+              0,
+              0.06334534805619073
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "hold-src-32000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.06151801426357876,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.010268163024014391
+            ],
+            [
+              0,
+              0.01022040748659232
+            ],
+            [
+              0,
+              0.03442149864189729
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "reference-44100",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.06571283201722769,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.009691280796355077
+            ],
+            [
+              0,
+              0.011231377488823498
+            ],
+            [
+              0,
+              0.010744200736368122
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "mp3-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9954306447080388,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9701153343723271
+            ],
+            [
+              1,
+              0.9701153343723271
+            ],
+            [
+              1,
+              0.967601592348202
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9736556394254721,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9840673630262844
+            ],
+            [
+              1,
+              0.9752244564326878
+            ],
+            [
+              1,
+              0.9808709994726912
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "mp3-320",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.7508641996535076,
+          "v2": -1,
+          "intervals": [
+            [
+              1,
+              0.9252457111421343
+            ],
+            [
+              -1,
+              0.8056682044106473
+            ],
+            [
+              -1,
+              0.8781979091369577
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "aac-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9961436359482311,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9707913675652261
+            ],
+            [
+              1,
+              0.9816008658926311
+            ],
+            [
+              1,
+              0.9779207823704211
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8877601214251135,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9782256971462949
+            ],
+            [
+              1,
+              0.9820435204313531
+            ],
+            [
+              1,
+              0.9786155514871704
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "aac-256",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.5526076474292416,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8687448756760039
+            ],
+            [
+              -1,
+              0.6280555605141204
+            ],
+            [
+              1,
+              0.9145400912179845
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "opus-48",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.23643376369737845,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9329098550398236
+            ],
+            [
+              1,
+              0.9325231942282256
+            ],
+            [
+              1,
+              0.9329098550398236
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.656793744014497,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9486293970092402
+            ],
+            [
+              1,
+              0.9329098550398236
+            ],
+            [
+              1,
+              0.9486293970092402
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "opus-192",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.656793744014497,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.960922057760516
+            ],
+            [
+              1,
+              0.8920880940240629
+            ],
+            [
+              1,
+              0.9438420617127214
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "vorbis-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.988502374447389,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9840673630262844
+            ],
+            [
+              1,
+              0.9827984002354151
+            ],
+            [
+              1,
+              0.9784818651795695
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8077839298305795,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9761732316134536
+            ],
+            [
+              1,
+              0.9803746396118095
+            ],
+            [
+              1,
+              0.9743780307847119
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "vorbis-192",
+          "label": 1,
+          "v1": 0,
+          "v1Score": 0.11033755410028283,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.04275537266092437
+            ],
+            [
+              0,
+              0.01446476158227877
+            ],
+            [
+              0,
+              0.0405750061066422
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "mp3-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.977113801478095,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9793716621667877
+            ],
+            [
+              1,
+              0.9862023574606665
+            ],
+            [
+              1,
+              0.9852136116171304
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "aac-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8484047278690903,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9574073558727405
+            ],
+            [
+              1,
+              0.9522304274737516
+            ],
+            [
+              1,
+              0.9629324371578284
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "vorbis-112-44100",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.7941090030881433,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9777528448219848
+            ],
+            [
+              1,
+              0.9632352514757742
+            ],
+            [
+              1,
+              0.9673319219856964
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "eq-before-mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9617298450246844,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9840673630262844
+            ],
+            [
+              1,
+              0.9600816109094702
+            ],
+            [
+              1,
+              0.984391925186213
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "eq-before-aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8591132244970435,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9290725508506361
+            ],
+            [
+              1,
+              0.947485409930416
+            ],
+            [
+              1,
+              0.9243040859303103
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "eq-before-opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.2735226841336862,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.970275902728388
+            ],
+            [
+              1,
+              0.9838615049922742
+            ],
+            [
+              1,
+              0.9847095000741868
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "eq-before-vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9349002943779933,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9444072477258539
+            ],
+            [
+              1,
+              0.9330850096039008
+            ],
+            [
+              1,
+              0.928281886589237
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "wasm-mp3",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9715390492336723,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9608287748583291
+            ],
+            [
+              1,
+              0.9600603352320107
+            ],
+            [
+              1,
+              0.9767357293492429
+            ]
+          ]
+        },
+        {
+          "source": "jazz-trio",
+          "session": "jazz-trio",
+          "variant": "wasm-ogg",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.7419635840424039,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9459269368335803
+            ],
+            [
+              1,
+              0.9063622322090531
+            ],
+            [
+              -1,
+              0.7972010314648352
+            ]
+          ]
+        }
+      ],
+      "piano-bach-ishizaka": [
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "reference",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.3807398067711507,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.3165687120892983
+            ],
+            [
+              -1,
+              0.5041075051235051
+            ],
+            [
+              -1,
+              0.5556863527119161
+            ],
+            [
+              -1,
+              0.3211998555353644
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "gradual-eq",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.48150835047109974,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.2864469676017193
+            ],
+            [
+              -1,
+              0.43205928851381586
+            ],
+            [
+              -1,
+              0.5423866706693156
+            ],
+            [
+              -1,
+              0.44821393586630326
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "lowpass-12000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.6270168005531048,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5850556806521168
+            ],
+            [
+              -1,
+              0.7252087331651329
+            ],
+            [
+              -1,
+              0.7382817575400137
+            ],
+            [
+              -1,
+              0.6219858563268134
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "lowpass-15250",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.45463088831674914,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.2962915884425008
+            ],
+            [
+              -1,
+              0.48707249872366437
+            ],
+            [
+              -1,
+              0.47866133356260604
+            ],
+            [
+              -1,
+              0.4598158853440457
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "lowpass-18500",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.4904665595264381,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.35040888863853914
+            ],
+            [
+              -1,
+              0.5767406169701368
+            ],
+            [
+              -1,
+              0.5929120259605355
+            ],
+            [
+              -1,
+              0.3552777353331482
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "lowpass-19800",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.5292057632674152,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.22490231759474164
+            ],
+            [
+              -1,
+              0.39555425090790486
+            ],
+            [
+              -1,
+              0.3720408064718621
+            ],
+            [
+              -1,
+              0.20796271739713884
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "restored-noise-reduced",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.6124527550773966,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5487887252475618
+            ],
+            [
+              -1,
+              0.6818182178976122
+            ],
+            [
+              -1,
+              0.7409155720119772
+            ],
+            [
+              -1,
+              0.463153362417902
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "polyphase-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.6034112926896732,
+          "v2": -1,
+          "intervals": [
+            [
+              0,
+              0.10904773851643558
+            ],
+            [
+              -1,
+              0.24271780461184028
+            ],
+            [
+              -1,
+              0.2249090699318868
+            ],
+            [
+              -1,
+              0.2732020576427508
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "hold-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.7443024497503561,
+          "v2": 0,
+          "intervals": [
+            [
+              -1,
+              0.34055120397886873
+            ],
+            [
+              0,
+              0.057303336791288816
+            ],
+            [
+              0,
+              0.057303336791288816
+            ],
+            [
+              0,
+              0.057303336791288816
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "polyphase-src-22050",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9815824445975012,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.33036168534270394
+            ],
+            [
+              -1,
+              0.5000820133496101
+            ],
+            [
+              -1,
+              0.21900700514376417
+            ],
+            [
+              -1,
+              0.2967104488274511
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "hold-src-22050",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.3149207928375977,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7798675211702043
+            ],
+            [
+              -1,
+              0.21209582630763624
+            ],
+            [
+              -1,
+              0.198989300755185
+            ],
+            [
+              0,
+              0.05002570998065339
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "polyphase-src-32000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.33066178010650776,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5841314721529586
+            ],
+            [
+              -1,
+              0.6091167724278702
+            ],
+            [
+              -1,
+              0.5851990936746833
+            ],
+            [
+              -1,
+              0.46597860247981493
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "hold-src-32000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.7443024497503561,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5872097880089965
+            ],
+            [
+              -1,
+              0.21447884071608767
+            ],
+            [
+              0,
+              0.06716353536192725
+            ],
+            [
+              0,
+              0.06716353536192725
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "reference-44100",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.5422282091846785,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.16301128355484404
+            ],
+            [
+              0,
+              0.17828346101676998
+            ],
+            [
+              0,
+              0.17934972458549525
+            ],
+            [
+              0,
+              0.17934972458549525
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "mp3-64",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6412241273192476,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5630179035188426
+            ],
+            [
+              -1,
+              0.7385655905615998
+            ],
+            [
+              -1,
+              0.6803826412452657
+            ],
+            [
+              -1,
+              0.5193903625314462
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.983666332785217,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.737589159950925
+            ],
+            [
+              -1,
+              0.6795832940596329
+            ],
+            [
+              -1,
+              0.5097469090891771
+            ],
+            [
+              -1,
+              0.41583702728663147
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "mp3-320",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.48071239374651914,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.3165687120892983
+            ],
+            [
+              -1,
+              0.550372681951378
+            ],
+            [
+              -1,
+              0.5556863527119161
+            ],
+            [
+              -1,
+              0.300342372071791
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "aac-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9922649441568991,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.6080491109916938
+            ],
+            [
+              -1,
+              0.5136306101549941
+            ],
+            [
+              -1,
+              0.33808643811545486
+            ],
+            [
+              -1,
+              0.3861398378915001
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "aac-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.5954279582182614,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5127522405649525
+            ],
+            [
+              -1,
+              0.6724609335131769
+            ],
+            [
+              -1,
+              0.684165023586971
+            ],
+            [
+              -1,
+              0.469421445887383
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "aac-256",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.703253696842836,
+          "v2": -1,
+          "intervals": [
+            [
+              0,
+              0.17407851397695753
+            ],
+            [
+              -1,
+              0.3495540561098837
+            ],
+            [
+              -1,
+              0.3464511052898599
+            ],
+            [
+              0,
+              0.14603153976746253
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "opus-48",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.5872855482132735,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.46180611762323054
+            ],
+            [
+              -1,
+              0.6173628878794964
+            ],
+            [
+              -1,
+              0.42232671567503827
+            ],
+            [
+              -1,
+              0.4053922336998171
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.739021490324366,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.41123473494999935
+            ],
+            [
+              -1,
+              0.2971134862576805
+            ],
+            [
+              -1,
+              0.32729441527461495
+            ],
+            [
+              0,
+              0.13565657853076432
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "opus-192",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.528168468218552,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.39300985577735253
+            ],
+            [
+              -1,
+              0.6602077765497031
+            ],
+            [
+              -1,
+              0.6749872865423071
+            ],
+            [
+              -1,
+              0.44001357756885795
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "vorbis-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9983005435342464,
+          "v2": -1,
+          "intervals": [
+            [
+              1,
+              0.9687725612483657
+            ],
+            [
+              1,
+              0.8830048298935246
+            ],
+            [
+              -1,
+              0.6603414971878315
+            ],
+            [
+              -1,
+              0.7008443029315801
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "vorbis-112",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6414220535986088,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.6265858568345464
+            ],
+            [
+              -1,
+              0.5687383458775964
+            ],
+            [
+              -1,
+              0.6259299634391025
+            ],
+            [
+              -1,
+              0.5115793214672565
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "vorbis-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9563246228714324,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7225558921973863
+            ],
+            [
+              -1,
+              0.48319840414016124
+            ],
+            [
+              -1,
+              0.5142294199040135
+            ],
+            [
+              -1,
+              0.4598158853440457
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "mp3-128-44100",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6401765963967533,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7046059795344735
+            ],
+            [
+              -1,
+              0.6671021433180123
+            ],
+            [
+              -1,
+              0.6466717255582406
+            ],
+            [
+              -1,
+              0.6739660280486226
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "aac-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9900434819836743,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7221868665231936
+            ],
+            [
+              -1,
+              0.3806612039135456
+            ],
+            [
+              -1,
+              0.3806612039135456
+            ],
+            [
+              -1,
+              0.4098433223600504
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "vorbis-112-44100",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6449877193258792,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5080073619486953
+            ],
+            [
+              -1,
+              0.5987317938606634
+            ],
+            [
+              -1,
+              0.588557934481224
+            ],
+            [
+              -1,
+              0.6354785360713276
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "eq-before-mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.990601640965504,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7106231701310428
+            ],
+            [
+              -1,
+              0.6376726054995301
+            ],
+            [
+              -1,
+              0.5093611343417842
+            ],
+            [
+              -1,
+              0.4853274367146434
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "eq-before-aac-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.5087783449938486,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.643222958095153
+            ],
+            [
+              -1,
+              0.7605831561797058
+            ],
+            [
+              -1,
+              0.7725011970279483
+            ],
+            [
+              -1,
+              0.6180010795651174
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "eq-before-opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6873035938905461,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.34878631897445994
+            ],
+            [
+              -1,
+              0.4035957152414454
+            ],
+            [
+              -1,
+              0.5451324547117047
+            ],
+            [
+              -1,
+              0.42746863099875093
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "eq-before-vorbis-112",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6908033519993061,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5095468528253586
+            ],
+            [
+              -1,
+              0.6243584822116249
+            ],
+            [
+              -1,
+              0.6715783354056158
+            ],
+            [
+              -1,
+              0.5529897331417616
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "wasm-mp3",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.7640631611121071,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7485135243228357
+            ],
+            [
+              -1,
+              0.7113364865504179
+            ],
+            [
+              -1,
+              0.59240568867978
+            ],
+            [
+              -1,
+              0.46405234061103134
+            ]
+          ]
+        },
+        {
+          "source": "piano-bach-ishizaka",
+          "session": "piano-bach-ishizaka",
+          "variant": "wasm-ogg",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6988373453897759,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.6917792008133073
+            ],
+            [
+              -1,
+              0.7340454808760799
+            ],
+            [
+              -1,
+              0.7333737944635432
+            ],
+            [
+              -1,
+              0.7345137370915088
+            ]
+          ]
+        }
+      ],
+      "synth-pulse": [
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "reference",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9846133583145041,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7310913620799039
+            ],
+            [
+              -1,
+              0.7310913620799039
+            ],
+            [
+              1,
+              0.8801265843794186
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "gradual-eq",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9652855551001447,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8575964729951926
+            ],
+            [
+              -1,
+              0.8507737206347793
+            ],
+            [
+              -1,
+              0.6994007056622885
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "lowpass-12000",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.8881596459856906,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.6950326689764855
+            ],
+            [
+              -1,
+              0.7405150840391703
+            ],
+            [
+              -1,
+              0.5985472125529311
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "lowpass-15250",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.967404145697093,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9737854353496409
+            ],
+            [
+              1,
+              0.9748709960814976
+            ],
+            [
+              1,
+              0.9396246186949634
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "lowpass-18500",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9846133583145041,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.8983972792278186
+            ],
+            [
+              1,
+              0.8983972792278186
+            ],
+            [
+              1,
+              0.9041199479605677
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "lowpass-19800",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9809625929863841,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.8970374819261009
+            ],
+            [
+              1,
+              0.9166155397915775
+            ],
+            [
+              -1,
+              0.8638451767427376
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "restored-noise-reduced",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9284835003213885,
+          "v2": -1,
+          "intervals": [
+            [
+              1,
+              0.9180340270959917
+            ],
+            [
+              -1,
+              0.8788242496229675
+            ],
+            [
+              -1,
+              0.7988020508007285
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "polyphase-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.3326158420566491,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.06237951655035363
+            ],
+            [
+              0,
+              0.05050899830749669
+            ],
+            [
+              0,
+              0.04504923544647822
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "hold-src-16000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.1295474028134907,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.12579704512692527
+            ],
+            [
+              0,
+              0.14110580377497406
+            ],
+            [
+              0,
+              0.13842371121238892
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "polyphase-src-22050",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9847470536633366,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7514413071527832
+            ],
+            [
+              -1,
+              0.5214988575006901
+            ],
+            [
+              -1,
+              0.5840794661250094
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "hold-src-22050",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.024333546441770267,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.06600218824531803
+            ],
+            [
+              0,
+              0.06275041482657313
+            ],
+            [
+              0,
+              0.09645531045180655
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "polyphase-src-32000",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9692136180838871,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9477400882052003
+            ],
+            [
+              1,
+              0.9057847303284906
+            ],
+            [
+              1,
+              0.8856978686905731
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "hold-src-32000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.14741109841469502,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.2974547452731941
+            ],
+            [
+              -1,
+              0.32089426603028326
+            ],
+            [
+              -1,
+              0.2974547452731941
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "reference-44100",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9828240472551064,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.6778315834076197
+            ],
+            [
+              -1,
+              0.5883076951433734
+            ],
+            [
+              -1,
+              0.7210429111882928
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "mp3-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9884517668050042,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9188590419688905
+            ],
+            [
+              1,
+              0.9188590419688905
+            ],
+            [
+              1,
+              0.9032443140125376
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9941893117281444,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.972036679508985
+            ],
+            [
+              1,
+              0.9748709960814976
+            ],
+            [
+              1,
+              0.9758735636733036
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "mp3-320",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9902822133889891,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9151047875107973
+            ],
+            [
+              1,
+              0.9151047875107973
+            ],
+            [
+              -1,
+              0.8798192049106368
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "aac-64",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.3145540708341128,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5690574171626027
+            ],
+            [
+              -1,
+              0.4590004654722182
+            ],
+            [
+              -1,
+              0.44481853801567256
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.80638909589415,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7201800267692028
+            ],
+            [
+              -1,
+              0.7557085290537582
+            ],
+            [
+              -1,
+              0.820337697484544
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "aac-256",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.947787297222623,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5423295094722612
+            ],
+            [
+              -1,
+              0.4958078934654554
+            ],
+            [
+              -1,
+              0.6072772426014634
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "opus-48",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9641424471677071,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8260879425739673
+            ],
+            [
+              -1,
+              0.8260879425739673
+            ],
+            [
+              1,
+              0.8878716427046645
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "opus-96",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9481864297116329,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9166155397915775
+            ],
+            [
+              1,
+              0.9166155397915775
+            ],
+            [
+              1,
+              0.9056664627492427
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "opus-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9698511057830125,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9513851486720584
+            ],
+            [
+              1,
+              0.9513851486720584
+            ],
+            [
+              1,
+              0.9513851486720584
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "vorbis-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9915300468221188,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9748709960814976
+            ],
+            [
+              1,
+              0.9748709960814976
+            ],
+            [
+              1,
+              0.9768747072580346
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9844769941624494,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9621605212863688
+            ],
+            [
+              1,
+              0.9591265914827596
+            ],
+            [
+              1,
+              0.9623372130397994
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "vorbis-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9507778859195258,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9018921636839164
+            ],
+            [
+              1,
+              0.9018921636839164
+            ],
+            [
+              1,
+              0.9018921636839164
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "mp3-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9902587824069492,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9736062087822371
+            ],
+            [
+              1,
+              0.9791716603141328
+            ],
+            [
+              1,
+              0.9769557564505906
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "aac-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9017262105910085,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.63063408393567
+            ],
+            [
+              -1,
+              0.6267225202264272
+            ],
+            [
+              -1,
+              0.7262332912158123
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "vorbis-112-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9592628575045608,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9510302056087468
+            ],
+            [
+              1,
+              0.9620301703824231
+            ],
+            [
+              1,
+              0.9573484641201986
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "eq-before-mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9941893117281444,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.972036679508985
+            ],
+            [
+              1,
+              0.9748709960814976
+            ],
+            [
+              1,
+              0.9758735636733036
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "eq-before-aac-128",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.6339841516280582,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5701253311808151
+            ],
+            [
+              -1,
+              0.5701253311808151
+            ],
+            [
+              -1,
+              0.8186728979858812
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "eq-before-opus-96",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9805841658100958,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9068727434745824
+            ],
+            [
+              1,
+              0.9271351837334768
+            ],
+            [
+              -1,
+              0.8757581400415132
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "eq-before-vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9934399070588649,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9638748725396311
+            ],
+            [
+              1,
+              0.9508983247810089
+            ],
+            [
+              1,
+              0.9710883353344476
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "wasm-mp3",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9760147489950944,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9732086591946998
+            ],
+            [
+              1,
+              0.9732086591946998
+            ],
+            [
+              1,
+              0.9701925794057477
+            ]
+          ]
+        },
+        {
+          "source": "synth-pulse",
+          "session": "synth-pulse",
+          "variant": "wasm-ogg",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9844769941624494,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9485525808027024
+            ],
+            [
+              1,
+              0.9368909182824464
+            ],
+            [
+              1,
+              0.9444905271832154
+            ]
+          ]
+        }
+      ],
+      "violin-bach-bwv1001": [
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "reference",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.7694480843510054,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.42473094008516504
+            ],
+            [
+              -1,
+              0.6593077130319032
+            ],
+            [
+              -1,
+              0.5887960494960162
+            ],
+            [
+              -1,
+              0.6025923901662906
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "gradual-eq",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.8910795862356263,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.23851982472642977
+            ],
+            [
+              -1,
+              0.5168417168984577
+            ],
+            [
+              0,
+              0.1760891902424413
+            ],
+            [
+              -1,
+              0.18302952554927682
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "lowpass-12000",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9550605361031326,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.43943621041408615
+            ],
+            [
+              -1,
+              0.5017271710022617
+            ],
+            [
+              -1,
+              0.34468861931253264
+            ],
+            [
+              -1,
+              0.4708522000539975
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "lowpass-15250",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.8782812530199736,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.34838457134275336
+            ],
+            [
+              -1,
+              0.7220779242850308
+            ],
+            [
+              -1,
+              0.3390997244067286
+            ],
+            [
+              -1,
+              0.480780167900609
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "lowpass-18500",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.7158724927538105,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.42656026409635545
+            ],
+            [
+              -1,
+              0.7109281910430161
+            ],
+            [
+              -1,
+              0.43055373246042844
+            ],
+            [
+              -1,
+              0.7459338548918297
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "lowpass-19800",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.36289272228747776,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.29786793166542513
+            ],
+            [
+              -1,
+              0.6462358593442326
+            ],
+            [
+              -1,
+              0.4045661640433882
+            ],
+            [
+              -1,
+              0.3514004958145462
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "restored-noise-reduced",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9579818015316408,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.4104273438405863
+            ],
+            [
+              -1,
+              0.6157739925078345
+            ],
+            [
+              -1,
+              0.3901093592310858
+            ],
+            [
+              -1,
+              0.604864795648359
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "polyphase-src-16000",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9865533954631437,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.2595472851615727
+            ],
+            [
+              -1,
+              0.27583377321610464
+            ],
+            [
+              0,
+              0.12940340551987475
+            ],
+            [
+              0,
+              0.12185591295867912
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "hold-src-16000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.05718583225995279,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.0365016948110461
+            ],
+            [
+              0,
+              0.056958555854707535
+            ],
+            [
+              0,
+              0.0391524359737547
+            ],
+            [
+              0,
+              0.016872822796542713
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "polyphase-src-22050",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9141247437285103,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.33111103601201375
+            ],
+            [
+              -1,
+              0.5309900074467973
+            ],
+            [
+              -1,
+              0.21979863479979134
+            ],
+            [
+              -1,
+              0.562349262354721
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "hold-src-22050",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.037653589496560745,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.01181168382045266
+            ],
+            [
+              0,
+              0.029728218638203092
+            ],
+            [
+              0,
+              0.01998550827150436
+            ],
+            [
+              0,
+              0.016241848285201012
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "polyphase-src-32000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.7657964529998109,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.35336139401103395
+            ],
+            [
+              -1,
+              0.6688590476324004
+            ],
+            [
+              -1,
+              0.39775605220408433
+            ],
+            [
+              -1,
+              0.23936529056106062
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "hold-src-32000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.1274866362168296,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.044509357599451495
+            ],
+            [
+              0,
+              0.047419116885762544
+            ],
+            [
+              0,
+              0.10641171176863333
+            ],
+            [
+              0,
+              0.05593344422238535
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "reference-44100",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.6095730066474032,
+          "v2": -1,
+          "intervals": [
+            [
+              0,
+              0.12212141247927531
+            ],
+            [
+              -1,
+              0.48806672161474524
+            ],
+            [
+              -1,
+              0.23766598209113096
+            ],
+            [
+              0,
+              0.1477647402703438
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "mp3-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9899252594614056,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8441817847010928
+            ],
+            [
+              1,
+              0.9512702531463102
+            ],
+            [
+              -1,
+              0.20919725548164325
+            ],
+            [
+              1,
+              0.9100710004326127
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9966366220239793,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9429195240508379
+            ],
+            [
+              1,
+              0.9785839713345291
+            ],
+            [
+              1,
+              0.9642393417839062
+            ],
+            [
+              1,
+              0.9807677951735888
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "mp3-320",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8794441956787513,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5366660797332166
+            ],
+            [
+              1,
+              0.9291220913573381
+            ],
+            [
+              -1,
+              0.6008532095652668
+            ],
+            [
+              -1,
+              0.5564476926037529
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "aac-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9958917459287485,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9583817530414821
+            ],
+            [
+              -1,
+              0.8578114488268686
+            ],
+            [
+              1,
+              0.9307088088979247
+            ],
+            [
+              1,
+              0.9453544003108695
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8813329617812189,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5646910008305112
+            ],
+            [
+              1,
+              0.9481591489115028
+            ],
+            [
+              -1,
+              0.6340957691395023
+            ],
+            [
+              1,
+              0.9630255857230516
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "aac-256",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9911014629324313,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9571012035578276
+            ],
+            [
+              1,
+              0.9599397340287324
+            ],
+            [
+              1,
+              0.9528378804531002
+            ],
+            [
+              1,
+              0.972751653291367
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "opus-48",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9278228434285691,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5672450179471115
+            ],
+            [
+              1,
+              0.9439269386343753
+            ],
+            [
+              -1,
+              0.7277405368523917
+            ],
+            [
+              -1,
+              0.5775844657652129
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "opus-96",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9869131340190749,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9571012035578276
+            ],
+            [
+              1,
+              0.9698134943480262
+            ],
+            [
+              1,
+              0.9666720807747108
+            ],
+            [
+              1,
+              0.9233717445508195
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "opus-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.836558900895489,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5354693979567697
+            ],
+            [
+              1,
+              0.9430035660913003
+            ],
+            [
+              -1,
+              0.51300862444359
+            ],
+            [
+              -1,
+              0.5913942759604135
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "vorbis-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9977394328986847,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9447057102987046
+            ],
+            [
+              1,
+              0.9779616129325139
+            ],
+            [
+              1,
+              0.9747871281787247
+            ],
+            [
+              1,
+              0.9689148101804959
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9862472611010427,
+          "v2": 1,
+          "intervals": [
+            [
+              -1,
+              0.6968121545940011
+            ],
+            [
+              1,
+              0.9434126882788593
+            ],
+            [
+              1,
+              0.8985053206568476
+            ],
+            [
+              1,
+              0.9458043854438941
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "vorbis-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9909807764103651,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9662569502574141
+            ],
+            [
+              1,
+              0.9717949162636385
+            ],
+            [
+              1,
+              0.9635032442427828
+            ],
+            [
+              1,
+              0.9769880452514353
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "mp3-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9797506473892629,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.7376230665051008
+            ],
+            [
+              1,
+              0.9097918651471206
+            ],
+            [
+              -1,
+              0.7285443861677723
+            ],
+            [
+              1,
+              0.928615121100787
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "aac-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.994418230903277,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9270563893433768
+            ],
+            [
+              1,
+              0.9726206190778909
+            ],
+            [
+              1,
+              0.9838860484804497
+            ],
+            [
+              1,
+              0.9726206190778909
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "vorbis-112-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9683895880147715,
+          "v2": 1,
+          "intervals": [
+            [
+              -1,
+              0.582324410435553
+            ],
+            [
+              1,
+              0.9027054467647043
+            ],
+            [
+              1,
+              0.9405088774922263
+            ],
+            [
+              1,
+              0.9351947546191404
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "eq-before-mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9974231570706246,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.964319664458183
+            ],
+            [
+              1,
+              0.9631158284092062
+            ],
+            [
+              1,
+              0.9618048977509795
+            ],
+            [
+              1,
+              0.9742917316931059
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "eq-before-aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8287218538287799,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.4253836919965069
+            ],
+            [
+              -1,
+              0.6285774490051256
+            ],
+            [
+              -1,
+              0.6594190959636993
+            ],
+            [
+              -1,
+              0.4933879320959256
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "eq-before-opus-96",
+          "label": 1,
+          "v1": -1,
+          "v1Score": 0.7954957239529636,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.31160003496582694
+            ],
+            [
+              -1,
+              0.5940237514090133
+            ],
+            [
+              -1,
+              0.32689508805687023
+            ],
+            [
+              -1,
+              0.3975551267875918
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "eq-before-vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9642122085272554,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.5534776254782694
+            ],
+            [
+              1,
+              0.885224248526202
+            ],
+            [
+              -1,
+              0.6954974217298557
+            ],
+            [
+              -1,
+              0.8688627884010278
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "wasm-mp3",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9973595361000573,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9706025786689235
+            ],
+            [
+              1,
+              0.9785839713345291
+            ],
+            [
+              1,
+              0.9694240691241256
+            ],
+            [
+              1,
+              0.9849865516467886
+            ]
+          ]
+        },
+        {
+          "source": "violin-bach-bwv1001",
+          "session": "violin-bach-bwv1001",
+          "variant": "wasm-ogg",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9446548892536835,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.6686568854648764
+            ],
+            [
+              1,
+              0.9088635039536546
+            ],
+            [
+              -1,
+              0.8716429331797971
+            ],
+            [
+              1,
+              0.9534743780425973
+            ]
+          ]
+        }
+      ],
+      "voice-clark-belmont-1913": [
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "reference",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.5175632493835522,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.015153146806462603
+            ],
+            [
+              0,
+              0.015153146806462603
+            ],
+            [
+              0,
+              0.021211372250321624
+            ],
+            [
+              0,
+              0.009261379109302555
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "gradual-eq",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.04803177777442052,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.07128921554710654
+            ],
+            [
+              0,
+              0.033287713855818565
+            ],
+            [
+              0,
+              0.021211372250321624
+            ],
+            [
+              0,
+              0.021211372250321624
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "lowpass-12000",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.8560967481435049,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.08575199289413733
+            ],
+            [
+              0,
+              0.04912411748332504
+            ],
+            [
+              0,
+              0.0599105029011736
+            ],
+            [
+              0,
+              0.030568622272006636
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "lowpass-15250",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.404884999745028,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.04933717654186137
+            ],
+            [
+              0,
+              0.023248143609343113
+            ],
+            [
+              0,
+              0.03256301006826881
+            ],
+            [
+              0,
+              0.030068357927955022
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "lowpass-18500",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.3170750124506683,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.03052503042549073
+            ],
+            [
+              0,
+              0.023064348175262553
+            ],
+            [
+              0,
+              0.02436072526280983
+            ],
+            [
+              0,
+              0.02436072526280983
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "lowpass-19800",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.8533574423014882,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.1623131046155591
+            ],
+            [
+              0,
+              0.1466863538675101
+            ],
+            [
+              0,
+              0.1466863538675101
+            ],
+            [
+              0,
+              0.12498620923026625
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "restored-noise-reduced",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.34375448969421657,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.4603567507537353
+            ],
+            [
+              -1,
+              0.31542474779169277
+            ],
+            [
+              -1,
+              0.3541645974573662
+            ],
+            [
+              -1,
+              0.2643816723679536
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "polyphase-src-16000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.5615674679782364,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.15985019968992506
+            ],
+            [
+              0,
+              0.09594723239657253
+            ],
+            [
+              0,
+              0.07481391851523297
+            ],
+            [
+              0,
+              0.11397533794093805
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "hold-src-16000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.1920459679313929,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.05790156344506226
+            ],
+            [
+              0,
+              0.09039035712386746
+            ],
+            [
+              0,
+              0.019759980490967166
+            ],
+            [
+              0,
+              0.025547435175431447
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "polyphase-src-22050",
+          "label": 0,
+          "v1": 1,
+          "v1Score": 0.9489833035157598,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.37478726206841306
+            ],
+            [
+              0,
+              0.08968872869617983
+            ],
+            [
+              -1,
+              0.1822179981774352
+            ],
+            [
+              0,
+              0.15013796777823313
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "hold-src-22050",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.06624463463854402,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.0526094843970134
+            ],
+            [
+              0,
+              0.01657369818404742
+            ],
+            [
+              0,
+              0.010357877672939
+            ],
+            [
+              0,
+              0.01713207717631252
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "polyphase-src-32000",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.39162144285580947,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.04320215006107125
+            ],
+            [
+              0,
+              0.04141516172311695
+            ],
+            [
+              0,
+              0.05066148986428305
+            ],
+            [
+              0,
+              0.04053852017175792
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "hold-src-32000",
+          "label": 0,
+          "v1": 0,
+          "v1Score": 0.047046513592777325,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.018272786404032574
+            ],
+            [
+              0,
+              0.0104311162685062
+            ],
+            [
+              0,
+              0.011742103100657677
+            ],
+            [
+              0,
+              0.009144617036019393
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "reference-44100",
+          "label": 0,
+          "v1": -1,
+          "v1Score": 0.27134800323044095,
+          "v2": 0,
+          "intervals": [
+            [
+              0,
+              0.017288896709320087
+            ],
+            [
+              0,
+              0.02387094457859665
+            ],
+            [
+              0,
+              0.05213076732527515
+            ],
+            [
+              0,
+              0.06371108075150005
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "mp3-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9936614590325579,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9619760785248304
+            ],
+            [
+              1,
+              0.9719807827811445
+            ],
+            [
+              1,
+              0.9719807827811445
+            ],
+            [
+              1,
+              0.9477825378750925
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.997264456280335,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9834051535266604
+            ],
+            [
+              1,
+              0.9840673630262844
+            ],
+            [
+              1,
+              0.9840673630262844
+            ],
+            [
+              1,
+              0.9834051535266604
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "mp3-320",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9910256695634909,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8411399895834036
+            ],
+            [
+              -1,
+              0.877927593271198
+            ],
+            [
+              -1,
+              0.877927593271198
+            ],
+            [
+              -1,
+              0.8411399895834036
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "aac-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9981068038861748,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9857955545874558
+            ],
+            [
+              1,
+              0.9568201906350041
+            ],
+            [
+              1,
+              0.9792969632872593
+            ],
+            [
+              1,
+              0.96605402746488
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9935475366381548,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9783041936070218
+            ],
+            [
+              1,
+              0.9856963900831952
+            ],
+            [
+              1,
+              0.9852782944033972
+            ],
+            [
+              1,
+              0.9838701366856497
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "aac-256",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.8215864672054096,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.20913889481629944
+            ],
+            [
+              -1,
+              0.877927593271198
+            ],
+            [
+              1,
+              0.9034142163376288
+            ],
+            [
+              -1,
+              0.8101561995614761
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "opus-48",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9855790930694462,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9275331658562754
+            ],
+            [
+              1,
+              0.919063195051875
+            ],
+            [
+              1,
+              0.9139863996118738
+            ],
+            [
+              1,
+              0.919063195051875
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "opus-96",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9868021374695294,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9139863996118738
+            ],
+            [
+              1,
+              0.9275331658562754
+            ],
+            [
+              1,
+              0.9325231942282256
+            ],
+            [
+              1,
+              0.9325231942282256
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "opus-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9861754383303621,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9484605720186885
+            ],
+            [
+              1,
+              0.9379682198002856
+            ],
+            [
+              1,
+              0.9379682198002856
+            ],
+            [
+              1,
+              0.9484605720186885
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "vorbis-64",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9976150595141986,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9820774657532098
+            ],
+            [
+              1,
+              0.9840673630262844
+            ],
+            [
+              1,
+              0.9808709994726912
+            ],
+            [
+              1,
+              0.9834051535266604
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9935767405390697,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9812680281753844
+            ],
+            [
+              1,
+              0.9812680281753844
+            ],
+            [
+              1,
+              0.9668660216402387
+            ],
+            [
+              1,
+              0.9688032963441896
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "vorbis-192",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9910256695634909,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8448894317314386
+            ],
+            [
+              -1,
+              0.8448894317314386
+            ],
+            [
+              1,
+              0.8965104258382784
+            ],
+            [
+              -1,
+              0.7228656779551661
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "mp3-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9974019499437276,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9785102503434572
+            ],
+            [
+              1,
+              0.9820938212366241
+            ],
+            [
+              1,
+              0.9856963900831952
+            ],
+            [
+              1,
+              0.9872896868232216
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "aac-128-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9942336899922278,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9459531352823863
+            ],
+            [
+              1,
+              0.9574073558727405
+            ],
+            [
+              1,
+              0.9339854074683083
+            ],
+            [
+              1,
+              0.984391925186213
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "vorbis-112-44100",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9929735280203873,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9804917762021746
+            ],
+            [
+              1,
+              0.9775228968635559
+            ],
+            [
+              1,
+              0.9810431933194681
+            ],
+            [
+              1,
+              0.9807723569691247
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "eq-before-mp3-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9968408558735371,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9741944260255098
+            ],
+            [
+              1,
+              0.9808709994726912
+            ],
+            [
+              1,
+              0.9808709994726912
+            ],
+            [
+              1,
+              0.9822195726076586
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "eq-before-aac-128",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9955741077700783,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.982637008044729
+            ],
+            [
+              1,
+              0.9815769777705274
+            ],
+            [
+              1,
+              0.9189254379074695
+            ],
+            [
+              1,
+              0.9237350404997869
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "eq-before-opus-96",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9933390515602188,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9748976032052794
+            ],
+            [
+              1,
+              0.9726334188430213
+            ],
+            [
+              1,
+              0.9646671780775093
+            ],
+            [
+              1,
+              0.9813957207575613
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "eq-before-vorbis-112",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9971488513717188,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9704456311538461
+            ],
+            [
+              1,
+              0.9188251378739006
+            ],
+            [
+              1,
+              0.9188251378739006
+            ],
+            [
+              1,
+              0.9156836002764897
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "wasm-mp3",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9947374477737743,
+          "v2": 1,
+          "intervals": [
+            [
+              1,
+              0.9739480883276668
+            ],
+            [
+              1,
+              0.9795972686801331
+            ],
+            [
+              1,
+              0.9670338603304527
+            ],
+            [
+              1,
+              0.9822971174219293
+            ]
+          ]
+        },
+        {
+          "source": "voice-clark-belmont-1913",
+          "session": "voice-clark-belmont-1913",
+          "variant": "wasm-ogg",
+          "label": 1,
+          "v1": 1,
+          "v1Score": 0.9905976135036365,
+          "v2": -1,
+          "intervals": [
+            [
+              -1,
+              0.8448581723446967
+            ],
+            [
+              -1,
+              0.8448581723446967
+            ],
+            [
+              1,
+              0.8809066566013588
+            ],
+            [
+              1,
+              0.9426763966422946
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

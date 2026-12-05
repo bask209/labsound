@@ -360,4 +360,5 @@ export type RouteId =
   | 'exhibit.waves' | 'exhibit.fourier' | 'exhibit.frequency' | 'exhibit.microscope'
   | 'exhibit.lossless' | 'exhibit.lossy' | 'exhibit.dsd' | 'exhibit.loudness'
   | 'exhibit.perception' | 'exhibit.stereo' | 'exhibit.mastering' | 'exhibit.hardware'
-  | 'challenge.abx' | 'challenge.spot' | 'privacy';
+  | 'challenge.abx' | 'challenge.spot' | 'challenge.codec' | 'challenge.pitch' | 'challenge.memory' | 'challenge.volume' | 'challenge.stereo' | 'challenge.beyondcd' | 'challenge.detective' | 'privacy'
+  | 'guides' | 'guide.flacmp3' | 'guide.abx' | 'guide.spectrogram';

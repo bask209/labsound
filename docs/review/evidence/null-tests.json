@@ -1,0 +1,144 @@
+{
+  "capturePoint": "Float32 stereo entering the Web Audio destination; no device samples",
+  "zeroResidualDbfs": "null denotes exact zero (-infinity dBFS)",
+  "comparedSourceFrames": [
+    512,
+    12288
+  ],
+  "switchFrames": 240,
+  "loopSourceFrames": [
+    987,
+    3254
+  ],
+  "volumeChangeDb": -9,
+  "browsers": [
+    {
+      "project": "chromium",
+      "version": "159.0.8154.6",
+      "results": [
+        {
+          "scenario": "unity",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "frames": 11776,
+          "peak": 0,
+          "rms": 0,
+          "peakDbfs": null,
+          "rmsDbfs": null
+        },
+        {
+          "scenario": "volume",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "boundary": 3072,
+          "frames": 11776,
+          "peak": 7.44790984441579e-09,
+          "rms": 1.9196732656677236e-09,
+          "peakDbfs": -162.55931178100073,
+          "rmsDbfs": -174.3354536654362
+        },
+        {
+          "scenario": "switch",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "boundary": 3072,
+          "frames": 11776,
+          "peak": 1.4838813289230757e-08,
+          "rms": 4.4123273440838974e-10,
+          "peakDbfs": -156.5720165937363,
+          "rmsDbfs": -187.10664550733986
+        },
+        {
+          "scenario": "loop",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "boundary": 2267,
+          "frames": 11776,
+          "peak": 0,
+          "rms": 0,
+          "peakDbfs": null,
+          "rmsDbfs": null
+        },
+        {
+          "scenario": "resample",
+          "inputRate": 44100,
+          "renderRate": 48000,
+          "underruns": 0,
+          "frames": 11776,
+          "peak": 2.0659352301111156e-07,
+          "rms": 6.782108322390026e-08,
+          "peakDbfs": -133.69766596655327,
+          "rmsDbfs": -143.37270556087094
+        }
+      ]
+    },
+    {
+      "project": "firefox-site",
+      "version": "159.0",
+      "results": [
+        {
+          "scenario": "unity",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "frames": 11776,
+          "peak": 0,
+          "rms": 0,
+          "peakDbfs": null,
+          "rmsDbfs": null
+        },
+        {
+          "scenario": "volume",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "boundary": 4096,
+          "frames": 11776,
+          "peak": 7.44790984441579e-09,
+          "rms": 1.81225676460973e-09,
+          "peakDbfs": -162.55931178100073,
+          "rmsDbfs": -174.83560540963904
+        },
+        {
+          "scenario": "switch",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "boundary": 4096,
+          "frames": 11776,
+          "peak": 1.4215333687950249e-08,
+          "rms": 4.65920066739723e-10,
+          "peakDbfs": -156.94485882621078,
+          "rmsDbfs": -186.63377168986977
+        },
+        {
+          "scenario": "loop",
+          "inputRate": 48000,
+          "renderRate": 48000,
+          "underruns": 0,
+          "boundary": 2267,
+          "frames": 11776,
+          "peak": 0,
+          "rms": 0,
+          "peakDbfs": null,
+          "rmsDbfs": null
+        },
+        {
+          "scenario": "resample",
+          "inputRate": 44100,
+          "renderRate": 48000,
+          "underruns": 0,
+          "frames": 11776,
+          "peak": 2.0659352301111156e-07,
+          "rms": 6.782108322395803e-08,
+          "peakDbfs": -133.69766596655327,
+          "rmsDbfs": -143.37270556086352
+        }
+      ]
+    }
+  ]
+}

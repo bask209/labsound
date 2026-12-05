@@ -9,13 +9,13 @@ const NODES = ['file', 'decoder', 'app', 'browser', 'os', 'link', 'dac', 'amp', 
 type Node = (typeof NODES)[number];
 const EVIDENCE: Record<Node, Evidence> = { file: 'measured', decoder: 'measured', app: 'measured', browser: 'reported', os: 'unavailable', link: 'unavailable', dac: 'unavailable', amp: 'unavailable', transducer: 'user-confirmed', ear: 'unavailable' };
 
-/** Nominal maxima from the codecs' public specifications (identifiers are not translated). */
+/** Example negotiated bitrates computed from each codec's frame format (Astra A2); identifiers are not translated. */
 const BT = [
-  { codec: 'SBC', kbps: '≤ 328', note: 'sbc' },
+  { codec: 'SBC', kbps: '328 / 345', note: 'sbc' },
   { codec: 'AAC (A2DP)', kbps: '≈ 256–320', note: 'aac' },
-  { codec: 'aptX', kbps: '352 / 384', note: 'aptx' },
-  { codec: 'aptX HD', kbps: '529 / 576', note: 'aptxhd' },
-  { codec: 'LDAC', kbps: '330 / 660 / 990', note: 'ldac' },
+  { codec: 'aptX', kbps: '352.8 / 384', note: 'aptx' },
+  { codec: 'aptX HD', kbps: '529.2 / 576', note: 'aptxhd' },
+  { codec: 'LDAC', kbps: '303 / 606 / 909 · 330 / 660 / 990', note: 'ldac' },
 ];
 
 /** Voltage for a target SPL. unit 'mW': S in dB SPL/mW; 'V': S in dB SPL/V. Returns V RMS and mW. */
@@ -86,7 +86,7 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
 
       <section class="panel" aria-labelledby="bt-t">
         <h3 id="bt-t">{t('hardware.btTitle')}</h3>
-        <div class="table-wrap"><table class="data hw__bt"><thead><tr><th scope="col">Codec</th><th scope="col">kbps</th><th scope="col">{t('hardware.btCond')}</th></tr></thead>
+        <div class="table-wrap" role="region" tabIndex={0} aria-labelledby="bt-t"><table class="data hw__bt"><thead><tr><th scope="col">Codec</th><th scope="col">kbps</th><th scope="col">{t('hardware.btCond')}</th></tr></thead>
           <tbody>{BT.map((b) => <tr><td>{b.codec}</td><td>{b.kbps}</td><td>{t(`hardware.bt.${b.note}`)}</td></tr>)}</tbody></table></div>
         <p class="small">{t('hardware.btNote')}</p>
       </section>

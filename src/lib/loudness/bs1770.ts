@@ -10,7 +10,7 @@ const radius = 32;
 const peakFilters = [4, 8].map(factor =>
   Array.from({ length: factor - 1 }, (_, i) => kaiserSinc(radius, 0.5, 8.6, (i + 1) / factor)));
 
-function kWeighting(sampleRate: number): [Biquad, Biquad] {
+export function kWeighting(sampleRate: number): [Biquad, Biquad] {
   // Bilinear transform with prewarped pole frequencies, as in libebur128.
   const shelfK = Math.tan(Math.PI * 1681.974450955533 / sampleRate);
   const shelfQ = 0.7071752369554196;
@@ -66,11 +66,20 @@ function loudnessRange(blocks: number[]): number | null {
   return 10 * Math.log10(high / low);
 }
 
-export function measureLoudness(
+type LoudnessOptions = { range?: TimeRange; channelWeights?: number[] };
+
+export function measureLoudness(channels: Float32Array[], sampleRate: number, opts?: LoudnessOptions): LoudnessReport {
+  const batches = loudnessBatches(channels, sampleRate, opts);
+  let step = batches.next();
+  while (!step.done) step = batches.next();
+  return step.value;
+}
+
+export function* loudnessBatches(
   channels: Float32Array[],
   sampleRate: number,
-  opts?: { range?: TimeRange; channelWeights?: number[] },
-): LoudnessReport {
+  opts?: LoudnessOptions,
+): Generator<number, LoudnessReport, void> {
   if (!Number.isSafeInteger(sampleRate) || sampleRate <= 2 * 1681.974450955533) {
     throw new RangeError('Sample rate must place the K-weighting pole below Nyquist');
   }
@@ -105,10 +114,12 @@ export function measureLoudness(
   let previous = start;
   let momentaryEnergy = 0;
   let shortTermEnergy = 0;
+  const batchHops = Math.max(1, Math.floor(2 ** 17 / (sampleRate / 10 * channels.length)));
 
   // Accumulate complete 100 ms hops for loudness windows. The final partial
   // hop still contributes to peaks and RMS.
   for (let hop = 1; previous < end; hop++) {
+    if (hop > 1 && (hop - 1) % batchHops === 0) yield (previous - start) / (end - start);
     const expected = start + Math.round(hop * sampleRate / 10);
     const boundary = Math.min(expected, end);
     let energy = 0;

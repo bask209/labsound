@@ -1,0 +1,16 @@
+import { chromium } from '@playwright/test';
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
+p.on('pageerror', (e) => console.log('pageerror', e.message));
+await p.goto('http://127.0.0.1:47841/en/lab');
+await p.locator('.wf--examples').click(); await p.locator('.lab__ex .btn--solid').click();
+await p.waitForSelector('.wov__canvas'); await p.waitForTimeout(2500);
+await p.locator('.wov__canvas').scrollIntoViewIfNeeded();
+const bx = await p.locator('.wov__canvas').boundingBox(); console.log('box', JSON.stringify(bx));
+await p.evaluate(() => { const c = document.querySelector('.wov__canvas'); ['pointerdown','pointermove','pointerup'].forEach((t) => c.addEventListener(t, (e) => (window.__ev = (window.__ev || []).concat(t)))); });
+await p.mouse.move(bx.x + bx.width * 0.3, bx.y + 40); await p.mouse.down(); await p.mouse.move(bx.x + bx.width * 0.55, bx.y + 40, { steps: 8 }); await p.mouse.up();
+await p.waitForTimeout(800);
+console.log('events', (await p.evaluate(() => window.__ev || [])).join(','));
+console.log('caption', await p.locator('.wov figcaption').innerText());
+console.log('panel', await p.locator('.lab__cols h3').first().innerText());
+console.log('overflow', await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth));
+await b.close();

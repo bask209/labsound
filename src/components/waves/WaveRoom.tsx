@@ -134,6 +134,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
           </dl>
         </div>
       </div>
+      {peak < 0.02 * Math.max(1e-9, s.a.a + s.b.a) && <p class="stamp stamp--silence" role="status">{t('waves.silence')}</p>}
       <div class="explain">
         <p>{t('waves.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('waves.understand')}</p>}

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { compare } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 
@@ -30,16 +30,22 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const variant = LADDER[level];
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter((c) => c.id !== 'sweep-tones'))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
 
   async function prepare(lv: number) {
     setState('preparing'); setPicked(null); setErr(null);
     try {
-      const clip = clips[rnd(clips.length)];
-      const v = clip.variants.find((x) => x.id === LADDER[lv])!;
-      const [a, b] = await Promise.all([loadVariant(clip, clip.variants.find((x) => x.id === 'flac')!), loadVariant(clip, v)]);
-      const c = compare(a, b);
-      if (!c.eligible || c.gain.status === 'refused') throw { code: 'E_ALIGNMENT_UNCERTAIN' };
+      // Some recording/codec pairs cannot be aligned with confidence (e.g. noise-like cymbals at Opus 64,
+      // whose waveform is not preserved). Try other recordings instead of stalling.
+      let c: ReturnType<typeof compare> | null = null;
+      const order = [...clips].sort(() => (rnd(2) ? 1 : -1));
+      for (const clip of order.slice(0, 6)) {
+        const v = clip.variants.find((x) => x.id === LADDER[lv]); if (!v) continue;
+        const [a, b] = await Promise.all([loadVariant(clip, clip.variants.find((x) => x.id === 'flac')!), loadVariant(clip, v)]);
+        const cc = compare(a, b);
+        if (cc.eligible && cc.gain.status !== 'refused') { c = cc; break; }
+      }
+      if (!c) throw { code: 'E_ALIGNMENT_UNCERTAIN' };
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'spot', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
       const m: 1 | 2 = rnd(2) === 0 ? 1 : 2;
       const engine = await getEngine(); claim('spot'); engine.stop();

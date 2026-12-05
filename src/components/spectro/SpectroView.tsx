@@ -8,7 +8,15 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale, Spectrogram, WindowName } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { stft } from '../../lib/dsp/stft';
-import { setupPlot, drawSeries, colormap, formatHz, themeColors } from '../../lib/viz/plot2d';
+import { useDisplayPreference } from '../../lib/gpu/preference';
+import type { DisplayResult } from '../../lib/gpu/display';
+import type { AnalysisClient } from '../../lib/worker-client';
+import { setupPlot, drawSeries, colormap, formatHz, themeColors, type PlotFrame } from '../../lib/viz/plot2d';
+import { onPosition, requestSeek } from '../../lib/state/transport';
+import { differenceReadout, poolSpectroPixel, type DifferenceSpectrogram } from './difference';
+import { frameAtTime, framesInPixel, frequencyAtRow, homeView, measure, plotExtent, project, visibleBin, visibleTime, type View } from './coordinates';
+import { bindViewportInput } from '../lab/viewport-input';
+import { createViewportHeatmap } from '../lab/viewport-heatmap';
 
 export interface SpectroSettings { fftSize: number; hop: number; window: WindowName; log: boolean; dbMin: number; dbMax: number }
 export const DEFAULT_SPECTRO: SpectroSettings = { fftSize: 2048, hop: 512, window: 'hann', log: true, dbMin: -120, dbMax: 0 };
@@ -19,21 +27,38 @@ interface Props {
   sampleRate: number;
   settings: SpectroSettings;
   /** Precomputed spectrogram (e.g. a difference); if given, `signal` is ignored. */
-  spectrogram?: Spectrogram | null;
+  spectrogram?: Spectrogram | DifferenceSpectrogram | null;
+  /** Duration in seconds of the source for a precomputed spectrogram. */
+  sourceDuration?: number;
+  /** GPU grids supply pixels. The cursor reads the matching original PCM frame on CPU. */
+  workspaceBytes?: number;
+  displayBackend?: 'cpu' | 'gpu';
+  readSamples?: (start: number, end: number) => Float32Array;
   title?: string;
   height?: number;
   allow3d?: boolean;
   /** Shared cursor across linked views: [timeSeconds, freqHz] */
   cursor?: [number, number] | null;
   onCursor?: (c: [number, number] | null) => void;
-  diverging?: boolean;
   showSlice?: boolean;
+  /** Show the shared playhead and let clicks/Enter seek the linked player. */
+  linkTransport?: boolean;
+  viewport?: {
+    view: View;
+    onView: (view: View) => void;
+    selection: [number, number] | null;
+    onSelect: (selection: [number, number]) => void;
+  };
 }
 
 const FMIN_LOG = 20;
 
-export function computeSpectro(x: Float32Array, sr: number, s: SpectroSettings): Spectrogram {
-  return stft(x, sr, { fftSize: s.fftSize, hopSize: s.hop, window: s.window, scaling: 'amplitude', center: true, dbFloor: -200 });
+function spectroConfig({ fftSize, hop, window }: SpectroSettings) {
+  return { fftSize, hopSize: hop, window, scaling: 'amplitude' as const, center: true, dbFloor: -200 };
+}
+
+export function computeSpectro(x: Float32Array, sr: number, settings: SpectroSettings): Spectrogram {
+  return stft(x, sr, spectroConfig(settings));
 }
 
 export default function SpectroView(p: Props) {
@@ -49,14 +74,63 @@ export default function SpectroView(p: Props) {
   const host3d = useRef<HTMLDivElement>(null);
   const view3d = useRef<{ dispose(): void; reset(): void } | null>(null);
   const [tick, setTick] = useState(0);
+  const playhead = useRef<HTMLDivElement>(null);
+  const plotFrame = useRef<PlotFrame | null>(null);
+  const position = useRef(0);
+  const [plotBox, setPlotBox] = useState<PlotFrame['plot'] | null>(null);
+  const [preview, setPreview] = useState<[number, number] | null>(null);
+  const viewport = useRef(p.viewport);
+  viewport.current = p.viewport;
+  const view = p.viewport?.view ?? homeView;
+  const liveView = useRef(view);
+  liveView.current = view;
+  const heatmap = useRef<{ spec: Spectrogram; key: string; render: ReturnType<typeof createViewportHeatmap> } | null>(null);
 
-  const spec = useMemo(() => p.spectrogram ?? (p.signal ? computeSpectro(p.signal, p.sampleRate, p.settings) : null), [p.signal, p.spectrogram, p.sampleRate, p.settings.fftSize, p.settings.hop, p.settings.window]);
+  const preference = useDisplayPreference();
+  const client = useRef<Promise<AnalysisClient> | null>(null);
+  const getClient = () => client.current ??= import('../../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient());
+  const [display, setDisplay] = useState<{ request: object; result?: DisplayResult; error?: string } | null>(null);
+  const { fftSize, hop, window: windowName } = p.settings;
+  const request = useMemo(() => ({ input: p.signal, sampleRate: p.sampleRate, config: spectroConfig(p.settings), preference, workspaceBytes: p.workspaceBytes }),
+    [p.signal, p.sampleRate, fftSize, hop, windowName, preference, p.workspaceBytes]);
+  useEffect(() => () => { void client.current?.then((analysis) => analysis.dispose()); }, []);
+  useEffect(() => {
+    if (!request.input || p.spectrogram) return;
+    const controller = new AbortController();
+    const { input, sampleRate, config, preference, workspaceBytes } = request;
+    void getClient().then((analysis) => analysis.displayStft(input, sampleRate, config, preference, { signal: controller.signal, workspaceBytes }))
+      .then((result) => {
+        if (!controller.signal.aborted) setDisplay({ request, result });
+      }).catch((error) => {
+        if (!controller.signal.aborted) setDisplay({ request, error: error?.code ?? 'E_INTERNAL' });
+      });
+    return () => controller.abort();
+  }, [request, p.spectrogram]);
+  const displayed = display?.request === request ? display : null;
+  const spec: Spectrogram | DifferenceSpectrogram | null = p.spectrogram ?? displayed?.result?.spectrogram ?? null;
+  const gpuPixels = (p.displayBackend ?? displayed?.result?.evidence.backend) === 'gpu';
+  const difference = spec && 'bounds' in spec ? spec as DifferenceSpectrogram : null;
   const sr = spec?.sampleRate ?? p.sampleRate;
   const nyq = sr / 2;
-  const fMin = p.settings.log ? FMIN_LOG : 0;
-  const duration = spec ? (spec.frameCentres[spec.frames - 1] ?? 0) / sr : 0;
+  const fMin = p.settings.log ? Math.min(FMIN_LOG, nyq / 2) : 0;
+  const duration = p.sourceDuration ?? (p.signal?.length ?? 0) / sr;
+  const extent = spec ? plotExtent(spec, duration) : 0;
   // Default probe point so the slice/readout are informative before any interaction.
   const cursor: [number, number] | null = cursorRaw ?? (spec ? [duration * 0.35, 1000] : null);
+  const interactive = Boolean(p.viewport && !difference);
+  const cursorOnCanvas = interactive ? null : cursor;
+  const cpuProbe = gpuPixels && !interactive;
+  const [startTime, endTime] = visibleTime(view, extent);
+
+  function paintPlayhead(f: PlotFrame, sec: number) {
+    const el = playhead.current;
+    if (!el || !duration) return;
+    const x = f.xToPx(Math.max(0, Math.min(duration, sec)));
+    el.style.transform = `translateX(${x}px)`;
+    el.style.top = `${f.plot.y}px`;
+    el.style.height = `${f.plot.h}px`;
+    el.hidden = sec <= 0 || x < f.plot.x || x > f.plot.x + f.plot.w;
+  }
 
   useEffect(() => {
     const on = () => setTick((x) => x + 1);
@@ -68,42 +142,55 @@ export default function SpectroView(p: Props) {
   useEffect(() => {
     if (mode !== '2d' || !spec || !canvas.current) return;
     const c = canvas.current;
+    let lastWidth = 0, lastHeight = 0;
     const draw = () => {
+      const width = c.clientWidth, height = c.clientHeight;
+      if (!width || !height || (width === lastWidth && height === lastHeight)) return;
+      lastWidth = width;
+      lastHeight = height;
       const f = setupPlot(c,
-        { min: 0, max: duration, label: t('spectro.axisTime'), format: (v) => formatNumber(+v.toFixed(2), p.locale) },
-        { min: fMin || 0, max: nyq, scale: p.settings.log ? 'log' : 'linear', label: t('spectro.axisFreq'), format: formatHz },
+        { min: startTime, max: endTime, label: t('spectro.axisTime'), format: (v) => formatNumber(+v.toFixed(3), p.locale) },
+        { min: fMin, max: nyq, scale: p.settings.log ? 'log' : 'linear', label: t('spectro.axisFreq'), format: formatHz },
         { padding: { l: 58, r: 14 } });
       const W = Math.max(1, Math.floor(f.plot.w)), H = Math.max(1, Math.floor(f.plot.h));
-      const img = new ImageData(W, H);
       const { dbMin, dbMax } = p.settings;
+      plotFrame.current = f;
+      if (p.linkTransport) paintPlayhead(f, position.current);
+      if (interactive) {
+        const key = `${W}/${H}/${fMin}/${dbMin}/${dbMax}`;
+        if (heatmap.current?.spec !== spec || heatmap.current.key !== key) {
+          heatmap.current = { spec, key, render: createViewportHeatmap(spec, W, H, fMin, dbMin, dbMax) };
+        }
+        f.ctx.imageSmoothingEnabled = false;
+        f.ctx.drawImage(heatmap.current.render(startTime, endTime), f.plot.x, f.plot.y, f.plot.w, f.plot.h);
+        setPlotBox((old) => old?.w === f.plot.w && old.h === f.plot.h ? old : f.plot);
+        return;
+      }
+      heatmap.current = null;
+      const img = new ImageData(W, H);
       const span = dbMax - dbMin;
-      // map each output row to a bin range (max-hold so narrow lines never vanish)
-      const binFor = (row: number) => {
-        const fr = 1 - row / H;
-        const hz = p.settings.log ? Math.pow(10, Math.log10(fMin) + fr * (Math.log10(nyq) - Math.log10(fMin))) : fr * nyq;
-        return (hz / nyq) * (spec.bins - 1);
-      };
+      // Pool all bins covered by a pixel so narrow lines remain visible.
+      const binFor = (row: number) => visibleBin(spec, frequencyAtRow(row / H, fMin, nyq), p.settings.log);
       const rowLo = new Int32Array(H), rowHi = new Int32Array(H);
       for (let r = 0; r < H; r++) {
-        const a = binFor(r + 0.5), b = binFor(r - 0.5);
-        rowLo[r] = Math.max(p.settings.log ? 1 : 0, Math.min(spec.bins - 1, Math.round(Math.min(a, b))));
-        rowHi[r] = Math.max(rowLo[r], Math.min(spec.bins - 1, Math.round(Math.max(a, b))));
+        rowLo[r] = binFor(r + 1);
+        rowHi[r] = binFor(r);
       }
       const d = img.data;
       const hex = f.colors.paper.replace('#', '');
       const mid = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [255, 255, 255];
       for (let x = 0; x < W; x++) {
-        const fr0 = Math.floor((x / W) * spec.frames), fr1 = Math.max(fr0 + 1, Math.floor(((x + 1) / W) * spec.frames));
+        const [first, last] = framesInPixel(spec, x, W, extent);
         for (let r = 0; r < H; r++) {
-          let m = -Infinity;
-          for (let fr = fr0; fr < fr1 && fr < spec.frames; fr++) {
-            const base = fr * spec.bins;
-            for (let b = rowLo[r]; b <= rowHi[r]; b++) { const v = spec.db[base + b]; if (v > m) m = v; }
-          }
+          const m = poolSpectroPixel(spec, first, last, rowLo[r], rowHi[r], Boolean(difference));
           const o = (r * W + x) * 4;
-          if (p.diverging) {
+          if (difference) {
+            if (Number.isNaN(m)) {
+              d[o] = d[o + 1] = d[o + 2] = 119;
+              d[o + 3] = 255;
+              continue;
+            }
             const tt = Math.max(-1, Math.min(1, m / Math.max(Math.abs(dbMin), Math.abs(dbMax))));
-            // blue (negative: encoded lower) – white – orange (positive)
             const k = Math.abs(tt);
             // blue (encoded lower) – theme panel colour – orange (encoded higher)
             const end = tt < 0 ? [0, 114, 178] : [213, 94, 0];
@@ -117,27 +204,58 @@ export default function SpectroView(p: Props) {
       f.ctx.imageSmoothingEnabled = false;
       f.ctx.drawImage(off, f.plot.x, f.plot.y, f.plot.w, f.plot.h);
       f.ctx.strokeStyle = f.colors.axis; f.ctx.strokeRect(f.plot.x + 0.5, f.plot.y + 0.5, f.plot.w, f.plot.h);
-      if (cursor) {
-        const X = f.plot.x + (cursor[0] / duration) * f.plot.w, Y = f.yToPx(Math.max(fMin || 1, cursor[1]));
+      if (cursorOnCanvas) {
+        const X = f.xToPx(Math.max(0, Math.min(extent, cursorOnCanvas[0])));
+        const Y = f.yToPx(Math.max(fMin, Math.min(nyq, cursorOnCanvas[1])));
         f.ctx.strokeStyle = '#fff'; f.ctx.lineWidth = 1; f.ctx.setLineDash([3, 3]);
         f.ctx.beginPath(); f.ctx.moveTo(X, f.plot.y); f.ctx.lineTo(X, f.plot.y + f.plot.h); f.ctx.moveTo(f.plot.x, Y); f.ctx.lineTo(f.plot.x + f.plot.w, Y); f.ctx.stroke(); f.ctx.setLineDash([]);
       }
-      (c as any)._frame = f;
     };
-    draw();
+    const animation = requestAnimationFrame(draw);
     const ro = new ResizeObserver(draw); ro.observe(c);
-    return () => ro.disconnect();
-  }, [spec, mode, p.settings.log, p.settings.dbMin, p.settings.dbMax, cursor, tick, p.locale]);
+    return () => { cancelAnimationFrame(animation); ro.disconnect(); };
+  }, [spec, mode, startTime, endTime, interactive, p.settings.log, p.settings.dbMin, p.settings.dbMax, cursorOnCanvas, tick, p.locale]);
+
+  /* ---- playhead overlay (linked transport; no heatmap redraw) ---- */
+  useEffect(() => {
+    if (!p.linkTransport) return;
+    return onPosition((sec) => {
+      position.current = sec;
+      if (plotFrame.current) paintPlayhead(plotFrame.current, sec);
+    });
+  }, [p.linkTransport, duration, spec]);
 
   /* ---- slice at cursor ---- */
+  const frame = spec && cursor ? frameAtTime(spec, cursor[0]) : -1;
+  const [cpuFrame, setCpuFrame] = useState<{ spec: Spectrogram; frame: number; db: Float32Array } | null>(null);
+  useEffect(() => {
+    if (!cpuProbe || !spec || frame < 0 || (!p.signal && !p.readSamples)) return;
+    const controller = new AbortController();
+    const config = spec.config;
+    const start = spec.frameCentres[frame] - Math.floor(config.fftSize / 2);
+    const from = Math.max(0, start);
+    const end = start + config.fftSize;
+    const samples = p.readSamples ? p.readSamples(from, end) : p.signal!.subarray(from, end);
+    const input = new Float32Array(config.fftSize);
+    input.set(samples, from - start);
+    void getClient().then((analysis) => analysis.stft(input, spec.sampleRate, { ...config, center: false }, { signal: controller.signal }))
+      .then(({ db }) => {
+        if (!controller.signal.aborted) setCpuFrame({ spec, frame, db });
+      }).catch(() => { /* A cancelled or unavailable frame has no numeric readout. */ });
+    return () => controller.abort();
+  }, [spec, frame, cpuProbe, p.signal, p.readSamples]);
+
+  const frequencies = useMemo(() => spec && Float64Array.from({ length: spec.bins }, (_, bin) => nyq * bin / (spec.bins - 1)), [spec, nyq]);
   const sliceData = useMemo(() => {
-    if (!spec || !cursor) return null;
-    const fr = Math.max(0, Math.min(spec.frames - 1, Math.round((cursor[0] * sr) / (spec.frameCentres[1] - spec.frameCentres[0] || 1))));
-    const xs = new Float64Array(spec.bins), ys = new Float64Array(spec.bins);
-    for (let b = 0; b < spec.bins; b++) { xs[b] = (b * sr) / ((spec.bins - 1) * 2); ys[b] = spec.db[fr * spec.bins + b]; }
-    const bin = Math.max(0, Math.min(spec.bins - 1, Math.round((cursor[1] / nyq) * (spec.bins - 1))));
-    return { xs, ys, frame: fr, level: spec.db[fr * spec.bins + bin], binHz: xs[bin], timeS: spec.frameCentres[fr] / sr };
-  }, [spec, cursor]);
+    if (!spec || !frequencies || !cursor || frame < 0) return null;
+    const levels = cpuProbe
+      ? cpuFrame?.spec === spec && cpuFrame.frame === frame ? cpuFrame.db : null
+      : spec.db.subarray(frame * spec.bins, (frame + 1) * spec.bins);
+    if (!levels) return null;
+    const bin = visibleBin(spec, cursor[1], p.settings.log);
+    const cell = frame * spec.bins + bin;
+    return { xs: frequencies, ys: levels, level: levels[bin], bound: difference?.bounds[cell] ?? 0, binHz: frequencies[bin], timeS: spec.frameCentres[frame] / sr };
+  }, [spec, frequencies, cursor, frame, difference, p.settings.log, cpuProbe, cpuFrame, sr]);
 
   useEffect(() => {
     if (!p.showSlice || !slice.current || !spec) return;
@@ -148,7 +266,7 @@ export default function SpectroView(p: Props) {
       const start = p.settings.log ? 1 : 0;
       drawSeries(f, sliceData.xs.subarray(start), sliceData.ys.subarray(start), f.colors.a, 1.5);
     }
-  }, [sliceData, p.settings.log, p.settings.dbMin, p.settings.dbMax, tick, p.locale]);
+  }, [sliceData, spec, p.settings.log, p.settings.dbMin, p.settings.dbMax, tick, p.locale]);
 
   /* ---- 3D (lazy) ---- */
   useEffect(() => {
@@ -165,19 +283,44 @@ export default function SpectroView(p: Props) {
     return () => { cancelled = true; view3d.current?.dispose(); view3d.current = null; };
   }, [mode, spec, p.settings.log, p.settings.dbMin, p.settings.dbMax]);
 
+  useEffect(() => {
+    const element = canvas.current;
+    if (!interactive || !element || mode !== '2d') return;
+    const extentHz = { duration: extent, minHz: fMin, maxHz: nyq };
+    return bindViewportInput(element, {
+      plot: () => plotFrame.current?.plot,
+      get: () => liveView.current,
+      set: (next) => {
+        if (liveView.current.x === next.x && liveView.current.zoom === next.zoom) return;
+        liveView.current = next;
+        viewport.current?.onView(next);
+      },
+      seconds: (point) => measure(point, liveView.current, extentHz).seconds,
+      probe: (point, seek) => {
+        const { seconds, hz } = measure(point, liveView.current, extentHz);
+        setCursor([seconds, hz]);
+        if (seek && p.linkTransport) requestSeek(Math.min(seconds, duration));
+      },
+      preview: setPreview,
+      select: (interval) => viewport.current?.onSelect(interval),
+    });
+  }, [interactive, mode, extent, fMin, nyq, duration, p.linkTransport, p.onCursor]);
+
   const onMove = (e: PointerEvent) => {
-    const f = (canvas.current as any)?._frame;
+    if (interactive) return;
+    const f = plotFrame.current;
     if (!f || !spec) return;
     const r = canvas.current!.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     if (x < f.plot.x || x > f.plot.x + f.plot.w || y < f.plot.y || y > f.plot.y + f.plot.h) return;
-    const time = ((x - f.plot.x) / f.plot.w) * duration;
-    const fr = 1 - (y - f.plot.y) / f.plot.h;
-    const hz = p.settings.log ? Math.pow(10, Math.log10(fMin) + fr * (Math.log10(nyq) - Math.log10(fMin))) : fr * nyq;
+    const time = f.pxToX(x);
+    const hz = frequencyAtRow((y - f.plot.y) / f.plot.h, fMin, nyq);
     setCursor([time, hz]);
+    if (e.type === 'pointerdown' && p.linkTransport) requestSeek(Math.min(time, duration));
   };
   const onKey = (e: KeyboardEvent) => {
-    if (!spec) return;
+    if (!spec || e.defaultPrevented) return;
+    if (interactive && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return;
     const cur = cursor ?? [duration / 2, 1000];
     const dt = duration / 100, mul = e.shiftKey ? 10 : 1;
     let next: [number, number] | null = null;
@@ -186,9 +329,18 @@ export default function SpectroView(p: Props) {
     if (e.key === 'ArrowUp') next = [cur[0], Math.min(nyq, cur[1] * Math.pow(2, mul / 12))];
     if (e.key === 'ArrowDown') next = [cur[0], Math.max(fMin || 1, cur[1] / Math.pow(2, mul / 12))];
     if (next) { e.preventDefault(); setCursor(next); }
+    if (e.key === 'Enter' && p.linkTransport) { e.preventDefault(); requestSeek(Math.max(0, Math.min(duration, cur[0]))); }
   };
 
-  const readout = sliceData ? t('spectro.cursor', { time: formatFixed(sliceData.timeS, 3, p.locale), freq: formatNumber(Math.round(sliceData.binHz), p.locale), level: formatFixed(sliceData.level, 1, p.locale) }) : '';
+  const readout = sliceData ? t(difference ? 'spectro.differenceCursor' : 'spectro.cursor', {
+    time: formatFixed(sliceData.timeS, 3, p.locale),
+    freq: formatNumber(Math.round(sliceData.binHz), p.locale),
+    level: difference ? differenceReadout(sliceData.level, sliceData.bound, p.locale) : formatFixed(sliceData.level, 1, p.locale),
+  }) : '';
+  const extentHz = { duration: extent, minHz: fMin, maxHz: nyq };
+  const marker = interactive && cursor && project({ seconds: cursor[0], hz: Math.max(fMin, Math.min(nyq, cursor[1])) }, view, extentHz);
+  const interval = interactive && (preview ?? p.viewport?.selection);
+  const intervalX = interval && interval.map((seconds) => project({ seconds, hz: nyq }, view, extentHz).x);
 
   return (
     <figure class="spectro" data-mode={mode}>
@@ -201,19 +353,39 @@ export default function SpectroView(p: Props) {
           </div>
         )}
       </div>
-      {!spec && <p class="spectro__loading" role="status">{t('spectro.computing')}</p>}
+      {!spec && <p class="spectro__loading" role="status">{t(displayed?.error ? 'lab.analysisFailed' : 'spectro.computing')}</p>}
       {mode === '2d' ? (
+        <div class="spectro__stage">
+        <div ref={playhead} class="spectro__playhead" hidden aria-hidden="true" />
         <canvas ref={canvas} class="spectro__canvas" style={undefined} tabIndex={0}
-          role="img" aria-label={`${p.title ?? ''} ${readout}`}
+          role="img" aria-label={`${p.title ?? ''} ${readout}`} aria-describedby={interactive ? 'lab-viewport-hint' : undefined}
           onPointerMove={onMove as any} onPointerDown={onMove as any} onKeyDown={onKey as any} />
+        {interactive && plotBox && <div class="lab__spectro-overlay" aria-hidden="true"
+          style={{ left: `${plotBox.x}px`, top: `${plotBox.y}px`, width: `${plotBox.w}px`, height: `${plotBox.h}px` }}>
+          {interval && intervalX && <div class="lab__spectro-selection" data-start={interval[0]} data-end={interval[1]}
+            style={{ left: `${intervalX[0] * 100}%`, width: `${(intervalX[1] - intervalX[0]) * 100}%` }} />}
+          {marker && marker.x >= 0 && marker.x <= 1 && <>
+            <i class="lab__probe-time" style={{ left: `${marker.x * 100}%` }} />
+            <i class="lab__probe-frequency" style={{ top: `${marker.y * 100}%` }} />
+          </>}
+        </div>}
+        </div>
       ) : (
         <div class="spectro__3d" ref={host3d}>
           <button type="button" class="btn btn--small spectro__reset" onClick={() => view3d.current?.reset()}>{t('spectro.resetView')}</button>
         </div>
       )}
       <figcaption class="spectro__caption">
-        <span aria-live="polite">{readout}</span>
-        <span>{p.diverging ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
+        {displayed?.error && <span role="alert">{t(`errors.${displayed.error}`)}</span>}
+        <span class="spectro__readout" aria-live="polite">{readout}</span>
+        {interactive && mode === '2d' && (
+          <details class="spectro__keys">
+            <summary>{t('lab.viewportKeys')}</summary>
+            <span id="lab-viewport-hint">{t('lab.viewportHint')}</span>
+          </details>
+        )}
+        {p.linkTransport && !interactive && <span>{t('spectro.seekHint')}</span>}
+        <span>{difference ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
         {p.settings.log && <span>{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}

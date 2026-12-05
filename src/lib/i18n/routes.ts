@@ -3,8 +3,11 @@ import type { Locale, RouteId } from '../../contracts';
 export const LOCALES: readonly Locale[] = ['en', 'es'] as const;
 export const DEFAULT_LOCALE: Locale = 'en';
 
+export type ModelCardRoute = 'science.matchingV2' | 'science.provenanceV2';
+export type SiteRouteId = RouteId | 'quality.gpuDiagnostic' | 'sampleCredits' | ModelCardRoute;
+
 /** Stable route id -> localized path (without locale prefix, no leading slash). */
-export const ROUTES: Record<RouteId, Record<Locale, string>> = {
+export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
   home: { en: '', es: '' },
   museum: { en: 'museum', es: 'museo' },
   challenges: { en: 'challenges', es: 'retos' },
@@ -12,7 +15,11 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
   hearing: { en: 'your-hearing', es: 'tu-audicion' },
   results: { en: 'my-results', es: 'mis-resultados' },
   quality: { en: 'audio-quality', es: 'calidad-de-audio' },
+  'quality.gpuDiagnostic': { en: 'audio-quality/gpu-diagnostic', es: 'calidad-de-audio/diagnostico-gpu' },
   science: { en: 'open-science', es: 'ciencia-abierta' },
+  'science.matchingV2': { en: 'open-science/matching-v2', es: 'ciencia-abierta/alineacion-v2' },
+  'science.provenanceV2': { en: 'open-science/provenance-v2', es: 'ciencia-abierta/procedencia-v2' },
+  sampleCredits: { en: 'sample-credits', es: 'creditos-de-audio' },
   glossary: { en: 'glossary', es: 'glosario' },
   privacy: { en: 'privacy', es: 'privacidad' },
   'exhibit.waves': { en: 'museum/waves', es: 'museo/ondas' },
@@ -29,6 +36,17 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
   'exhibit.hardware': { en: 'museum/hardware', es: 'museo/equipos' },
   'challenge.abx': { en: 'challenges/abx', es: 'retos/abx' },
   'challenge.spot': { en: 'challenges/spot-the-compressed', es: 'retos/encuentra-la-comprimida' },
+  'challenge.codec': { en: 'challenges/guess-the-codec', es: 'retos/adivina-el-codec' },
+  'challenge.pitch': { en: 'challenges/frequency-hunter', es: 'retos/cazador-de-frecuencias' },
+  'challenge.memory': { en: 'challenges/audio-memory', es: 'retos/memoria-auditiva' },
+  'challenge.volume': { en: 'challenges/volume-illusion', es: 'retos/ilusion-de-volumen' },
+  'challenge.stereo': { en: 'challenges/stereo-detective', es: 'retos/detective-estereo' },
+  'challenge.beyondcd': { en: 'challenges/beyond-cd', es: 'retos/mas-alla-del-cd' },
+  'challenge.detective': { en: 'challenges/codec-detective', es: 'retos/detective-de-codecs' },
+  guides: { en: 'guides', es: 'guias' },
+  'guide.flacmp3': { en: 'guides/flac-vs-mp3', es: 'guias/flac-vs-mp3' },
+  'guide.abx': { en: 'guides/blind-abx-test', es: 'guias/prueba-abx-a-ciegas' },
+  'guide.spectrogram': { en: 'guides/what-is-a-spectrogram', es: 'guias/que-es-un-espectrograma' },
 };
 
 /**
@@ -36,23 +54,24 @@ export const ROUTES: Record<RouteId, Record<Locale, string>> = {
  * NOT generated and must not be linked as available (spec 01 / 12: never
  * advertise unimplemented features).
  */
-export const LIVE_ROUTES = new Set<RouteId>([
-  'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'science', 'glossary', 'privacy',
-  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.lossy', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'hearing', 'challenge.abx', 'challenge.spot',
+export const LIVE_ROUTES = new Set<SiteRouteId>([
+  'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'quality.gpuDiagnostic', 'science', 'sampleCredits', 'glossary', 'privacy',
+  'science.matchingV2', 'science.provenanceV2',
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'exhibit.mastering', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
 ]);
 
-export function pathFor(id: RouteId, locale: Locale): string {
+export function pathFor(id: SiteRouteId, locale: Locale): string {
   const p = ROUTES[id][locale];
   return `/${locale}${p ? '/' + p : ''}`;
 }
 
-export function routeFromPath(locale: Locale, rest: string): RouteId | undefined {
+export function routeFromPath(locale: Locale, rest: string): SiteRouteId | undefined {
   const clean = rest.replace(/^\/+|\/+$/g, '');
-  return (Object.keys(ROUTES) as RouteId[]).find((id) => ROUTES[id][locale] === clean);
+  return (Object.keys(ROUTES) as SiteRouteId[]).find((id) => ROUTES[id][locale] === clean);
 }
 
 /** For language switching: same route in the other locale. */
-export function alternatePath(id: RouteId, to: Locale): string {
+export function alternatePath(id: SiteRouteId, to: Locale): string {
   return pathFor(id, to);
 }
 

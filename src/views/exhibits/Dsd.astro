@@ -1,0 +1,26 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
+import DsdRoom from '../../components/dsd/DsdRoom';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).dsd;
+const refs = [
+  { label: 'Sony Corporation, DSF File Format Specification, version 1.01, 2005.' },
+  { label: 'Philips, Direct Stream Digital Interchange File Format (DSDIFF), version 1.5, 2004.' },
+  { label: 'R. Schreier & G. C. Temes, Understanding Delta-Sigma Data Converters, IEEE Press / Wiley, 2005.' },
+  { label: 'S. P. Lipshitz & J. Vanderkooy, “Why 1-bit sigma-delta conversion is unsuitable for high-quality applications,” AES 110th Convention, 2001.' },
+  { label: 'WHO, Make Listening Safe.', href: 'https://www.who.int/activities/making-listening-safe' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.dsd" room="dsd" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.microscope', 'exhibit.lossless', 'exhibit.frequency', 'exhibit.hardware']}>
+  <section class="room-section" aria-label={f.title}><DsdRoom client:visible locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope>
+    <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
+  </section>
+  <MethodCard locale={locale} room="dsd" />
+</ExhibitShell>

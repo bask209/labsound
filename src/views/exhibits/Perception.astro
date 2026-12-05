@@ -1,7 +1,9 @@
 ---
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
 import PerceptionRoom from '../../components/perception/PerceptionRoom';
+import MaskingMap from '../../components/perception/MaskingMap';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
 const { locale } = Astro.props;
@@ -18,4 +20,6 @@ const refs = [
   question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.lossy', 'exhibit.loudness', 'exhibit.waves', 'exhibit.hardware']}>
   <section class="room-section" aria-label={f.title}><PerceptionRoom client:load locale={locale} /></section>
+  <section class="room-section" aria-label={f.mmTitle}><MaskingMap client:visible locale={locale} /></section>
+  <MethodCard locale={locale} room="perception" />
 </ExhibitShell>

@@ -1,0 +1,27 @@
+---
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import { dict, pathFor } from '../lib/i18n';
+import { GUIDES } from '../content/guides';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale);
+const list = (Object.keys(GUIDES) as (keyof typeof GUIDES)[]).map((id) => ({ id, ...GUIDES[id][locale] }));
+const colors = ['lemon', 'mint', 'sky'];
+---
+<Base locale={locale} routeId={routeId} title={`${d.guide.title} | LabSound`} description={d.guide.lede}>
+  <header class="wrap page-head"><h1>{d.guide.title}</h1><p class="lede">{d.guide.lede}</p></header>
+  <ul class="wrap guides">
+    {list.map((g, i) => <li data-c={colors[i % 3]}><a href={pathFor(g.id, locale)}><strong>{g.title}</strong><span>{g.description}</span><em>{d.guide.read}</em></a></li>)}
+  </ul>
+</Base>
+<style>
+  .page-head { padding-block: var(--s-8) var(--s-5); }
+  .guides { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
+  .guides a { display: grid; gap: var(--s-3); align-content: start; height: 100%; padding: clamp(20px, 2vw, 30px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
+  .guides a:hover { transform: translateY(-4px); }
+  .guides [data-c='lemon'] a { background: var(--lemon); } .guides [data-c='mint'] a { background: var(--mint); } .guides [data-c='sky'] a { background: var(--sky); }
+  .guides strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
+  .guides em { font-style: normal; font-weight: 700; }
+  @media (max-width: 900px) { .guides { grid-template-columns: 1fr; } }
+</style>

@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatRate } from '../lib/i18n';
 
-type Sup = 'native' | 'browser' | 'none';
-interface Row { format: string; sup: Sup; ver: 'exact' | 'e2e' | 'none'; probe?: string }
+type Sup = 'native' | 'convert' | 'browser' | 'none';
+interface Row { format: string; sup: Sup; ver: 'exact' | 'e2e' | 'dsd' | 'none'; probe?: string }
 const ROWS: Row[] = [
   { format: 'WAV / RF64 (PCM 8–32-bit int, 32/64-bit float)', sup: 'native', ver: 'exact' },
   { format: 'AIFF / AIFC (NONE, sowt, fl32)', sup: 'native', ver: 'exact' },
@@ -13,9 +13,9 @@ const ROWS: Row[] = [
   { format: 'AAC-LC (M4A)', sup: 'browser', ver: 'none', probe: '/audio/piano-nocturne/aac-128.m4a' },
   { format: 'Opus (Ogg)', sup: 'browser', ver: 'e2e', probe: '/audio/piano-nocturne/opus-64.opus' },
   { format: 'Vorbis (Ogg)', sup: 'browser', ver: 'none', probe: '/audio/piano-nocturne/vorbis-q3.ogg' },
-  { format: 'ALAC', sup: 'none', ver: 'none' },
-  { format: 'WavPack', sup: 'none', ver: 'none' },
-  { format: 'DSF / DFF (DSD)', sup: 'none', ver: 'none' },
+  { format: 'ALAC (M4A, 1–2 ch)', sup: 'native', ver: 'exact' },
+  { format: 'WavPack (.wv, 1–2 ch)', sup: 'native', ver: 'exact' },
+  { format: 'DSF / DFF (DSD64–512, uncompressed, 1–2 ch)', sup: 'convert', ver: 'dsd' },
 ];
 
 export default function FormatMatrix({ locale }: { locale: Locale }) {
@@ -38,7 +38,7 @@ export default function FormatMatrix({ locale }: { locale: Locale }) {
     <div class="fm">
       <p>{t('quality.formatsIntro')}</p>
       <button type="button" class="btn" onClick={run} disabled={busy}>{busy ? t('common.loading') : t('quality.formatsRun')}</button>
-      <div class="table-wrap"><table class="data fm__table">
+      <div class="table-wrap" role="region" tabIndex={0} aria-label={t('quality.formatsTitle')}><table class="data fm__table">
         <thead><tr><th scope="col">{t('quality.colFormat')}</th><th scope="col">{t('quality.colDecode')}</th><th scope="col">{t('quality.colVerified')}</th><th scope="col">{t('quality.colHere')}</th></tr></thead>
         <tbody>{ROWS.map((r) => (
           <tr data-sup={r.sup}>

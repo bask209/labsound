@@ -28,4 +28,17 @@ describe('2-down-1-up staircase (Levitt 1971)', () => {
     st.respond(true); expect(st.state.value).toBe(8);
     st.respond(false); expect(st.state.value).toBe(16); expect(st.state.reversals).toEqual([8]);
   });
+  it('a step blocked at a bound is not a reversal, and fewer than six reversals give no threshold (Astra A2)', () => {
+    const sc = createStaircase({ ...DEFAULT_2DOWN1UP, start: 2, min: 1, max: 4 });
+    // at the floor: correct, correct → wants to go down (blocked); wrong → goes up. No level change before the wrong answer.
+    sc.respond(true); sc.respond(true); // 2 → √2
+    sc.respond(true); sc.respond(true); // √2 → 1
+    sc.respond(true); sc.respond(true); // blocked at 1: no move
+    expect(sc.state.value).toBe(1);
+    expect(sc.state.reversals).toEqual([]);
+    sc.respond(false); // 1 → √2: first real reversal (down → up)
+    expect(sc.state.reversals).toEqual([1]);
+    expect(sc.threshold()).toBeNull();
+  });
 });
+

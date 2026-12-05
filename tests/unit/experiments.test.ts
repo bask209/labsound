@@ -152,3 +152,20 @@ describe('ABX trusted route (integration addition)', () => {
     expect(r.correct).toBe(3);
   });
 });
+
+describe('ABX snapshot/restore (locale switch)', () => {
+  it('restores answers, trial index and the exact hidden assignment without new randomness', async () => {
+    const { createAbx, restoreAbx } = await import('../../src/lib/experiments/abx');
+    const cfg = { id: 'r', kind: 'abx' as const, protocolVersion: 'labsound.abx@1', trials: 6, sourceA: 'a', sourceB: 'b', range: { start: 0, end: 10, sampleRate: 48000 }, gainDecision: null, alpha: 0.05, createdAt: '2026-11-30T00:00:00Z' };
+    const s = createAbx(cfg);
+    s.route('X'); s.answer('A'); s.route('X'); s.answer('B');
+    const snap = JSON.parse(JSON.stringify(s.exportState()));
+    const r = restoreAbx(snap);
+    expect(r.current()).toBe(2);
+    for (let i = 2; i < 6; i++) { r.route('X'); r.answer('A'); s.route('X'); s.answer('A'); }
+    expect(r.result().trials.map((t) => t.xIs)).toEqual(s.result().trials.map((t) => t.xIs));
+    expect(r.result().correct).toBe(s.result().correct);
+    expect(r.result().trials[0].answer).toBe('A');
+    expect(() => restoreAbx({ ...snap, trials: snap.trials.slice(1) })).toThrow();
+  });
+});

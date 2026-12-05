@@ -1,0 +1,60 @@
+{
+  "sampleRate": 2822400,
+  "model": "LabSound educational order-2 error-feedback delta-sigma",
+  "fixtures": [
+    {
+      "id": "sine-1khz",
+      "channels": 1,
+      "sampleCount": 2822400,
+      "source": {
+        "frequencyHz": 1000,
+        "modulationPeak": 0.25,
+        "durationSeconds": 1,
+        "attribution": "LabSound contributors",
+        "license": "CC0-1.0"
+      },
+      "files": [
+        {
+          "url": "/audio/dsd/sine-1khz.dsf",
+          "bytes": 356444,
+          "sha256": "42d25fda7c21bba0f3e8a7898732db7272d2f364bbc91a45ec777dcad47ef2c0"
+        },
+        {
+          "url": "/audio/dsd/sine-1khz.dff",
+          "bytes": 352926,
+          "sha256": "86817db0ba11b2e679f196fa8cae02007eb52f1cd7a9c620b62fdc2906c92f05"
+        }
+      ]
+    },
+    {
+      "id": "piano-nocturne",
+      "channels": 2,
+      "sampleCount": 5644800,
+      "source": {
+        "url": "/audio/piano-nocturne/master.flac",
+        "sha256": "997f50a8f6113660464358aa325d71ecb99ddce47de21a13dd2cf72a5b9b871e",
+        "attribution": "LabSound contributors (procedurally generated)",
+        "license": "CC0-1.0",
+        "startSeconds": 0,
+        "durationSeconds": 2,
+        "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+        "filter": "aresample=352800:filter_size=64:cutoff=0.96",
+        "pcmRate": 352800,
+        "interpolationRatio": 8,
+        "inputGain": 0.5
+      },
+      "files": [
+        {
+          "url": "/audio/dsd/piano-nocturne.dsf",
+          "bytes": 1417308,
+          "sha256": "2a501cc8b22d815eaf5014df1a9877ffab5d32b250f88380338327cb51cb2200"
+        },
+        {
+          "url": "/audio/dsd/piano-nocturne.dff",
+          "bytes": 1411330,
+          "sha256": "851ae5746c89dd20b27d45365e85513969e18212eced473ae22fe5c436697434"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
+import MasteringStudio from '../../components/mastering/MasteringStudio';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).mastering;
+const refs = [
+  { label: 'R. Bristow-Johnson, “Cookbook formulae for audio EQ biquad filter coefficients.”', href: 'https://www.w3.org/TR/audio-eq-cookbook/' },
+  { label: 'ITU-R BS.1770-5, Algorithms to measure audio programme loudness and true-peak audio level, 2023.' },
+  { label: 'EBU Tech 3342, Loudness Range: a measure to supplement EBU R 128 loudness normalisation.' },
+  { label: 'D. Giannoulis, M. Massberg & J. D. Reiss, “Digital dynamic range compressor design — a tutorial and analysis,” J. Audio Eng. Soc. 60(6), 2012.' },
+  { label: 'B. Katz, Mastering Audio: The Art and the Science, 3rd ed., Focal Press, 2015.' },
+  { label: 'WHO, Make Listening Safe.', href: 'https://www.who.int/activities/making-listening-safe' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.mastering" room="mastering" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.loudness', 'exhibit.lossy', 'exhibit.stereo', 'exhibit.hardware']}>
+  <section class="room-section" aria-label={f.studioTitle}><MasteringStudio client:visible locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope>
+    <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
+  </section>
+  <MethodCard locale={locale} room="mastering" />
+</ExhibitShell>

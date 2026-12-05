@@ -1,0 +1,367 @@
+{
+  "license": "CC0-1.0",
+  "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+  "ffprobe": "ffprobe version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2007-2024 the FFmpeg developers",
+  "fixtures": [
+    {
+      "name": "44100-short-cbr-tagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "2a5fe71d6e319a59d9b16400d1d5de3160433402b0f1ba8ddd8b95cd770de6f8",
+      "codedSha256": "2074caed762af448b3e620a18716dd6a59b1455d29a33382368824d6381f3150",
+      "rawFrames": 2304,
+      "tag": {
+        "header": "Info",
+        "encoder": "Lavf lame",
+        "timingHex": "2402db",
+        "encoderDelay": 576,
+        "encoderPadding": 731
+      },
+      "ffprobe": {
+        "startTime": "0.025057",
+        "startSkip": 1105,
+        "endDiscard": 202
+      },
+      "decodedFrames": 997
+    },
+    {
+      "name": "44100-short-cbr-untagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "a066e866a7fc73e813c76ecaecfd473cef6405141a9ed89c714582e96226deb7",
+      "codedSha256": "2074caed762af448b3e620a18716dd6a59b1455d29a33382368824d6381f3150",
+      "rawFrames": 2304,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 2304
+    },
+    {
+      "name": "44100-short-vbr-tagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "5b32a9888425ea91b3af57ae7b95ed3929fafa0ed9c30c6bd2d5524f18ecdec5",
+      "codedSha256": "cf3e854b9616c6e759d17020d7795b48985b528564cd9f1cb317f91c0aea6e52",
+      "rawFrames": 2304,
+      "tag": {
+        "header": "Xing",
+        "encoder": "Lavf lame",
+        "timingHex": "2402db",
+        "encoderDelay": 576,
+        "encoderPadding": 731
+      },
+      "ffprobe": {
+        "startTime": "0.025057",
+        "startSkip": 1105,
+        "endDiscard": 202
+      },
+      "decodedFrames": 997
+    },
+    {
+      "name": "44100-short-vbr-untagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "cc3f2b65102165b59ce4f14d2605fc271f50fc556f37cd76612d5d82a241f78c",
+      "codedSha256": "cf3e854b9616c6e759d17020d7795b48985b528564cd9f1cb317f91c0aea6e52",
+      "rawFrames": 2304,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 2304
+    },
+    {
+      "name": "44100-long-cbr-tagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "long",
+      "sourceFrames": 88553,
+      "sha256": "8a2e4250db110452530efbdcc924347a12075b392d62d12b49f2f784584682fc",
+      "codedSha256": "fdcd0e17da3b10916faed339cfdb6ab41b5d00f7d444f661b4a03baefa8961fd",
+      "rawFrames": 89856,
+      "tag": {
+        "header": "Info",
+        "encoder": "Lavf lame",
+        "timingHex": "2402d7",
+        "encoderDelay": 576,
+        "encoderPadding": 727
+      },
+      "ffprobe": {
+        "startTime": "0.025057",
+        "startSkip": 1105,
+        "endDiscard": 198
+      },
+      "decodedFrames": 88553
+    },
+    {
+      "name": "44100-long-cbr-untagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "long",
+      "sourceFrames": 88553,
+      "sha256": "5f526deb76d196b427fd32b2263d0a09384409ce49c55e40518f8c27eac31e8e",
+      "codedSha256": "fdcd0e17da3b10916faed339cfdb6ab41b5d00f7d444f661b4a03baefa8961fd",
+      "rawFrames": 89856,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 89856
+    },
+    {
+      "name": "44100-long-vbr-tagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "long",
+      "sourceFrames": 88553,
+      "sha256": "f03996f744777dab430bb3f93e826ebe42b38919f21edcb43543289e5fc6d69b",
+      "codedSha256": "0e5bc1a87b20f305a6c0de6863d9202d1c60a84ad02d44b545b57cd4b521eae8",
+      "rawFrames": 89856,
+      "tag": {
+        "header": "Xing",
+        "encoder": "Lavf lame",
+        "timingHex": "2402d7",
+        "encoderDelay": 576,
+        "encoderPadding": 727
+      },
+      "ffprobe": {
+        "startTime": "0.025057",
+        "startSkip": 1105,
+        "endDiscard": 198
+      },
+      "decodedFrames": 88553
+    },
+    {
+      "name": "44100-long-vbr-untagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "long",
+      "sourceFrames": 88553,
+      "sha256": "292f3a4245deabcc470ee1958f57ccf03bd53c7c7dbee824000150b5de1face6",
+      "codedSha256": "0e5bc1a87b20f305a6c0de6863d9202d1c60a84ad02d44b545b57cd4b521eae8",
+      "rawFrames": 89856,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 89856
+    },
+    {
+      "name": "48000-short-cbr-tagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "12a65177b42f08f33ba5bd86dc82697fd018b41833754707183c2efbfc781131",
+      "codedSha256": "54d7fd773a23e368b3e4ddcad56c1233db93523d14d14fcc5fe08c5ebca60db1",
+      "rawFrames": 2304,
+      "tag": {
+        "header": "Info",
+        "encoder": "Lavf lame",
+        "timingHex": "2402db",
+        "encoderDelay": 576,
+        "encoderPadding": 731
+      },
+      "ffprobe": {
+        "startTime": "0.023021",
+        "startSkip": 1105,
+        "endDiscard": 202
+      },
+      "decodedFrames": 997
+    },
+    {
+      "name": "48000-short-cbr-untagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "56c866cd6ee0c52a340e1a52afb0a9b4d605258baa177ff86832e76ec68bc8d2",
+      "codedSha256": "54d7fd773a23e368b3e4ddcad56c1233db93523d14d14fcc5fe08c5ebca60db1",
+      "rawFrames": 2304,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 2304
+    },
+    {
+      "name": "48000-short-vbr-tagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "2b707f28229179137d1480153f6c20c34e7d6945dd9a589dfc76e4f4685f1397",
+      "codedSha256": "3b922d6ad965dfb6a878ef774e61416de5596ae3f0cd2119e0474df598348fb8",
+      "rawFrames": 2304,
+      "tag": {
+        "header": "Info",
+        "encoder": "Lavf lame",
+        "timingHex": "2402db",
+        "encoderDelay": 576,
+        "encoderPadding": 731
+      },
+      "ffprobe": {
+        "startTime": "0.023021",
+        "startSkip": 1105,
+        "endDiscard": 202
+      },
+      "decodedFrames": 997
+    },
+    {
+      "name": "48000-short-vbr-untagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "short",
+      "sourceFrames": 997,
+      "sha256": "36e5cc9b740a645a8c7e14f72002dce179566e9e466d7d0302901eeda70ed0de",
+      "codedSha256": "3b922d6ad965dfb6a878ef774e61416de5596ae3f0cd2119e0474df598348fb8",
+      "rawFrames": 2304,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 2304
+    },
+    {
+      "name": "48000-long-cbr-tagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "long",
+      "sourceFrames": 96353,
+      "sha256": "38b081d07c8772dbda79fa71439c0fb32245e5beafe82f051195c2e5e199d9cf",
+      "codedSha256": "b82de7a114820e8354f362cb285c109fa2c358286344a9e2ce310af4299ef6f4",
+      "rawFrames": 97920,
+      "tag": {
+        "header": "Info",
+        "encoder": "Lavf lame",
+        "timingHex": "2403df",
+        "encoderDelay": 576,
+        "encoderPadding": 991
+      },
+      "ffprobe": {
+        "startTime": "0.023021",
+        "startSkip": 1105,
+        "endDiscard": 462
+      },
+      "decodedFrames": 96353
+    },
+    {
+      "name": "48000-long-cbr-untagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "long",
+      "sourceFrames": 96353,
+      "sha256": "d6ed674c9a09464e4aee99bf9eb859eaf70ba2cb58d41b9462d3376598a2d287",
+      "codedSha256": "b82de7a114820e8354f362cb285c109fa2c358286344a9e2ce310af4299ef6f4",
+      "rawFrames": 97920,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 97920
+    },
+    {
+      "name": "48000-long-vbr-tagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "long",
+      "sourceFrames": 96353,
+      "sha256": "f5b2d7557ce38c6c134f0e4eb2aa0c51932ccc67145fc7882ac3b82b099622c8",
+      "codedSha256": "95df55db6c0753c5e1c25ddad7a9962373294fd58e751f1206065d51f6cd0db8",
+      "rawFrames": 97920,
+      "tag": {
+        "header": "Xing",
+        "encoder": "Lavf lame",
+        "timingHex": "2403df",
+        "encoderDelay": 576,
+        "encoderPadding": 991
+      },
+      "ffprobe": {
+        "startTime": "0.023021",
+        "startSkip": 1105,
+        "endDiscard": 462
+      },
+      "decodedFrames": 96353
+    },
+    {
+      "name": "48000-long-vbr-untagged.mp3",
+      "sampleRate": 48000,
+      "channels": 2,
+      "bitrateMode": "vbr",
+      "duration": "long",
+      "sourceFrames": 96353,
+      "sha256": "85fdfa4995d5392665a27861cfc002daa3d7bfa026d2d9a52e270ff46f6d6502",
+      "codedSha256": "95df55db6c0753c5e1c25ddad7a9962373294fd58e751f1206065d51f6cd0db8",
+      "rawFrames": 97920,
+      "tag": null,
+      "ffprobe": {
+        "startTime": "0.000000",
+        "startSkip": 0,
+        "endDiscard": 0
+      },
+      "decodedFrames": 97920
+    },
+    {
+      "name": "44100-ambiguous-cbr-tagged.mp3",
+      "sampleRate": 44100,
+      "channels": 2,
+      "bitrateMode": "cbr",
+      "duration": "ambiguous",
+      "sourceFrames": 670,
+      "sha256": "72e083ca918ec2200df2714c83f16f1bc1b7844dcc7adb6b39f91d3b6a7ab6a5",
+      "codedSha256": "28a91908cfb965729ce5e0c4f81db6d60f87b7da857ed57ff114c154dca2f28f",
+      "rawFrames": 2304,
+      "tag": {
+        "header": "Info",
+        "encoder": "Lavf lame",
+        "timingHex": "240422",
+        "encoderDelay": 576,
+        "encoderPadding": 1058
+      },
+      "ffprobe": {
+        "startTime": "0.025057",
+        "startSkip": 1105,
+        "endDiscard": 529
+      },
+      "decodedFrames": 670
+    }
+  ]
+}

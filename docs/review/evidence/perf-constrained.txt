@@ -1,0 +1,9 @@
+route | LCP ms | CLS | long tasks ms | JS KiB (transfer) | total KiB
+/en | 994 | 0.000 | 22 | 164 | 421
+/es/museo/ondas | 764 | 0.000 | 515 | 189 | 401
+/en/museum/fourier | 774 | 0.000 | 207 | 193 | 424
+/en/museum/frequency | 480 | 0.004 | 0 | 0 | 101
+/es/museo/con-perdida | 781 | 0.017 | 183 | 175 | 353
+/en/challenges/abx | 751 | 0.000 | 0 | 211 | 546
+/en/lab | 760 | 0.001 | 0 | 246 | 579
+/es/guias/flac-vs-mp3 | 848 | 0.000 | 5 | 5 | 174

@@ -1,0 +1,1 @@
+{"method":"labsound.match.confidence@2","threshold":0.8,"predictor":{"schema":1,"features":["correlation","agreement","logSupport","spanSeconds","logUncertaintyMs"],"estimator":{"kind":"logistic","coefficients":[1.7733001174858174,4.902934903337217,-0.3828422546426009,0.2327780077280959,-4.17811273422145],"intercept":-4.8888684872363}}}

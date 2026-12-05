@@ -20,13 +20,28 @@ export interface AbxSession {
    * Callers must never render the returned id.
    */
   route(slot: Slot): 'A' | 'B' | 'XA' | 'XB';
+  /** The current trial's hidden X alias WITHOUT recording a play (for playback verification only; never render it). */
+  xAlias(): 'XA' | 'XB';
+  /** Private snapshot, including hidden assignments. Seal assignments before writing to browser storage. */
+  exportState(): AbxSnapshot;
 }
+
+export interface AbxSnapshot { v: 1; config: ExperimentConfig; trials: Trial[]; index: number; state: State; invalidReason?: string; completedAt?: string }
 
 function cryptoRandom(): number {
   return globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 }
 
-export function createAbx(config: ExperimentConfig, rng = cryptoRandom): AbxSession {
+/** Rebuild a session from a snapshot WITHOUT drawing new random numbers (assignments are preserved exactly). */
+export function restoreAbx(s: AbxSnapshot): AbxSession {
+  if (!s || s.v !== 1 || !Array.isArray(s.trials) || s.trials.length !== s.config.trials) throw new RangeError('Invalid ABX snapshot');
+  let k = 0;
+  const session = createAbx(s.config, () => (s.trials[k++].xIs === 'A' ? 0.25 : 0.75));
+  session.__load(s);
+  return session;
+}
+
+export function createAbx(config: ExperimentConfig, rng = cryptoRandom): AbxSession & { __load(s: AbxSnapshot): void } {
   if (!Number.isSafeInteger(config.trials) || config.trials < 1
     || !(config.alpha > 0 && config.alpha < 1)) {
     throw new RangeError('Invalid experiment trial count or significance level');
@@ -118,6 +133,14 @@ export function createAbx(config: ExperimentConfig, rng = cryptoRandom): AbxSess
       };
     },
     publicView: () => ({ trialIndex: index, n: frozen.trials, state }),
+    exportState: () => ({ v: 1, config: structuredClone(frozen) as ExperimentConfig, trials: trials.map((t) => ({ ...t })), index, state, invalidReason, completedAt }),
+    __load(snap: AbxSnapshot) {
+      snap.trials.forEach((t, i) => { Object.assign(trials[i], { answer: t.answer, playsA: t.playsA, playsB: t.playsB, playsX: t.playsX, durationMs: t.durationMs }); });
+      index = snap.index; state = snap.state === 'trial' ? 'ready' : snap.state; invalidReason = snap.invalidReason; completedAt = snap.completedAt;
+    },
+    xAlias() {
+      return activeTrial().xIs === 'A' ? 'XA' : 'XB';
+    },
     route(slot) {
       const trial = activeTrial();
       trial[`plays${slot}` as const]++;
