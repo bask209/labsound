@@ -7,7 +7,7 @@ import type { AbxRun, AbxAnswer } from '../experiments/abx-resume';
 export const RESULTS_SCHEMA = 1;          // record/export format version
 export const DB_VERSION = 3;              // v1: results · v2: + profiles · v3: + abxRuns
 const DB = 'labsound', STORE = 'results', PROFILES = 'profiles', RUNS = 'abxRuns';
-type ResultRow = { config: { id: string }; status?: string } & Record<string, unknown>;
+type ResultRow = { config: { id: string }; status?: string; profile?: unknown };
 
 export type ProfileKind = 'laptop' | 'wired' | 'usb-dac' | 'bluetooth' | 'monitors' | 'other';
 export interface Profile { id: string; name: string; kind: ProfileKind; notes: string; createdAt: string }
@@ -39,7 +39,7 @@ function putResult(store: IDBObjectStore, r: ResultRow) {
 }
 
 /** Returns false if this ID already has a terminal result. Storage failures still allow local export. */
-export async function saveResult(r: ResultRow): Promise<boolean> {
+export async function saveResult<R extends ResultRow>(r: R): Promise<boolean> {
   try {
     const db = await open();
     try {

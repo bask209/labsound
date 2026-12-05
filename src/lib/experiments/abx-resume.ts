@@ -225,7 +225,9 @@ async function readRun(run: AbxRun | undefined, raw?: string): Promise<AbxResume
   if (run?.state === 'active') {
     try {
       const restored = await unseal(run);
-      if (raw === undefined || sessionStorage.getItem(RESUME_KEY) === raw) pointToAbxRun(run.config.id);
+      try {
+        if (raw === undefined || sessionStorage.getItem(RESUME_KEY) === raw) pointToAbxRun(run.config.id);
+      } catch { /* storage unavailable */ }
       return { status: 'ready', ...restored };
     } catch {
       const invalid = lostResult(run.config, run.answers.length);

@@ -24,9 +24,13 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     const text = await f.text();
     const parsed = parseImport(text), ps = parseImportProfiles(text);
     if (!parsed || !ps) { setMsg({ text: t('results.importError'), error: true }); return; }
-    for (const p of ps) await saveProfile(p);
-    const n = await importResults(parsed);
-    setMsg({ text: t('results.imported', { count: n }) });
+    try {
+      for (const p of ps) await saveProfile(p);
+      const { written, skipped } = await importResults(parsed);
+      setMsg({ text: [t('results.imported', { count: written }), t('results.importSkipped', { count: skipped })].join(' ') });
+    } catch {
+      setMsg({ text: t('results.importStorageError'), error: true });
+    }
     refresh();
   };
   const del = async () => { if (!confirm(t('results.deleteConfirm'))) return; await clearResults(); setMsg({ text: t('results.deleted') }); refresh(); };
