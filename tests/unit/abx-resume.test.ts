@@ -23,15 +23,16 @@ async function start() {
   return session;
 }
 
-function readKey(): Promise<CryptoKey> {
+async function keyEntry(replace?: CryptoKey): Promise<any> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('labsound-abx-resume');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction('keys');
-      const query = tx.objectStore('keys').get(config.id);
-      tx.oncomplete = () => { db.close(); resolve(query.result?.key ?? query.result); };
+      const tx = db.transaction('keys', replace ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('keys');
+      const query = replace ? store.put(replace, config.id) : store.get(config.id);
+      tx.oncomplete = () => { db.close(); resolve(query.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
   });
@@ -58,7 +59,7 @@ describe('ABX tab resume', () => {
       snap: { index: 1, trials: [{ answer: 'A', playsX: 1 }, { answer: null, playsB: 1 },
         { answer: null }, { answer: null }] },
     });
-    const key = await readKey();
+    const { key } = await keyEntry();
     expect(key.extractable).toBe(false);
     await expect(crypto.subtle.exportKey('raw', key)).rejects.toThrow(/extractable/);
     vi.resetModules();
@@ -100,13 +101,13 @@ describe('ABX tab resume', () => {
     const raw = storage.get(storageKey)!;
     discardAbxResume();
     expect(storage.has(storageKey)).toBe(false);
-    expect(await readKey()).toBeTruthy();
+    expect(await keyEntry()).toHaveProperty('key');
     storage.set(storageKey, raw); // the opener's copy of the same record
     expect((await readAbxResume())?.status).toBe('ready');
     discardAbxResume(config.id);
     expect(await retireAbxKey(config.id)).toBe(true);
     expect(await retireAbxKey(config.id)).toBe(false);
-    expect(await readKey()).toEqual({ ended: true, at: expect.any(Number) });
+    expect(await keyEntry()).toEqual({ ended: true, at: expect.any(Number) });
     storage.set(storageKey, raw);
     expect(await readAbxResume()).toEqual({ status: 'ended' });
     expect(storage.has(storageKey)).toBe(false);
@@ -131,5 +132,18 @@ describe('ABX tab resume', () => {
     } });
     storage.set(storageKey, newer);
     expect(await readAbxResume()).toMatchObject({ status: 'ready' });
+  });
+
+  it('upgrades a bare non-extractable key with the authenticated snapshot progress', async () => {
+    await start();
+    const { key } = await keyEntry();
+    await keyEntry(key);
+    const now = Date.now();
+    const resumed = await readAbxResume();
+    expect(resumed).toMatchObject({ status: 'ready' });
+    const upgraded = await keyEntry();
+    expect(upgraded).toMatchObject({ progress: 1, key: { extractable: false } });
+    expect(upgraded.at).toBeGreaterThanOrEqual(now);
+    expect((await readAbxResume())?.status).toBe('ready');
   });
 });

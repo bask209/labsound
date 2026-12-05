@@ -93,18 +93,39 @@ interface StoredKey { key: CryptoKey; at: number; progress?: number }
 interface EndedKey { ended: true; at: number }
 type KeyEntry = StoredKey | EndedKey | CryptoKey | undefined;
 const KEY_MAX_AGE_MS = 48 * 3600 * 1000;
+
+function expired(entry: KeyEntry, now: number): boolean {
+  return !!entry && (!('at' in entry) || now - entry.at > KEY_MAX_AGE_MS);
+}
+
 async function sweepAbxKeys(now = Date.now()): Promise<void> {
   try {
-    await keyTransaction('readwrite', (store) => {
+    const locks = globalThis.navigator?.locks;
+    const held = new Set((await locks?.query?.())?.held?.map(({ name }) => name));
+    const candidates: string[] = [];
+    await keyTransaction('readonly', (store) => {
       const req = store.openCursor();
       req.onsuccess = () => {
-        const c = req.result; if (!c) return;
-        const at = (c.value as Partial<StoredKey>)?.at;
-        if (typeof at !== 'number' || now - at > KEY_MAX_AGE_MS) c.delete();
-        c.continue();
+        const cursor = req.result;
+        if (!cursor) return;
+        const id = String(cursor.key);
+        if (!held.has(runLockName(id)) && expired(cursor.value, now)) candidates.push(id);
+        cursor.continue();
       };
       return req;
     });
+    for (const id of candidates) {
+      // A tab can acquire the lock or refresh the entry after the scan.
+      const release = await acquireAbxRun(id);
+      if (!release) continue;
+      try {
+        await keyTransaction('readwrite', (store) => {
+          const get: IDBRequest<KeyEntry> = store.get(id);
+          get.onsuccess = () => { if (expired(get.result, now)) store.delete(id); };
+          return get;
+        });
+      } finally { release(); }
+    }
   } catch { /* storage unavailable */ }
 }
 
@@ -138,7 +159,9 @@ export async function saveAbxResume(session: AbxSession, protection: ResumeProte
       const get: IDBRequest<KeyEntry> = store.get(config.id);
       get.onsuccess = () => {
         const entry = get.result;
-        if (entry && 'key' in entry) store.put({ ...entry, progress: Math.max(entry.progress ?? 0, index) }, config.id);
+        if (entry && 'key' in entry) {
+          store.put({ key: entry.key, at: Math.max(entry.at, Date.now()), progress: Math.max(entry.progress ?? 0, index) }, config.id);
+        }
       };
       return get;
     });
@@ -181,6 +204,20 @@ function validMeta(meta: ResumeMeta | undefined, config: ExperimentConfig | unde
     (meta.outChannels === undefined || (Number.isSafeInteger(meta.outChannels) && meta.outChannels >= 0));
 }
 
+/** Upgrade only after authentication, and preserve a concurrent progress or terminal write. */
+async function upgradeKey(id: string, progress: number): Promise<KeyEntry> {
+  return keyTransaction('readwrite', (store) => {
+    const get: IDBRequest<KeyEntry> = store.get(id);
+    get.onsuccess = () => {
+      const entry = get.result;
+      if (!entry || 'ended' in entry || ('key' in entry && entry.progress !== undefined)) return;
+      const key = 'key' in entry ? entry.key : entry;
+      store.put({ key, at: Date.now(), progress } satisfies StoredKey, id);
+    };
+    return get;
+  });
+}
+
 export async function readAbxResume(): Promise<AbxResume | null> {
   let raw: string | null;
   try { raw = sessionStorage.getItem(RESUME_KEY); } catch { return null; }
@@ -193,7 +230,7 @@ export async function readAbxResume(): Promise<AbxResume | null> {
   const meta = validMeta(stored?.meta, config) ? stored?.meta : undefined;
   let reason = RESUME_LOST;
   try {
-    const entry = id ? await keyTransaction<KeyEntry>('readonly', (store) => store.get(id)) : undefined;
+    let entry = id ? await keyTransaction<KeyEntry>('readonly', (store) => store.get(id)) : undefined;
     if (entry && 'ended' in entry) {
       removeResume(raw);
       return { status: 'ended' };
@@ -210,6 +247,14 @@ export async function readAbxResume(): Promise<AbxResume | null> {
       additionalData: associatedData(snap.config, meta) }, key, Uint8Array.from(ciphertext));
     const choices = new Uint8Array(plaintext);
     if (choices.length !== snap.trials.length || choices.some((value) => value > 1)) throw new Error(RESUME_LOST);
+    if (entry && (!('key' in entry) || entry.progress === undefined)) {
+      entry = await upgradeKey(id, snap.index);
+      if (!entry) throw new Error(RESUME_LOST);
+      if ('ended' in entry) {
+        removeResume(raw);
+        return { status: 'ended' };
+      }
+    }
     if (entry && 'key' in entry && snap.index < (entry.progress ?? 0)) {
       reason = RESUME_CONFLICT;
       throw new Error(reason);
