@@ -51,6 +51,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | null>(null);
   const [beginning, setBeginning] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
+  const [trialPending, setTrialPending] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<ExperimentResult | null>(null);
   const [invalidReason, setInvalidReason] = useState<string | null>(null);
@@ -353,7 +354,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
 
   async function play(slot: 'A' | 'B' | 'X') {
     const sess = session.current, run = owner.current;
-    if (!run || run.writing || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
+    if (!run || run.writing || answering.current || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
     // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
     const engine = currentOwner() === 'abx' ? await getEngine() : await loadEngine();
     if (owner.current !== run) return;
@@ -366,7 +367,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   async function answer(a: 'A' | 'B') {
     const sess = session.current, run = owner.current;
     if (!run || !sess || run.writing || !xHeard || answering.current) return;
-    answering.current = true; setXHeard(false);
+    answering.current = true; setTrialPending(true); setXHeard(false);
     try {
       const engine = await getEngine();
       const channels = await liveChannels();
@@ -381,7 +382,10 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       } });
     } catch {
       if (owner.current === run) storageError();
-    } finally { answering.current = false; }
+    } finally {
+      answering.current = false;
+      if (owner.current === run && !run.writing) setTrialPending(false);
+    }
   }
 
   function pauseTrial() {
@@ -390,6 +394,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
 
   async function writeTrial(run: RunOwner, sess: AbxSession, action: { choice: 'A' | 'B'; check: () => string | undefined } | { reason: string }) {
     run.writing = true;
+    setTrialPending(true);
     setXHeard(false);
     const index = sess.current();
     const terminal = 'reason' in action || index + 1 === sess.publicView().n;
@@ -447,6 +452,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const reason = run.pendingReason;
       run.pendingReason = undefined;
       if (reason && owner.current === run) invalidate(reason);
+      else setTrialPending(false);
     }
   }
 
@@ -484,7 +490,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     restart();
   }
   function resetSetup() {
-    resetGate(); setErr(null); setNotice(null); setResume(null); session.current = null; conditions.current = null;
+    resetGate(); setTrialPending(false); setErr(null); setNotice(null); setResume(null); session.current = null; conditions.current = null;
     setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure');
   }
   function restart() { discardAbxResume(); resetSetup(); }
@@ -628,17 +634,17 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         {Array.from({ length: n }, (_, i) => <i class={i < trialIndex ? 'is-done' : i === trialIndex ? 'is-now' : ''} />)}
       </div>
       <div class="abx__pads">
-        <button type="button" class="abx__pad" onClick={() => play('A')}><b>A</b><span>{t('abx.playA')}</span></button>
-        <button type="button" class="abx__pad" onClick={() => play('B')}><b>B</b><span>{t('abx.playB')}</span></button>
-        <button type="button" class="abx__pad abx__pad--x" onClick={() => play('X')}><b>X</b><span>{t('abx.playX')}</span></button>
+        <button type="button" class="abx__pad" disabled={trialPending} onClick={() => play('A')}><b>A</b><span>{t('abx.playA')}</span></button>
+        <button type="button" class="abx__pad" disabled={trialPending} onClick={() => play('B')}><b>B</b><span>{t('abx.playB')}</span></button>
+        <button type="button" class="abx__pad abx__pad--x" disabled={trialPending} onClick={() => play('X')}><b>X</b><span>{t('abx.playX')}</span></button>
       </div>
       <div class="cluster abx__transport">
         <button type="button" class="btn" onClick={pause} disabled={!playing}>{t('common.pause')}</button>
       </div>
       <p class="abx__prompt">{t('abx.answerPrompt')}</p>
       <div class="abx__answers">
-        <button type="button" class="btn btn--solid abx__answer" disabled={!xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}</button>
-        <button type="button" class="btn btn--solid abx__answer" disabled={!xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}</button>
+        <button type="button" class="btn btn--solid abx__answer" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}</button>
+        <button type="button" class="btn btn--solid abx__answer" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}</button>
       </div>
       <p id="abx-gate" class="small" aria-live="polite">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
       <p class="small">{t('abx.keys')}</p>
