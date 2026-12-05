@@ -35,7 +35,11 @@ import { setPreset } from '../../lib/state/journey';
 
 const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an answer is accepted
 
-export default function AbxTest({ locale, files }: { locale: Locale; files?: [UserFile, UserFile] }) {
+export default function AbxTest({ locale, files, preparePair }: {
+  locale: Locale;
+  files?: [UserFile, UserFile];
+  preparePair?: (reference: FileAudio, candidate: FileAudio) => Promise<Comparison>;
+}) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
   const [userFiles, setUserFiles] = useState<[UserFile | null, UserFile | null]>(files ?? [null, null]);
@@ -187,7 +191,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         const master = clip!.variants.find((v) => v.id === 'flac')!, cand = clip!.variants.find((v) => v.id === variantId)!;
         [a, b] = await Promise.all([loadVariant(clip!, master), loadVariant(clip!, cand)]);
       }
-      const c = compare(a, b);
+      const c = source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
+        ? await preparePair(a, b) : compare(a, b);
       if (!c.eligible || c.gain.status === 'refused') { setErr(c.eligible ? 'E_LOUDNESS_UNDEFINED' : 'E_ALIGNMENT_UNCERTAIN'); setPhase('configure'); return; }
       cmp.current = c;
       if (resume) { await continueResume(); return; }

@@ -21,7 +21,10 @@ test('decode timing per codec (evidence; Opus/Vorbis must be exact)', async ({ p
   for (const v of ['mp3-128', 'aac-128', 'opus-128', 'vorbis-q3']) {
     await page.selectOption('#ex-clip', 'piano-nocturne'); await page.selectOption('#ex-a', 'flac'); await page.selectOption('#ex-b', v);
     await page.locator('.lab__ex .btn--solid').click();
-    const ok = await page.waitForFunction(() => /provenance|uncertain|incompatible|verified/.test(document.querySelector('.lab__compare')?.textContent || '') || document.querySelectorAll('.lab__list li .small').length >= 2 && [...document.querySelectorAll('.lab__list li .small')].some((e) => /Not supported|No compatible/.test(e.textContent || '')), null, { timeout: 40_000 }).then(() => true).catch(() => false);
+    const ok = await page.waitForFunction(() =>
+      document.querySelector('.lab__compare .readouts dt') !== null ||
+      [...document.querySelectorAll('.lab__list li .small')].some((e) => /Not supported|No compatible/.test(e.textContent || '')),
+    null, { timeout: 40_000 }).then(() => true).catch(() => false);
     const txt = ok ? await page.locator('.lab').innerText() : 'timeout';
     const m = /Alignment\s*\n?\s*(−?\d+) samples/.exec(txt);
     out[v] = /Not supported/.test(txt) && !m ? 'decoder unavailable' : m ? `${m[1].replace('−', '-')} samples` : 'no result';

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { wavPair } from './audio-harness/wav-pair';
 
 const PAIRS: [string, string][] = [
   ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
@@ -212,24 +213,6 @@ test('format matrix: lossy formats actually decode in this browser at native rat
   for (const f of ['MP3', 'Opus (Ogg)', 'Vorbis (Ogg)']) await expect(page.locator('tr', { hasText: f }).locator('td').last()).toHaveText('Works (48 kHz)', { timeout: 30_000 });
 });
 
-/** Two 3 s stereo WAVs of the same band-limited signal; B is delayed 300 samples and −2 dB. */
-function wavPair() {
-  const sr = 48000, n = sr * 3, D = 300, g = Math.pow(10, -2 / 20);
-  // exact 32-bit LCG via Math.imul (plain * loses precision above 2^53 and makes the sequence periodic)
-  let s = 12345; const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32) * 2 - 1;
-  const x = new Float64Array(n + D); let p = 0;
-  // broadband, non-periodic (a pure tone would be correctly rejected as ambiguous by the aligner)
-  for (let i = 0; i < x.length; i++) { p = 0.6 * p + 0.4 * rnd(); x[i] = 0.35 * p * (0.5 + 0.5 * Math.abs(Math.sin((2 * Math.PI * 1.3 * i) / sr))); }
-  const mk = (off: number, gain: number) => {
-    const b = Buffer.alloc(44 + n * 4);
-    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
-    b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
-    for (let i = 0; i < n; i++) { const v = Math.round(Math.max(-1, Math.min(1, (x[i + D - off] ?? 0) * gain)) * 32767); b.writeInt16LE(v, 44 + i * 4); b.writeInt16LE(v, 46 + i * 4); }
-    return b;
-  };
-  return [mk(0, 1), mk(D, g)];
-}
-
 test('ABX with your own two files: decoded, aligned and level-matched locally', async ({ page }) => {
   const bad = auditNetwork(page);
   const [a, b] = wavPair();
@@ -252,6 +235,63 @@ test('Audio Lab hands two loaded files to an in-page blind ABX test', async ({ p
   await page.getByRole('button', { name: 'Load and check' }).click();
   await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible({ timeout: 30_000 });
 });
+
+for (const [lang, route, segment, run, evidence, exportButton] of [
+  ['en', '/en/lab', /Alignment by segment/, /Check for signs of past lossy encoding/, 'Evidence across the recording', 'Export analysis (JSON)'],
+  ['es', '/es/laboratorio', /Alineación por segmento/, /Buscar señales de una codificación con pérdida anterior/, 'Indicios a lo largo de la grabación', 'Exportar análisis (JSON)'],
+] as const) {
+  test(`Audio Lab recording evidence shows alignment, provenance and v2 model cards in ${lang}`, async ({ page, request }) => {
+    const bad = auditNetwork(page);
+    const [a, b] = wavPair(9);
+    await page.goto(route);
+    await page.locator('.lab input[type=file]').first().setInputFiles([
+      { name: 'recording-a.wav', mimeType: 'audio/wav', buffer: a },
+      { name: 'recording-b.wav', mimeType: 'audio/wav', buffer: b },
+    ]);
+    const summary = page.locator('.lab__compare summary').filter({ hasText: segment });
+    await expect(summary).toBeVisible({ timeout: 30_000 });
+    await summary.focus();
+    await summary.press('Enter');
+    await expect(page.locator('.lab__compare').getByRole('columnheader')).toHaveCount(5);
+    await page.locator('#lab-tab-provenance').click();
+    await page.getByRole('button', { name: run }).click();
+    const table = page.getByRole('table', { name: evidence });
+    await expect(table.getByRole('rowheader')).toHaveCount(2, { timeout: 30_000 });
+    const cardPaths = lang === 'en'
+      ? ['/en/open-science/matching-v2', '/en/open-science/provenance-v2']
+      : ['/es/ciencia-abierta/alineacion-v2', '/es/ciencia-abierta/procedencia-v2'];
+    const panels = [
+      ['#lab-tab-compare', '.lab__compare', cardPaths[0]],
+      ['#lab-tab-provenance', '.prov', cardPaths[1]],
+    ] as const;
+    for (const [tab, panel, path] of panels) {
+      await page.locator(tab).click();
+      const link = page.locator(panel).getByRole('link', { name: /v2/ });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', path);
+      const response = await request.get((await link.getAttribute('href'))!);
+      expect(response.status()).toBe(200);
+      expect(await response.text()).toContain('Recording rights / Derechos de las grabaciones');
+    }
+    await page.locator('#lab-tab-loudness').click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: exportButton }).click(),
+    ]);
+    const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+    expect(report.comparison.lagSamples).toBe(300);
+    expect(report.comparison.matching.segments.filter((item: { agrees: boolean }) => item.agrees).length).toBeGreaterThan(1);
+    expect(report.provenance.intervals.map(({ startSeconds, endSeconds }: { startSeconds: number; endSeconds: number }) =>
+      [startSeconds, endSeconds])).toEqual([[0, 4], [5, 9]]);
+    for (const [tab, panel] of panels) {
+      await page.locator(tab).click();
+      const accessibility = await new AxeBuilder({ page }).include(panel)
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      expect(accessibility.violations).toEqual([]);
+    }
+    expect(bad).toEqual([]);
+  });
+}
 
 test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the source, all local', async ({ page }) => {
   const bad = auditNetwork(page);
@@ -429,7 +469,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
   await page.goto('/en/lab');
   await page.locator('.wf--examples').click();
   await page.locator('.lab__ex .btn--solid').click();
-  await expect(page.locator('.lab__compare')).toContainText('aligned', { timeout: 45_000 });
+  await expect(page.locator('.lab__compare')).toContainText('Aligned with a stable offset', { timeout: 45_000 });
   await page.locator('.wov__canvas').scrollIntoViewIfNeeded();
   const bx = (await page.locator('.wov__canvas').boundingBox())!;
   await page.mouse.move(bx.x + bx.width * 0.25, bx.y + 40); await page.mouse.down();
@@ -832,7 +872,7 @@ test('Audio Lab provenance: runs locally on a lossless file, answers with one of
   const prov = page.locator('.prov');
   await prov.getByRole('button', { name: 'Check for signs of past lossy encoding' }).click({ timeout: 45_000 });
   await expect(page.getByTestId('prov-verdict')).toContainText(/Consistent with a past lossy encoding|No evidence of past lossy encoding|Inconclusive/, { timeout: 30_000 });
-  await expect(prov).toContainText('wrongly flagged 18 of 120');
+  await expect(prov).toContainText('The recording’s full encoding history remains unknown.');
   expect(bad).toEqual([]);
 });
 
@@ -1100,28 +1140,32 @@ test.describe('Audio Lab A6', () => {
   }
 
   test('retries a memory-refused comparison and keeps the successful pair', async ({ page }) => {
+    // Give encoding room on the page and set a 64 MiB budget in the analysis worker.
+    // Including the workbench display reserve, alignment fits, but the stereo
+    // measurements need the PCM of the unrelated file to be released first.
+    const sourceFrames = 600000, largeFrames = 480000;
     await page.route('**/*analysis.worker*.js', async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });\n${await response.text()}` });
     });
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });
+    await page.addInitScript((frames) => {
+      Object.defineProperty(navigator, 'deviceMemory', { value: 1 });
       const attempts: number[] = [];
       Object.assign(window, { labComparisonAttempts: attempts });
       window.Worker = class extends Worker {
         postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
-          if (message.op === 'compare' && message.payload.ref.frames === 512000 && message.payload.cand.frames === 512000) {
+          if (message.op === 'compare' && message.payload.ref.frames === frames && message.payload.cand.frames === frames) {
             attempts.push(message.payload.workspaceBytes);
           }
           super.postMessage(message, transfer as Transferable[]);
         }
       };
-    });
+    }, sourceFrames);
     const attempts = () => page.evaluate(() => (window as unknown as { labComparisonAttempts: number[] }).labComparisonAttempts);
     await page.goto('/en/lab');
     await page.getByRole('button', { name: /Make versions of your file/ }).click();
     await page.locator('.lab input[type=file]').first().setInputFiles([
-      wav('large-unrelated.wav', 1600000), wav('small-unrelated.wav', 16000), wav('source.wav', 512000, 1, true),
+      wav('large-unrelated.wav', largeFrames), wav('small-unrelated.wav', 16000), wav('source.wav', sourceFrames, 2, true),
     ]);
     const make = page.locator('.lab__make');
     await make.getByLabel('Format').selectOption('flac-16');
@@ -1129,6 +1173,7 @@ test.describe('Audio Lab A6', () => {
     const compare = page.locator('.lab__compare');
     const retry = compare.getByRole('button', { name: 'Retry comparison' });
     await expect(retry).toBeVisible({ timeout: 30_000 });
+    await expect(compare.locator('summary')).toContainText('Alignment by segment');
     const [initial] = await attempts();
     expect(initial).toBeGreaterThan(0);
     await retry.click();
@@ -1137,9 +1182,10 @@ test.describe('Audio Lab A6', () => {
 
     await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
     const readout = compare.locator('dl');
-    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout.getByText('Level match', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(readout.getByText('0 samples', { exact: true })).toBeVisible();
     await expect(readout).toContainText('r = 1.0000');
-    expect(await attempts()).toEqual([initial, initial, initial - 1600000 * 8]);
+    expect(await attempts()).toEqual([initial, initial, initial - largeFrames * 8]);
     await expect(retry).toHaveCount(0);
 
     const result = await readout.innerText();

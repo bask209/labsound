@@ -1,11 +1,13 @@
-import type { AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogram } from '../../contracts';
+import type { AlignmentResult, AnalysisConfig, DecodedAudio, ErrorCode, LoudnessReport, Spectrogram } from '../../contracts';
+import type { AlignmentSource } from '../alignment/recording';
+import type { RecordingMatch } from '../ml/recording-confidence';
+import type { ProvenanceExcerpt, RecordingProvenance } from '../provenance/recording';
 import type { FileAudio } from '../audio/decode';
 import type { Comparison } from '../compare/pipeline';
 import type { DiagnosticReport } from '../gpu/diagnostic';
 import type { DisplayRequest, DisplayResult, DisplayStatusRequest } from '../gpu/display';
 import type { BackendEvidence } from '../gpu/select';
 import type { AveragedSpectrum } from '../dsp/avgspec';
-import type { ProvenanceAssessment } from '../provenance';
 import type { measureLoudness } from '../loudness/bs1770';
 
 export const ANALYSIS_VERSION = 1;
@@ -20,8 +22,12 @@ interface Operations {
   gpuDiagnostic: { payload: null; result: DiagnosticReport };
   displayStatus: { payload: DisplayStatusRequest; result: BackendEvidence };
   averageSpectrum: { payload: { input: Float32Array; sampleRate: number }; result: AveragedSpectrum | null };
-  compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number }; result: Comparison };
-  provenance: { payload: { audio: DecodedAudio }; result: ProvenanceAssessment };
+  compare: { payload: { ref: DecodedAudio; cand: DecodedAudio; workspaceBytes?: number; prealigned?: AlignmentResult }; result: Comparison };
+  matching: {
+    payload: { ref: AlignmentSource; cand: AlignmentSource; pcmPort: MessagePort; workspaceBytes: number };
+    result: RecordingMatch;
+  };
+  provenance: { payload: { excerpts: ProvenanceExcerpt[]; workspaceBytes: number }; result: RecordingProvenance };
   loudness: {
     payload: { channels: Float32Array[]; sampleRate: number; config?: LoudnessConfig };
     result: LoudnessReport;

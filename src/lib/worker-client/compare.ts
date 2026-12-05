@@ -1,4 +1,4 @@
-import { LabSoundError, type DecodedAudio, type ProcessingRecord } from '../../contracts';
+import { LabSoundError, type AlignmentResult, type DecodedAudio, type ProcessingRecord } from '../../contracts';
 import { estimateLag } from '../alignment/xcorr';
 import { guardBytes } from '../audio/pcm';
 import { requireBudget } from '../memory/budget';
@@ -81,7 +81,7 @@ async function subtract(
 
 /** Async orchestration of the same kernels and coordinates as labsound.compare@1. */
 export async function compareInChunks(
-  refA: DecodedAudio, candA: DecodedAudio, checkpoint: Checkpoint, workspaceBytes?: number,
+  refA: DecodedAudio, candA: DecodedAudio, checkpoint: Checkpoint, workspaceBytes?: number, prealigned?: AlignmentResult,
 ): Promise<Comparison> {
   const ref = refA.float;
   const sr = refA.sampleRate;
@@ -102,10 +102,10 @@ export async function compareInChunks(
   const shorter = Math.min(refLength, candLength);
   const longest = Math.max(refLength, candLength);
   const lagLimit = Math.min(maxLag, longest - Math.min(shorter, Math.max(32, Math.ceil(shorter / 2))));
-  const fftSize = shorter >= 3 ? 2 ** Math.ceil(Math.log2(longest + lagLimit)) : 0;
+  const fftSize = !prealigned && shorter >= 3 ? 2 ** Math.ceil(Math.log2(longest + lagLimit)) : 0;
   // Bound the internal FFT and planar derivatives before starting allocations.
   const estimate = liveBytes + (resampling ? candLength * channelCount * 4 : 0) +
-    (channelCount > 1 ? (refLength + candLength) * 4 : 0) +
+    (!prealigned && channelCount > 1 ? (refLength + candLength) * 4 : 0) +
     Math.max(fftSize * 32 + (fftSize ? (2 * lagLimit + 1) * 8 : 0), shorter * channelCount * 12);
   guardBytes(estimate);
   if (workspaceBytes !== undefined) requireBudget(workspaceBytes + estimate);
@@ -123,9 +123,12 @@ export async function compareInChunks(
       method: 'labsound.resample.kaiser@1', appliedTo: 'both', mode: 'scientific',
     });
   }
-  const refMid = await mid(ref, checkpoint, 0.2, 0.25);
-  const candMid = await mid(cand, checkpoint, 0.25, 0.3);
-  const alignment = estimateLag(refMid, candMid, sr, { maxLagSamples: maxLag });
+  let alignment = prealigned;
+  if (!alignment) {
+    const refMid = await mid(ref, checkpoint, 0.2, 0.25);
+    const candMid = await mid(cand, checkpoint, 0.25, 0.3);
+    alignment = estimateLag(refMid, candMid, sr, { maxLagSamples: maxLag });
+  }
   const eligible = alignment.status === 'verified-controlled-source' || alignment.status === 'aligned-provenance-unknown';
   const k = Math.round(alignment.fineLag);
   const refStart = Math.max(0, -k);

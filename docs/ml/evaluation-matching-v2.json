@@ -1,0 +1,5373 @@
+{
+  "method": "labsound.match.confidence@2",
+  "sources": [
+    {
+      "source": "brushed-cymbals",
+      "session": "brushed-cymbals",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "dd14909fbaf52761ad126a81ad1ca93b8f16bb2d68977bcc42ac1ccd9cd34cee",
+        "pcmSha256": "9d47db6bf0789c8b52b279481541a6df07bdb5117a17e23ce723a35232a96287",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17,
+        "samplePeakDbfs": -4.1,
+        "truePeakDbtp": -2,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 271,
+        "targetLufs": -17,
+        "masterGainDb": 3.536674999206177
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "f23805ccae8f61630e2e97b9688468ec758b734c5ff1ac8a5610e6ae0b9432df"
+      }
+    },
+    {
+      "source": "plucked-guitar",
+      "session": "plucked-guitar",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "6b6fab9ddcb002bdb3d44592749d8c02f3d2f28ea4f64fb47a61fe10188053f8",
+        "pcmSha256": "75ca39972454761621661f2ff99cf134cd716499d2a4a9f5d4df6ce6424b9b52",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17.7,
+        "samplePeakDbfs": -5.1,
+        "truePeakDbtp": -1.8,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 359,
+        "targetLufs": -16.8,
+        "masterGainDb": 1.227233229655004
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "1869403d3f39897f3c9f7d5dc437d4a1e589cbcf5c4feb8debb386abfcc8526d"
+      }
+    },
+    {
+      "source": "sweep-tones",
+      "session": "sweep-tones",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "3b0cb8d228db2c24b36b0a079b3208a611a16bbdca42e253a09d53b3541ba5a1",
+        "pcmSha256": "eba0d8adf3d15d8b6a189982532ec1d77761ee18a593dcd2be688432cecf8af7",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17.7,
+        "samplePeakDbfs": -16.2,
+        "truePeakDbtp": -16,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 743,
+        "targetLufs": -17.7,
+        "masterGainDb": -6.775298657261816
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "502c80b79899fea7f7c757b0ca159809523feede814b5e18e127ef22d47fcbe9"
+      }
+    },
+    {
+      "source": "choir-pad",
+      "session": "choir-pad",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "d3cd4220cb48690c8075694bab00cc599247c7e832979886defe817fe4ad8dd9",
+        "pcmSha256": "6bf68f0847f4fae94e89f04bbd4c3c95d0d574dbc77cc50aa5205751de74f36f",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -17.3,
+        "samplePeakDbfs": -8.4,
+        "truePeakDbtp": -8.4,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 617,
+        "targetLufs": -17.3,
+        "masterGainDb": -7.56011364282716
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "651c5a6c46ec561aa0701883f65098145c6fcdd205604fcce25c8ecb8c22054e"
+      }
+    },
+    {
+      "source": "piano-nocturne",
+      "session": "piano-nocturne",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "2930b6e6308e2b4bfde155bda5282e388befee43e096fefcad34c3f89b3253b1",
+        "pcmSha256": "c5c670be507dd98c1b387a48035d5430c1b3a34b5e19b6271430fcb56a97bbf7",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -16.2,
+        "samplePeakDbfs": -5.5,
+        "truePeakDbtp": -5.5,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 131,
+        "targetLufs": -16.2,
+        "masterGainDb": 0.6038139186700532
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "997f50a8f6113660464358aa325d71ecb99ddce47de21a13dd2cf72a5b9b871e"
+      }
+    },
+    {
+      "source": "guitar-spanish-chords-08",
+      "session": "guitar-spanish-chords-08",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Audio_files_of_spanish_guitar_chords_08.wav",
+      "performer": "Wilfredor",
+      "sha256": {
+        "original.wav": "4e2a97b74ed2f1f86517f3896572c84b52c3d29ba84f6f4b0a31eab7af0d891e"
+      }
+    },
+    {
+      "source": "strings-suk-musopen",
+      "session": "strings-suk-musopen",
+      "split": "train",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac",
+      "performer": "Musopen String Quartet",
+      "sha256": {
+        "original.flac": "6a8015cef8733a9755eec9ac7ac23a1afa90fc8bdae605e8c64d0855248e9e92"
+      }
+    },
+    {
+      "source": "orchestra-figaro-musopen",
+      "session": "figaro-musopen",
+      "split": "train",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac",
+      "performer": "Musopen Symphony",
+      "sha256": {
+        "original.flac": "484cb77a1a5ba764c17128e385058baefc0cf2076c542bc07cb91b05450d121d"
+      }
+    },
+    {
+      "source": "trumpet-figaro-stem",
+      "session": "figaro-musopen",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Trumpet_02.wav",
+      "performer": "Musopen Symphony",
+      "sha256": {
+        "original.wav": "31c1e5112314e31a6900538a1c230e1c9f174b831e29714b4ece76bc1ea4655f"
+      }
+    },
+    {
+      "source": "flute-figaro-stem",
+      "session": "figaro-musopen",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Flute_02_L.wav",
+      "performer": "Musopen Symphony",
+      "sha256": {
+        "original.wav": "9586d94944babeb8cb3bcc2b49af2002d67bdc6f5b2ca0bc81fd8d151b9bb8ec"
+      }
+    },
+    {
+      "source": "jazz-revolution-void",
+      "session": "jazz-revolution-void",
+      "split": "train",
+      "available": true,
+      "license": "CC-BY-3.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Revolution_Void_-_As_We_May_Think.flac",
+      "performer": "Revolution Void",
+      "sha256": {
+        "original.flac": "d55af3eb7b19d6da7ff9f8bc6152e16ba5953bf040e7e3d41d0fea421b6da4d5"
+      }
+    },
+    {
+      "source": "tango-de-nava-1907",
+      "session": "tango-de-nava-1907",
+      "split": "train",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:PDP-UY_-_Arturo_de_Nava,_baritone_solo_with_guitar_-_Tango_de_los_negros_-_Victor-62206a-f87.flac",
+      "performer": "Arturo de Nava, baritone, with guitar",
+      "sha256": {
+        "original.flac": "ad0bb65b0534dda5ad293f8821be2e376e35827ba86a7c752379cbe728ced6e2"
+      }
+    },
+    {
+      "source": "harpsichord-scarlatti-k10",
+      "session": "harpsichord-scarlatti-k10",
+      "split": "train",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Domenico_Scarlatti_Sonata_K10.wav",
+      "performer": "D. J. Stith (uploader)",
+      "sha256": {
+        "original.wav": "c2f08057c6b464f18bc6cd3e9d5f13ba06d1a45b9c177c1a3dce691e3e2db5eb"
+      }
+    },
+    {
+      "source": "castanets-transients",
+      "session": "castanets-transients",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "5d65ccd48ca32bcdb0e6d99a7b74461cf3b88d27de9a96af16cb25cc22443a06",
+        "pcmSha256": "14ca45e45edbd1c784e5d6c9e75638cf35a1336399b0466b14bda721ef0aebf3",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -24,
+        "samplePeakDbfs": -1.9,
+        "truePeakDbtp": -1.8,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 523,
+        "targetLufs": -18,
+        "masterGainDb": -1.6976706936581079
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "e12d1c4d7a7a370c2c5c0aa4ec37787a787abd5e8351162a148c8d5707f861a7"
+      }
+    },
+    {
+      "source": "jazz-trio",
+      "session": "jazz-trio",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "b10dc02ebaae15159c61e62712eb4501666a3910a27817c7f28d6cc1e1185c53",
+        "pcmSha256": "7f1c7809220b01aa8e23efcbdce2c73434993f4fcb20b5350590a6bfdf758184",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -16.5,
+        "samplePeakDbfs": -4.2,
+        "truePeakDbtp": -2.8,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 839,
+        "targetLufs": -16.5,
+        "masterGainDb": 1.2998989820720226
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "48a36dea4e1ac4b8a97784d16ea0042e8e24611b202a1b663a5d9f7f1fe07e8b"
+      }
+    },
+    {
+      "source": "synth-pulse",
+      "session": "synth-pulse",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": {
+        "sha256": "4d41f3fe86e2ed0509408d79e5a151eb39bc1769e81e70c3691a1bb9b0d2c247",
+        "pcmSha256": "ee0fc8361e24c0df75196478ca30fdd57f738499571f7ec90c7c5be95228698f",
+        "byteLength": 3456044,
+        "container": "wav",
+        "sampleRate": 48000,
+        "bitsPerSample": 24,
+        "channels": 2,
+        "frames": 576000,
+        "integratedLufs": -16,
+        "samplePeakDbfs": -5.9,
+        "truePeakDbtp": -5.9,
+        "loudnessArgs": [
+          "-hide_banner",
+          "-nostdin",
+          "-y",
+          "-cpucount",
+          "1",
+          "-threads",
+          "1",
+          "-filter_threads",
+          "1",
+          "-filter_complex_threads",
+          "1",
+          "-nostats",
+          "-i",
+          "master.wav",
+          "-af",
+          "ebur128=peak=sample+true:framelog=verbose",
+          "-f",
+          "null",
+          "-"
+        ],
+        "generator": "scripts/lib/sample-music.mjs",
+        "seed": 419,
+        "targetLufs": -16,
+        "masterGainDb": 2.5730704940530535
+      },
+      "performer": "LabSound contributors (procedurally generated)",
+      "sha256": {
+        "master.flac": "33a3ea2ae90d5ec129845754bd00a5eba1cb43cbd65367ef462158614b19f08b"
+      }
+    },
+    {
+      "source": "piano-bach-ishizaka",
+      "session": "piano-bach-ishizaka",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac",
+      "performer": "Kimiko Ishizaka",
+      "sha256": {
+        "original.flac": "90ae30d4cafe8aed8fe2c428b95674147457d390d8a54ed5ebf59335751c6af3"
+      }
+    },
+    {
+      "source": "electronic-xedone-inter1",
+      "session": "electronic-xedone-inter1",
+      "split": "validation",
+      "available": false,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Inter_Album_-_Track_1.flac",
+      "performer": "Xedone",
+      "sha256": {},
+      "reason": "no-audited-sha256"
+    },
+    {
+      "source": "ambient-rain-street",
+      "session": "ambient-rain-street",
+      "split": "validation",
+      "available": false,
+      "license": "CC0-1.0",
+      "origin": "https://commons.wikimedia.org/wiki/File:Urban_Street_on_a_Rainy_Afternoon.flac",
+      "performer": "Extemporalist",
+      "sha256": {},
+      "reason": "no-audited-sha256"
+    },
+    {
+      "source": "violin-bach-bwv1001",
+      "session": "violin-bach-bwv1001",
+      "split": "validation",
+      "available": true,
+      "license": "CC0-1.0",
+      "origin": "https://archive.org/details/Bach1stViolinSonata_092014",
+      "performer": "unnamed violinist (recorded at Goodenough College, London, 2014)",
+      "sha256": {
+        "XyL08.aiff": "4f3a9d16b23e9a7337970dc8c6fde3c8c78ef6cedeb8359fafbf6d8cbb456d00",
+        "XyR08.aiff": "89e3c83f9a91798e1b3a33ef5a1a8dad6d994b683aa26092b9b4e33492bb71ab"
+      }
+    },
+    {
+      "source": "voice-clark-belmont-1913",
+      "session": "voice-clark-belmont-1913",
+      "split": "validation",
+      "available": true,
+      "license": "PD",
+      "origin": "https://commons.wikimedia.org/wiki/File:Helen_Clark_and_Joe_Belmont_-_On_an_Afternoon_in_June_(Victor_17488,_1913).wav",
+      "performer": "Helen Clark (soprano), Joe Belmont (whistling), orchestra",
+      "sha256": {
+        "original.wav": "517952b3c3bb35528642f23cefd4c77c640a1e8773f72357b2fc703a78aeec40"
+      }
+    }
+  ],
+  "seed": 20261201,
+  "offsetToleranceSeconds": 0.000125,
+  "scoreThreshold": 0.8,
+  "trainingCases": 234,
+  "validation": {
+    "v1Dsp": {
+      "cases": 108,
+      "positives": 78,
+      "accepted": 48,
+      "truePositive": 35,
+      "falsePositive": 13,
+      "wrongOffset": 0,
+      "abstained": 21,
+      "precision": 0.7291666666666666,
+      "recall": 0.44871794871794873,
+      "falsePositiveRate": 0.43333333333333335,
+      "abstentionRate": 0.19444444444444445,
+      "ci95": {
+        "precision": [
+          0.7,
+          0.75
+        ],
+        "recall": [
+          0.4230769230769231,
+          0.46153846153846156
+        ],
+        "falsePositiveRate": [
+          0.4,
+          0.5
+        ],
+        "abstentionRate": [
+          0.17592592592592593,
+          0.21296296296296297
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 9.033481379594467e-07
+      }
+    },
+    "v1LabDsp": {
+      "cases": 108,
+      "positives": 78,
+      "accepted": 43,
+      "truePositive": 35,
+      "falsePositive": 8,
+      "wrongOffset": 0,
+      "abstained": 12,
+      "precision": 0.813953488372093,
+      "recall": 0.44871794871794873,
+      "falsePositiveRate": 0.26666666666666666,
+      "abstentionRate": 0.1111111111111111,
+      "ci95": {
+        "precision": [
+          0.7619047619047619,
+          0.8571428571428571
+        ],
+        "recall": [
+          0.4230769230769231,
+          0.46153846153846156
+        ],
+        "falsePositiveRate": [
+          0.2,
+          0.3333333333333333
+        ],
+        "abstentionRate": [
+          0.08333333333333333,
+          0.1388888888888889
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 9.118374888483769e-07
+      }
+    },
+    "v1Model": {
+      "cases": 108,
+      "positives": 78,
+      "accepted": 48,
+      "truePositive": 30,
+      "falsePositive": 14,
+      "wrongOffset": 4,
+      "abstained": 49,
+      "precision": 0.625,
+      "recall": 0.38461538461538464,
+      "falsePositiveRate": 0.4666666666666667,
+      "abstentionRate": 0.4537037037037037,
+      "ci95": {
+        "precision": [
+          0.5172413793103449,
+          0.7142857142857143
+        ],
+        "recall": [
+          0.38461538461538464,
+          0.38461538461538464
+        ],
+        "falsePositiveRate": [
+          0.4,
+          0.5333333333333333
+        ],
+        "abstentionRate": [
+          0.3611111111111111,
+          0.5277777777777778
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 1430.0
+      }
+    },
+    "v2": {
+      "cases": 108,
+      "positives": 78,
+      "accepted": 77,
+      "truePositive": 77,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 25,
+      "precision": 1.0,
+      "recall": 0.9871794871794872,
+      "falsePositiveRate": 0.0,
+      "abstentionRate": 0.23148148148148148,
+      "ci95": {
+        "precision": [
+          1.0,
+          1.0
+        ],
+        "recall": [
+          0.9615384615384616,
+          1.0
+        ],
+        "falsePositiveRate": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          0.2222222222222222,
+          0.25
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 4.440892098500626e-13,
+        "p95": 0.00040200405146406697
+      }
+    },
+    "v2Calibrated": {
+      "cases": 108,
+      "positives": 78,
+      "accepted": 77,
+      "truePositive": 77,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 25,
+      "precision": 1.0,
+      "recall": 0.9871794871794872,
+      "falsePositiveRate": 0.0,
+      "abstentionRate": 0.23148148148148148,
+      "ci95": {
+        "precision": [
+          1.0,
+          1.0
+        ],
+        "recall": [
+          0.9615384615384616,
+          1.0
+        ],
+        "falsePositiveRate": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          0.2222222222222222,
+          0.25
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 4.440892098500626e-13,
+        "p95": 0.00040200405146406697
+      }
+    },
+    "calibration": {
+      "v2Raw": {
+        "ece": 0.06626490358172822,
+        "brier": 0.08233223895359108,
+        "bins": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "count": 12,
+            "meanProbability": 0.0,
+            "fractionPositive": 0.0
+          },
+          {
+            "start": 0.2,
+            "end": 0.4,
+            "count": 6,
+            "meanProbability": 0.33211787371780715,
+            "fractionPositive": 0.16666666666666666
+          },
+          {
+            "start": 0.4,
+            "end": 0.6,
+            "count": 5,
+            "meanProbability": 0.4676343264578546,
+            "fractionPositive": 0.0
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "count": 22,
+            "meanProbability": 0.7484576053403651,
+            "fractionPositive": 0.8181818181818182
+          },
+          {
+            "start": 0.8,
+            "end": 1.0,
+            "count": 63,
+            "meanProbability": 0.9728856830114058,
+            "fractionPositive": 0.9365079365079365
+          }
+        ]
+      },
+      "v2Calibrated": {
+        "ece": 0.08749351884619265,
+        "brier": 0.037012160972039805,
+        "bins": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "count": 19,
+            "meanProbability": 0.04637229470906,
+            "fractionPositive": 0.05263157894736842
+          },
+          {
+            "start": 0.2,
+            "end": 0.4,
+            "count": 7,
+            "meanProbability": 0.2442477401660121,
+            "fractionPositive": 0.0
+          },
+          {
+            "start": 0.4,
+            "end": 0.6,
+            "count": 3,
+            "meanProbability": 0.5456222760511865,
+            "fractionPositive": 0.0
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "count": 2,
+            "meanProbability": 0.7254698716741445,
+            "fractionPositive": 0.0
+          },
+          {
+            "start": 0.8,
+            "end": 1.0,
+            "count": 77,
+            "meanProbability": 0.9411320404909479,
+            "fractionPositive": 1.0
+          }
+        ]
+      }
+    },
+    "cases": [
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "constant",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9610874178389434,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "short-37-samples",
+        "expectedLag": 0.0007708333333333333,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.0007708333333333333,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.0007708333333333333,
+          "score": 0.8201922543024848,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "arbitrary-positive",
+        "expectedLag": 5.27,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.44937551366942374
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 5.27,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 5.27,
+          "score": 0.9586237794823618,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "arbitrary-negative",
+        "expectedLag": -2.7317916666666666,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.13090927563193216
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.13092648104217317
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.130625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": -2.731791666666666,
+          "correlation": 0.9999999999999811,
+          "confidence": 0.9999999999999811,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": -2.731791666666666,
+          "score": 0.9203516717463925,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "leading-silence",
+        "expectedLag": 3.76,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.31905503340362285
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 3.76,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 3.76,
+          "score": 0.9600014523084391,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "different-master",
+        "expectedLag": 0.17,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.17000000000001433
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1699999999999948
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.17
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.17000000000006257,
+          "correlation": 0.9978720439892991,
+          "confidence": 0.9978720439892991,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.17000000000006257,
+          "score": 0.958718104241795,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "mixed-layout",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mixed-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9610874178389434,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "different-rate",
+        "expectedLag": 0.193,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.1930000003381284
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.19299999994497538
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.193
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.9230769230769231,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0.1929999452883378,
+          "correlation": 0.9947000133965396,
+          "confidence": 0.918184627750652,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.1929999452883378,
+          "score": 0.9424433975283819,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "polarity",
+        "expectedLag": 0.29,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.28999999999999526
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.29000000000000004,
+          "correlation": -0.9999999999999949,
+          "confidence": 0.9999999999999949,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.29000000000000004,
+          "score": 0.9600014523084387,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "mp3-64",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.19998619752542152
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.2015698607724134
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": -0.2
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999961721866,
+          "correlation": 0.998490898263036,
+          "confidence": 0.998490898263036,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999961721866,
+          "score": 0.9600756707594559,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "aac-128",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.19998557994791796
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.2015691089890202
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": -0.2
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999804899358,
+          "correlation": 0.9996806482880903,
+          "confidence": 0.9996806482880903,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999804899358,
+          "score": 0.9616046997631194,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "opus-96",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.19998571559408165
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.20156907274373692
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": -0.2
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.229999904550744,
+          "correlation": 0.9996792567202399,
+          "confidence": 0.9996792567202399,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.229999904550744,
+          "score": 0.9598664132755771,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "vorbis-112",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.19998280499824272
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.20156719335906048
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": -0.2
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2300003746814756,
+          "correlation": 0.993013095617824,
+          "confidence": 0.993013095617824,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2300003746814756,
+          "score": 0.9605829068858579,
+          "decision": 1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "clock-drift-500ppm",
+        "expectedLag": null,
+        "expectedCondition": "drift",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0.0013460437202665989
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.0028783868248165845
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.001375
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "drift",
+          "agreement": 1,
+          "driftUncertaintyPpm": 6.379956650203015,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": -4.945090321554189e-05,
+          "correlation": 0.9504448464837223,
+          "confidence": 0.9504448464837223,
+          "driftPpm": 508.5716240248317,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": -4.945090321554189e-05,
+          "score": 0.5712285661376622,
+          "decision": -1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "structural-insert",
+        "expectedLag": null,
+        "expectedCondition": "edited",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": -2.8929627621786145e-07
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "edited",
+          "agreement": 0.5454545454545454,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 0.5454545454545454,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.46892920460693227,
+          "decision": -1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "repeated-sections",
+        "expectedLag": null,
+        "expectedCondition": "ambiguous",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0.38461538461538464,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 8,
+          "correlation": 1,
+          "confidence": 0.38461538461538464,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 8,
+          "score": 0.2268021555203336,
+          "decision": -1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "silence",
+        "expectedLag": null,
+        "expectedCondition": "insufficient",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "insufficient",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": -1
+        }
+      },
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "different-source",
+        "expectedLag": null,
+        "expectedCondition": "incompatible",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.48923041240929216
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.17193880845768672
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": -0.48925
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "incompatible",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": 0
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": 0
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "constant",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.7777777777777772,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.8958648235746753,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "short-37-samples",
+        "expectedLag": 0.0007708333333333333,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.0007708333333333333,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.9999999999999992,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.0007708333333333333,
+          "score": 0.8201922543024844,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "arbitrary-positive",
+        "expectedLag": 5.27,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.4499868981314108
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 5.27,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.7777777777777772,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 5.27,
+          "score": 0.9001286920977606,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "arbitrary-negative",
+        "expectedLag": -2.7317916666666666,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.2008882700233662
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.05557847083587818
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.200875
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.9166666666666666,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": -2.731791666666666,
+          "correlation": 1,
+          "confidence": 0.9166666666666666,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": -2.731791666666666,
+          "score": 0.9080447025010933,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "leading-silence",
+        "expectedLag": 3.76,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.21096174084907
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8235294117647058,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 3.76,
+          "correlation": 0.9999999999999989,
+          "confidence": 0.823529411764705,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 3.76,
+          "score": 0.9189099713380906,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "different-master",
+        "expectedLag": 0.17,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.17000000002537607
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.17000000000000196
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.17
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.16999999991945214,
+          "correlation": 0.9695260596491808,
+          "confidence": 0.7540758241715851,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.16999999991945214,
+          "score": 0.890466242515558,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "mixed-layout",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mixed-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.7777777777777772,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.8958648235746753,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "different-rate",
+        "expectedLag": 0.193,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.19300000000016818
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.19299999984033722
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.193
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.875,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0.19299941151778088,
+          "correlation": 0.9561202904221625,
+          "confidence": 0.8366052541193922,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.19299941151778088,
+          "score": 0.929841366703682,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "polarity",
+        "expectedLag": 0.29,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.29000000000000004,
+          "correlation": -0.9999999999999991,
+          "confidence": 0.7777777777777771,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.29000000000000004,
+          "score": 0.9001286920977606,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "mp3-64",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.49801143651019586
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647718102322204
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 1.2300001410622112,
+          "correlation": 0.9316670541788261,
+          "confidence": 0.745333643343061,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2300001410622112,
+          "score": 0.8934472160768507,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "aac-128",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.4980119288862012
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647785831174035
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8421052631578947,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 1.230000074344337,
+          "correlation": 0.9652903454170588,
+          "confidence": 0.8128760803512074,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.230000074344337,
+          "score": 0.9129879574068861,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "opus-96",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.49799907836347274
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647736239492127
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8421052631578947,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999566864406,
+          "correlation": 0.9679460012935275,
+          "confidence": 0.8151124221419178,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999566864406,
+          "score": 0.9133820921222452,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "vorbis-112",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.4980775612962258
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4647787030095904
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8421052631578947,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 1.2300000401336153,
+          "correlation": 0.9693816789443517,
+          "confidence": 0.816321413847875,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2300000401336153,
+          "score": 0.9135702719158169,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "clock-drift-500ppm",
+        "expectedLag": null,
+        "expectedCondition": "drift",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.001127467950916569
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.026799623212759114
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.001125
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "drift",
+          "agreement": 0.875,
+          "driftUncertaintyPpm": 11.839536361846937,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": -3.398111988466208e-05,
+          "correlation": 0.8259507738238328,
+          "confidence": 0.7227069270958537,
+          "driftPpm": 501.69397317003944,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": -3.398111988466208e-05,
+          "score": 0.07874705806705361,
+          "decision": -1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "structural-insert",
+        "expectedLag": null,
+        "expectedCondition": "edited",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 9.989991178189146e-08
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "edited",
+          "agreement": 0.3684210526315789,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0.999999999999999,
+          "confidence": 0.36842105263157854,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.27506796010562096,
+          "decision": -1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "repeated-sections",
+        "expectedLag": null,
+        "expectedCondition": "ambiguous",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0.3181818181818182,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 4,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.31818181818181795,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 4,
+          "score": 0.1503132131411912,
+          "decision": -1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "silence",
+        "expectedLag": null,
+        "expectedCondition": "insufficient",
+        "candidateSession": "jazz-trio",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "insufficient",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": -1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "different-source",
+        "expectedLag": null,
+        "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.48923041240929216
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.17193880845768672
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.48925
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "incompatible",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": 0
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": 0
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "constant",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999996,
+          "confidence": 0.7777777777777775,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.8932299263091593,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "short-37-samples",
+        "expectedLag": 0.0007708333333333333,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.0007708333333333333,
+          "correlation": 1,
+          "confidence": 0.8434760584691792,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.0007708333333333333,
+          "score": 0.8201922543024848,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "arbitrary-positive",
+        "expectedLag": 5.27,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.43995135041850053
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 5.27,
+          "correlation": 1,
+          "confidence": 0.7777777777777778,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 5.27,
+          "score": 0.8980165092065762,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "arbitrary-negative",
+        "expectedLag": -2.7317916666666666,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.1711300601536906
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.14823418210630115
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.171125
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7857142857142857,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": -2.7317916666666666,
+          "correlation": 1,
+          "confidence": 0.7857142857142857,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": -2.7317916666666666,
+          "score": 0.8347960520033099,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "leading-silence",
+        "expectedLag": 3.76,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.03810103943609962
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.75,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 3.76,
+          "correlation": 1,
+          "confidence": 0.75,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 3.76,
+          "score": 0.8879871345558898,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "different-master",
+        "expectedLag": 0.17,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.16999999941036675
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1699999999999769
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.17
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.1699999997546301,
+          "correlation": 0.9988723974058129,
+          "confidence": 0.7769007535378545,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.1699999997546301,
+          "score": 0.8884391738732264,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "mixed-layout",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mixed-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999996,
+          "confidence": 0.7777777777777775,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.8932299263091593,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "different-rate",
+        "expectedLag": 0.193,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.1929999991966219
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1930000000930119
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.193
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0.192999730894591,
+          "correlation": 0.9996797015126009,
+          "confidence": 0.7775286567320229,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.192999730894591,
+          "score": 0.889971489911616,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "polarity",
+        "expectedLag": 0.29,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7368421052631579,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.29000000000000004,
+          "correlation": -0.9999999999999984,
+          "confidence": 0.7368421052631567,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.29000000000000004,
+          "score": 0.8725239286811782,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "mp3-64",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.2699979191627281
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.2699943355599076
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.27
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7272727272727273,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 1.230000055941328,
+          "correlation": 0.9987835526076559,
+          "confidence": 0.7263880382601134,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.230000055941328,
+          "score": 0.854465244406973,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "aac-128",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.2699975413648967
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.26999478013631517
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.27
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7272727272727273,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999546864584,
+          "correlation": 0.9989354816578719,
+          "confidence": 0.726498532114816,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999546864584,
+          "score": 0.8559608716226523,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "opus-96",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.26999479432899975
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.26999197219882964
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.27
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7272727272727273,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.229996694664861,
+          "correlation": 0.9983775010506442,
+          "confidence": 0.7260927280368321,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.229996694664861,
+          "score": 0.861877625616693,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "vorbis-112",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.2699979890586336
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.26999492667900016
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.27
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.7272727272727273,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299998257083886,
+          "correlation": 0.9993499576228533,
+          "confidence": 0.7267999691802569,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299998257083886,
+          "score": 0.8558915328798146,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "clock-drift-500ppm",
+        "expectedLag": null,
+        "expectedCondition": "drift",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0009826690139275423
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0.0027846058049574964
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.001
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "drift",
+          "agreement": 0.7777777777777778,
+          "driftUncertaintyPpm": 4.245283018867925,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": -1.735189275703852e-05,
+          "correlation": 0.9957004936535063,
+          "confidence": 0.7744337172860605,
+          "driftPpm": 500.73311915595957,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": -1.735189275703852e-05,
+          "score": 0.06801835639330975,
+          "decision": -1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "structural-insert",
+        "expectedLag": null,
+        "expectedCondition": "edited",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": -5.572386687733658e-07
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "edited",
+          "agreement": 0.3888888888888889,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.37100000000000044,
+          "correlation": 0.9999999999999944,
+          "confidence": 0.38888888888888673,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0.37100000000000044,
+          "score": 0.29455505351162337,
+          "decision": -1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "repeated-sections",
+        "expectedLag": null,
+        "expectedCondition": "ambiguous",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0.3181818181818182,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 4,
+          "correlation": 0.9999999999999962,
+          "confidence": 0.31818181818181696,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 4,
+          "score": 0.1503132131411905,
+          "decision": -1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "silence",
+        "expectedLag": null,
+        "expectedCondition": "insufficient",
+        "candidateSession": "synth-pulse",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "insufficient",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": -1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "different-source",
+        "expectedLag": null,
+        "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.1356660016502762
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.4996236377195442
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.1395
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "incompatible",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": 0
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": 0
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "constant",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9834437567685911,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "short-37-samples",
+        "expectedLag": 0.0007708333333333333,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0.0007708333333333333
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.0007708333333333333,
+          "correlation": 1,
+          "confidence": 0.21441827980735795,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0.0007708333333333333,
+          "score": 0.00013532952443344316,
+          "decision": -1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "arbitrary-positive",
+        "expectedLag": 5.27,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.39453640571051773
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 5.27,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 5.27,
+          "score": 0.9860081661212899,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "arbitrary-negative",
+        "expectedLag": -2.7317916666666666,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.4623390553923202
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4583228948293701
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.462375
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": -2.731791666666666,
+          "correlation": 0.9999999999999987,
+          "confidence": 0.9999999999999987,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": -2.731791666666666,
+          "score": 0.9797259781335942,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "leading-silence",
+        "expectedLag": 3.76,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.32363390153553107
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 3.76,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 3.76,
+          "score": 0.9907469814193075,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "different-master",
+        "expectedLag": 0.17,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.16999999638908733
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1700000000199214
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.17
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.169999996893349,
+          "correlation": 0.9974954871401225,
+          "confidence": 0.9974954871401225,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.169999996893349,
+          "score": 0.9856095557430695,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "mixed-layout",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mixed-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9834437567685911,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "different-rate",
+        "expectedLag": 0.193,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.19300000029975142
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1929999999264041
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.193
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0.1929999978285988,
+          "correlation": 0.9995814306825532,
+          "confidence": 0.9995814306825532,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.1929999978285988,
+          "score": 0.9856775550882064,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "polarity",
+        "expectedLag": 0.29,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.29000000000000004,
+          "correlation": -0.9999999999999993,
+          "confidence": 0.9999999999999993,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.29000000000000004,
+          "score": 0.9866361281686068,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "mp3-64",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.3690900972729358
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337360045591309
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.36625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299998531687961,
+          "correlation": 0.9993259810085586,
+          "confidence": 0.9993259810085586,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299998531687961,
+          "score": 0.9863763700712169,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "aac-128",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.3690945381956039
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337367557423275
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.36625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999384644331,
+          "correlation": 0.999809955893056,
+          "confidence": 0.999809955893056,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999384644331,
+          "score": 0.9865573644459172,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "opus-96",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.3690962538222306
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337349383911281
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.36625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299980699079303,
+          "correlation": 0.9990230729710893,
+          "confidence": 0.9990230729710893,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299980699079303,
+          "score": 0.9825989519157758,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "vorbis-112",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.36909386199624117
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4337365777112352
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.36625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299998766527862,
+          "correlation": 0.9992529795035194,
+          "confidence": 0.9992529795035194,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299998766527862,
+          "score": 0.9864207943521622,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "clock-drift-500ppm",
+        "expectedLag": null,
+        "expectedCondition": "drift",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.0176217038961783
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.01076195459247016
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.017625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "drift",
+          "agreement": 1,
+          "driftUncertaintyPpm": 4.929623758994228,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": -2.4659601322355416e-07,
+          "correlation": 0.9876015046133685,
+          "confidence": 0.9876015046133685,
+          "driftPpm": 500.95251631460667,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": -2.4659601322355416e-07,
+          "score": 0.2246427681793427,
+          "decision": -1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "structural-insert",
+        "expectedLag": null,
+        "expectedCondition": "edited",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.371002563920881
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "edited",
+          "agreement": 0.6,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.37100000000000044,
+          "correlation": 1,
+          "confidence": 0.6,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0.37100000000000044,
+          "score": 0.6671808604833468,
+          "decision": -1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "repeated-sections",
+        "expectedLag": null,
+        "expectedCondition": "ambiguous",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0.42857142857142855,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 4,
+          "correlation": 0.9999999999999936,
+          "confidence": 0.42857142857142577,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 4,
+          "score": 0.22245153851848762,
+          "decision": -1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "silence",
+        "expectedLag": null,
+        "expectedCondition": "insufficient",
+        "candidateSession": "piano-bach-ishizaka",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "insufficient",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": -1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "different-source",
+        "expectedLag": null,
+        "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.1881696659830083
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4990765629439271
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.188125
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "incompatible",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": 0
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": 0
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "constant",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9909248059546137,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "short-37-samples",
+        "expectedLag": 0.0007708333333333333,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.0007708333333333333,
+          "correlation": 0.9999999999999948,
+          "confidence": 0.9999999999999948,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.0007708333333333333,
+          "score": 0.8201922543024834,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "arbitrary-positive",
+        "expectedLag": 5.27,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.2466755856725838
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 5.27,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 5.27,
+          "score": 0.9878457590387169,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "arbitrary-negative",
+        "expectedLag": -2.7317916666666666,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.03997716287902612
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.07235681329413421
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.04
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": -2.7317916666666666,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": -2.7317916666666666,
+          "score": 0.9846380711578687,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "leading-silence",
+        "expectedLag": 3.76,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.39457546650230924
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 3.76,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 3.76,
+          "score": 0.9908375244579755,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "different-master",
+        "expectedLag": 0.17,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.17000000075631935
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1699999990387687
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.17
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.17000000556229478,
+          "correlation": 0.9760434018183324,
+          "confidence": 0.9760434018183324,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.17000000556229478,
+          "score": 0.9906534270867414,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "mixed-layout",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mixed-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9909248059546137,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "different-rate",
+        "expectedLag": 0.193,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.1930000000515938
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.19299999883939592
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.193
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0.1929999813993493,
+          "correlation": 0.9968856147975519,
+          "confidence": 0.9968856147975519,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.1929999813993493,
+          "score": 0.9911719207506711,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "polarity",
+        "expectedLag": 0.29,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.29000000000000004,
+          "correlation": -0.9999999999999991,
+          "confidence": 0.9999999999999991,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.29000000000000004,
+          "score": 0.9875815707732828,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "mp3-64",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.4979647327117181
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49271064242107376
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.229999928976929,
+          "correlation": 0.9953618782910918,
+          "confidence": 0.9953618782910918,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.229999928976929,
+          "score": 0.9867510203749862,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "aac-128",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.4979667332998848
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49270935166958013
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2300000231585626,
+          "correlation": 0.9991170332216945,
+          "confidence": 0.9991170332216945,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2300000231585626,
+          "score": 0.986624842254984,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "opus-96",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.4979668432798103
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49271116125871933
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.22999980493152,
+          "correlation": 0.9987361533333199,
+          "confidence": 0.9987361533333199,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.22999980493152,
+          "score": 0.9865451258453418,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "vorbis-112",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.497967109949591
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.49271038218093866
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.498
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.230000017112172,
+          "correlation": 0.9985226229438255,
+          "confidence": 0.9985226229438255,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.230000017112172,
+          "score": 0.9865320926834131,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "clock-drift-500ppm",
+        "expectedLag": null,
+        "expectedCondition": "drift",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": -0.02262868438013263
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.001460001894933366
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.022625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "drift",
+          "agreement": 0.875,
+          "driftUncertaintyPpm": 3.3481954889878196,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 3.514115323656475e-06,
+          "correlation": 0.9149762386404634,
+          "confidence": 0.8006042088104055,
+          "driftPpm": 498.19886279810623,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 3.514115323656475e-06,
+          "score": 0.15161649829257612,
+          "decision": -1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "structural-insert",
+        "expectedLag": null,
+        "expectedCondition": "edited",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 2.766927164033927e-06
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "edited",
+          "agreement": 0.6923076923076923,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 1,
+          "confidence": 0.6923076923076923,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.7837588828649421,
+          "decision": -1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "repeated-sections",
+        "expectedLag": null,
+        "expectedCondition": "ambiguous",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0.42857142857142855,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 4,
+          "correlation": 0.9999999999999976,
+          "confidence": 0.4285714285714275,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 4,
+          "score": 0.24752453244326347,
+          "decision": -1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "silence",
+        "expectedLag": null,
+        "expectedCondition": "insufficient",
+        "candidateSession": "violin-bach-bwv1001",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "insufficient",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": -1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "different-source",
+        "expectedLag": null,
+        "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.4173991020809907
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.47277278331121875
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": -0.417375
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "incompatible",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": 0
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": 0
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "constant",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.9999999999999992,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9889223168641772,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "short-37-samples",
+        "expectedLag": 0.0007708333333333333,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.0007708333333333333
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0.0007708333333333333,
+          "correlation": 0.9999999999999978,
+          "confidence": 0.9999999999999978,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.0007708333333333333,
+          "score": 0.8201922543024843,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "arbitrary-positive",
+        "expectedLag": 5.27,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.38176576913543203
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 5.27,
+          "correlation": 0.9999999999999988,
+          "confidence": 0.9999999999999988,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 5.27,
+          "score": 0.9895179117488642,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "arbitrary-negative",
+        "expectedLag": -2.7317916666666666,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.06009459236362133
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4814767813680554
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": 0.060125
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": -2.7317916666666666,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": -2.7317916666666666,
+          "score": 0.9804426513473784,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "leading-silence",
+        "expectedLag": 3.76,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.4454403443247995
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 3.76,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 3.76,
+          "score": 0.9893153498897558,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "different-master",
+        "expectedLag": 0.17,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.17000000113661154
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1700000003952852
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.17
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.17000000204621735,
+          "correlation": 0.9778817909744096,
+          "confidence": 0.9778817909744096,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.17000000204621735,
+          "score": 0.9887843732112992,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "mixed-layout",
+        "expectedLag": 0,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mixed-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999992,
+          "confidence": 0.9999999999999992,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.9889223168641772,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "different-rate",
+        "expectedLag": 0.193,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.19299999956710168
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.1929999991093313
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.193
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 0.19299948870564518,
+          "correlation": 0.9889926138840358,
+          "confidence": 0.9889926138840358,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.19299948870564518,
+          "score": 0.9890927476007273,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "polarity",
+        "expectedLag": 0.29,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0.29
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 0.29000000000000004,
+          "correlation": -0.9999999999999987,
+          "confidence": 0.9999999999999987,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 0.29000000000000004,
+          "score": 0.9893889066919287,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "mp3-64",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.3528534853825283
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.09209269986815662
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.34075
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": true,
+          "layout": "stereo-mid",
+          "lag": 1.2300000380793334,
+          "correlation": 0.9860518702660251,
+          "confidence": 0.9860518702660251,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2300000380793334,
+          "score": 0.9885130796383981,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "aac-128",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.35285183740141224
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.0920970933829195
+        },
+        "v1Model": {
+          "decision": 0,
+          "lag": -0.34075
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999786036384,
+          "correlation": 0.9937603897378395,
+          "confidence": 0.9937603897378395,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999786036384,
+          "score": 0.9887831271244671,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "opus-96",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.35285203034404206
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.09209437358329972
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.34075
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299998736505167,
+          "correlation": 0.9918657375236654,
+          "confidence": 0.9918657375236654,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299998736505167,
+          "score": 0.9880865064528588,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "vorbis-112",
+        "expectedLag": 1.23,
+        "expectedCondition": "stable",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.35285510184146635
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": -0.09209500659683285
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.34075
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "stereo-mid",
+          "lag": 1.2299999333518274,
+          "correlation": 0.989685852479792,
+          "confidence": 0.989685852479792,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 1.2299999333518274,
+          "score": 0.9886895822479618,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "clock-drift-500ppm",
+        "expectedLag": null,
+        "expectedCondition": "drift",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": -0.00808181525461569
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.014481627114480984
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": -0.011125
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "drift",
+          "agreement": 1,
+          "driftUncertaintyPpm": 2.6929165410220963,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 9.272430289175224e-06,
+          "correlation": 0.8942457253505341,
+          "confidence": 0.8942457253505341,
+          "driftPpm": 498.28560461411314,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 9.272430289175224e-06,
+          "score": 0.19224599088228547,
+          "decision": -1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "structural-insert",
+        "expectedLag": null,
+        "expectedCondition": "edited",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 1.6951623080314715e-07
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "edited",
+          "agreement": 0.5238095238095238,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0.9999999999999977,
+          "confidence": 0.5238095238095226,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.5967090574089652,
+          "decision": -1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "repeated-sections",
+        "expectedLag": null,
+        "expectedCondition": "ambiguous",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": 1,
+          "lag": 0
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "ambiguous",
+          "agreement": 0.4117647058823529,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 4,
+          "correlation": 0.9999999999999967,
+          "confidence": 0.41176470588235153,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 4,
+          "score": 0.21869017288341322,
+          "decision": -1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "silence",
+        "expectedLag": null,
+        "expectedCondition": "insufficient",
+        "candidateSession": "voice-clark-belmont-1913",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "insufficient",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": -1
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": -1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "different-source",
+        "expectedLag": null,
+        "expectedCondition": "incompatible",
+        "candidateSession": "castanets-transients",
+        "v1Dsp": {
+          "decision": 0,
+          "lag": 0.3469550279244024
+        },
+        "v1LabDsp": {
+          "decision": 0,
+          "lag": 0.3469332936171543
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": 0.03625
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "incompatible",
+          "agreement": 0,
+          "driftUncertaintyPpm": null,
+          "differentMaster": null,
+          "layout": "stereo-mid",
+          "lag": 0,
+          "correlation": 0,
+          "confidence": 0,
+          "driftPpm": null,
+          "decision": 0
+        },
+        "v2Calibrated": {
+          "lag": 0,
+          "score": 0.0074736616691750005,
+          "decision": 0
+        }
+      }
+    ]
+  },
+  "longValidation": {
+    "v1Dsp": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 0,
+      "truePositive": 0,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 6,
+      "precision": null,
+      "recall": 0.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 1.0,
+      "ci95": {
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          1.0,
+          1.0
+        ]
+      },
+      "acceptedOffsetErrorMs": null
+    },
+    "v1LabDsp": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 0,
+      "truePositive": 0,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 6,
+      "precision": null,
+      "recall": 0.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 1.0,
+      "ci95": {
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          1.0,
+          1.0
+        ]
+      },
+      "acceptedOffsetErrorMs": null
+    },
+    "v1Model": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 0,
+      "truePositive": 0,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 6,
+      "precision": null,
+      "recall": 0.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 1.0,
+      "ci95": {
+        "recall": [
+          0.0,
+          0.0
+        ],
+        "abstentionRate": [
+          1.0,
+          1.0
+        ]
+      },
+      "acceptedOffsetErrorMs": null
+    },
+    "v2": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 6,
+      "truePositive": 6,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 0.0,
+      "ci95": {
+        "precision": [
+          1.0,
+          1.0
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "abstentionRate": [
+          0.0,
+          0.0
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 0.0
+      }
+    },
+    "v2Calibrated": {
+      "cases": 6,
+      "positives": 6,
+      "accepted": 6,
+      "truePositive": 6,
+      "falsePositive": 0,
+      "wrongOffset": 0,
+      "abstained": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "falsePositiveRate": null,
+      "abstentionRate": 0.0,
+      "ci95": {
+        "precision": [
+          1.0,
+          1.0
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "abstentionRate": [
+          0.0,
+          0.0
+        ]
+      },
+      "acceptedOffsetErrorMs": {
+        "median": 0.0,
+        "p95": 0.0
+      }
+    },
+    "calibration": {
+      "v2Raw": {
+        "ece": 0.033333333333340154,
+        "brier": 0.006666666666666915,
+        "bins": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.2,
+            "end": 0.4,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.4,
+            "end": 0.6,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "count": 1,
+            "meanProbability": 0.7999999999999963,
+            "fractionPositive": 1.0
+          },
+          {
+            "start": 0.8,
+            "end": 1.0,
+            "count": 5,
+            "meanProbability": 0.9999999999999926,
+            "fractionPositive": 1.0
+          }
+        ]
+      },
+      "v2Calibrated": {
+        "ece": 0.00037055495288296214,
+        "brier": 1.6971874325615524e-07,
+        "bins": [
+          {
+            "start": 0.0,
+            "end": 0.2,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.2,
+            "end": 0.4,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.4,
+            "end": 0.6,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.6,
+            "end": 0.8,
+            "count": 0,
+            "meanProbability": null,
+            "fractionPositive": null
+          },
+          {
+            "start": 0.8,
+            "end": 1.0,
+            "count": 6,
+            "meanProbability": 0.999629445047117,
+            "fractionPositive": 1.0
+          }
+        ]
+      }
+    },
+    "cases": [
+      {
+        "source": "castanets-transients",
+        "session": "castanets-transients",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999635,
+          "confidence": 0.9999999999999635,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9996905472352879,
+          "decision": 1
+        }
+      },
+      {
+        "source": "jazz-trio",
+        "session": "jazz-trio",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 1,
+          "confidence": 1,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9996905472352879,
+          "decision": 1
+        }
+      },
+      {
+        "source": "synth-pulse",
+        "session": "synth-pulse",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 0.8,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999952,
+          "confidence": 0.7999999999999963,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9992309682774901,
+          "decision": 1
+        }
+      },
+      {
+        "source": "piano-bach-ishizaka",
+        "session": "piano-bach-ishizaka",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999998,
+          "confidence": 0.9999999999999998,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9997626557636735,
+          "decision": 1
+        }
+      },
+      {
+        "source": "violin-bach-bwv1001",
+        "session": "violin-bach-bwv1001",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999997,
+          "confidence": 0.9999999999999997,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9997114045356745,
+          "decision": 1
+        }
+      },
+      {
+        "source": "voice-clark-belmont-1913",
+        "session": "voice-clark-belmont-1913",
+        "variant": "ten-minutes-sparse",
+        "expectedLag": 7.375,
+        "expectedCondition": "stable",
+        "v1Dsp": {
+          "decision": -1,
+          "lag": 0
+        },
+        "v1LabDsp": {
+          "decision": -1,
+          "lag": null,
+          "reason": "fft-exceeds-default-device-budget"
+        },
+        "v1Model": {
+          "decision": -1,
+          "lag": null
+        },
+        "v2": {
+          "method": "labsound.align.recording@2",
+          "condition": "stable",
+          "agreement": 1,
+          "driftUncertaintyPpm": null,
+          "differentMaster": false,
+          "layout": "mono",
+          "lag": 7.375,
+          "correlation": 0.9999999999999993,
+          "confidence": 0.9999999999999993,
+          "driftPpm": null,
+          "decision": 1
+        },
+        "v2Calibrated": {
+          "lag": 7.375,
+          "score": 0.9996905472352879,
+          "decision": 1
+        }
+      }
+    ]
+  }
+}

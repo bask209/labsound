@@ -1,10 +1,11 @@
-import { LabSoundError, type AnalysisConfig, type DecodedAudio } from '../../contracts';
+import { LabSoundError, type AlignmentResult, type AnalysisConfig, type DecodedAudio } from '../../contracts';
+import { readAlignmentPcm, type AlignmentRead } from '../alignment/recording';
+import { provenanceExcerpts } from '../provenance/recording';
 import { guardBytes } from '../audio/pcm';
 import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { averageSpectrumScratchBytes } from '../dsp/avgspec';
 import { cachedAdapterFailure, rememberAdapterFailure } from '../gpu/preference';
 import type { DisplayPreference } from '../gpu/select';
-import { PROVENANCE_SECONDS } from '../provenance/features';
 import { checkCancelled } from './checkpoint';
 import { runAnalysis } from './operations';
 import {
@@ -35,7 +36,7 @@ function copyAudio(audio: DecodedAudio) {
   };
 }
 
-function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: ArrayBuffer[] } {
+function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Transferable[] } {
   switch (task.op) {
     case 'decode': {
       const { bytes: source, workspaceBytes } = task.payload;
@@ -74,23 +75,23 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Ar
       const buffers = [...ref.float, ...cand.float].map(channel => channel.buffer);
       return { task: { ...task, payload: { ...task.payload, ref, cand } }, buffers };
     }
+    case 'matching':
+      return { task, buffers: [task.payload.pcmPort] };
+    case 'provenance': {
+      const { excerpts, workspaceBytes } = task.payload;
+      const size = excerpts.reduce((total, { audio }) =>
+        [...audio.float, ...(audio.int ?? [])].reduce((bytes, channel) => bytes + channel.byteLength, total), 0);
+      requireBudget(workspaceBytes + size + 8 * 2 ** 20);
+      const copies = excerpts.map(({ start, audio }) => ({
+        start, audio: { ...copyAudio(audio), int: audio.int?.map(channel => new Int32Array(channel)) },
+      }));
+      const buffers = copies.flatMap(({ audio }) => [...audio.float, ...(audio.int ?? [])].map(channel => channel.buffer));
+      return { task: { ...task, payload: { excerpts: copies, workspaceBytes } }, buffers };
+    }
     case 'loudness': {
       guardBytes(task.payload.channels.reduce((sum, channel) => sum + channel.byteLength * 2, 0));
       const channels = task.payload.channels.map(channel => new Float32Array(channel));
       return { task: { ...task, payload: { ...task.payload, channels } }, buffers: channels.map(channel => channel.buffer) };
-    }
-    case 'provenance': {
-      const { sourceId, sampleRate, channels, frames, bitsPerSample, float, int } = task.payload.audio;
-      const count = [44100, 48000].includes(sampleRate) ? sampleRate * PROVENANCE_SECONDS : 0;
-      const excerpt: DecodedAudio = {
-        sourceId, sampleRate, channels, frames: Math.min(frames, count), bitsPerSample,
-        float: float.length === channels && channels <= 2
-          ? float.map((channel) => new Float32Array(channel.subarray(0, count))) : [],
-        int: int?.length === channels && channels <= 2
-          ? int.map((channel) => new Int32Array(channel.subarray(0, count))) : undefined,
-      };
-      const buffers = [...excerpt.float, ...(excerpt.int ?? [])].map((channel) => channel.buffer as ArrayBuffer);
-      return { task: { ...task, payload: { audio: excerpt } }, buffers };
     }
   }
 }
@@ -140,18 +141,43 @@ export class AnalysisClient {
     return this.#request({ op: 'averageSpectrum', payload: { input, sampleRate } }, options);
   }
 
-  compare(ref: DecodedAudio, cand: DecodedAudio, options: AnalysisOptions & { workspaceBytes?: number } = {}): Promise<AnalysisResult<'compare'>> {
-    return this.#request({ op: 'compare', payload: { ref, cand, workspaceBytes: options.workspaceBytes } }, options);
+  compare(ref: DecodedAudio, cand: DecodedAudio, options: AnalysisOptions & { workspaceBytes?: number; prealigned?: AlignmentResult } = {}): Promise<AnalysisResult<'compare'>> {
+    return this.#request({ op: 'compare', payload: { ref, cand, workspaceBytes: options.workspaceBytes, prealigned: options.prealigned } }, options);
+  }
+
+  matching(ref: DecodedAudio, cand: DecodedAudio, options: AnalysisOptions & { workspaceBytes: number }): Promise<AnalysisResult<'matching'>> {
+    const channel = new MessageChannel();
+    const pcm = [ref, cand];
+    channel.port1.onmessage = ({ data }: MessageEvent<AlignmentRead>) => {
+      const { source, start, end } = data;
+      const audio = pcm[source];
+      if (!audio || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+          start < 0 || end < start || end > audio.frames || end - start > 4 * audio.sampleRate + 1) {
+        channel.port1.postMessage(null);
+        return;
+      }
+      const samples = readAlignmentPcm(audio, start, end);
+      channel.port1.postMessage(samples, [samples.buffer]);
+    };
+    const metadata = ({ sampleRate, channels, frames, sourceId }: DecodedAudio) => ({ sampleRate, channels, frames, sourceId });
+    return this.#request({
+      op: 'matching', payload: { ref: metadata(ref), cand: metadata(cand), pcmPort: channel.port2, workspaceBytes: options.workspaceBytes },
+    }, options).finally(() => {
+      channel.port1.close();
+      channel.port2.close();
+    });
+  }
+
+  provenance(audio: DecodedAudio, options: AnalysisOptions & { workspaceBytes?: number } = {}): Promise<AnalysisResult<'provenance'>> {
+    const excerpts = provenanceExcerpts(audio);
+    const workspaceBytes = options.workspaceBytes ?? [...audio.float, ...(audio.int ?? [])].reduce((sum, ch) => sum + ch.byteLength, 0);
+    return this.#request({ op: 'provenance', payload: { excerpts, workspaceBytes } }, options);
   }
 
   loudness(channels: Float32Array[], sampleRate: number, options: LoudnessOptions = {}): Promise<AnalysisResult<'loudness'>> {
     const { range, channelWeights } = options;
     const config = { range: range && { ...range }, channelWeights: channelWeights?.slice() };
     return this.#request({ op: 'loudness', payload: { channels, sampleRate, config } }, options);
-  }
-
-  provenance(audio: DecodedAudio, options: AnalysisOptions = {}): Promise<AnalysisResult<'provenance'>> {
-    return this.#request({ op: 'provenance', payload: { audio } }, options);
   }
 
   /** Wait for the active worker to release its scratch after a cancellation. */
@@ -233,6 +259,7 @@ export class AnalysisClient {
     if (task.op === 'displayStft' || task.op === 'displayStatus' || task.op === 'gpuDiagnostic') {
       throw new LabSoundError('E_INTERNAL', { reason: 'worker-unavailable' });
     }
+    if (task.op === 'matching' || task.op === 'provenance') throw new LabSoundError('E_INTERNAL', { reason: 'analysis-worker-required' });
     // Comparison returns overlapping views. Give those results their own PCM on both paths.
     try {
       if (task.op === 'compare') task = transferableTask(task).task;

@@ -1,15 +1,47 @@
 # Local ML training and evaluation
 
-Run from the `wp/sol-ml` worktree root. Use Node 24, the installed dependencies,
+Run from a separate reproduction checkout with Node 24, the installed dependencies,
 FFmpeg 7.0.2, and the canonical fixture venv (NumPy 2.3.5, SciPy 1.16.3,
 scikit-learn 1.7.2, SoundFile 0.13.1). Training uses one numeric thread and
-one FFmpeg subprocess at a time. It writes models, metrics and small parity
-fixtures. Temporary generated audio is removed when each run exits.
+one FFmpeg subprocess at a time. The reproduction commands write models,
+evaluation reports and small parity fixtures. Keep them out of the checkout
+holding the frozen release. Temporary generated audio is removed when each run exits.
 
 ```sh
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 LABSOUND_REPO=/home/vicnas/labsound
 LABSOUND_PYTHON="$LABSOUND_REPO/fixtures/.venv/bin/python"
+```
+
+## V2 recording models
+
+Use authorized local originals under `real-v2/raw` and the committed manifests
+for the [frozen development split](../docs/ml/DEVELOPMENT_SPLITS.md).
+The loader checks IDs, availability and digests against both v2 evaluation
+manifests before decoding and checks the bytes of every included input.
+Xedone and rain stay excluded. Run the manifest regression tests without audio
+or model fitting.
+
+```sh
+"$LABSOUND_PYTHON" -m unittest discover -s ml -p test_dev_sources.py -v
+```
+
+In the reproduction checkout, run matching first, then append its long validation
+to the generated evaluation report. Run provenance with the same frozen inputs.
+
+```sh
+LABSOUND_RAW="$LABSOUND_REPO/fixtures/datasets/real-v2/raw"
+"$LABSOUND_PYTHON" ml/train_recording_matching.py --raw "$LABSOUND_RAW"
+"$LABSOUND_PYTHON" ml/train_recording_matching.py --raw "$LABSOUND_RAW" --long-only
+"$LABSOUND_PYTHON" ml/train_recording_provenance.py --raw "$LABSOUND_RAW"
+```
+
+## V1 models and benchmark
+
+The v1 matching trainer bundles its baseline with esbuild as a temporary Node
+ESM entry. The dataset argument points to the v1 excerpts and audit manifest.
+
+```sh
 LABSOUND_REAL="$LABSOUND_REPO/fixtures/datasets/real"
 "$LABSOUND_PYTHON" ml/train_matching.py --dataset "$LABSOUND_REAL"
 "$LABSOUND_PYTHON" ml/train_provenance.py --dataset "$LABSOUND_REAL"
