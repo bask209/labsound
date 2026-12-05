@@ -78,6 +78,15 @@ The interactive tests require a successful one-pixel shader draw. The standard C
 
 The Mesa verification selected the Lavapipe ICD with `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json` and used Chromium's `--use-gl=angle --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist` flags. All seven spatial checks passed, including the Chromium axe scan after picking in each 3D view. The four opt-in evidence checks were skipped in this run.
 
+The standard headless gate ran against a fresh static build after merging `integration` at `4ae1a9a`. The server was isolated to loopback, and Firefox used a virtual PipeWire audio sink.
+
+| Command | Passed | Failed | Skipped | Flaky |
+|---|---:|---:|---:|---:|
+| `PW_PORT=47895 CI=1 npx playwright test --project=chromium` | 198 | 0 | 14 | 1 |
+| `PW_PORT=47895 CI=1 npx playwright test --project=firefox-site` | 118 | 0 | 8 | 1 |
+
+Both commands exited 0. Chromium's Phase 3 audio continuity test hit the five-second wait for the Frequency Universe canvas on its first attempt. The retry passed with zero underruns. In Firefox, Guess the Codec timed out waiting for the opening prompt and passed on retry.
+
 Isolated Firefox tests reproduced a content-process crash during axe on the Fourier and DSD fallbacks. The diagnostic reruns still crashed after removing canvases, SVGs or details elements. The unmodified rooms had 11 and 3 table rows respectively. In an isolated Fourier run, `expect(notice).toBeVisible()` followed by axe reproduced the crash, and `notice.waitFor({ state: 'visible' })` followed by axe returned zero violations. The three fallback tests passed with the locator wait and one single-document scan of every tagged WCAG rule. The headed DSD view also passed after waiting for the visible, ready viewport with a locator and auditing before the keyboard and pointer assertions. Chromium uses the default axe runner. [Spatial tests](../../tests/e2e/spatial.spec.ts)
 
 The 390 px viewport captures show page content through the navigation after scrolling. The sticky header mixes the wall color at 86% with transparency and applies a backdrop blur. [Viewport capture](../evidence/shots/3d/fourier-es-390.jpg) · [Header style](../../src/styles/shell.css#L2-L4)
@@ -94,8 +103,9 @@ The [Playwright timing tests](../../tests/e2e/spatial.spec.ts) sampled `requestA
 
 The intervals include browser scheduling and compositing. Hardware frame time and physical audio-device continuity remain unverified.
 
-After building, run the measurement with a WebGL-capable Firefox display and an active audio sink.
+After building, use a WebGL-capable Firefox display for the screenshot capture and an active audio sink for playback timing. The screenshot test writes the three scenes at 1440 × 900 and 390 × 844 in English and Spanish.
 
 ```sh
+PW_HEADED_3D=1 CI=1 PW_PORT=47899 SPATIAL_EVIDENCE=1 npx playwright test --project=firefox-site -g 'screenshots at 1440 and 390 px' --workers=1
 PW_HEADED_3D=1 CI=1 PW_PORT=47899 SPATIAL_TIMING=1 npx playwright test --project=firefox-site -g '3D scenes.*playback frame timing' --workers=1
 ```
