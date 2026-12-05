@@ -15,6 +15,7 @@ import { parseDsf, parseDff, dsdSpectrum, createDeltaSigma, type ParsedDsd } fro
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { getEngine, claim } from '../../lib/state/session';
+import NoiseLandscape from './NoiseLandscape';
 
 const SINE_URL = '/audio/dsd/sine-1khz.dsf';
 const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff' };
@@ -149,6 +150,8 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <p aria-live="polite" data-testid="dsd-rise"><strong>{spec ? t('dsd.rise', { db: fmt(spec.rise, 1) }) : t('loudness.warMeasuring')}</strong></p>
         <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.noiseMethod')}</p>
       </section>
+
+      <NoiseLandscape locale={locale} />
 
       <section class="panel" aria-labelledby="dsd-make">
         <h3 id="dsd-make">{t('dsd.makeTitle')}</h3>
