@@ -419,6 +419,12 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   expect(answers).toEqual(['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B']);
 });
 
+async function openInspector(page: Page, name: 'Loudness' | 'Spectrum' | 'Provenance') {
+  if (await page.evaluate(() => matchMedia('(min-width: 1200px)').matches)) {
+    await page.getByRole('tab', { name, exact: true }).click();
+  }
+}
+
 test('Audio Lab workflow A: prepared versions, interval selection drives the analysis, exports work', async ({ page }) => {
   await page.goto('/en/lab');
   await page.locator('.wf--examples').click();
@@ -430,6 +436,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
   await page.mouse.move(bx.x + bx.width * 0.5, bx.y + 40, { steps: 6 }); await page.mouse.up();
   await expect(page.locator('.wov figcaption')).toContainText('Selection:');
   await expect(page.locator('.lab__cols h3').first()).toHaveText('Selected interval');
+  await openInspector(page, 'Loudness');
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export spectrum (CSV)' }).click();
   const csv = await (await dl).path();
@@ -821,6 +828,7 @@ test('Audio Lab provenance: runs locally on a lossless file, answers with one of
   await page.goto('/en/lab');
   const flac = readFileSync('public/audio/jazz-trio/master.flac');
   await page.locator('input[type=file]').setInputFiles({ name: 'my-master.flac', mimeType: 'audio/flac', buffer: flac });
+  await openInspector(page, 'Provenance');
   const prov = page.locator('.prov');
   await prov.getByRole('button', { name: 'Check for signs of past lossy encoding' }).click({ timeout: 45_000 });
   await expect(page.getByTestId('prov-verdict')).toContainText(/Consistent with a past lossy encoding|No evidence of past lossy encoding|Inconclusive/, { timeout: 30_000 });
@@ -1163,6 +1171,7 @@ test.describe('Audio Lab A6', () => {
     type InstrumentedWindow = Window & { labSpectrumGate: { requests: number; finish: (fail: boolean) => void } };
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles(wav('exportable.wav', 48000));
+    await openInspector(page, 'Loudness');
     const json = page.getByRole('button', { name: 'Export analysis (JSON)' });
     const pending = page.getByRole('status').filter({ hasText: 'Analysis is in progress' });
     async function finishAndExport(requests: number, fail: boolean) {
@@ -1192,6 +1201,7 @@ test.describe('Audio Lab A6', () => {
     await page.mouse.up();
     await expect(page.getByRole('heading', { name: 'Selected interval' })).toBeVisible();
     const selected = await finishAndExport(2, true);
+    await openInspector(page, 'Spectrum');
     await expect(page.getByRole('alert').filter({ hasText: 'Average spectrum could not be measured.' })).toBeVisible();
     expect(selected.interval.startSample).toBeGreaterThan(0);
     expect(selected.interval.endSample).toBeLessThan(48000);
@@ -1425,6 +1435,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await expect(picks).toHaveCount(2);
     await expect(page.locator('.lab__list .small').filter({ hasText: 'Loading' })).toHaveCount(0, { timeout: 30_000 });
     await picks.nth(0).click();
+    await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
     await run.click();
     await picks.nth(1).click();
@@ -1433,6 +1444,7 @@ test.describe('A7 release blockers (Opus)', () => {
     // back on the eligible file: no stale verdict either; a fresh run works
     await picks.nth(0).click();
     await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
+    await openInspector(page, 'Provenance');
     await run.click();
     await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });
