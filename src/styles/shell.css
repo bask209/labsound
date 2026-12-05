@@ -1,7 +1,8 @@
 /* Site chrome: header, navigation, breadcrumbs, footer. */
 .site-header {
-  position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--wall) 86%, transparent);
-  backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  /* Opaque: page text scrolling under a translucent bar collided with the nav labels (Sol 3D review). */
+  position: sticky; top: 0; z-index: 50; background: var(--wall);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 .site-header__inner { display: flex; align-items: center; gap: var(--s-5); min-height: var(--header-h); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.15rem/1 var(--font-display); letter-spacing: -.04em; text-decoration: none; color: var(--ink); flex: none; }
