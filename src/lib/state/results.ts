@@ -22,17 +22,26 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveResult(r: { config: { id: string } } & Record<string, unknown>): Promise<void> {
+/** Returns false if this ID already has a terminal result. Storage failures still allow local export. */
+export async function saveResult(r: { config: { id: string } } & Record<string, unknown>): Promise<boolean> {
   try {
     const db = await open();
-    await new Promise<void>((res, rej) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      const active = r.profile === undefined ? activeProfileSnapshot() : r.profile;
-      tx.objectStore(STORE).put({ schema: RESULTS_SCHEMA, id: r.config.id, savedAt: new Date().toISOString(), profile: active, ...r });
-      tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  } catch { /* storage unavailable (private mode): result still shown and exportable */ }
+    try {
+      return await new Promise<boolean>((res, rej) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const active = r.profile === undefined ? activeProfileSnapshot() : r.profile;
+        let accepted = false;
+        const existing = store.get(r.config.id);
+        existing.onsuccess = () => {
+          if (existing.result?.status === 'completed' || existing.result?.status === 'invalid') return;
+          store.put({ schema: RESULTS_SCHEMA, savedAt: new Date().toISOString(), profile: active, ...r, id: r.config.id });
+          accepted = true;
+        };
+        tx.oncomplete = () => res(accepted); tx.onabort = () => rej(tx.error);
+      });
+    } finally { db.close(); }
+  } catch { return true; }
 }
 
 export async function listResults(): Promise<any[]> {

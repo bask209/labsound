@@ -69,3 +69,43 @@ Playwright played the library’s 48 kHz `piano-nocturne` through `ClipPlayer` a
 | Firefox 159.0 | 1,874 ms / 122 ms | 0 | 61 / 0 | 43 ms | Unavailable | Unavailable | 192,768 / 262,545 |
 
 Both runs observed the intended forward seek. The overlap is the intersection of the four dispatched worker job intervals. MP3 and Opus run in succession on the encoder path. Moving provenance and on-demand spectrogram calculation into analysis workers removes synchronous compute from those views’ interaction handlers. The seek thumb now follows the drag until release while playback positions keep updating. Firefox did not expose Long Tasks entries or a usable 3D renderer on this host. The WebKit site project runs the scenario in CI. Playwright attaches the full measurements as `playback-continuity.json`.
+
+## Room 3D browser gate (2026-12-04)
+
+On the CPU-only review host, Chromium created one WebGL 2 context and then lost it during rendering. A standalone 16 × 16 canvas with one point shader reproduced the failure without Three.js or room markup. `strace` recorded `mprotect(PROT_READ | PROT_EXEC) = -1 EACCES` on `/memfd:swiftshader_jit`, followed by `SIGSEGV` in `libvk_swiftshader.so`. SELinux is enforcing with `selinuxuser_execmod` disabled. An independent mapping probe got `EACCES` after writing to a private memfd mapping, while an untouched memfd mapping and a written anonymous mapping accepted the same permission change.
+
+The interactive tests require a successful one-pixel shader draw. The standard Chromium gate waits for the context-loss event before skipping on this host. The Mesa CPU Vulkan and virtual Wayland runs exercise the interactive assertions. A separate test covers context loss, the Spanish 2D notice, restoration on the original canvas and disposal on switch to 2D. [Spatial tests](../../tests/e2e/spatial.spec.ts)
+
+The Mesa verification selected the Lavapipe ICD with `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json` and used Chromium's `--use-gl=angle --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist` flags. All seven spatial checks passed, including the Chromium axe scan after picking in each 3D view. The four opt-in evidence checks were skipped in this run.
+
+The standard headless gate ran against a fresh static build after merging `integration` at `4ae1a9a`. The server was isolated to loopback, and Firefox used a virtual PipeWire audio sink.
+
+| Command | Passed | Failed | Skipped | Flaky |
+|---|---:|---:|---:|---:|
+| `PW_PORT=47895 CI=1 npx playwright test --project=chromium` | 198 | 0 | 14 | 1 |
+| `PW_PORT=47895 CI=1 npx playwright test --project=firefox-site` | 118 | 0 | 8 | 1 |
+
+Both commands exited 0. Chromium's Phase 3 audio continuity test hit the five-second wait for the Frequency Universe canvas on its first attempt. The retry passed with zero underruns. In Firefox, Guess the Codec timed out waiting for the opening prompt and passed on retry.
+
+Isolated Firefox tests reproduced a content-process crash during axe on the Fourier and DSD fallbacks. The diagnostic reruns still crashed after removing canvases, SVGs or details elements. The unmodified rooms had 11 and 3 table rows respectively. In an isolated Fourier run, `expect(notice).toBeVisible()` followed by axe reproduced the crash, and `notice.waitFor({ state: 'visible' })` followed by axe returned zero violations. The three fallback tests passed with the locator wait and one single-document scan of every tagged WCAG rule. The headed DSD view also passed after waiting for the visible, ready viewport with a locator and auditing before the keyboard and pointer assertions. Chromium uses the default axe runner. [Spatial tests](../../tests/e2e/spatial.spec.ts)
+
+The 390 px viewport captures show page content through the navigation after scrolling. The sticky header mixes the wall color at 86% with transparency and applies a backdrop blur. [Viewport capture](../evidence/shots/3d/fourier-es-390.jpg) · [Header style](../../src/styles/shell.css#L2-L4)
+
+## Room 3D playback (2026-12-04)
+
+The [Playwright timing tests](../../tests/e2e/spatial.spec.ts) sampled `requestAnimationFrame` intervals in Firefox on a 1440 × 900 virtual Wayland display with Mesa software WebGL, four CPU cores, one test worker and a virtual PipeWire audio sink. The Fourier and Stereo windows followed the shared transport for three seconds each. The DSD test continuously orbited the landscape for 1.25 seconds while the converted fixture played. All three received advancing position reports from the audio worklet and reported zero underruns.
+
+| Room | Frame intervals | p50 (ms) | p95 (ms) | Max (ms) | Engine position updates | Underruns |
+|---|---:|---:|---:|---:|---:|---:|
+| Fourier Factory | 179 | 17.0 | 28.0 | 45.0 | 87 | 0 |
+| DSD World | 52 | 22.0 | 44.0 | 50.0 | 36 | 0 |
+| Stereo Space | 145 | 19.0 | 46.0 | 67.0 | 82 | 0 |
+
+The intervals include browser scheduling and compositing. Hardware frame time and physical audio-device continuity remain unverified.
+
+After building, use a WebGL-capable Firefox display for the screenshot capture and an active audio sink for playback timing. The screenshot test writes the three scenes at 1440 × 900 and 390 × 844 in English and Spanish.
+
+```sh
+PW_HEADED_3D=1 CI=1 PW_PORT=47899 SPATIAL_EVIDENCE=1 npx playwright test --project=firefox-site -g 'screenshots at 1440 and 390 px' --workers=1
+PW_HEADED_3D=1 CI=1 PW_PORT=47899 SPATIAL_TIMING=1 npx playwright test --project=firefox-site -g '3D scenes.*playback frame timing' --workers=1
+```

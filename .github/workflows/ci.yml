@@ -77,7 +77,13 @@ jobs:
           pactl set-default-sink ci_null
           pactl info | grep -i 'default sink'
       - name: Site suite in ${{ matrix.engine }}
-        run: npx playwright test --project=${{ matrix.engine }}-site
+        run: npx playwright test --project=${{ matrix.engine }}-site --grep-invert '3D scenes'
+      - name: 3D scenes in ${{ matrix.engine }}
+        env:
+          PW_HEADED_3D: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/spatial
+        run: xvfb-run -a npx playwright test --project=${{ matrix.engine }}-site -g '3D scenes' --workers=1 --output=test-results/spatial
       - uses: actions/upload-artifact@v4
         if: always()
         with:
