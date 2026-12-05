@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type ElementHandle, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 // Keep recording overhead out of software WebGL and playback tests.
@@ -176,7 +176,7 @@ test.describe('3D scenes', () => {
     const viewport = await switchTo3d(page);
     await expect(viewport).toHaveAttribute('aria-busy', 'false');
     await viewport.scrollIntoViewIfNeeded();
-    const canvas = await viewport.locator('canvas').elementHandle();
+    const canvas = await viewport.locator('canvas').elementHandle() as ElementHandle<HTMLCanvasElement>;
     expect(canvas).not.toBeNull();
     await canvas!.evaluate((element) => {
       const context = element.getContext('webgl2')!;
