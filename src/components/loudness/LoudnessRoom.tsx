@@ -7,15 +7,19 @@ import { translate, formatDb, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
 import { measureLoudness } from '../../lib/loudness/bs1770';
 import { binomialTail } from '../../lib/experiments/stats';
-import { getEngine, claim } from '../../lib/state/session';
+import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
 import type { FileAudio } from '../../lib/audio/decode';
 
 const PAIRS = 6;
+const MIN_PROBABILITY_PAIRS = 5;
 const LOUD_DB = -0.5, QUIET_DB = -1.5, MATCH_DB = -1.0;
+const OWNER = 'loudness';
+const SLOTS = ['loudness-loud', 'loudness-quiet', 'loudness-match1', 'loudness-match2'] as const;
 type Phase = 'intro' | 'r1' | 'r2' | 'reveal';
-interface Pair { loudIs: 1 | 2; choice: 1 | 2 | null }
+type Choice = 1 | 2 | 'skipped';
+interface Pair { loudIs: 1 | 2; choice: Choice | null }
 
 const coin = (): 1 | 2 => (crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 1 : 2);
 
@@ -40,10 +44,12 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const [r1, setR1] = useState<Pair[]>([]);
   const [r2, setR2] = useState<Pair[]>([]);
   const [idx, setIdx] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const [heardBoth, setHeardBoth] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const kCanvas = useRef<HTMLCanvasElement>(null);
   const unsub = useRef<(() => void) | null>(null);
+  const player = useRef<Awaited<ReturnType<typeof getEngine>> | null>(null);
+  const heard = useRef(new Set<string>());
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
   const clip = clips.find((c) => c.id === clipId);
@@ -70,29 +76,45 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
     if (!audio) return;
     try {
       const engine = await getEngine();
-      claim('loudness');
+      claim(OWNER);
       engine.stop();
-      await engine.load('LOUD', audio, LOUD_DB);
-      await engine.load('QUIET', audio, QUIET_DB);
-      await engine.load('M1', audio, MATCH_DB);
-      await engine.load('M2', audio, MATCH_DB);
+      engine.setLoop(null);
+      for (const [i, gain] of [LOUD_DB, QUIET_DB, MATCH_DB, MATCH_DB].entries()) {
+        await engine.load(SLOTS[i], audio, gain);
+      }
+      player.current = engine;
       unsub.current?.();
-      unsub.current = engine.onState((s) => setPlaying(s.status === 'playing'));
+      let previousSlot: string | null = null;
+      let previousFrame = 0;
+      unsub.current = engine.onState((s) => {
+        const slot = currentOwner() === OWNER && s.status === 'playing'
+          ? SLOTS.find((name) => name === s.activeSlot) ?? null : null;
+        // The engine announces play immediately. An advancing worklet position
+        // on the same slot confirms that this version actually rendered.
+        if (slot && slot === previousSlot && s.positionFrames > previousFrame) {
+          heard.current.add(slot);
+          if (heard.current.size === 2) setHeardBoth(true);
+        }
+        previousSlot = slot;
+        previousFrame = s.positionFrames;
+      });
       setR1(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
       setR2(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
       setIdx(0); setPhase('r1');
     } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
   }
   async function play(v: 1 | 2) {
-    const engine = await getEngine();
+    const engine = player.current!;
     const pair = (phase === 'r1' ? r1 : r2)[idx];
-    const slot = phase === 'r1' ? (v === pair.loudIs ? 'LOUD' : 'QUIET') : v === 1 ? 'M1' : 'M2';
-    engine.switchTo(slot);
-    if (!playing) await engine.play();
+    if (claim(OWNER)) { engine.stop(); engine.setLoop(null); }
+    engine.switchTo(SLOTS[phase === 'r1' ? (v === pair.loudIs ? 0 : 1) : v + 1]);
+    await engine.play();
   }
-  async function choose(v: 1 | 2) {
-    const engine = await getEngine();
-    engine.pause(); engine.seek(0);
+  function choose(v: Choice) {
+    if (v !== 'skipped' && !heardBoth) return;
+    if (currentOwner() === OWNER) player.current?.stop();
+    heard.current.clear();
+    setHeardBoth(false);
     const set = phase === 'r1' ? setR1 : setR2;
     const list = (phase === 'r1' ? r1 : r2).map((p, i) => (i === idx ? { ...p, choice: v } : p));
     set(list);
@@ -102,6 +124,10 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   }
 
   const k1 = r1.filter((p) => p.choice === p.loudIs).length;
+  const skipped1 = r1.filter((p) => p.choice === 'skipped').length;
+  const skipped2 = r2.filter((p) => p.choice === 'skipped').length;
+  const answered1 = PAIRS - skipped1;
+  const answered2 = PAIRS - skipped2;
   const r2a = r2.filter((p) => p.choice === 1).length;
   const meters = useMemo(() => report && [
     ['loudness.integrated', formatDb(report.integratedLufs, 'LUFS', locale)], ['loudness.momentary', formatDb(report.momentaryMaxLufs, 'LUFS', locale)],
@@ -127,22 +153,26 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
           <div class="ld__trial">
             <h3>{phase === 'r1' ? t('loudness.round1') : t('loudness.round2')}</h3>
             <p class="small">{t('loudness.trialOf', { n: idx + 1, total: PAIRS })} · {t('loudness.noHint')}</p>
+            <p id="ld-preference-status" class="small">{t(heardBoth ? 'loudness.canPrefer' : 'loudness.listenBoth')}</p>
             <div class="ld__pair">
               {([1, 2] as const).map((v) => (
                 <div class="ld__ver">
-                  <button type="button" class="abx__pad" onClick={() => play(v)}><b>{v}</b><span>{t(`loudness.play${v}`)}</span></button>
-                  <button type="button" class="btn btn--solid" onClick={() => choose(v)}>{t(`loudness.prefer${v}`)}</button>
+                  <button type="button" class="abx__pad" aria-describedby="ld-preference-status" onClick={() => play(v)}><b>{v}</b><span>{t(`loudness.play${v}`)}</span></button>
+                  <button type="button" class="btn btn--solid" aria-describedby="ld-preference-status" disabled={!heardBoth} onClick={() => choose(v)}>{t(`loudness.prefer${v}`)}</button>
                 </div>
               ))}
             </div>
+            <button type="button" class="btn" onClick={() => choose('skipped')}>{t('loudness.skip')}</button>
           </div>
         )}
         {phase === 'reveal' && (
           <div class="ld__reveal">
             <h3>{t('loudness.revealTitle')}</h3>
-            <p class="ld__big">{t('loudness.reveal1', { db: formatNumber(LOUD_DB - QUIET_DB, locale), k: k1, n: PAIRS })}</p>
-            <p class="small">{t('loudness.pValue', { k: k1, n: PAIRS, p: formatNumber(binomialTail(k1, PAIRS), locale, { maximumSignificantDigits: 3 }) })}</p>
-            <p>{t('loudness.reveal2', { a: r2a, b: PAIRS - r2a })}</p>
+            <p class="ld__big">{t('loudness.reveal1', { db: formatNumber(LOUD_DB - QUIET_DB, locale), k: k1, n: answered1, skipped: skipped1 })}</p>
+            <p class="small">{answered1 >= MIN_PROBABILITY_PAIRS
+              ? t('loudness.pValue', { k: k1, n: answered1, p: formatNumber(binomialTail(k1, answered1), locale, { maximumSignificantDigits: 3 }) })
+              : t('loudness.minimumPairs', { n: MIN_PROBABILITY_PAIRS })}</p>
+            <p>{t('loudness.reveal2', { a: r2a, b: answered2 - r2a, n: answered2, skipped: skipped2 })}</p>
             <p class="note">{t('loudness.revealExplain')}</p>
             <button type="button" class="btn" onClick={() => setPhase('intro')}>{t('loudness.restart')}</button>
           </div>
