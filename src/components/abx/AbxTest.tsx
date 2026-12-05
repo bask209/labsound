@@ -17,6 +17,7 @@ import {
   type AbxResume, type ResumeMeta, type ResumeProtection,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { getAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
@@ -146,11 +147,18 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const alive = useRef(true);
   const slotScopes = useRef<(() => boolean)[]>([]);
   function releaseSlots() { for (const r of slotScopes.current.splice(0)) r(); }
-  async function readOutput(): Promise<boolean> {
+  async function liveChannels(): Promise<number> {
     try { outChannels.current = (await getAudioContext()).destination.maxChannelCount; } catch { outChannels.current = 0; }
+    return outChannels.current;
+  }
+  function showOutput(): boolean {
     const mono = outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1;
     setMonoRoute(mono);
     return mono;
+  }
+  async function readOutput(): Promise<boolean> {
+    await liveChannels();
+    return showOutput();
   }
   async function loadEngine() {
     const c = cmp.current!;
@@ -211,21 +219,29 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
       if (!meta.fileHashes || h[0] !== meta.fileHashes[0] || h[1] !== meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
-    const engine = await loadEngine();
-    resetGate(); session.current = r.session; protection.current = r.protection; setResume(null);
-    // One scored run, one set of listening conditions (A9): a gain or output-layout change since consent
-    // (e.g. made on the other language's page) ends the run as invalid instead of mixing conditions.
-    if (meta.volumeDb === undefined || engine.volumeDb !== meta.volumeDb) { invalidate('reasonVolume'); return; }
-    if (meta.outChannels === undefined || outChannels.current !== meta.outChannels) { invalidate('reasonDevice'); return; }
-    setTrialIndex(r.session.current()); setPhase('trial');
+    let routeChanged = false;
+    const offRoute = onRouteChange(() => { routeChanged = true; });
+    try {
+      const engine = await loadEngine();
+      const channels = await liveChannels();
+      if (!alive.current) return;
+      resetGate(); session.current = r.session; protection.current = r.protection; setResume(null);
+      // A gain or output-layout change since consent ends the run as invalid.
+      if (meta.volumeDb === undefined || engine.volumeDb !== meta.volumeDb) { invalidate('reasonVolume'); return; }
+      if (routeChanged || channels !== meta.outChannels) { invalidate('reasonDevice'); return; }
+      setTrialIndex(r.session.current()); setPhase('trial');
+    } finally { offRoute(); }
   }
 
   async function begin() {
     setBeginning(true); setErr(null);
+    let routeChanged = false;
+    const offRoute = onRouteChange(() => { routeChanged = true; });
     try {
       const c = cmp.current!;
       const engine = await loadEngine();
       engine.pause(); engine.seek(0);
+      if (routeChanged) { setErr('E_CONDITIONS_CHANGED'); return; }
       if (outChannels.current === 1 && c.ref.length > 1 && !monoShown.current) {
         // The output became mono after setup was shown: show the warning and require a second, informed Begin.
         monoShown.current = true; return;
@@ -240,18 +256,21 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined,
         volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await protectAbxResume(next, meta);
+      const channels = await liveChannels();
       // Removed while sealing (the Lab's Clear/Remove): the run never starts and leaves nothing to resume (A9).
       const id = next.exportState().config.id;
       if (!alive.current) { retireAbxKey(id); return; }
       // The gain or output may have changed while sealing, before any listener for this run existed (A11):
       // nothing has been heard yet, so the run is withdrawn and the visitor begins again under one set of conditions.
-      if (engine.volumeDb !== meta.volumeDb || outChannels.current !== meta.outChannels) { retireAbxKey(id); setErr('E_CONDITIONS_CHANGED'); return; }
+      if (routeChanged || engine.volumeDb !== meta.volumeDb || channels !== meta.outChannels) {
+        retireAbxKey(id); monoShown.current = showOutput(); setErr('E_CONDITIONS_CHANGED'); return;
+      }
       // Replace this tab's resume record only. Its key may belong to another tab that inherited the record (A11).
       discardAbxResume();
       session.current = next; protection.current = sealed;
       resetGate(); setTrialIndex(0); setPhase('trial'); persist();
     } catch (e: any) { setErr(e?.code ?? 'E_INTERNAL'); }
-    finally { setBeginning(false); }
+    finally { offRoute(); setBeginning(false); }
   }
 
   async function play(slot: 'A' | 'B' | 'X') {
@@ -273,8 +292,10 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const m = protection.current?.meta;
       if (m) {
         const now = await getEngine();
+        const channels = await liveChannels();
+        if (!alive.current || session.current !== sess || sess.publicView().state === 'invalid') return;
         if (now.volumeDb !== m.volumeDb) { invalidate('reasonVolume'); return; }
-        if (outChannels.current !== m.outChannels) { invalidate('reasonDevice'); return; }
+        if (channels !== m.outChannels) { invalidate('reasonDevice'); return; }
       }
       sess.answer(a);
       if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
