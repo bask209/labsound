@@ -1141,8 +1141,9 @@ test.describe('Audio Lab A6', () => {
 
   test('retries a memory-refused comparison and keeps the successful pair', async ({ page }) => {
     // Give encoding room on the page and set a 64 MiB budget in the analysis worker.
-    // The stereo pair fits alignment. Measuring it requires releasing the unrelated PCM.
-    const sourceFrames = 720000, largeFrames = 800000;
+    // Including the workbench display reserve, alignment fits, but the stereo
+    // measurements need the PCM of the unrelated file to be released first.
+    const sourceFrames = 600000, largeFrames = 480000;
     await page.route('**/*analysis.worker*.js', async (route) => {
       const response = await route.fetch();
       await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });\n${await response.text()}` });
