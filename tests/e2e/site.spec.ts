@@ -406,7 +406,7 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   const resume = await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'));
   expect(resume).not.toBeNull();
   expect(resume).not.toContain('"xIs"');
-  expect(JSON.parse(resume!)).toMatchObject({ v: 2, sealed: { ciphertext: expect.any(Array) }, snap: { index: 3 } });
+  expect(JSON.parse(resume!)).toEqual({ runId: expect.any(String) });
   await page.locator('[data-lang-switch]').click();
   await expect(page).toHaveURL(/\/es\/retos\/abx$/);
   await expect(page.getByRole('heading', { name: 'Continúa tu prueba a ciegas' })).toBeVisible();
@@ -1430,8 +1430,10 @@ test.describe('A7 release blockers (Opus)', () => {
   }
 
   async function setupFileAbx(page: Page, now?: number) {
+    if (now !== undefined) await page.addInitScript((ms) => {
+      if (!sessionStorage.getItem('__a12Now')) sessionStorage.setItem('__a12Now', String(ms));
+    }, now);
     await page.goto('/en/challenges/abx');
-    if (now !== undefined) await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), now);
     await page.getByRole('button', { name: 'Your own two files' }).click();
     await selectAbxFiles(page);
     await page.selectOption('#abx-n', '10');
@@ -1440,9 +1442,9 @@ test.describe('A7 release blockers (Opus)', () => {
     for (const box of await page.locator('.abx__checks input').all()) await box.check();
   }
 
-  async function answerAbxX(page: Page) {
+  async function answerAbxX(page: Page, choice: 'A' | 'B' = 'A') {
     await page.getByRole('button', { name: 'Play X' }).click();
-    await page.getByRole('button', { name: 'X is A' }).click();
+    await page.getByRole('button', { name: `X is ${choice}` }).click();
   }
 
   async function startFileAbx(page: Page, now?: number) {
@@ -1468,7 +1470,10 @@ test.describe('A7 release blockers (Opus)', () => {
   }
 
   async function resumeId(page: Page): Promise<string> {
-    return page.evaluate(() => JSON.parse(sessionStorage.getItem('labsound.abx.resume')!).snap.config.id);
+    return page.evaluate(() => {
+      const resume = JSON.parse(sessionStorage.getItem('labsound.abx.resume')!);
+      return resume.runId ?? resume.snap.config.id; // shared by the A13 baseline probes
+    });
   }
 
   async function exportAbx(page: Page) {
@@ -1479,7 +1484,7 @@ test.describe('A7 release blockers (Opus)', () => {
 
   async function abxHistory(page: Page) {
     return page.evaluate(() => new Promise<{ id: string; status: string; n: number }[]>((resolve, reject) => {
-      const open = indexedDB.open('labsound', 2);
+      const open = indexedDB.open('labsound');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
@@ -1494,26 +1499,36 @@ test.describe('A7 release blockers (Opus)', () => {
     }));
   }
 
-  async function keyFixture(page: Page, id: string, options: { legacy?: boolean; tombstoneAt?: number } = {}) {
-    return page.evaluate(({ id, legacy, tombstoneAt }) => new Promise<{ at?: number; progress?: number } | null>((resolve, reject) => {
+  async function abxRunRecord(page: Page, id: string, remove = false) {
+    return page.evaluate(({ id, remove }) => new Promise((resolve, reject) => {
+      const open = indexedDB.open('labsound');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('abxRuns', remove ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('abxRuns');
+        const read = store.get(id);
+        if (remove) read.onsuccess = () => { store.delete(id); };
+        tx.oncomplete = () => { db.close(); resolve(read.result ?? null); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }), { id, remove });
+  }
+
+  async function abxKey(page: Page, id: string, bare = false) {
+    return page.evaluate(({ id, bare }) => new Promise<boolean>((resolve, reject) => {
       const open = indexedDB.open('labsound-abx-resume', 1);
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
-        const tx = db.transaction('keys', legacy || tombstoneAt !== undefined ? 'readwrite' : 'readonly');
+        const tx = db.transaction('keys', bare ? 'readwrite' : 'readonly');
         const store = tx.objectStore('keys');
         const read = store.get(id);
-        read.onsuccess = () => {
-          if (legacy) store.put(read.result.key, id);
-          if (tombstoneAt !== undefined) store.put({ ended: true, at: tombstoneAt }, id);
-        };
-        tx.oncomplete = () => {
-          db.close();
-          resolve(read.result ? { at: read.result.at, progress: read.result.progress } : null);
-        };
+        if (bare) read.onsuccess = () => { store.put(read.result.key, id); };
+        tx.oncomplete = () => { db.close(); resolve(!!read.result); };
         tx.onabort = () => { db.close(); reject(tx.error); };
       };
-    }), { id, ...options });
+    }), { id, bare });
   }
 
   for (const change of ['silent output change', 'notified route change'] as const) {
@@ -1605,19 +1620,17 @@ test.describe('A7 release blockers (Opus)', () => {
     expect(await abxHistory(page)).toEqual([{ id, status: 'completed', n: 10 }]);
   });
 
-  test('A12: a copied snapshot behind a later answer is invalidated after handoff', async ({ page }) => {
+  test('A12: a copied pointer follows the committed answer after handoff', async ({ page }) => {
     await startFileAbx(page);
     await answerAbxX(page);
     const copy = await copyAbxSnapshot(page);
     await expect(copy.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
-    const id = await resumeId(page);
     await answerAbxX(page);
     await page.goto('/en');
     await continueFileAbx(copy);
-    await expect(copy.getByRole('alert')).toContainText('the test advanced in another tab');
-    expect(await exportAbx(copy)).toMatchObject({
-      config: { id }, status: 'invalid', invalidReason: 'reasonResumeConflict', n: 1, pValue: null,
-    });
+    await expect(copy.getByRole('status').filter({ hasText: 'This test continued in another tab.' })).toBeVisible();
+    await expect(copy.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+    expect(await abxHistory(copy)).toEqual([]);
   });
 
   test('A12: Lab Clear leaves a shared run available to the copy', async ({ page }) => {
@@ -1636,7 +1649,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await expect(copy.getByRole('heading', { name: 'Trial 4 of 16' })).toBeVisible();
   });
 
-  test('A12: the 48-hour sweep preserves a locked run and an answer refreshes its key', async ({ page, context }) => {
+  test('A12: the 48-hour sweep preserves records at the boundary and after an answer refreshes them', async ({ page, context }) => {
     const start = Date.UTC(2026, 0, 1), age = 48 * 60 * 60 * 1000;
     await context.addInitScript(() => {
       const now = Date.now;
@@ -1645,45 +1658,247 @@ test.describe('A7 release blockers (Opus)', () => {
     await startFileAbx(page, start);
     await answerAbxX(page);
     const id = await resumeId(page);
-    const other = await context.newPage();
-    await keyFixture(page, 'expired-marker', { tombstoneAt: start - 1 });
-    await keyFixture(page, 'boundary-marker', { tombstoneAt: start });
-    await startFileAbx(other, start + age);
-    await expect.poll(() => keyFixture(page, 'expired-marker')).toBeNull();
-    expect(await keyFixture(page, 'boundary-marker')).toEqual({ at: start });
-    expect(await keyFixture(page, id)).toMatchObject({ at: start });
+    const control = await context.newPage();
+    await startFileAbx(control, start);
+    const controlId = await resumeId(control);
+    await control.close();
 
-    await other.close();
-    await startFileAbx(await context.newPage(), start + age + 1);
-    await expect.poll(() => keyFixture(page, 'boundary-marker')).toBeNull();
-    expect(await keyFixture(page, id)).toMatchObject({ at: start });
+    const boundary = await context.newPage();
+    await startFileAbx(boundary, start + age);
+    expect(await abxRunRecord(page, controlId)).toMatchObject({ updatedAt: start });
+    expect(await abxKey(page, controlId)).toBe(true);
+    await boundary.close();
+
     await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), start + age + 1);
     await answerAbxX(page);
-    await expect.poll(() => keyFixture(page, id)).toMatchObject({ at: start + age + 1, progress: 2 });
+    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+    await startFileAbx(await context.newPage(), start + age + 1);
+    await expect.poll(() => abxRunRecord(page, controlId)).toBeNull();
+    await expect.poll(() => abxKey(page, controlId)).toBe(false);
+    expect(await abxRunRecord(page, id)).toMatchObject({ updatedAt: start + age + 1, answers: [{ answer: 'A' }, { answer: 'A' }] });
+    expect(await abxKey(page, id)).toBe(true);
     await page.reload();
     await continueFileAbx(page);
     await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
   });
 
-  test('A12: an actively used bare legacy key survives the next seal and reload', async ({ page, context }) => {
+  test('A12: a v2 file snapshot with a bare key migrates and survives the next seal and reload', async ({ page, context }) => {
     await startFileAbx(page);
     await answerAbxX(page);
     await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
     const id = await resumeId(page);
-    await keyFixture(page, id, { legacy: true });
+    const run = await abxRunRecord(page, id, true) as {
+      config: { trials: number }; meta: unknown; sealed: unknown; answers: unknown[];
+    };
+    await abxKey(page, id, true);
+    await page.evaluate(({ config, meta, sealed, answers }) => {
+      const trials = Array.from({ length: config.trials }, (_, index) => answers[index] ??
+        { index, answer: null, playsA: 0, playsB: 0, playsX: 0, durationMs: 0 });
+      sessionStorage.setItem('labsound.abx.resume', JSON.stringify({
+        v: 2, meta, sealed, snap: { config, index: answers.length, trials },
+      }));
+    }, run);
     await page.reload();
     await continueFileAbx(page);
     await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
     await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
 
-    const other = await context.newPage();
-    await keyFixture(page, 'expired-marker', { tombstoneAt: 0 });
-    await startFileAbx(other);
-    await expect.poll(() => keyFixture(page, 'expired-marker')).toBeNull();
+    await startFileAbx(await context.newPage());
     await page.reload();
     await continueFileAbx(page);
     await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
-    expect(await keyFixture(page, id)).toMatchObject({ at: expect.any(Number), progress: 3 });
+    expect(await abxRunRecord(page, id)).toMatchObject({ answers: [{ answer: 'A' }, { answer: 'A' }, { answer: 'A' }] });
+  });
+
+  async function completeAbx(page: Page, answers: ('A' | 'B')[], from: number) {
+    for (const a of answers.slice(from)) await answerAbxX(page, a);
+    await expect(page.getByRole('heading', { name: 'Test complete' })).toBeVisible();
+    const result = await exportAbx(page);
+    expect(result.trials.map((trial: { answer: string }) => trial.answer)).toEqual(answers);
+    const correct = result.trials.filter((trial: { xIs: string }, i: number) => trial.xIs === answers[i]).length;
+    expect(result.correct).toBe(correct);
+    // For ten fair trials, independently count all 2^10 possible correctness patterns.
+    let atLeast = 0;
+    for (let mask = 0; mask < 1024; mask++) {
+      if (mask.toString(2).replaceAll('0', '').length >= correct) atLeast++;
+    }
+    expect(result.pValue).toBeCloseTo(atLeast / 1024, 12);
+    expect(await abxHistory(page)).toEqual([{ id: result.config.id, status: 'completed', n: 10 }]);
+  }
+
+  test('A13: an acknowledged answer survives immediate navigation and handoff', async ({ page }) => {
+    await startFileAbx(page);
+    await answerAbxX(page);
+    const survivor = await copyAbxSnapshot(page);
+    await expect(survivor.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play X' }).click();
+    const answer = page.getByRole('button', { name: 'X is A' });
+    await expect(answer).toBeEnabled();
+    await page.evaluate(() => {
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('#abx-h')?.textContent === 'Trial 3 of 10') {
+          observer.disconnect();
+          location.assign('/en');
+        }
+      });
+      observer.observe(document.querySelector('.abx')!, { subtree: true, childList: true, characterData: true });
+      (document.querySelector('.abx__answer') as HTMLButtonElement).click();
+    });
+    await page.waitForURL('**/en');
+    await continueFileAbx(survivor);
+    await expect(survivor.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+    await completeAbx(survivor, ['A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], 2);
+  });
+
+  // Delete the actual API accessor so the app runs its ordinary no-Web-Locks path.
+  function removeLocks() {
+    Reflect.deleteProperty(Navigator.prototype, 'locks');
+  }
+
+  test('A13: with Web Locks deleted, only the first answer at a shared index counts', async ({ page, context }) => {
+    await context.addInitScript(removeLocks);
+    await startFileAbx(page);
+    expect(await page.evaluate(() => navigator.locks)).toBeUndefined();
+    await answerAbxX(page);
+    await answerAbxX(page);
+    const copy = await copyAbxSnapshot(page);
+    await continueFileAbx(copy);
+    await expect(copy.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+    await copy.getByRole('button', { name: 'Play X' }).click();
+    const second = copy.getByRole('button', { name: 'X is B' });
+    await expect(second).toBeEnabled();
+    await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
+    await second.click();
+    await expect(copy.getByRole('status').filter({ hasText: 'This test continued in another tab.' })).toBeVisible();
+    await expect(copy.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
+    await expect(second).toBeDisabled();
+    await completeAbx(copy, ['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], 3);
+  });
+
+  test('A13: a renderer crash at the final results database open leaves a recoverable run', async ({ page, context, browserName }) => {
+    await startFileAbx(page);
+    for (let i = 0; i < 9; i++) await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
+    const pointer = await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume')!);
+    const url = page.url();
+    await page.evaluate(() => {
+      // Hold opening the results DB, as in Astra's probe. The old key DB write
+      // can finish here. The new transaction has both result and run in this DB.
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, version) {
+        if (name !== 'labsound') return open.call(this, name, version);
+        document.documentElement.setAttribute('data-held-terminal-open', 'true');
+        return {} as IDBOpenDBRequest;
+      };
+    });
+    await answerAbxX(page);
+    await expect(page.locator('html')).toHaveAttribute('data-held-terminal-open', 'true');
+    const crash = page.waitForEvent('crash', { timeout: 10_000 });
+    if (browserName === 'chromium') {
+      const cdp = await context.newCDPSession(page);
+      void cdp.send('Page.crash').catch(() => {});
+    } else {
+      void page.goto('about:crashcontent').catch(() => {});
+    }
+    await crash;
+
+    // Firefox may share the crashed process across same-site tabs. Open a new
+    // renderer in the surviving profile and restore the standby tab's pointer.
+    const survivor = await context.newPage();
+    await survivor.addInitScript((raw) => sessionStorage.setItem('labsound.abx.resume', raw), pointer);
+    await survivor.goto(url);
+    await continueFileAbx(survivor);
+    await expect(survivor.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
+    await completeAbx(survivor, Array<'A'>(10).fill('A'), 9);
+  });
+
+  test('A13: a stale copy cannot retire a later run on handoff', async ({ page }) => {
+    await startFileAbx(page);
+    await answerAbxX(page);
+    await answerAbxX(page);
+    const copy = await copyAbxSnapshot(page);
+    await expect(copy.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+    await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
+    await page.goto('/en');
+    await continueFileAbx(copy);
+    await expect(copy.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
+    expect(await abxHistory(copy)).toEqual([]);
+    await answerAbxX(copy, 'B');
+    await expect(copy.getByRole('heading', { name: 'Trial 5 of 10' })).toBeVisible();
+    await copy.goto('/en');
+    await page.goto('/en/challenges/abx');
+    await continueFileAbx(page);
+    await expect(page.getByRole('heading', { name: 'Trial 5 of 10' })).toBeVisible();
+  });
+
+  test('A13: an answer waiting on a live output check cannot advance after another tab ends the run', async ({ page, context }) => {
+    await context.addInitScript(removeLocks);
+    await startFileAbx(page);
+    await answerAbxX(page);
+    await answerAbxX(page);
+    const id = await resumeId(page);
+    const copy = await copyAbxSnapshot(page);
+    await continueFileAbx(copy);
+    await expect(copy.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play X' }).click();
+    const answer = page.getByRole('button', { name: 'X is A' });
+    await expect(answer).toBeEnabled();
+    await page.evaluate(() => {
+      const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!;
+      const resume = AudioContext.prototype.resume;
+      let held = true;
+      Object.defineProperty(BaseAudioContext.prototype, 'state', {
+        ...state, get() { return held ? 'suspended' : state.get!.call(this); },
+      });
+      AudioContext.prototype.resume = function () {
+        if (!held) return resume.call(this);
+        return new Promise<void>((resolve) => {
+          document.documentElement.setAttribute('data-held-output-check', 'true');
+          window.addEventListener('release-output-check', () => { held = false; resolve(); }, { once: true });
+        });
+      };
+    });
+    await answer.click();
+    await expect(page.locator('html')).toHaveAttribute('data-held-output-check', 'true');
+    // A route change is terminal. Leaving a tab now only discards its pointer.
+    await copy.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+    await expect(copy.getByRole('alert')).toContainText('the audio output changed');
+    expect(await abxHistory(copy)).toEqual([{ id, status: 'invalid', n: 2 }]);
+    await page.evaluate(() => window.dispatchEvent(new Event('release-output-check')));
+    await expect(page.getByRole('status').filter({ hasText: 'This test has ended.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxHistory(page)).toEqual([{ id, status: 'invalid', n: 2 }]);
+  });
+
+  test('A13: import reports actual writes and skips, and upgrades older invalid history', async ({ page }) => {
+    async function upload(results: object[]) {
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'backup.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ format: 'labsound.results', schema: 1, results })),
+      });
+    }
+    const invalid = { id: 'older', config: { id: 'older' }, status: 'invalid', n: 2, correct: 0, pValue: null };
+    const good = { ...invalid, status: 'completed', n: 10, correct: 7, pValue: 176 / 1024 };
+    const extra = (id: string) => ({ ...good, id, config: { id } });
+    await page.goto('/en/my-results');
+    await upload([invalid]);
+    await expect.poll(() => abxHistory(page)).toEqual([{ id: 'older', status: 'invalid', n: 2 }]);
+    await upload([good, extra('left'), extra('right')]);
+    await expect.poll(() => abxHistory(page)).toEqual([
+      { id: 'left', status: 'completed', n: 10 },
+      { id: 'older', status: 'completed', n: 10 },
+      { id: 'right', status: 'completed', n: 10 },
+    ]);
+    await expect(page.getByRole('status')).toHaveText('Imported 3 results. Skipped 0 conflicts.');
+    await page.goto('/es/mis-resultados');
+    await upload([good]);
+    await expect(page.getByRole('status')).toHaveText('Se importaron 0 resultados. Se omitió 1 conflicto.');
+    expect(await abxHistory(page)).toHaveLength(3);
   });
 
   test('provenance: a late verdict for one file never appears under another', async ({ page }) => {

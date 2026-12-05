@@ -169,9 +169,12 @@ function lostResult(config: ExperimentConfig, n: number): ExperimentResult & { s
   return { config, status: 'invalid', invalidReason: RESUME_LOST, trials: [], correct: 0, n, pValue: null, ci95: null };
 }
 
-async function unseal(run: AbxRun): Promise<{ session: AbxSession; meta: ResumeMeta }> {
+function readKey(id: string) {
+  return keyTransaction<KeyEntry | undefined>('readonly', (store) => store.get(id));
+}
+
+async function unseal(run: AbxRun, entry: KeyEntry | undefined): Promise<{ session: AbxSession; meta: ResumeMeta }> {
   const { config, meta, sealed, answers } = run;
-  const entry = await keyTransaction<KeyEntry | undefined>('readonly', (store) => store.get(config.id));
   const key = entry && !('ended' in entry) ? ('key' in entry ? entry.key : entry) : null;
   if (!key || !validMeta(meta, config) || !sealed ||
       !validBytes(sealed.iv, 12) || !validBytes(sealed.ciphertext, config.trials + 16)) throw new Error(RESUME_LOST);
@@ -198,13 +201,14 @@ async function migrateLegacy(value: LegacyResume, raw: string): Promise<AbxResum
   if (existing) return readRun(existing, raw);
   const meta = validMeta(value.meta, config) ? value.meta : undefined;
   const run: AbxRun = { config, meta, sealed: value.sealed ?? null, answers: [], state: 'active', updatedAt: Date.now() };
+  const key = await readKey(config.id);
   let invalid: ReturnType<typeof lostResult> | undefined;
   try {
     if (value.v !== 2 || !validProgress(snap)) throw new Error(RESUME_LOST);
     run.answers = snap.trials.slice(0, snap.index).map(({ index, answer, playsA, playsB, playsX, durationMs }) => ({
       index, answer: answer!, playsA, playsB, playsX, durationMs,
     }));
-    await unseal(run); // authenticate the original ciphertext and associated data before writing anything
+    await unseal(run, key); // authenticate the original ciphertext and associated data before writing anything
   } catch {
     run.state = 'invalid';
     run.sealed = null;
@@ -223,12 +227,10 @@ async function migrateLegacy(value: LegacyResume, raw: string): Promise<AbxResum
 
 async function readRun(run: AbxRun | undefined, raw?: string): Promise<AbxResume> {
   if (run?.state === 'active') {
+    const key = await readKey(run.config.id);
+    let restored: Awaited<ReturnType<typeof unseal>> | undefined;
     try {
-      const restored = await unseal(run);
-      try {
-        if (raw === undefined || sessionStorage.getItem(RESUME_KEY) === raw) pointToAbxRun(run.config.id);
-      } catch { /* storage unavailable */ }
-      return { status: 'ready', ...restored };
+      restored = await unseal(run, key);
     } catch {
       const invalid = lostResult(run.config, run.answers.length);
       const updated = await updateAbxRun(run.config.id, run.answers.length, true, () => ({ result: invalid }));
@@ -237,6 +239,17 @@ async function readRun(run: AbxRun | undefined, raw?: string): Promise<AbxResume
         discardAbxResume(run.config.id);
         void deleteAbxKey(run.config.id);
         return { status: 'invalid', result: invalid, meta: run.meta };
+      }
+    }
+    if (restored) {
+      // Decryption yields to other tabs, including one finalizing the run.
+      const current = await getAbxRun(run.config.id);
+      if (current?.state === 'active') {
+        if (current.answers.length !== run.answers.length) return readRun(current, raw);
+        try {
+          if (raw === undefined || sessionStorage.getItem(RESUME_KEY) === raw) pointToAbxRun(run.config.id);
+        } catch { /* storage unavailable */ }
+        return { status: 'ready', ...restored };
       }
     }
   }

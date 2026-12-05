@@ -94,7 +94,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       setSource(source); setClipId(clipId); setVariantId(variantId); setN(n); setChecks(checks);
     }
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
-    else if (r.result) showResult(r.result, resultRecord(r.result, r.meta));
+    else if (r.result) showResult(r.result);
     else { setInvalidReason(RESUME_LOST); setPhase('invalid'); }
   }
 
@@ -422,7 +422,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       pauseTrial();
       resetGate();
       if (outcome === 'committed') {
-        if (saved) { releaseRun(run); showResult(saved, saved); }
+        if (saved) { releaseRun(run); showResult(saved); }
         else setTrialIndex(sess.current());
         return;
       }
@@ -457,12 +457,10 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
     setErr('E_ABX_STORAGE');
   }
 
-  function showResult(r: ExperimentResult, saved: ReturnType<typeof resultRecord>) {
-    record.current = saved;
+  function showResult(r: ExperimentResult) {
     setResult(r); setInvalidReason(r.invalidReason ?? null);
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
-  const record = useRef<ReturnType<typeof resultRecord> | null>(null);
   function resultRecord<R extends ExperimentResult>(r: R, meta?: ResumeMeta) {
     const context = meta ?? { source, clipId, variantId, checks };
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
@@ -651,7 +649,7 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
 
   // completed or invalid
   const r = result;
-  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...(record.current ?? r), protocol: 'labsound.abx@1' }, null, 2)); };
+  const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, protocol: 'labsound.abx@1' }, null, 2)); };
   return (
     <section class="abx abx--result" aria-labelledby="abx-h">
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{phase === 'completed' ? t('abx.done') : t('abx.step4')}</h2>

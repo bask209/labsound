@@ -1,8 +1,12 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import { createAbx } from '../../src/lib/experiments/abx';
-import { discardAbxResume, protectAbxResume, readAbxResume, retireAbxKey, RESUME_LOST, saveAbxResume } from '../../src/lib/experiments/abx-resume';
+import {
+  deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume, RESUME_LOST, sealAbxRun,
+  startAbxRun, type AbxAnswer,
+} from '../../src/lib/experiments/abx-resume';
+import { getAbxRun, listResults, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
 
 const config: ExperimentConfig = {
   id: 'sealed-run', kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 4, sourceA: 'a', sourceB: 'b',
@@ -11,21 +15,20 @@ const config: ExperimentConfig = {
 const meta = { source: 'library' as const, clipId: 'clip', variantId: 'mp3-128', n: 4, checks: [true, true, true] };
 const storageKey = 'labsound.abx.resume';
 const storage = new Map<string, string>();
+const answer = (index: number, a: 'A' | 'B' = 'A'): AbxAnswer =>
+  ({ index, answer: a, playsA: 0, playsB: 0, playsX: 1, durationMs: 512 });
 
 async function start() {
   const draws = [0.25, 0.75, 0.75, 0.25];
   const session = createAbx(config, () => draws.shift()!);
-  const protection = await protectAbxResume(session, meta);
-  session.record('X');
-  session.answer('A');
-  session.record('B');
-  await saveAbxResume(session, protection);
-  return session;
+  await startAbxRun(await sealAbxRun(session, meta));
+  pointToAbxRun(config.id);
 }
 
 async function keyEntry(replace?: CryptoKey): Promise<any> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('labsound-abx-resume');
+    open.onupgradeneeded = () => open.result.createObjectStore('keys');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
@@ -38,33 +41,47 @@ async function keyEntry(replace?: CryptoKey): Promise<any> {
   });
 }
 
-describe('ABX tab resume', () => {
+// An actual v2 record and bare legacy key. The independently chosen X assignments spell A, B, B, A.
+async function legacy() {
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  await keyEntry(key);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = new TextEncoder().encode(JSON.stringify([config, meta]));
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, Uint8Array.of(0, 1, 1, 0));
+  return {
+    v: 2, meta, sealed: { iv: Array.from(iv), ciphertext: Array.from(new Uint8Array(ciphertext)) },
+    snap: { config, index: 1, trials: [answer(0), ...[1, 2, 3].map((index) => ({
+      ...answer(index), answer: null, playsX: 0, durationMs: 0,
+    }))] },
+  };
+}
+
+describe('ABX run and tab resume', () => {
   beforeEach(() => {
     storage.clear();
     vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.stubGlobal('IDBKeyRange', IDBKeyRange);
     vi.stubGlobal('sessionStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
       removeItem: (key: string) => storage.delete(key),
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it('stores public progress and ciphertext, then restores the exact assignments and play counts', async () => {
+  it('stores only a pointer in the tab and restores exact assignments and answered play counts', async () => {
     await start();
-    const raw = storage.get(storageKey)!;
-    expect(raw).not.toMatch(/xIs|XA|XB/);
-    expect(JSON.parse(raw)).toMatchObject({
-      v: 2, sealed: { iv: expect.any(Array), ciphertext: expect.any(Array) },
-      snap: { index: 1, trials: [{ answer: 'A', playsX: 1 }, { answer: null, playsB: 1 },
-        { answer: null }, { answer: null }] },
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    expect(JSON.parse(storage.get(storageKey)!)).toEqual({ runId: config.id });
+    const run = await getAbxRun(config.id);
+    expect(JSON.stringify(run)).not.toMatch(/xIs|XA|XB/);
+    expect(run).toMatchObject({
+      sealed: { iv: expect.any(Array), ciphertext: expect.any(Array) }, answers: [answer(0)],
     });
     const { key } = await keyEntry();
     expect(key.extractable).toBe(false);
     await expect(crypto.subtle.exportKey('raw', key)).rejects.toThrow(/extractable/);
-    vi.resetModules();
-    const { readAbxResume: restore } = await import('../../src/lib/experiments/abx-resume');
-    const resumed = await restore();
+    const resumed = await readAbxResume();
     if (resumed?.status !== 'ready') throw new Error('Expected a restored session');
     expect(resumed.session.publicView()).toEqual({ state: 'ready', trialIndex: 1, n: 4 });
     expect(resumed.session.route('X')).toBe('XB');
@@ -74,76 +91,92 @@ describe('ABX tab resume', () => {
     const result = resumed.session.result();
     expect(result).toMatchObject({
       status: 'completed', correct: 3, n: 4,
-      trials: [{ xIs: 'A', playsX: 1 }, { xIs: 'B', playsB: 1, playsX: 1 }, { xIs: 'B' }, { xIs: 'A' }],
+      trials: [{ xIs: 'A', playsX: 1, durationMs: 512 }, { xIs: 'B', playsX: 1 }, { xIs: 'B' }, { xIs: 'A' }],
     });
     expect(result.pValue).toBeCloseTo(5 / 16, 14);
   });
 
-  it.each(['missing key', 'damaged ciphertext', 'legacy plaintext'] as const)('invalidates a resume with %s', async (cause) => {
-    const session = await start();
-    if (cause === 'missing key') vi.stubGlobal('indexedDB', new IDBFactory());
-    if (cause === 'damaged ciphertext') {
-      const raw = JSON.parse(storage.get(storageKey)!);
-      raw.sealed.ciphertext[0] ^= 1;
-      storage.set(storageKey, JSON.stringify(raw));
-    }
-    if (cause === 'legacy plaintext') storage.set(storageKey, JSON.stringify({ meta, snap: session.exportState() }));
-    const failure = await readAbxResume();
-    expect(failure).toMatchObject({ status: 'invalid', result: {
-      status: 'invalid', invalidReason: RESUME_LOST, trials: [], n: 1, pValue: null, ci95: null,
-    } });
-    expect(failure).not.toHaveProperty('session');
-    expect(storage.has(storageKey)).toBe(true); // the tab still needs to claim the terminal transition
+  it('lets only the first writer answer an index, and a stale index cannot end the run', async () => {
+    await start();
+    const stale = vi.fn(() => ({ answer: answer(0, 'B') }));
+    expect(await Promise.all([
+      updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) })),
+      updateAbxRun(config.id, 0, false, stale),
+    ])).toEqual(['committed', 'advanced']);
+    expect(stale).not.toHaveBeenCalled();
+    expect(await updateAbxRun(config.id, 0, true, stale)).toBe('advanced');
+    expect(await getAbxRun(config.id)).toMatchObject({ state: 'active', answers: [answer(0)] });
+    const resumed = await readAbxResume();
+    expect(resumed?.status === 'ready' && resumed.session.current()).toBe(1);
+    expect(await listResults()).toEqual([]);
   });
 
-  it('abandoning a snapshot preserves its key, and a tombstone blocks every copy after the run ends', async () => {
+  it.each(['completed', 'invalid'] as const)('rolls back both stores when a terminal %s write aborts', async (status) => {
     await start();
-    const raw = storage.get(storageKey)!;
-    discardAbxResume();
-    expect(storage.has(storageKey)).toBe(false);
-    expect(await keyEntry()).toHaveProperty('key');
-    storage.set(storageKey, raw); // the opener's copy of the same record
-    expect((await readAbxResume())?.status).toBe('ready');
-    discardAbxResume(config.id);
-    expect(await retireAbxKey(config.id)).toBe(true);
-    expect(await retireAbxKey(config.id)).toBe(false);
-    expect(await keyEntry()).toEqual({ ended: true, at: expect.any(Number) });
-    storage.set(storageKey, raw);
+    for (const [i, a] of ['A', 'B', 'B'].entries()) {
+      await updateAbxRun(config.id, i, false, () => ({ answer: answer(i, a === 'A' ? 'A' : 'B') }));
+    }
+    const final = status === 'completed';
+    const result = { config, status, n: final ? 4 : 3, correct: final ? 4 : 0, pValue: final ? 1 / 16 : null };
+    const update = () => ({ answer: final ? answer(3) : undefined, result });
+    const put = IDBObjectStore.prototype.put;
+    const hook = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      const request = put.apply(this, args);
+      if (this.name === 'abxRuns') this.transaction.abort(); // result already queued in the other store
+      return request;
+    });
+    await expect(updateAbxRun(config.id, 3, true, update)).rejects.toThrow();
+    hook.mockRestore();
+    expect(await getAbxRun(config.id)).toMatchObject({ state: 'active' });
+    expect((await getAbxRun(config.id))!.answers).toHaveLength(3);
+    expect(await listResults()).toEqual([]);
+
+    expect(await updateAbxRun(config.id, 3, true, update)).toBe('committed');
+    expect(await getAbxRun(config.id)).toMatchObject({ state: status });
+    expect(await listResults()).toMatchObject([result]);
+    expect(await updateAbxRun(config.id, 3, false, () => ({ answer: answer(3) }))).toBe('ended');
     expect(await readAbxResume()).toEqual({ status: 'ended' });
     expect(storage.has(storageKey)).toBe(false);
   });
 
-  it('rejects an older copy after a later answer and cannot lower shared progress', async () => {
+  it('drops only the pointer, and expires an active record strictly after the cutoff', async () => {
     await start();
-    const older = storage.get(storageKey)!;
-    const resumed = await readAbxResume();
-    if (resumed?.status !== 'ready') throw new Error('Expected a restored session');
-    resumed.session.answer('B');
-    await saveAbxResume(resumed.session, resumed.protection);
-    const newer = storage.get(storageKey)!;
-    storage.set(storageKey, older);
-    expect(await readAbxResume()).toMatchObject({ status: 'invalid', result: {
-      n: 1, invalidReason: 'reasonResumeConflict', pValue: null,
-    } });
-    const stale = createAbx(config, () => 0.25);
-    await saveAbxResume(stale, resumed.protection);
-    expect(await readAbxResume()).toMatchObject({ status: 'invalid', result: {
-      n: 0, invalidReason: 'reasonResumeConflict',
-    } });
-    storage.set(storageKey, newer);
-    expect(await readAbxResume()).toMatchObject({ status: 'ready' });
+    discardAbxResume(config.id);
+    expect(storage.has(storageKey)).toBe(false);
+    expect(await keyEntry()).toHaveProperty('key');
+    const { updatedAt } = (await getAbxRun(config.id))!;
+    expect(await sweepAbxRuns(updatedAt)).toEqual([]);
+    expect((await readAbxResume())?.status).toBe('ready'); // another tab can discover a library run
+    expect(await sweepAbxRuns(updatedAt + 1)).toEqual([config.id]);
+    expect(await readAbxResume()).toEqual({ status: 'ended' });
   });
 
-  it('upgrades a bare non-extractable key with the authenticated snapshot progress', async () => {
-    await start();
-    const { key } = await keyEntry();
-    await keyEntry(key);
-    const now = Date.now();
-    const resumed = await readAbxResume();
-    expect(resumed).toMatchObject({ status: 'ready' });
-    const upgraded = await keyEntry();
-    expect(upgraded).toMatchObject({ progress: 1, key: { extractable: false } });
-    expect(upgraded.at).toBeGreaterThanOrEqual(now);
+  it('migrates an authenticated v2 snapshot once and ignores an older copy afterwards', async () => {
+    const old = await legacy();
+    storage.set(storageKey, JSON.stringify(old));
     expect((await readAbxResume())?.status).toBe('ready');
+    expect(JSON.parse(storage.get(storageKey)!)).toEqual({ runId: config.id });
+    expect(await getAbxRun(config.id)).toMatchObject({ answers: [answer(0)] });
+    await updateAbxRun(config.id, 1, false, () => ({ answer: answer(1, 'B') }));
+    storage.set(storageKey, JSON.stringify(old));
+    const resumed = await readAbxResume();
+    expect(resumed?.status === 'ready' && resumed.session.current()).toBe(2);
+    expect(await getAbxRun(config.id)).toMatchObject({ answers: [answer(0), answer(1, 'B')] });
+  });
+
+  it.each(['missing key', 'damaged ciphertext', 'legacy plaintext'] as const)('invalidates a v2 resume with %s once', async (cause) => {
+    const old = await legacy();
+    if (cause === 'missing key') await deleteAbxKey(config.id);
+    if (cause === 'damaged ciphertext') old.sealed.ciphertext[0] ^= 1;
+    const raw = JSON.stringify(cause === 'legacy plaintext' ? { ...old, v: 1, sealed: null } : old);
+    storage.set(storageKey, raw);
+    const invalid = { status: 'invalid', invalidReason: RESUME_LOST, trials: [], n: 1, pValue: null, ci95: null };
+    expect(await readAbxResume()).toMatchObject({ status: 'invalid', result: invalid });
+    expect(await listResults()).toMatchObject([invalid]);
+    expect(await getAbxRun(config.id)).toMatchObject({ state: 'invalid' });
+    expect(storage.has(storageKey)).toBe(false);
+    storage.set(storageKey, raw);
+    expect(await readAbxResume()).toEqual({ status: 'ended' });
+    expect(await listResults()).toHaveLength(1);
   });
 });
