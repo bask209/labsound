@@ -1631,6 +1631,7 @@ test.describe('A7 release blockers (Opus)', () => {
     const copy = await copyAbxSnapshot(page);
     await expect(copy.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
     await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
     await page.goto('/en');
     await continueFileAbx(copy);
     await expect(copy.getByRole('status').filter({ hasText: 'This test continued in another tab.' })).toBeVisible();
@@ -1649,6 +1650,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await continueFileAbx(copy);
     await expect(copy.getByRole('heading', { name: 'Trial 3 of 16' })).toBeVisible();
     await answerAbxX(copy);
+    await expect(copy.getByRole('heading', { name: 'Trial 4 of 16' })).toBeVisible();
     await copy.reload();
     await continueFileAbx(copy);
     await expect(copy.getByRole('heading', { name: 'Trial 4 of 16' })).toBeVisible();
