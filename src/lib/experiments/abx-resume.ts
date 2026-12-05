@@ -2,6 +2,18 @@ import type { ExperimentConfig, ExperimentResult, Trial } from '../../contracts'
 import { restoreAbx, type AbxSession } from './abx';
 
 const RESUME_KEY = 'labsound.abx.resume';
+/** Furthest answered index per run, mirrored synchronously in origin-wide localStorage: the IndexedDB progress
+ *  write is async and a navigation right after an answer can abort it, letting an older copy resume (Opus, A12). */
+const PROGRESS_PREFIX = 'labsound.abx.progress.';
+function mirroredProgress(id: string): number {
+  try { const v = Number(localStorage.getItem(PROGRESS_PREFIX + id)); return Number.isSafeInteger(v) && v > 0 ? v : 0; } catch { return 0; }
+}
+function mirrorProgress(id: string, index: number): void {
+  try { if (index > mirroredProgress(id)) localStorage.setItem(PROGRESS_PREFIX + id, String(index)); } catch { /* storage unavailable */ }
+}
+function dropProgress(id: string): void {
+  try { localStorage.removeItem(PROGRESS_PREFIX + id); } catch { /* storage unavailable */ }
+}
 const KEY_DB = 'labsound-abx-resume';
 const KEY_STORE = 'keys';
 export const RESUME_LOST = 'reasonResumeLost';
@@ -121,7 +133,7 @@ async function sweepAbxKeys(now = Date.now()): Promise<void> {
       try {
         await keyTransaction('readwrite', (store) => {
           const get: IDBRequest<KeyEntry> = store.get(id);
-          get.onsuccess = () => { if (expired(get.result, now)) store.delete(id); };
+          get.onsuccess = () => { if (expired(get.result, now)) { store.delete(id); dropProgress(id); } };
           return get;
         });
       } finally { release(); }
@@ -139,6 +151,7 @@ export async function retireAbxKey(id: string): Promise<boolean> {
         if (get.result && 'ended' in get.result) return;
         store.put({ ended: true, at: Date.now() } satisfies EndedKey, id);
         first = true;
+        dropProgress(id);
       };
       return get;
     });
@@ -154,6 +167,7 @@ export async function saveAbxResume(session: AbxSession, protection: ResumeProte
   };
   try { sessionStorage.setItem(RESUME_KEY, JSON.stringify(stored)); } catch { return; }
   if (!protection.sealed) return;
+  mirrorProgress(config.id, index);
   try {
     await keyTransaction('readwrite', (store) => {
       const get: IDBRequest<KeyEntry> = store.get(config.id);
@@ -255,7 +269,7 @@ export async function readAbxResume(): Promise<AbxResume | null> {
         return { status: 'ended' };
       }
     }
-    if (entry && 'key' in entry && snap.index < (entry.progress ?? 0)) {
+    if (entry && 'key' in entry && snap.index < Math.max(entry.progress ?? 0, mirroredProgress(id))) {
       reason = RESUME_CONFLICT;
       throw new Error(reason);
     }
