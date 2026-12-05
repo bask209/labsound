@@ -1482,8 +1482,9 @@ test.describe('A7 release blockers (Opus)', () => {
     return JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
   }
 
-  async function abxHistory(page: Page) {
-    return page.evaluate(() => new Promise<{ id: string; status: string; n: number }[]>((resolve, reject) => {
+  async function storedAbxResults(page: Page) {
+    type SavedResult = { id: string; status: string; n: number; correct: number; pValue: number; trials: { answer: string }[] };
+    return page.evaluate(() => new Promise<SavedResult[]>((resolve, reject) => {
       const open = indexedDB.open('labsound');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
@@ -1492,11 +1493,15 @@ test.describe('A7 release blockers (Opus)', () => {
         const read = tx.objectStore('results').getAll();
         tx.oncomplete = () => {
           db.close();
-          resolve(read.result.map(({ id, status, n }) => ({ id, status, n })));
+          resolve(read.result);
         };
         tx.onabort = () => { db.close(); reject(tx.error); };
       };
     }));
+  }
+
+  async function abxHistory(page: Page) {
+    return (await storedAbxResults(page)).map(({ id, status, n }) => ({ id, status, n }));
   }
 
   async function abxRunRecord(page: Page, id: string, remove = false) {
@@ -1725,7 +1730,10 @@ test.describe('A7 release blockers (Opus)', () => {
       if (mask.toString(2).replaceAll('0', '').length >= correct) atLeast++;
     }
     expect(result.pValue).toBeCloseTo(atLeast / 1024, 12);
-    expect(await abxHistory(page)).toEqual([{ id: result.config.id, status: 'completed', n: 10 }]);
+    const rows = await storedAbxResults(page);
+    expect(rows).toMatchObject([{ id: result.config.id, status: 'completed', n: 10, correct }]);
+    expect(rows[0].trials.map((trial) => trial.answer)).toEqual(answers);
+    expect(rows[0].pValue).toBeCloseTo(atLeast / 1024, 12);
   }
 
   test('A13: an acknowledged answer survives immediate navigation and handoff', async ({ page }) => {
@@ -1760,7 +1768,7 @@ test.describe('A7 release blockers (Opus)', () => {
   test('A13: with Web Locks deleted, only the first answer at a shared index counts', async ({ page, context }) => {
     await context.addInitScript(removeLocks);
     await startFileAbx(page);
-    expect(await page.evaluate(() => navigator.locks)).toBeUndefined();
+    expect(await page.evaluate(() => typeof navigator.locks)).toBe('undefined');
     await answerAbxX(page);
     await answerAbxX(page);
     const copy = await copyAbxSnapshot(page);
