@@ -13,7 +13,7 @@ import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/sta
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
-  discardAbxResume, protectAbxResume, readAbxResume, retireAbxKey, RESUME_LOST, saveAbxResume,
+  acquireAbxRun, discardAbxResume, protectAbxResume, readAbxResume, retireAbxKey, RESUME_LOST, saveAbxResume,
   type AbxResume, type ResumeMeta, type ResumeProtection,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
@@ -26,8 +26,9 @@ import type { FileAudio } from '../../lib/audio/decode';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
-type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid' | 'resume';
+type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid' | 'resume' | 'busy';
 interface UserFile { name: string; audio: FileAudio }
+interface RunOwner { id: string; release: () => void; saved: Promise<unknown> }
 
 /** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
 import { setPreset } from '../../lib/state/journey';
@@ -65,42 +66,99 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   const heading = useRef<HTMLHeadingElement>(null);
   const [resume, setResume] = useState<Extract<AbxResume, { status: 'ready' }> | null>(null);
 
-  function persist() {
-    if (session.current && protection.current) saveAbxResume(session.current, protection.current);
+  const owner = useRef<RunOwner | null>(null);
+  const page = useRef({ visible: true, generation: 0 });
+
+  async function ownRun(id: string, generation: number): Promise<RunOwner | null> {
+    const release = await acquireAbxRun(id);
+    if (!release) return null;
+    if (!alive.current || !page.current.visible || generation !== page.current.generation || owner.current) {
+      release();
+      return null;
+    }
+    return owner.current = { id, release, saved: Promise.resolve() };
   }
-  useEffect(() => {
-    const on = () => persist();
-    window.addEventListener('labsound:persist', on); window.addEventListener('pagehide', on);
-    return () => { window.removeEventListener('labsound:persist', on); window.removeEventListener('pagehide', on); };
-  });
+
+  function releaseRun(run = owner.current) {
+    if (!run || owner.current !== run) return;
+    owner.current = null;
+    // A successor must see both the most recent progress and any terminal write.
+    void run.saved.finally(run.release);
+  }
+
+  function persist() {
+    const run = owner.current;
+    if (run && session.current && protection.current) {
+      run.saved = Promise.all([run.saved, saveAbxResume(session.current, protection.current)]);
+    }
+  }
+
+  function restoreView(r: AbxResume | null) {
+    if (!r || r.status === 'ended') { resetSetup(); return; }
+    const meta = r.status === 'ready' ? r.protection.meta : r.meta;
+    if (meta) {
+      setSource(meta.source); setClipId(meta.clipId); setVariantId(meta.variantId); setN(meta.n); setChecks(meta.checks);
+    }
+    if (r.status === 'ready') { setResume(r); setPhase('resume'); }
+    else if (r.result) finish(r.result, r.meta);
+    else { setInvalidReason(RESUME_LOST); setPhase('invalid'); }
+  }
+
+  async function restorePage() {
+    const generation = page.current.generation;
+    const initial = await readAbxResume();
+    if (!alive.current || generation !== page.current.generation || !initial) return;
+    if (initial.status !== 'invalid' || !initial.result) { restoreView(initial); return; }
+    const run = await ownRun(initial.result.config.id, generation);
+    if (!run) {
+      if (alive.current && generation === page.current.generation) setPhase('busy');
+      return;
+    }
+    try {
+      const current = await readAbxResume();
+      if (owner.current === run) restoreView(current);
+    } finally { releaseRun(run); }
+  }
 
   useEffect(() => {
-    let active = true;
+    const hide = () => {
+      const live = session.current;
+      page.current = { visible: false, generation: page.current.generation + 1 };
+      if (live && (live.state === 'ready' || live.state === 'trial')) {
+        persist();
+        session.current = null;
+        protection.current = null;
+        setPhase('preparing');
+      }
+      releaseRun();
+    };
+    const show = (e: PageTransitionEvent) => {
+      page.current.visible = true;
+      if (e.persisted && !session.current) { resetSetup(); void restorePage(); }
+    };
+    window.addEventListener('labsound:persist', persist);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+    return () => {
+      window.removeEventListener('labsound:persist', persist);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+    };
+  }, []);
+
+  useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
-    if (!files) void readAbxResume().then((r) => {
-      if (!active || !r) return;
-      const meta = r.status === 'ready' ? r.protection.meta : r.meta;
-      if (meta) {
-        setSource(meta.source); setClipId(meta.clipId); setVariantId(meta.variantId); setN(meta.n); setChecks(meta.checks);
-      }
-      if (r.status === 'invalid') {
-        if (r.result) publishResult(r.result, r.meta);
-        else { setInvalidReason(RESUME_LOST); setPhase('invalid'); }
-        return;
-      }
-      setResume(r); setPhase('resume');
-    });
+    if (!files) void restorePage();
     try {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
     } catch { /* ignore */ }
     return () => {
-      active = false; alive.current = false; unsub.current?.();
-      // Removed from the page (e.g. the Lab's Clear/Remove): retire the private slots and any queued loads now,
-      // and drop an unfinished inline run's resume record. Navigation (language switch) never unmounts, so the
-      // pagehide-persisted resume of the standalone test is unaffected.
+      alive.current = false; unsub.current?.();
+      // Clear removes this inline instance's slots and unfinished snapshot.
       releaseSlots();
       if (files && session.current && session.current.state !== 'completed' && session.current.state !== 'invalid') discardAbxResume(session.current.exportState().config.id);
+      releaseRun();
     };
   }, []);
   useEffect(() => { heading.current?.focus(); }, [phase]);
@@ -219,24 +277,43 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
       if (!meta.fileHashes || h[0] !== meta.fileHashes[0] || h[1] !== meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
     }
+    const generation = page.current.generation;
+    const run = await ownRun(r.session.exportState().config.id, generation);
+    if (!run) {
+      if (alive.current && generation === page.current.generation) setPhase('busy');
+      return;
+    }
     let routeChanged = false;
     const offRoute = onRouteChange(() => { routeChanged = true; });
     try {
+      // The snapshot or key may have changed while the resume screen was open.
+      const current = await readAbxResume();
+      if (owner.current !== run) return;
+      if (current?.status !== 'ready') { restoreView(current); return; }
+      if (current.session.exportState().config.id !== run.id) { restoreView(current); return; }
       const engine = await loadEngine();
       const channels = await liveChannels();
-      if (!alive.current) return;
-      resetGate(); session.current = r.session; protection.current = r.protection; setResume(null);
+      if (owner.current !== run) return;
+      resetGate(); session.current = current.session; protection.current = current.protection; setResume(null);
       // A gain or output-layout change since consent ends the run as invalid.
       if (meta.volumeDb === undefined || engine.volumeDb !== meta.volumeDb) { invalidate('reasonVolume'); return; }
       if (routeChanged || channels !== meta.outChannels) { invalidate('reasonDevice'); return; }
-      setTrialIndex(r.session.current()); setPhase('trial');
-    } finally { offRoute(); }
+      setTrialIndex(current.session.current()); setPhase('trial');
+    } finally {
+      offRoute();
+      if (!session.current) releaseRun(run);
+    }
   }
 
   async function begin() {
     setBeginning(true); setErr(null);
+    const generation = page.current.generation;
+    let run: RunOwner | null = null;
     let routeChanged = false;
     const offRoute = onRouteChange(() => { routeChanged = true; });
+    let volumeChanged = false;
+    const onVolume = () => { volumeChanged = true; };
+    window.addEventListener('labsound:volume', onVolume);
     try {
       const c = cmp.current!;
       const engine = await loadEngine();
@@ -252,31 +329,45 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
         range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
         createdAt: new Date().toISOString(),
       });
+      const id = next.exportState().config.id;
+      run = await ownRun(id, generation);
+      if (!run) {
+        if (alive.current && generation === page.current.generation) setPhase('busy');
+        return;
+      }
       const a = userFiles[0]?.audio.descriptor.sha256, b = userFiles[1]?.audio.descriptor.sha256;
       const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined,
         volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await protectAbxResume(next, meta);
       const channels = await liveChannels();
       // Removed while sealing (the Lab's Clear/Remove): the run never starts and leaves nothing to resume (A9).
-      const id = next.exportState().config.id;
-      if (!alive.current) { retireAbxKey(id); return; }
+      if (owner.current !== run) { await retireAbxKey(id); return; }
       // The gain or output may have changed while sealing, before any listener for this run existed (A11):
       // nothing has been heard yet, so the run is withdrawn and the visitor begins again under one set of conditions.
-      if (routeChanged || engine.volumeDb !== meta.volumeDb || channels !== meta.outChannels) {
-        retireAbxKey(id); monoShown.current = showOutput(); setErr('E_CONDITIONS_CHANGED'); return;
+      if (routeChanged || volumeChanged || engine.volumeDb !== meta.volumeDb || channels !== meta.outChannels) {
+        await retireAbxKey(id);
+        if (owner.current === run) { monoShown.current = showOutput(); setErr('E_CONDITIONS_CHANGED'); }
+        return;
       }
       // Replace this tab's resume record only. Its key may belong to another tab that inherited the record (A11).
       discardAbxResume();
       session.current = next; protection.current = sealed;
       resetGate(); setTrialIndex(0); setPhase('trial'); persist();
-    } catch (e: any) { setErr(e?.code ?? 'E_INTERNAL'); }
-    finally { offRoute(); setBeginning(false); }
+    } catch (e: any) { setErr(routeChanged || volumeChanged ? 'E_CONDITIONS_CHANGED' : e?.code ?? 'E_INTERNAL'); }
+    finally {
+      offRoute();
+      window.removeEventListener('labsound:volume', onVolume);
+      if (!session.current) releaseRun(run);
+      setBeginning(false);
+    }
   }
 
   async function play(slot: 'A' | 'B' | 'X') {
-    const sess = session.current; if (!sess || sess.state === 'completed' || sess.state === 'invalid') return;
+    const sess = session.current, run = owner.current;
+    if (!run || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
     // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
     const engine = currentOwner() === 'abx' ? await getEngine() : await loadEngine();
+    if (owner.current !== run) return;
     xTrack.current.last = null;
     engine.switchTo(sess.route(slot));
     if (!playing) await engine.play();
@@ -284,8 +375,8 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   async function pause() { xTrack.current.last = null; (await getEngine()).pause(); }
 
   async function answer(a: 'A' | 'B') {
-    const sess = session.current;
-    if (!sess || sess.state === 'completed' || sess.state === 'invalid' || !xHeard || answering.current) return;
+    const sess = session.current, run = owner.current;
+    if (!run || !sess || sess.state === 'completed' || sess.state === 'invalid' || !xHeard || answering.current) return;
     answering.current = true; setXHeard(false);
     try {
       // Every scored answer is made under the consented conditions, whatever events were missed (A11).
@@ -293,46 +384,60 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
       if (m) {
         const now = await getEngine();
         const channels = await liveChannels();
-        if (!alive.current || session.current !== sess || sess.publicView().state === 'invalid') return;
+        if (owner.current !== run || sess.publicView().state === 'invalid') return;
         if (now.volumeDb !== m.volumeDb) { invalidate('reasonVolume'); return; }
         if (channels !== m.outChannels) { invalidate('reasonDevice'); return; }
       }
       sess.answer(a);
-      if ((sess.state as string) === 'completed') finish(); else { setTrialIndex(sess.current()); persist(); }
+      if (sess.publicView().state === 'completed') finish(sess.result(), protection.current?.meta);
+      else { setTrialIndex(sess.current()); persist(); }
       const engine = await getEngine();
       engine.pause(); engine.seek(0); engine.switchTo('A');
       xTrack.current = { session: sess, trial: sess.current(), frames: 0, last: null };
     } finally { answering.current = false; }
   }
 
-  function finish() {
-    discardAbxResume(session.current?.exportState().config.id);
-    publishResult(session.current!.result(), protection.current?.meta);
+  function finish(r: ExperimentResult, meta?: ResumeMeta) {
+    const run = owner.current;
+    if (!run || run.id !== r.config.id) return;
+    const savedRecord = resultRecord(r, meta);
+    run.saved = run.saved.then(async () => {
+      const accepted = await retireAbxKey(run.id) && await saveResult(savedRecord);
+      discardAbxResume(run.id);
+      if (!alive.current) return;
+      if (!accepted) { resetSetup(); return; }
+      record.current = savedRecord;
+      setResult(r); setInvalidReason(r.invalidReason ?? null);
+      setPhase(r.status === 'completed' ? 'completed' : 'invalid');
+    });
+    releaseRun(run);
   }
   const record = useRef<(ExperimentResult & Record<string, unknown>) | null>(null);
-  function publishResult(r: ExperimentResult, meta?: ResumeMeta) {
-    setResult(r);
-    setInvalidReason(r.invalidReason ?? null);
+  function resultRecord(r: ExperimentResult, meta?: ResumeMeta) {
     const context = meta ?? { source, clipId, variantId, checks };
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
-    record.current = { ...r,
+    return { ...r,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
     };
-    void saveResult(record.current);
-    setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
   function invalidate(key: string) {
-    session.current?.invalidate(key);
+    const sess = session.current;
+    if (!owner.current || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
+    sess.invalidate(key);
     if (currentOwner() === 'abx') getEngine().then((e) => e.pause());
-    finish();
+    finish(sess.result(), protection.current?.meta);
   }
   function abort() {
     if (!confirm(t('abx.abortConfirm'))) return;
     invalidate('abort');
   }
-  function restart() { resetGate(); discardAbxResume(); setResume(null); session.current = null; protection.current = null; setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure'); }
+  function resetSetup() {
+    resetGate(); setErr(null); setResume(null); session.current = null; protection.current = null;
+    setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure');
+  }
+  function restart() { discardAbxResume(); resetSetup(); }
 
   // A change of LabSound's own digital volume breaks the fixed-volume condition: the run ends as invalid (A7).
   // Stop-all and the safety controls stay usable; they pause, they don't change the gain.
@@ -357,6 +462,16 @@ export default function AbxTest({ locale, files }: { locale: Locale; files?: [Us
   }, [phase, playing, xHeard]);
 
   /* ---------------- render ---------------- */
+  if (phase === 'busy') return (
+    <section class="abx abx--resume" aria-labelledby="abx-h">
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.resumeBusy')}</h2>
+      <div class="cluster">
+        <a class="btn" href={pathFor('challenges', locale)}>{t('abx.resumeBack')}</a>
+        <button type="button" class="btn btn--solid" onClick={restart}>{t('abx.discard')}</button>
+      </div>
+    </section>
+  );
+
   if (phase === 'resume' && resume) {
     const { meta } = resume.protection;
     return (

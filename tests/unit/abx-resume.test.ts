@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import { createAbx } from '../../src/lib/experiments/abx';
-import { discardAbxResume, protectAbxResume, readAbxResume, RESUME_LOST, saveAbxResume } from '../../src/lib/experiments/abx-resume';
+import { discardAbxResume, protectAbxResume, readAbxResume, retireAbxKey, RESUME_LOST, saveAbxResume } from '../../src/lib/experiments/abx-resume';
 
 const config: ExperimentConfig = {
   id: 'sealed-run', kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 4, sourceA: 'a', sourceB: 'b',
@@ -19,7 +19,7 @@ async function start() {
   session.record('X');
   session.answer('A');
   session.record('B');
-  saveAbxResume(session, protection);
+  await saveAbxResume(session, protection);
   return session;
 }
 
@@ -92,10 +92,10 @@ describe('ABX tab resume', () => {
       status: 'invalid', invalidReason: RESUME_LOST, trials: [], n: 1, pValue: null, ci95: null,
     } });
     expect(failure).not.toHaveProperty('session');
-    expect(storage.has(storageKey)).toBe(false);
+    expect(storage.has(storageKey)).toBe(true); // the tab still needs to claim the terminal transition
   });
 
-  it('abandoning a record keeps its key for a tab that inherited it; ending the run retires the key (A11)', async () => {
+  it('abandoning a snapshot preserves its key, and a tombstone blocks every copy after the run ends', async () => {
     await start();
     const raw = storage.get(storageKey)!;
     discardAbxResume();
@@ -104,7 +104,32 @@ describe('ABX tab resume', () => {
     storage.set(storageKey, raw); // the opener's copy of the same record
     expect((await readAbxResume())?.status).toBe('ready');
     discardAbxResume(config.id);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(await readKey()).toBeUndefined();
+    expect(await retireAbxKey(config.id)).toBe(true);
+    expect(await retireAbxKey(config.id)).toBe(false);
+    expect(await readKey()).toEqual({ ended: true, at: expect.any(Number) });
+    storage.set(storageKey, raw);
+    expect(await readAbxResume()).toEqual({ status: 'ended' });
+    expect(storage.has(storageKey)).toBe(false);
+  });
+
+  it('rejects an older copy after a later answer and cannot lower shared progress', async () => {
+    await start();
+    const older = storage.get(storageKey)!;
+    const resumed = await readAbxResume();
+    if (resumed?.status !== 'ready') throw new Error('Expected a restored session');
+    resumed.session.answer('B');
+    await saveAbxResume(resumed.session, resumed.protection);
+    const newer = storage.get(storageKey)!;
+    storage.set(storageKey, older);
+    expect(await readAbxResume()).toMatchObject({ status: 'invalid', result: {
+      n: 1, invalidReason: 'reasonResumeConflict', pValue: null,
+    } });
+    const stale = createAbx(config, () => 0.25);
+    await saveAbxResume(stale, resumed.protection);
+    expect(await readAbxResume()).toMatchObject({ status: 'invalid', result: {
+      n: 0, invalidReason: 'reasonResumeConflict',
+    } });
+    storage.set(storageKey, newer);
+    expect(await readAbxResume()).toMatchObject({ status: 'ready' });
   });
 });

@@ -27,3 +27,15 @@ describe('local store v1 → v2 migration and equipment profiles', () => {
     expect(m.getActiveProfile()).toBeNull();
   });
 });
+
+describe('terminal results', () => {
+  it.each(['completed', 'invalid'])('preserves the first %s result across concurrent writes', async (status) => {
+    const { saveResult, listResults } = await import('../../src/lib/state/results');
+    const config = { id: `terminal-${status}` };
+    await saveResult({ config, status: 'incomplete', n: 2 });
+    const first = { config, status, n: 10 };
+    const stale = { config, status: 'invalid', n: 2 };
+    expect(await Promise.all([saveResult(first), saveResult(stale)])).toEqual([true, false]);
+    expect((await listResults()).find(({ id }) => id === config.id)).toMatchObject(first);
+  });
+});
