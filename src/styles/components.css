@@ -305,6 +305,13 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 .ld__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin-top: var(--s-4); }
 .ld__ver { display: grid; gap: var(--s-3); }
 .ld__big { font: 700 var(--step-2)/1.2 var(--font-display); }
+.ld__meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  .ld__meters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+  .ld__meters > div { padding-inline: var(--s-3); }
+  .ld__meters dd { font-size: var(--step-1); }
+}
+@media (max-width: 340px) { .ld__meters { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .ld__pair { grid-template-columns: 1fr; } }
 
 /* ---------- Hardware Room ---------- */

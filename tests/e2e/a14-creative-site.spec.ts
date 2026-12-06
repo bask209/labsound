@@ -45,3 +45,22 @@ for (const route of atlases) {
     });
   }
 }
+
+for (const route of ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad']) {
+  for (const width of [390, 1440]) {
+    test(`${route} fits the meter values and units at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(route);
+      const cards = page.locator('.ld__meters > div');
+      await expect(cards).toHaveCount(8);
+      await expect(cards.locator('dd')).toHaveText([
+        / LUFS$/, / LUFS$/, / LUFS$/, / LU$/, / dBFS$/, / dBTP$/, / dBFS$/, / dB$/,
+      ]);
+      await page.evaluate(() => document.fonts.ready);
+      const clipped = await cards.evaluateAll((nodes) => nodes
+        .filter((card) => card.scrollWidth > card.clientWidth)
+        .map((card) => card.textContent));
+      expect(clipped).toEqual([]);
+    });
+  }
+}

@@ -182,7 +182,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
 
       <section class="panel">
         <h3>{t('loudness.metersTitle')}</h3>
-        {meters ? <dl class="readouts">{meters.map(([k, v]) => <div><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> : <p>{t('common.loading')}</p>}
+        {meters ? <dl class="readouts ld__meters">{meters.map(([k, v]) => <div key={k}><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl> : <p>{t('common.loading')}</p>}
         <p class="small">{clip && t(`samples.${clip.id}`)} · FLAC · <span class="evidence" data-e="measured">{t('common.measured')}</span></p>
       </section>
 
