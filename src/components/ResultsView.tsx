@@ -146,7 +146,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         <button type="button" class="btn" disabled={rows === null} onClick={exportAll}>{t('results.exportAll')}</button>
         <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
         <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} aria-label={t('results.importLabel')} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
-        <button type="button" class="btn btn--stop" disabled={rows === null} onClick={del}>{t('results.deleteAll')}</button>
+        <button type="button" class="btn" style="--btn-fg: var(--danger); --btn-bd: var(--danger)" disabled={rows === null} onClick={del}>{t('results.deleteAll')}</button>
       </div>
     </div>
   );
