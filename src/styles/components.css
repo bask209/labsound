@@ -873,11 +873,12 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__line.is-off { opacity: .13; }
 .atlas__line.is-on { stroke-width: 11; }
 .atlas__station { cursor: pointer; outline: none; }
-.atlas__station circle, .atlas__station rect { fill: var(--paper); stroke: var(--ink); stroke-width: 4; transition: fill .15s, transform .15s var(--ease); transform-box: fill-box; transform-origin: center; }
-.atlas__station--terminal rect { fill: var(--ink); stroke: var(--ink); }
-.atlas__station:hover circle, .atlas__station.is-hot circle, .atlas__station:focus-visible circle { fill: var(--room, var(--lemon)); transform: scale(1.18); }
-.atlas__station:hover rect, .atlas__station.is-hot rect, .atlas__station:focus-visible rect { fill: var(--lemon); }
-.atlas__station:focus-visible circle, .atlas__station:focus-visible rect { stroke: var(--focus); stroke-width: 6; }
+.atlas__hit { fill: transparent; }
+.atlas__marker { fill: var(--paper); stroke: var(--ink); stroke-width: 4; transition: fill .15s, transform .15s var(--ease); transform-box: fill-box; transform-origin: center; }
+.atlas__station--terminal .atlas__marker { fill: var(--ink); stroke: var(--ink); }
+.atlas__station:is(:hover, .is-hot, :focus-visible) circle.atlas__marker { fill: var(--room, var(--lemon)); transform: scale(1.18); }
+.atlas__station:is(:hover, .is-hot, :focus-visible) rect.atlas__marker { fill: var(--lemon); }
+.atlas__station:focus-visible .atlas__marker { stroke: var(--focus); stroke-width: 6; }
 .atlas__label { font: 650 21px/1 var(--font-display); letter-spacing: -.02em; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; pointer-events: none; }
 .atlas__num { font: 800 14px/1 var(--font-display); fill: var(--ink); pointer-events: none; }
 .atlas__num--terminal { fill: var(--lemon); }

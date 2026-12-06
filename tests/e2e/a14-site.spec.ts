@@ -151,3 +151,30 @@ for (const [card, cardEs, development] of [
     expect(await evidence()).toEqual(english);
   });
 }
+
+for (const atlas of ['/en/museum', '/es/museo']) {
+  test(`${atlas} station labels and markers share a pointer target`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(atlas);
+    const stations = page.locator('.atlas__station');
+    await expect(stations).toHaveCount(15);
+    const destinations = await stations.evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
+    for (const href of destinations) {
+      await test.step(href, async () => {
+        const station = page.locator(`.atlas__station[href="${href}"]`);
+        const target = station.locator('.atlas__hit');
+        await expect(target).toHaveAttribute('width', /[0-9]/);
+        await target.scrollIntoViewIfNeeded();
+        const box = await station.locator('.atlas__label').boundingBox();
+        expect(box).not.toBeNull();
+        expect(await target.evaluate((rect) => {
+          const { x, y, width, height } = rect.getBoundingClientRect();
+          return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('.atlas__station') === rect.parentElement;
+        })).toBe(true);
+        await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+        await expect(page).toHaveURL((url) => url.pathname === href);
+        await page.goto(atlas);
+      });
+    }
+  });
+}

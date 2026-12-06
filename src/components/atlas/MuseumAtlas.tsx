@@ -15,8 +15,29 @@ export default function MuseumAtlas({ locale }: Props) {
   const [sel, setSel] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const paths = useMemo(() => journeyPaths(9), []);
+  const mapRef = useRef<SVGSVGElement>(null);
   const lineRefs = useRef<Record<string, SVGPathElement | null>>({});
   const journey = JOURNEYS.find((j) => j.id === sel) ?? null;
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const fitTargets = () => {
+      for (const artwork of map.querySelectorAll<SVGGElement>('.atlas__station-art')) {
+        const target = artwork.previousElementSibling!;
+        const { x, y, width, height } = artwork.getBBox();
+        const pad = 5;
+        target.setAttribute('x', String(x - pad));
+        target.setAttribute('y', String(y - pad));
+        target.setAttribute('width', String(width + 2 * pad));
+        target.setAttribute('height', String(height + 2 * pad));
+      }
+    };
+    fitTargets();
+    void document.fonts.ready.then(() => {
+      if (map.isConnected) fitTargets();
+    });
+  }, [locale]);
 
   // The single orchestrated motion: the chosen line draws itself from its first stop (skipped with reduced motion).
   useEffect(() => {
@@ -49,7 +70,7 @@ export default function MuseumAtlas({ locale }: Props) {
     <div class={`atlas${sel ? ' has-journey' : ''}`}>
       <div class="atlas__stage">
         <div class="atlas__scroll">
-          <svg class="atlas__map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={t('atlas.mapLabel')}>
+          <svg ref={mapRef} class="atlas__map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={t('atlas.mapLabel')}>
             <g aria-hidden="true">
               {JOURNEYS.map((j) => (
                 <path key={j.id} ref={(el) => { lineRefs.current[j.id] = el; }} d={paths[j.id]} stroke={j.color}
@@ -64,10 +85,13 @@ export default function MuseumAtlas({ locale }: Props) {
                 <a key={s.id} href={href(s)} class={`atlas__station${s.terminal ? ' atlas__station--terminal' : ''}${journey && stop < 0 ? ' is-dim' : ''}${hot === s.id ? ' is-hot' : ''}`}
                   data-room={s.terminal ? 'challenges' : s.id} aria-label={`${t(`atlas.short.${s.id}`)}, ${name(s)}${s.terminal ? '' : `: ${question(s)}`}`}
                   onMouseEnter={() => setHot(s.id)} onFocus={() => setHot(s.id)} onMouseLeave={() => setHot(null)}>
-                  {s.terminal
-                    ? <rect x={s.x - R} y={s.y - R} width={R * 2} height={R * 2} rx={6} />
-                    : <circle cx={s.x} cy={s.y} r={lines.length > 1 ? R + 4 : R} />}
-                  <text class="atlas__label" x={lx} y={ly} text-anchor={anchor} aria-hidden="true">{t(`atlas.short.${s.id}`)}</text>
+                  <rect class="atlas__hit" aria-hidden="true" />
+                  <g class="atlas__station-art" aria-hidden="true">
+                    {s.terminal
+                      ? <rect class="atlas__marker" x={s.x - R} y={s.y - R} width={R * 2} height={R * 2} rx={6} />
+                      : <circle class="atlas__marker" cx={s.x} cy={s.y} r={lines.length > 1 ? R + 4 : R} />}
+                    <text class="atlas__label" x={lx} y={ly} text-anchor={anchor}>{t(`atlas.short.${s.id}`)}</text>
+                  </g>
                 </a>
               );
             })}
