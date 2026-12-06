@@ -31,7 +31,7 @@
 .menu-toggle { display: none; gap: 8px; padding: 0 12px; }
 .menu-toggle__bars { width: 18px; height: 12px; position: relative; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 .menu-toggle__bars::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid currentColor; }
-.stop-all.btn--small { padding: 0; min-width: 44px; min-height: 44px; }
+.stop-all.btn--small { --btn-fg: var(--paper); padding: 0; min-width: 44px; min-height: 44px; }
 .stop-all:not([data-playing]) { visibility: hidden; }
 
 @media (max-width: 1360px) {

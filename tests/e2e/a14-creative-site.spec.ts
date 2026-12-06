@@ -38,6 +38,9 @@ for (const route of atlases) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       await page.goto(route);
       await expectReadableStations(page);
+      const lastLabel = await page.locator('.atlas__label').evaluateAll((nodes) => Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom)));
+      const infoTop = await page.locator('.atlas__card').evaluate((node) => node.getBoundingClientRect().top);
+      expect(infoTop).toBeGreaterThan(lastLabel);
 
       const journey = page.locator('.atlas__chip').first();
       await journey.click();

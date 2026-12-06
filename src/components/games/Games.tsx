@@ -110,6 +110,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   return (
     <section class="game" data-game="pitch">
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
+      <p class="visually-hidden" role="status">{done && target ? t('games.pitchResult', { target: formatNumber(target, locale), mine: formatNumber(mine, locale), cents: signedCents }) : ''}</p>
       {!target ? <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button> : (
         <>
           <div class="cluster">
@@ -129,7 +130,6 @@ export function PitchHunter({ locale }: { locale: Locale }) {
             </>
           ) : (
             <div class="game__fb pitch__result">
-              <p class="visually-hidden" role="status">{t('games.pitchResult', { target: formatNumber(target, locale), mine: formatNumber(mine, locale), cents: signedCents })}</p>
               <div class="pitch__comparison" aria-hidden="true">
                 <p class="pitch__gap"><strong>{t('games.pitchGap', { cents: signedCents })}</strong><span>{t('games.pitchDifference')}</span></p>
                 <div>

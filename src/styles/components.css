@@ -306,6 +306,7 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 .ld__ver { display: grid; gap: var(--s-3); }
 .ld__big { font: 700 var(--step-2)/1.2 var(--font-display); }
 .ld__meters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ld__meters > div { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-1); }
 @media (max-width: 900px) {
   .ld__meters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
   .ld__meters > div { padding-inline: var(--s-3); }
@@ -660,6 +661,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .game__options .is-wrong { --btn-bg: var(--coral); --btn-bd: var(--coral); --btn-fg: #1A0B47; opacity: 1; }
 .game__fb { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); justify-items: start; overflow-wrap: anywhere; }
 .game__slider { width: 100%; }
+.game__slider input[type='range'] { accent-color: var(--focus); }
 .pitch__frequency { font: 750 var(--step-3)/1.15 var(--font-display); }
 .pitch__scale { display: flex; justify-content: space-between; color: var(--ink-2); font-size: var(--step--1); }
 .pitch__result { width: 100%; gap: var(--s-3); }
@@ -895,12 +897,12 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas-title { font-size: var(--step-3); margin: 0 0 var(--s-2); }
 .atlas-lede { max-width: 60ch; margin: 0 0 var(--s-5); color: var(--ink-2); }
 .atlas { display: grid; gap: var(--s-5); }
-.atlas__stage { position: relative; border-radius: var(--radius-tile); background-color: var(--paper);
+.atlas__stage { border-radius: var(--radius-tile); background-color: var(--paper);
   background-image: linear-gradient(var(--data-grid) 1px, transparent 1px), linear-gradient(90deg, var(--data-grid) 1px, transparent 1px);
   background-size: 40px 40px; background-position: -1px -1px; box-shadow: var(--shadow-lift); overflow: hidden; }
 .atlas__map { display: block; width: 100%; height: auto; }
 .atlas__scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-.atlas__swipe { display: none; margin: 0; padding: 8px 16px 0; color: var(--ink-2); }
+.atlas__swipe { display: none; margin: 0; padding: var(--s-2) var(--s-4); color: var(--ink-2); }
 @media (max-width: 720px) { .atlas__map { width: 820px; max-width: none; } .atlas__swipe { display: block; } }
 .atlas__line { fill: none; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .25s var(--ease); }
 .atlas__line.is-on { stroke-width: 11; }
@@ -914,11 +916,10 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__label { font: 650 21px/1 var(--font-display); letter-spacing: -.02em; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; pointer-events: none; }
 .atlas__num { font: 800 14px/1 var(--font-display); fill: var(--ink); pointer-events: none; }
 .atlas__num--terminal { fill: var(--paper); }
-.atlas__card { position: absolute; left: 16px; bottom: 16px; right: 16px; max-width: 46ch; margin: 0; padding: 12px 16px; border-radius: var(--radius-field);
-  background: color-mix(in srgb, var(--ink) 92%, transparent); color: var(--wall); font-size: var(--step--1); display: grid; gap: 2px; pointer-events: none; }
+.atlas__card { margin: 0; padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line);
+  background: var(--wall-2); color: var(--ink); font-size: var(--step--1); display: grid; gap: var(--s-1); }
 .atlas__card strong { font: 700 var(--step-0)/1.2 var(--font-display); }
-.atlas__card em { font-style: normal; opacity: .8; }
-@media (max-width: 720px) { .atlas__card { position: static; max-width: none; border-radius: 0; } }
+.atlas__card em { font-style: normal; color: var(--ink-2); }
 .atlas__journeys h2 { font-size: var(--step-2); margin: 0 0 var(--s-3); }
 .atlas__chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
 .atlas__chip { --jl: var(--ink); display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px 8px 10px; border-radius: var(--radius-control);
