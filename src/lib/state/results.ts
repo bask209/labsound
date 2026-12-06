@@ -68,8 +68,24 @@ export async function listResults(): Promise<any[]> {
   } catch { return []; }
 }
 
-export async function clearResults(): Promise<void> {
-  try { const db = await open(); await new Promise<void>((res) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => res(); }); db.close(); } catch { /* ignore */ }
+export function clearResults(): Promise<string[]> {
+  return write([STORE, RUNS], (tx, done) => {
+    tx.objectStore(STORE).clear();
+    const removed: string[] = [];
+    const runs = tx.objectStore(RUNS);
+    const request = runs.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) { done(removed); return; }
+      const state = cursor.value.state;
+      // A stale pointer and a stale answer can only look up an existing active run.
+      if (state === 'completed' || state === 'invalid') {
+        removed.push(String(cursor.primaryKey));
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+  });
 }
 
 async function write<T>(stores: string[], work: (tx: IDBTransaction, done: (value: T) => void) => void): Promise<T> {

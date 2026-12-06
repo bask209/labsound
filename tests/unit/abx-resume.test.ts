@@ -6,7 +6,7 @@ import {
   deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume, sealAbxRun,
   startAbxRun, type AbxAnswer,
 } from '../../src/lib/experiments/abx-resume';
-import { getAbxRun, listResults, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
+import { clearResults, getAbxRun, listResults, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
 
 const config: ExperimentConfig = {
   id: 'sealed-run', kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 4, sourceA: 'a', sourceB: 'b',
@@ -137,6 +137,23 @@ describe('ABX run and tab resume', () => {
     expect(await updateAbxRun(config.id, 3, false, () => ({ answer: answer(3) }))).toBe('ended');
     expect(await readAbxResume()).toEqual({ status: 'ended' });
     expect(storage.has(storageKey)).toBe(false);
+  });
+
+  it('clears terminal runs and history, and stale writes stay ended', async () => {
+    await start();
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    await updateAbxRun(config.id, 1, true, () => ({ result: { config, status: 'invalid' } }));
+    const other = { ...config, id: 'other-run' };
+    await startAbxRun(await sealAbxRun(createAbx(other, () => 0.25), meta));
+    const otherRun = await getAbxRun(other.id);
+    expect(await clearResults()).toEqual([config.id]);
+    expect(await listResults()).toEqual([]);
+    expect(await getAbxRun(config.id)).toBeUndefined();
+    expect(await getAbxRun(other.id)).toEqual(otherRun);
+    expect(await readAbxResume()).toEqual({ status: 'ended' });
+    const replay = vi.fn(() => ({ answer: answer(1) }));
+    expect(await updateAbxRun(config.id, 1, false, replay)).toBe('ended');
+    expect(replay).not.toHaveBeenCalled();
   });
 
   it('drops only the pointer, and expires an active record strictly after the cutoff', async () => {

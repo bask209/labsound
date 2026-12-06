@@ -4,6 +4,7 @@ import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
 import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportPayload, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
+import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
 const KINDS: ProfileKind[] = ['wired', 'usb-dac', 'bluetooth', 'laptop', 'monitors', 'other'];
 
@@ -33,7 +34,20 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     }
     refresh();
   };
-  const del = async () => { if (!confirm(t('results.deleteConfirm'))) return; await clearResults(); setMsg({ text: t('results.deleted') }); refresh(); };
+  const exportAll = async () => {
+    const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
+    downloadText('labsound-results.json', exportPayload(currentRows, currentProfiles));
+  };
+  const del = async () => {
+    if (!confirm(t('results.deleteConfirm'))) return;
+    try {
+      await Promise.all((await clearResults()).map(deleteAbxKey));
+      setMsg({ text: t('results.deleted') });
+      refresh();
+    } catch {
+      setMsg({ text: t('results.deleteStorageError'), error: true });
+    }
+  };
   const addSetup = async (e: Event) => {
     e.preventDefault();
     if (!form.name.trim()) return;
@@ -98,10 +112,10 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         </>
       )}
       <div class="cluster">
-        <button type="button" class="btn" disabled={!rows?.length && !profiles.length} onClick={() => downloadText('labsound-results.json', exportPayload(rows ?? [], profiles))}>{t('results.exportAll')}</button>
+        <button type="button" class="btn" disabled={rows === null} onClick={exportAll}>{t('results.exportAll')}</button>
         <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
         <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} aria-label={t('results.importLabel')} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
-        <button type="button" class="btn btn--stop" disabled={!rows?.length} onClick={del}>{t('results.deleteAll')}</button>
+        <button type="button" class="btn btn--stop" disabled={rows === null} onClick={del}>{t('results.deleteAll')}</button>
       </div>
     </div>
   );

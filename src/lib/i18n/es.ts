@@ -1037,6 +1037,7 @@ const es: Dict = {
     importError: 'Este archivo no es una exportación de resultados de LabSound o usa una versión no compatible. No se importó nada.',
     deleteAll: 'Borrar todos los resultados',
     deleteConfirm: '¿Borrar todos los resultados guardados en este dispositivo? No se puede deshacer.',
+    deleteStorageError: 'No se pudieron eliminar los resultados de este dispositivo.',
     deleted: 'Se borraron todos los resultados de este dispositivo.',
     multiple: 'Si revisas muchas pruebas, algunas parecerán significativas por azar. Con {count} pruebas completadas y α = 0,05, se esperaría que como mucho unas {expected} llegaran a p < 0,05 solo adivinando (menos en pruebas cortas, donde no se puede alcanzar exactamente p = 0,05).',
     setupsTitle: 'Tus equipos de escucha',

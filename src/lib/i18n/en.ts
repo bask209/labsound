@@ -1036,6 +1036,7 @@ const en = {
     importError: 'This file is not a LabSound results export, or it uses an unsupported version. Nothing was imported.',
     deleteAll: 'Delete all results',
     deleteConfirm: 'Delete every result stored on this device? This cannot be undone.',
+    deleteStorageError: 'The results could not be deleted from this device.',
     deleted: 'All results were deleted from this device.',
     multiple: 'If you look at many runs, some will look significant by chance. With {count} completed runs at α = 0.05, at most about {expected} would be expected to reach p < 0.05 by guessing alone (fewer for short runs, where exactly p = 0.05 cannot be reached).',
     setupsTitle: 'Your listening setups',

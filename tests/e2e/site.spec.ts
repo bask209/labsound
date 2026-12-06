@@ -1422,6 +1422,54 @@ async function abxKey(page: Page, id: string, bare = false) {
 }
 
 test.describe('A15 (Opus)', () => {
+  test('Delete all results erases terminal ABX data from IndexedDB', async ({ page, context }) => {
+    await startFileAbx(page);
+    await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    const id = await resumeId(page);
+    const copy = await copyAbxSnapshot(page);
+    await expect(copy.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
+    await expect(page.getByRole('alert')).toContainText('volume setting changed');
+    expect(await abxRunRecord(page, id)).toMatchObject({ state: 'invalid' });
+
+    const history = await context.newPage();
+    await history.goto('/en/my-results');
+    await expect(history.getByRole('cell', { name: 'Invalid', exact: true })).toBeVisible();
+    history.once('dialog', (dialog) => dialog.accept());
+    await history.getByRole('button', { name: 'Delete all results' }).click();
+    await expect(history.getByRole('status')).toContainText('All results were deleted');
+    expect(await abxHistory(history)).toEqual([]);
+    expect(await abxRunRecord(history, id)).toBeNull();
+    expect(await abxKey(history, id)).toBe(false);
+    await copy.reload();
+    await expect(copy.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxHistory(copy)).toEqual([]);
+  });
+
+  test('Export all includes a result committed in another tab', async ({ page, context }) => {
+    const row = (id: string) => ({ id, config: { id }, status: 'invalid', n: 2, correct: 0, pValue: null });
+    const upload = async (tab: Page, id: string) => {
+      await tab.locator('input[type=file]').setInputFiles({
+        name: 'backup.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ format: 'labsound.results', schema: 1, results: [row(id)] })),
+      });
+      await expect(tab.getByRole('status')).toContainText('Imported 1 result.');
+    };
+    await page.goto('/en/my-results');
+    await upload(page, 'first');
+    const table = page.getByRole('cell', { name: 'Invalid', exact: true });
+    await expect(table).toHaveCount(1);
+    const other = await context.newPage();
+    await other.goto('/en/my-results');
+    await upload(other, 'second');
+    await expect(table).toHaveCount(1);
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export all (JSON)' }).click();
+    const { results } = JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
+    expect(results.map(({ id }: { id: string }) => id).sort()).toEqual(['first', 'second']);
+  });
+
   for (const active of [false, true]) {
     test(active ? 'a stale v2 snapshot cannot join or export an active v3 run' : 'a v2 snapshot and key cannot replay an acknowledged answer', async ({ page, context }) => {
       // Both copied tabs were able to start or continue a session when locks were unavailable.
