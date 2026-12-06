@@ -64,3 +64,29 @@ for (const route of ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonor
     });
   }
 }
+
+for (const [route, development, sealed, holdout] of [
+  ['/en/open-science/matching-v2', 'Development validation', 'Sealed evaluation', 'Holdout results'],
+  ['/en/open-science/provenance-v2', 'Development data and validation', 'Sealed evaluation', 'Holdout results'],
+  ['/es/ciencia-abierta/alineacion-v2', 'Validación de desarrollo', 'Evaluación sellada', 'Resultados de la prueba reservada'],
+  ['/es/ciencia-abierta/procedencia-v2', 'Datos y validación de desarrollo', 'Evaluación sellada', 'Resultados de la prueba reservada'],
+]) {
+  test(`${route} keeps metric headings readable in labelled scroll regions at 390px`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(route);
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of [development, sealed, holdout]) {
+      const region = page.getByRole('region', { name, exact: true });
+      await expect(region.getByRole('table')).toBeVisible();
+      const headings = await region.getByRole('columnheader').evaluateAll((cells) => cells.map((cell) => ({
+        text: cell.textContent,
+        retainsWords: getComputedStyle(cell).overflowWrap === 'normal' && cell.scrollWidth <= cell.clientWidth,
+      })));
+      expect(headings).toHaveLength(5);
+      expect(headings.filter(({ retainsWords }) => !retainsWords)).toEqual([]);
+      await region.focus();
+      await region.press('ArrowRight');
+      await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    }
+  });
+}
