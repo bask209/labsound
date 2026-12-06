@@ -6,7 +6,7 @@ import {
   acquireAbxRun, deleteAbxKey, discardAbxResume, noteAbxAnswer, pointToAbxRun, readAbxResume, sealAbxRun,
   startAbxRun, type AbxAnswer,
 } from '../../src/lib/experiments/abx-resume';
-import { clearResults, getAbxRun, listResults, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
+import { clearResults, getAbxRun, listResults, registerAbxRun, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
 
 const config: ExperimentConfig = {
   id: 'sealed-run', kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 4, sourceA: 'a', sourceB: 'b',
@@ -25,7 +25,7 @@ async function start() {
   pointToAbxRun(config.id);
 }
 
-async function keyEntry(replace?: CryptoKey): Promise<any> {
+async function keyEntry(replace?: CryptoKey | { key: CryptoKey }): Promise<any> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('labsound-abx-resume');
     open.onupgradeneeded = () => open.result.createObjectStore('keys');
@@ -164,10 +164,13 @@ describe('ABX run and tab resume', () => {
     expect((await readAbxResume())?.status).toBe('ready'); // another tab can discover a library run
     const { updatedAt } = (await getAbxRun(config.id))!;
     const unprotected = () => false;
-    expect(await sweepAbxRuns(updatedAt, 'boundary', unprotected)).toEqual([]);
-    expect(await sweepAbxRuns(updatedAt + 1, 'first', unprotected)).toEqual([]);
-    expect(await sweepAbxRuns(updatedAt + 1, 'first', unprotected)).toEqual([]);
-    expect(await sweepAbxRuns(updatedAt + 1, 'second', unprotected)).toEqual([config.id]);
+    await sweepAbxRuns(updatedAt, 'boundary', unprotected);
+    expect(await getAbxRun(config.id)).not.toHaveProperty('expiryVisit');
+    await sweepAbxRuns(updatedAt + 1, 'first', unprotected);
+    await sweepAbxRuns(updatedAt + 1, 'first', unprotected);
+    expect(await getAbxRun(config.id)).toMatchObject({ expiryVisit: 'first' });
+    await sweepAbxRuns(updatedAt + 1, 'second', unprotected);
+    expect(await getAbxRun(config.id)).toBeUndefined();
     expect(await readAbxResume()).toEqual({ status: 'ended' });
   });
 
@@ -175,13 +178,14 @@ describe('ABX run and tab resume', () => {
     await start();
     const { updatedAt } = (await getAbxRun(config.id))!;
     const unprotected = () => false;
-    expect(await sweepAbxRuns(updatedAt + 1, 'first', unprotected)).toEqual([]);
-    expect(await sweepAbxRuns(updatedAt - 1, 'backward', unprotected)).toEqual([]);
+    await sweepAbxRuns(updatedAt + 1, 'first', unprotected);
+    await sweepAbxRuns(updatedAt - 1, 'backward', unprotected);
     expect(await getAbxRun(config.id)).not.toHaveProperty('expiryVisit');
     vi.spyOn(Date, 'now').mockReturnValue(updatedAt - 10_000);
     await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
     expect(await getAbxRun(config.id)).toMatchObject({ updatedAt });
-    expect(await sweepAbxRuns(updatedAt + 1, 'next-forward', unprotected)).toEqual([]);
+    await sweepAbxRuns(updatedAt + 1, 'next-forward', unprotected);
+    expect(await getAbxRun(config.id)).toMatchObject({ expiryVisit: 'next-forward' });
   });
 
   it('protects a locally owned or answered run even after another visit marks it old', async () => {
@@ -195,14 +199,48 @@ describe('ABX run and tab resume', () => {
     const release = await acquireAbxRun(config.id);
     expect(release).not.toBeNull();
     const unprotected = () => false;
-    expect(await sweepAbxRuns(later, 'other', unprotected)).toEqual([]);
+    await sweepAbxRuns(later, 'other', unprotected);
     expect((await readAbxResume())?.status).toBe('ready');
     release!();
     await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
     noteAbxAnswer(config.id);
     clock.mockReturnValue(later + 49 * 3600 * 1000);
-    expect(await sweepAbxRuns(Date.now(), 'other', unprotected)).toEqual([]);
+    await sweepAbxRuns(Date.now(), 'other', unprotected);
     expect((await readAbxResume())?.status).toBe('ready');
+    expect(await keyEntry()).toHaveProperty('key');
+  });
+
+  it('retries orphan key cleanup after one aborted deletion', async () => {
+    const initial = Date.UTC(2026, 0, 1);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(initial);
+    await start();
+    expect((await readAbxResume())?.status).toBe('ready');
+    clock.mockReturnValue(initial + 49 * 3600 * 1000);
+    await sweepAbxRuns(initial + 1, 'prior-visit', () => false);
+    const original = IDBObjectStore.prototype.delete;
+    let aborted = false;
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (this: IDBObjectStore, key) {
+      const request = original.call(this, key);
+      if (this.name === 'keys' && !aborted) {
+        aborted = true;
+        request.addEventListener('success', () => this.transaction.abort());
+      }
+      return request;
+    });
+    expect(await readAbxResume()).toEqual({ status: 'ended' });
+    expect(aborted).toBe(true);
+    expect(await getAbxRun(config.id)).toBeUndefined();
+    expect(await keyEntry()).toHaveProperty('key');
+    expect(await readAbxResume()).toBeNull();
+    expect(await keyEntry()).toBeUndefined();
+  });
+
+  it('keeps a key during Begin while the run is reserved but still undiscoverable', async () => {
+    const { run, key } = await sealAbxRun(createAbx(config, () => 0.25), meta);
+    await registerAbxRun(run);
+    await keyEntry({ key });
+    expect(await readAbxResume()).toBeNull();
+    expect(await getAbxRun(config.id)).toMatchObject({ state: 'starting' });
     expect(await keyEntry()).toHaveProperty('key');
   });
 

@@ -123,7 +123,7 @@ async function write<T>(stores: string[], work: (tx: IDBTransaction, done: (valu
   } finally { db.close(); }
 }
 
-/** Register a new ID without replacing an existing run or terminal result. */
+/** Reserve a new ID before writing its key in the separate key database. */
 export function registerAbxRun(run: AbxRun): Promise<'created' | 'exists' | 'ended'> {
   return write([RUNS, STORE], (tx, done) => {
     const runs = tx.objectStore(RUNS), results = tx.objectStore(STORE);
@@ -134,9 +134,25 @@ export function registerAbxRun(run: AbxRun): Promise<'created' | 'exists' | 'end
       const history = results.get(id);
       history.onsuccess = () => {
         if (history.result?.status === 'completed' || history.result?.status === 'invalid') { done('ended'); return; }
-        runs.add(run);
+        runs.add({ ...run, state: 'starting' });
         done('created');
       };
+    };
+  });
+}
+
+export function activateAbxRun(id: string): Promise<boolean> {
+  return write([RUNS], (tx, done) => {
+    const runs = tx.objectStore(RUNS);
+    const request = runs.get(id);
+    request.onsuccess = () => {
+      const run: AbxRun | undefined = request.result;
+      if (run?.state !== 'starting') { done(false); return; }
+      run.state = 'active';
+      run.updatedAt = Math.max(run.updatedAt, Date.now());
+      delete run.expiryVisit;
+      runs.put(run);
+      done(true);
     };
   });
 }
@@ -184,22 +200,20 @@ export function updateAbxRun(id: string, expectedIndex: number, terminal: boolea
   });
 }
 
-export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: string) => boolean): Promise<string[]> {
+export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: string) => boolean): Promise<void> {
   return write([RUNS], (tx, done) => {
-    const expired: string[] = [];
     const request = tx.objectStore(RUNS).openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
-      if (!cursor) { done(expired); return; }
+      if (!cursor) { done(undefined); return; }
       const run: AbxRun = cursor.value;
-      if (run.state === 'active') {
+      if (run.state === 'active' || run.state === 'starting') {
         if (run.updatedAt < cutoff && !protectedHere(run.config.id)) {
           // A changed wall clock can make a fresh run look old during one visit.
           if (run.expiryVisit === undefined) {
             run.expiryVisit = visit;
             cursor.update(run);
           } else if (run.expiryVisit !== visit) {
-            expired.push(run.config.id);
             cursor.delete();
           }
         } else if (run.expiryVisit !== undefined) {
@@ -219,7 +233,7 @@ export function withdrawAbxRun(id: string): Promise<boolean> {
     const request = runs.get(id);
     request.onsuccess = () => {
       const run: AbxRun | undefined = request.result;
-      const untouched = run?.state === 'active' && run.answers.length === 0;
+      const untouched = run?.state === 'starting' || (run?.state === 'active' && run.answers.length === 0);
       if (untouched) runs.delete(id);
       done(untouched);
     };
@@ -249,7 +263,7 @@ export async function importResults(rs: ResultRow[]): Promise<{ written: number;
       const r = rs[i];
       const run = runs.get(r.config.id);
       run.onsuccess = () => {
-        if (run.result?.state === 'active') { next(i + 1); return; }
+        if (run.result?.state === 'active' || run.result?.state === 'starting') { next(i + 1); return; }
         const existing = results.get(r.config.id);
         existing.onsuccess = () => {
           if (existing.result?.status !== 'completed' && (existing.result?.status !== 'invalid' || r.status === 'completed')) {

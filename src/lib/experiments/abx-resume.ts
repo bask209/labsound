@@ -1,13 +1,13 @@
 import type { ExperimentConfig, ExperimentResult, Trial } from '../../contracts';
 import {
-  getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
+  activateAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
 } from '../state/results';
 import { restoreAbx, type AbxSession } from './abx';
 
 const RESUME_KEY = 'labsound.abx.resume';
 const ANSWERED_PREFIX = 'labsound.abx.answered:';
 const owners = new Map<string, number>();
-const answeredHere = new Set<string>();
+const answeredWithoutStorage = new Set<string>();
 let visit: string | undefined;
 const KEY_DB = 'labsound-abx-resume';
 const KEY_STORE = 'keys';
@@ -29,17 +29,17 @@ function trackOwner(id: string, release?: () => void): () => void {
 
 /** Keep a run answered in this tab eligible for handoff even after navigating away. */
 export function noteAbxAnswer(id: string): void {
-  answeredHere.add(id);
-  try { sessionStorage.setItem(ANSWERED_PREFIX + id, '1'); } catch { /* storage unavailable */ }
+  try { sessionStorage.setItem(ANSWERED_PREFIX + id, '1'); }
+  catch { answeredWithoutStorage.add(id); }
 }
 
 function forgetAbxAnswer(id: string): void {
-  answeredHere.delete(id);
+  answeredWithoutStorage.delete(id);
   try { sessionStorage.removeItem(ANSWERED_PREFIX + id); } catch { /* storage unavailable */ }
 }
 
 function protectedHere(id: string): boolean {
-  if (owners.has(id) || answeredHere.has(id)) return true;
+  if (owners.has(id) || answeredWithoutStorage.has(id)) return true;
   try { return sessionStorage.getItem(ANSWERED_PREFIX + id) !== null; } catch { return false; }
 }
 
@@ -74,7 +74,7 @@ export interface AbxRun {
   sealed: SealedAssignments | null;
   meta?: ResumeMeta;
   answers: AbxAnswer[];
-  state: 'active' | 'completed' | 'invalid';
+  state: 'starting' | 'active' | 'completed' | 'invalid';
   updatedAt: number;
   expiryVisit?: string;
 }
@@ -117,11 +117,12 @@ export async function sealAbxRun(session: AbxSession, meta: ResumeMeta) {
 
 export async function startAbxRun({ run, key }: Awaited<ReturnType<typeof sealAbxRun>>): Promise<void> {
   const id = run.config.id;
-  await keyTransaction('readwrite', (store) => store.add({ key, at: Date.now() }, id));
+  if (await registerAbxRun({ ...run, updatedAt: Date.now() }) !== 'created') throw new Error('ABX ID already exists');
   try {
-    if (await registerAbxRun({ ...run, updatedAt: Date.now() }) !== 'created') throw new Error('ABX ID already exists');
+    await keyTransaction('readwrite', (store) => store.add({ key, at: Date.now() }, id));
+    if (!await activateAbxRun(id)) throw new Error('ABX run could not be activated');
   } catch (error) {
-    await deleteAbxKey(id);
+    try { await cancelUnstartedAbxRun(id); } catch { /* retry cleanup on a later visit */ }
     throw error;
   }
   void collectExpiredRuns();
@@ -140,17 +141,31 @@ async function collectExpiredRuns(): Promise<void> {
   try {
     const cutoff = Date.now() - RUN_MAX_AGE_MS;
     visit ??= crypto.randomUUID();
-    for (const id of await sweepAbxRuns(cutoff, visit, protectedHere)) await deleteAbxKey(id);
+    await sweepAbxRuns(cutoff, visit, protectedHere);
+    const ids = await keyTransaction('readonly', (store) => store.getAllKeys());
+    for (const id of ids) {
+      if (typeof id === 'string') await deleteUnclaimedKey(id);
+    }
   } catch { /* try again on the next visit or Begin */ }
 }
 
-function parsePointer(raw: string) {
-  try { return JSON.parse(raw); } catch { return null; }
+async function deleteUnclaimedKey(id: string) {
+  const run = await getAbxRun(id);
+  if (run?.state !== 'active' && run?.state !== 'starting') await deleteAbxKey(id);
 }
 
-function pointerId(value: ReturnType<typeof parsePointer>): string | undefined {
+type PointerFields = { runId?: unknown; snap?: { config?: { id?: unknown } } };
+
+function parsePointer(raw: string): PointerFields | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch { return null; }
+}
+
+function pointerId(value: PointerFields | null): string | undefined {
   const id = value?.runId;
-  if (typeof id === 'string' && id && Object.keys(value).length === 1) return id;
+  if (value && typeof id === 'string' && id && Object.keys(value).length === 1) return id;
 }
 
 export function pointToAbxRun(id: string): void {
@@ -259,12 +274,9 @@ export async function readAbxResume(id?: string): Promise<AbxResume | null> {
     return readRun(await getAbxRun(runId), raw);
   }
   removeResume(raw);
-  const keyId = value?.runId ?? value?.snap?.config?.id;
-  try {
+  for (const keyId of new Set([value?.runId, value?.snap?.config?.id])) {
     // An obsolete snapshot may name the same ID as an authoritative run.
-    if (typeof keyId === 'string' && keyId && (await getAbxRun(keyId))?.state !== 'active') {
-      await deleteAbxKey(keyId);
-    }
-  } catch { /* best-effort cleanup */ }
+    try { if (typeof keyId === 'string' && keyId) await deleteUnclaimedKey(keyId); } catch { /* best effort */ }
+  }
   return null;
 }

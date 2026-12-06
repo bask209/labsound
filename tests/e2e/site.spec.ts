@@ -1555,6 +1555,51 @@ test.describe('A15 (Opus)', () => {
     expect(await abxHistory(page)).toEqual([]);
   });
 
+  test('a later visit retries deleting an orphan key after an aborted sweep', async ({ page, context }) => {
+    const start = Date.UTC(2026, 0, 1), later = start + 49 * 3600 * 1000;
+    await context.addInitScript(() => {
+      const now = Date.now;
+      Date.now = () => Number(sessionStorage.getItem('__a12Now') ?? now());
+    });
+    await startFileAbx(page, start);
+    const id = await resumeId(page);
+    await page.goto('/en');
+
+    const visit = async (abortKeyDelete: boolean) => {
+      const tab = await context.newPage();
+      await tab.addInitScript(({ later, id, abortKeyDelete }) => {
+        sessionStorage.setItem('__a12Now', String(later));
+        if (!abortKeyDelete) return;
+        const remove = IDBObjectStore.prototype.delete;
+        IDBObjectStore.prototype.delete = function (key) {
+          const request = remove.call(this, key);
+          if (this.name === 'keys' && key === id && !document.documentElement.dataset.abortedKeyDelete) {
+            request.addEventListener('success', () => {
+              this.transaction.abort();
+              document.documentElement.dataset.abortedKeyDelete = 'true';
+            });
+          }
+          return request;
+        };
+      }, { later, id, abortKeyDelete });
+      await tab.goto('/en/challenges/abx');
+      await expect(tab.getByRole('button', { name: 'Load and check' })).toBeVisible();
+      return tab;
+    };
+
+    const first = await visit(false);
+    expect(await abxRunRecord(first, id)).toMatchObject({ updatedAt: start });
+    await first.close();
+    const second = await visit(true);
+    await expect(second.locator('html')).toHaveAttribute('data-aborted-key-delete', 'true');
+    expect(await abxRunRecord(second, id)).toBeNull();
+    expect(await abxKey(second, id)).toBe(true);
+    await second.close();
+    const third = await visit(false);
+    expect(await abxRunRecord(third, id)).toBeNull();
+    expect(await abxKey(third, id)).toBe(false);
+  });
+
   for (const active of [false, true]) {
     test(active ? 'a stale v2 snapshot cannot join or export an active v3 run' : 'a v2 snapshot and key cannot replay an acknowledged answer', async ({ page, context }) => {
       // Both copied tabs were able to start or continue a session when locks were unavailable.
