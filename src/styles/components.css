@@ -869,23 +869,21 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .atlas__swipe { display: none; margin: 0; padding: 8px 16px 0; color: var(--ink-2); }
 @media (max-width: 720px) { .atlas__map { width: 820px; max-width: none; } .atlas__swipe { display: block; } }
-.atlas__line { fill: none; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; transition: opacity .25s var(--ease), stroke-width .25s var(--ease); }
-.atlas__line.is-off { opacity: .13; }
+.atlas__line { fill: none; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .25s var(--ease); }
 .atlas__line.is-on { stroke-width: 11; }
 .atlas__station { cursor: pointer; outline: none; }
 .atlas__hit { fill: transparent; }
-.atlas__marker { fill: var(--paper); stroke: var(--ink); stroke-width: 4; transition: fill .15s, transform .15s var(--ease); transform-box: fill-box; transform-origin: center; }
-.atlas__station--terminal .atlas__marker { fill: var(--ink); stroke: var(--ink); }
-.atlas__station:is(:hover, .is-hot, :focus-visible) circle.atlas__marker { fill: var(--room, var(--lemon)); transform: scale(1.18); }
-.atlas__station:is(:hover, .is-hot, :focus-visible) rect.atlas__marker { fill: var(--lemon); }
+.atlas__marker { fill: var(--paper); stroke: var(--ink); stroke-width: 4; transition: transform .15s var(--ease); transform-box: fill-box; transform-origin: center; }
+.atlas__station--terminal .atlas__marker { fill: var(--ink); }
+.atlas__station:is(.is-on, :hover) .atlas__marker { stroke: var(--station-line, var(--ink)); stroke-width: 6; }
+.atlas__station:is(:hover, :focus-visible) .atlas__marker { transform: scale(1.18); }
 .atlas__station:focus-visible .atlas__marker { stroke: var(--focus); stroke-width: 6; }
 .atlas__label { font: 650 21px/1 var(--font-display); letter-spacing: -.02em; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; pointer-events: none; }
 .atlas__num { font: 800 14px/1 var(--font-display); fill: var(--ink); pointer-events: none; }
-.atlas__num--terminal { fill: var(--lemon); }
-.atlas__station.is-dim { opacity: .35; }
+.atlas__num--terminal { fill: var(--paper); }
 .atlas__card { position: absolute; left: 16px; bottom: 16px; right: 16px; max-width: 46ch; margin: 0; padding: 12px 16px; border-radius: var(--radius-field);
   background: color-mix(in srgb, var(--ink) 92%, transparent); color: var(--wall); font-size: var(--step--1); display: grid; gap: 2px; pointer-events: none; }
-.atlas__card strong { font: 700 var(--step-0)/1.2 var(--font-display); color: var(--lemon); }
+.atlas__card strong { font: 700 var(--step-0)/1.2 var(--font-display); }
 .atlas__card em { font-style: normal; opacity: .8; }
 @media (max-width: 720px) { .atlas__card { position: static; max-width: none; border-radius: 0; } }
 .atlas__journeys h2 { font-size: var(--step-2); margin: 0 0 var(--s-3); }
@@ -893,10 +891,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__chip { --jl: var(--ink); display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px 8px 10px; border-radius: var(--radius-control);
   border: 2px solid var(--line-strong); background: var(--paper); color: var(--ink); font: 600 var(--step--1)/1.2 var(--font-text); cursor: pointer; text-align: left; }
 .atlas__chip:hover { border-color: var(--jl); background: var(--wall); }
-.atlas__chip[aria-pressed='true'] { border-color: var(--jl); background: var(--jl); color: #fff; }
+.atlas__chip[aria-pressed='true'] { border-color: var(--jl); background: color-mix(in srgb, var(--jl) 14%, var(--paper)); }
 .atlas__chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .atlas__swatch { width: 26px; height: 8px; border-radius: 4px; background: var(--jl); flex: none; }
-.atlas__chip[aria-pressed='true'] .atlas__swatch { background: #fff; }
 .atlas__detail { margin-top: var(--s-4); padding: var(--s-4) var(--s-5); border-left: 8px solid var(--jl); background: var(--paper); border-radius: 0 var(--radius-panel) var(--radius-panel) 0; display: grid; gap: var(--s-3); }
 .atlas__desc { margin: 0; font-size: var(--step-1); max-width: 60ch; }
 .atlas__time { display: inline-block; margin-left: 6px; font-size: var(--step--1); color: var(--ink-2); }

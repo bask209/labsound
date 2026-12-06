@@ -1,0 +1,47 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const atlases = ['/en/museum', '/es/museo'];
+
+function luminance(rgb: string) {
+  const channels = rgb.match(/[\d.]+/g)!.map((value) => {
+    const srgb = Number(value) / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+async function expectReadableStations(page: Page) {
+  const labels = await page.locator('.atlas__label').evaluateAll((nodes) => nodes.map((label) => {
+    const { fill, stroke } = getComputedStyle(label);
+    let opacity = 1;
+    for (let el: Element | null = label; el; el = el.parentElement) {
+      opacity *= Number(getComputedStyle(el).opacity);
+    }
+    return { name: label.textContent, fill, stroke, opacity };
+  }));
+  expect(labels).toHaveLength(15);
+  for (const { name, fill, stroke, opacity } of labels) {
+    expect(opacity, name ?? '').toBe(1);
+    const [light, dark] = [luminance(fill), luminance(stroke)].sort((a, b) => b - a);
+    expect((light + 0.05) / (dark + 0.05), name ?? '').toBeGreaterThanOrEqual(4.5);
+  }
+}
+
+for (const route of atlases) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`${route} station labels retain their contrast in ${colorScheme} mode`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.goto(route);
+      await expectReadableStations(page);
+
+      const journey = page.locator('.atlas__chip').first();
+      await journey.click();
+      await expect(journey).toHaveAttribute('aria-pressed', 'true');
+      await expectReadableStations(page);
+      const line = page.locator('.atlas__line.is-on');
+      const lineColor = await line.evaluate((el) => getComputedStyle(el).stroke);
+      await expect(page.locator('.atlas__station.is-on .atlas__marker').first()).toHaveCSS('stroke', lineColor);
+    });
+  }
+}
