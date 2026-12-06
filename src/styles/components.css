@@ -910,6 +910,18 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__stops a { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); text-decoration: none; padding: 6px 4px; }
 .atlas__stops a::before { content: counter(stop); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--jl); background: var(--paper); font: 800 13px/1 var(--font-display); }
 .atlas__stops a:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .atlas__stops { display: grid; gap: 0; }
+  .atlas__stops li { position: relative; }
+  .atlas__stops li + li::before, .atlas__stops li:not(:last-child)::after {
+    content: ''; position: absolute; inset-inline-start: 16px; width: 4px; height: 50%;
+    margin: 0; background: var(--jl); border-radius: 0;
+  }
+  .atlas__stops li + li::before { top: 0; }
+  .atlas__stops li:not(:last-child)::after { bottom: 0; }
+  .atlas__stops a { position: relative; z-index: 1; min-height: 44px; }
+  .atlas__stops a::before { flex: none; }
+}
 
 /* Journey bar inside a room */
 .journey-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: var(--s-3); padding: 10px 14px; border-radius: var(--radius-field);

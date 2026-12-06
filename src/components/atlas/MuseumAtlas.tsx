@@ -123,7 +123,7 @@ export default function MuseumAtlas({ locale }: Props) {
           ))}
         </ul>
         {journey && (
-          <div class="atlas__detail" style={`--jl:${journey.color}`}>
+          <div class="atlas__detail" ref={(el) => el?.style.setProperty('--jl', journey.color)}>
             <p class="atlas__desc">{t(`atlas.journeys.${journey.id}.desc`)} <span class="atlas__time">{t('atlas.minutes', { n: journey.minutes })}</span></p>
             <ol class="atlas__stops" aria-label={t('atlas.stops')}>
               {journey.stops.map((id) => <li key={id}><a href={href(byId(id))}>{name(byId(id))}</a></li>)}
