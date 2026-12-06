@@ -117,7 +117,7 @@ export const METHODS: Record<string, MethodCard> = {
   },
   perception: {
     equations: [
-      { label: L('2-down-1-up staircase converges where p² = ½', 'La escalera 2 abajo, 1 arriba converge donde p² = ½'), mathml: m('<msup><mi>p</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.5em"/><mo>⇒</mo><mspace width="0.5em"/><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mo>≈</mo><mn>0.707</mn>') },
+      { label: L('Theoretical 2-down-1-up target for a stationary observer', 'Objetivo teórico de la escalera 2 abajo, 1 arriba con un observador estable'), mathml: m('<msup><mi>p</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.5em"/><mo>⇒</mo><mspace width="0.5em"/><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mo>≈</mo><mn>0.707</mn>') },
       { label: L('Threshold estimate (last k reversals)', 'Estimación del umbral (últimas k inversiones)'), mathml: m('<mover><mi>θ</mi><mo>^</mo></mover><mo>=</mo><mi>exp</mi><mo>(</mo><mfrac><mn>1</mn><mi>k</mi></mfrac><munder><mo>∑</mo><mi>i</mi></munder><mi>ln</mi><msub><mi>r</mi><mi>i</mi></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><mtext>cents</mtext><mo>=</mo><mn>1200</mn><msub><mi>log</mi><mn>2</mn></msub><mfrac><mrow><mi>f</mi><mo>+</mo><mi>Δ</mi><mi>f</mi></mrow><mi>f</mi></mfrac>') },
     ],
     params: [
@@ -126,10 +126,10 @@ export const METHODS: Record<string, MethodCard> = {
       { name: L('Noise filter', 'Filtro del ruido'), value: L('511-tap Blackman windowed-sinc low-pass at 8 kHz', 'pasa bajos de sinc con ventana Blackman de 511 coeficientes a 8 kHz') },
     ],
     verify: [
-      { path: 'tests/unit/staircase.test.ts', what: L('Simulated observer: median of 200 runs within ±25 % of the true 70.7 % point', 'Observador simulado: mediana de 200 corridas dentro de ±25 % del verdadero punto de 70,7 %') },
+      { path: 'tests/unit/staircase.test.ts', what: L('Bias and spread for 1000 simulated runs per task with the visitor settings', 'Sesgo y dispersión de 1000 rondas simuladas por tarea con los parámetros de la sala') },
       { path: 'tests/unit/stimuli.test.ts', what: L('Noise ≥ 60 dB down at 12 and 20 kHz; gap exactly silent', 'Ruido ≥ 60 dB por debajo en 12 y 20 kHz; pausa exactamente silenciosa') },
     ],
-    limits: { en: ['One short run has large uncertainty (a factor of about 1.5 or more).', 'Not an audiogram: levels are digital and uncalibrated.'], es: ['Una sola corrida breve tiene gran incertidumbre (un factor de 1,5 o más).', 'No es un audiograma: los niveles son digitales y no están calibrados.'] },
+    limits: { en: ['Estimates from short runs can vary with the responses.', 'Not an audiogram: levels are digital and uncalibrated.'], es: ['Las estimaciones de rondas breves pueden variar según las respuestas.', 'No es un audiograma: los niveles son digitales y no están calibrados.'] },
   },
   dsd: {
     equations: [

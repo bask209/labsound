@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
-import { createStaircase, DEFAULT_2DOWN1UP } from '../../lib/experiments/staircase';
+import { createStaircase, PERCEPTION_STAIRCASES } from '../../lib/experiments/staircase';
 import { toneSamples, lowpassNoise, withGap, sequence } from '../../lib/dsp/stimuli';
 import { playOnce, playLoop, ramp, type LoopHandle } from '../../lib/state/synth';
 import { stopAll } from '../../lib/state/audio';
@@ -13,19 +13,17 @@ const FS = 48000;
 const TONE_DB = -30, NOISE_DB = -32;
 const coin = (): 0 | 1 => (crypto.getRandomValues(new Uint8Array(1))[0] & 1) as 0 | 1;
 
-type Kind = 'pitch' | 'gap';
+type Kind = keyof typeof PERCEPTION_STAIRCASES;
 
 function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; equipment: string }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const cfg = kind === 'pitch'
-    ? { ...DEFAULT_2DOWN1UP, start: 20, min: 0.25, max: 100, maxTrials: 40, maxReversals: 10 }
-    : { ...DEFAULT_2DOWN1UP, start: 20, min: 0.5, max: 80, maxTrials: 40, maxReversals: 10 };
+  const cfg = PERCEPTION_STAIRCASES[kind];
   const sc = useRef<ReturnType<typeof createStaircase> | null>(null);
   const [trialN, setTrialN] = useState(0);
   const [target, setTarget] = useState<0 | 1>(0);
   const [busy, setBusy] = useState(false);
   const [heard, setHeard] = useState(false);
-  const [result, setResult] = useState<number | null | undefined>(undefined);
+  const [result, setResult] = useState<{ threshold: number | null; trials: number; reversals: number } | null>(null);
   const seed = useRef(1);
 
   const stimulus = (which: 0 | 1, value: number) => {
@@ -42,11 +40,12 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     try { await playOnce(`perception-${kind}`, stimulus(target, sc.current.state.value), FS, kind === 'pitch' ? TONE_DB : NOISE_DB); setHeard(true); }
     finally { setBusy(false); }
   };
-  const start = () => { sc.current = createStaircase(cfg); setResult(undefined); setTrialN(1); setTarget(coin()); setHeard(false); };
+  const start = () => { sc.current = createStaircase(cfg); setResult(null); setTrialN(1); setTarget(coin()); setHeard(false); };
   const answer = (a: 0 | 1) => {
     const s = sc.current!; s.respond(a === target);
     if (s.state.done) {
-      const th = s.threshold(); setResult(th);
+      const th = s.threshold();
+      setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length });
       saveResult({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit: kind === 'pitch' ? 'Hz' : 'ms', method: 'labsound.staircase.2down1up@1', equipment: equipment.slice(0, 200) });
       setTrialN(0);
     } else { setTrialN(s.state.trials + 1); setTarget(coin()); setHeard(false); }
@@ -56,13 +55,14 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     <div class="pc__exp">
       {trialN === 0 ? (
         <>
-          {result !== undefined && (
+          {result && (
             <div class="pc__result" role="status">
-              {result === null ? <p>{t('perception.tooFew')}</p> : (
+              {result.threshold === null ? <p>{t('perception.tooFew')}</p> : (
                 <p class="ld__big">{kind === 'pitch'
-                  ? t('perception.pitchResult', { value: formatFixed(result, 1, locale), cents: formatFixed(1200 * Math.log2((1000 + result) / 1000), 1, locale) })
-                  : t('perception.gapResult', { value: formatFixed(result, 1, locale) })}</p>
+                  ? t('perception.pitchResult', { value: formatFixed(result.threshold, 1, locale), cents: formatFixed(1200 * Math.log2((1000 + result.threshold) / 1000), 1, locale) })
+                  : t('perception.gapResult', { value: formatFixed(result.threshold, 1, locale) })}</p>
               )}
+              <p class="small">{t('perception.resultCounts', { trials: result.trials, reversals: result.reversals })}</p>
               <p class="small note">{t('perception.resultNote')}</p>
             </div>
           )}
