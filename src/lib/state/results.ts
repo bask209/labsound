@@ -12,24 +12,50 @@ type ResultRow = { config: { id: string }; status?: string; profile?: unknown };
 export type ProfileKind = 'laptop' | 'wired' | 'usb-dac' | 'bluetooth' | 'monitors' | 'other';
 export interface Profile { id: string; name: string; kind: ProfileKind; notes: string; createdAt: string }
 
-function open(): Promise<IDBDatabase> {
+type DatabaseNotice = 'E_DB_BLOCKED' | 'E_DB_RELOAD';
+const versionChanges = new EventTarget();
+
+export class ResultsDatabaseError extends Error {
+  constructor(readonly code: DatabaseNotice) { super(code); }
+}
+
+export function onResultsVersionChange(listener: () => void): () => void {
+  versionChanges.addEventListener('versionchange', listener);
+  return () => versionChanges.removeEventListener('versionchange', listener);
+}
+
+export function openLocalDatabase(name: string, version: number, upgrade: (db: IDBDatabase) => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, DB_VERSION);
-    req.onupgradeneeded = () => {
-      // Migration is additive: existing stores and records are never touched.
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
-      if (!req.result.objectStoreNames.contains(PROFILES)) req.result.createObjectStore(PROFILES, { keyPath: 'id' });
-      if (!req.result.objectStoreNames.contains(RUNS)) {
-        const runs = req.result.createObjectStore(RUNS, { keyPath: 'config.id' });
-        runs.createIndex('stateTime', ['state', 'updatedAt']);
-        runs.createIndex('sourceStateTime', ['meta.source', 'state', 'updatedAt']);
-      }
+    const req = indexedDB.open(name, version);
+    let blocked = false;
+    req.onupgradeneeded = () => upgrade(req.result);
+    req.onblocked = () => {
+      blocked = true;
+      reject(new ResultsDatabaseError('E_DB_BLOCKED'));
     };
     req.onsuccess = () => {
-      req.result.onversionchange = () => req.result.close();
-      resolve(req.result);
+      const db = req.result;
+      if (blocked) { db.close(); return; }
+      db.onversionchange = () => {
+        db.close();
+        versionChanges.dispatchEvent(new Event('versionchange'));
+      };
+      resolve(db);
     };
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error?.name === 'VersionError' ? new ResultsDatabaseError('E_DB_RELOAD') : req.error);
+  });
+}
+
+function open(): Promise<IDBDatabase> {
+  return openLocalDatabase(DB, DB_VERSION, (db) => {
+    // Database upgrades are additive to preserve existing history and profiles.
+    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+    if (!db.objectStoreNames.contains(PROFILES)) db.createObjectStore(PROFILES, { keyPath: 'id' });
+    if (!db.objectStoreNames.contains(RUNS)) {
+      const runs = db.createObjectStore(RUNS, { keyPath: 'config.id' });
+      runs.createIndex('stateTime', ['state', 'updatedAt']);
+      runs.createIndex('sourceStateTime', ['meta.source', 'state', 'updatedAt']);
+    }
   });
 }
 
@@ -60,12 +86,8 @@ export async function saveResult<R extends ResultRow>(r: R): Promise<boolean> {
 }
 
 export async function listResults(): Promise<any[]> {
-  try {
-    const db = await open();
-    const all = await new Promise<any[]>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-    db.close();
-    return all.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
-  } catch { return []; }
+  const rows = await tx<any[]>(STORE, 'readonly', (store) => store.getAll());
+  return (rows ?? []).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
 }
 
 export function clearResults(): Promise<string[]> {
@@ -262,7 +284,8 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   } finally { db.close(); }
 }
 export async function listProfiles(): Promise<Profile[]> {
-  try { return ((await tx<Profile[]>(PROFILES, 'readonly', (s) => s.getAll())) ?? []).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); } catch { return []; }
+  const profiles = await tx<Profile[]>(PROFILES, 'readonly', (store) => store.getAll());
+  return (profiles ?? []).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 export async function saveProfile(p: Omit<Profile, 'id' | 'createdAt'> & { id?: string; createdAt?: string }): Promise<Profile> {
   const full: Profile = { id: p.id ?? crypto.randomUUID(), createdAt: p.createdAt ?? new Date().toISOString(), name: p.name.slice(0, 80), kind: p.kind, notes: (p.notes ?? '').slice(0, 500) };

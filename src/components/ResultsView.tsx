@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
-import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportPayload, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportPayload, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
@@ -15,9 +15,28 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const [active, setActive] = useState<string | null>(null);
   const [form, setForm] = useState<{ name: string; kind: ProfileKind; notes: string }>({ name: '', kind: 'wired', notes: '' });
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [readFailed, setReadFailed] = useState(false);
+  const [reload, setReload] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const refresh = () => { listResults().then(setRows); listProfiles().then(setProfiles); setActive(getActiveProfile()?.id ?? null); };
-  useEffect(() => { refresh(); }, []);
+  const showStorageError = (error: unknown, fallback: string) => {
+    const key = error instanceof ResultsDatabaseError ? `errors.${error.code}` : fallback;
+    setMsg({ text: t(key), error: true });
+  };
+  const refresh = async () => {
+    try {
+      const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
+      setRows(currentRows); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
+      setReadFailed(false);
+    } catch (error) {
+      setReadFailed(true);
+      showStorageError(error, 'results.readStorageError');
+    }
+  };
+  useEffect(() => {
+    const unsubscribe = onResultsVersionChange(() => setReload(true));
+    void refresh();
+    return unsubscribe;
+  }, []);
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
@@ -29,30 +48,39 @@ export default function ResultsView({ locale }: { locale: Locale }) {
       for (const p of ps) await saveProfile(p);
       const { written, skipped } = await importResults(parsed);
       setMsg({ text: [t('results.imported', { count: written }), t('results.importSkipped', { count: skipped })].join(' ') });
-    } catch {
-      setMsg({ text: t('results.importStorageError'), error: true });
+    } catch (error) {
+      showStorageError(error, 'results.importStorageError');
+      return;
     }
-    refresh();
+    void refresh();
   };
   const exportAll = async () => {
-    const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
-    downloadText('labsound-results.json', exportPayload(currentRows, currentProfiles));
+    try {
+      const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
+      downloadText('labsound-results.json', exportPayload(currentRows, currentProfiles));
+    } catch (error) {
+      showStorageError(error, 'results.readStorageError');
+    }
   };
   const del = async () => {
     if (!confirm(t('results.deleteConfirm'))) return;
     try {
       await Promise.all((await clearResults()).map(deleteAbxKey));
       setMsg({ text: t('results.deleted') });
-      refresh();
-    } catch {
-      setMsg({ text: t('results.deleteStorageError'), error: true });
+      void refresh();
+    } catch (error) {
+      showStorageError(error, 'results.deleteStorageError');
     }
   };
   const addSetup = async (e: Event) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    const p = await saveProfile({ name: form.name.trim(), kind: form.kind, notes: form.notes });
-    setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' }); refresh();
+    try {
+      const p = await saveProfile({ name: form.name.trim(), kind: form.kind, notes: form.notes });
+      setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' }); void refresh();
+    } catch (error) {
+      showStorageError(error, 'results.importStorageError');
+    }
   };
   const date = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s));
   const completed = rows?.filter((r) => r.status === 'completed' && r.pValue !== null && r.pValue !== undefined).length ?? 0;
@@ -64,6 +92,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   return (
     <div class="results">
       <p class="note">{t('results.notClinical')}</p>
+      {reload && <p class="error" role="alert">{t('errors.E_DB_RELOAD')}</p>}
       {msg && <p class={msg.error ? 'error' : 'ok'} role="status">{msg.text}</p>}
 
       <section class="panel setups" aria-labelledby="setups-title">
@@ -76,7 +105,10 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                 <span class="setups__name"><strong>{p.name}</strong><span class="small">{t(`results.kinds.${p.kind}`)}{p.notes ? ` · ${p.notes}` : ''}</span></span>
                 {active === p.id ? <span class="badge">{t('results.inUse')}</span>
                   : <button type="button" class="btn btn--small" onClick={() => { setActiveProfile(p); setActive(p.id); }}>{t('results.useSetup')}</button>}
-                <button type="button" class="btn btn--small" onClick={async () => { await deleteProfile(p.id); refresh(); }} aria-label={`${t('results.deleteSetup')} ${p.name}`}>{t('results.deleteSetup')}</button>
+                <button type="button" class="btn btn--small" onClick={async () => {
+                  try { await deleteProfile(p.id); void refresh(); }
+                  catch (error) { showStorageError(error, 'results.deleteStorageError'); }
+                }} aria-label={`${t('results.deleteSetup')} ${p.name}`}>{t('results.deleteSetup')}</button>
               </li>
             ))}
           </ul>
@@ -91,7 +123,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         {perSetup.some((x) => x.runs > 0) && <ul class="small setups__summary">{perSetup.filter((x) => x.runs > 0).map((x) => <li>{t('results.perSetup', { name: x.p.name, runs: x.runs, sig: x.sig })}</li>)}</ul>}
       </section>
 
-      {rows === null ? <p>{t('common.loading')}</p> : rows.length === 0 ? (
+      {readFailed || reload ? null : rows === null ? <p>{t('common.loading')}</p> : rows.length === 0 ? (
         <div class="results__empty"><p>{t('results.empty')}</p><a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></div>
       ) : (
         <>

@@ -1470,6 +1470,66 @@ test.describe('A15 (Opus)', () => {
     expect(results.map(({ id }: { id: string }) => id).sort()).toEqual(['first', 'second']);
   });
 
+  test('a blocked database upgrade gives history a notice and preserves its rows', async ({ page, context }) => {
+    await page.goto('/en');
+    await page.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('results', { keyPath: 'id' }).add({
+        id: 'previous', config: { id: 'previous' }, status: 'completed', n: 10, correct: 8,
+      });
+      open.onsuccess = () => {
+        window.addEventListener('release-v1', () => open.result.close(), { once: true });
+        resolve();
+      };
+      open.onerror = () => reject(open.error);
+    }));
+    const history = await context.newPage();
+    await history.goto('/en/my-results');
+    await expect(history.getByRole('status')).toContainText('LabSound was updated. Close other LabSound tabs to continue.');
+    await expect(history.getByText('Loading…', { exact: true })).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('release-v1')));
+    await history.reload();
+    await expect(history.getByRole('cell', { name: '8/10', exact: true })).toBeVisible();
+  });
+
+  test('an open results connection closes on version change and a failed import reports an error', async ({ page, context }) => {
+    await page.addInitScript(() => {
+      // Keep a real app connection open past its first read, then allow the app's
+      // versionchange handler to close it and acknowledge the change in the UI.
+      const close = IDBDatabase.prototype.close;
+      let held: IDBDatabase | undefined;
+      IDBDatabase.prototype.close = function () {
+        if (this.name === 'labsound' && !held) { held = this; return; }
+        close.call(this);
+      };
+    });
+    await page.goto('/es/mis-resultados');
+    await expect(page.getByText('Todavía no hay resultados', { exact: false })).toBeVisible();
+    const updater = await context.newPage();
+    await updater.goto('/en');
+    await updater.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound', 4);
+      open.onupgradeneeded = () => open.result.createObjectStore('additive');
+      open.onsuccess = () => { open.result.close(); resolve(); };
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => reject(new Error('The history connection failed to close'));
+    }));
+    const reload = 'LabSound se actualizó. Recarga esta pestaña para continuar.';
+    await expect(page.getByRole('alert')).toHaveText(reload);
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'backup.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ format: 'labsound.results', schema: 1, results: [
+        { id: 'future-schema', config: { id: 'future-schema' }, status: 'invalid', n: 2, correct: 0, pValue: null },
+      ] })),
+    });
+    await expect(page.getByRole('status')).toHaveText(reload);
+    await expect(page.getByText(/Se importó|Se importaron/)).toHaveCount(0);
+    expect(await abxHistory(updater)).toEqual([]);
+    await page.reload();
+    await expect(page.getByRole('status')).toHaveText(reload);
+    await expect(page.getByText('Cargando…', { exact: true })).toHaveCount(0);
+  });
+
   for (const active of [false, true]) {
     test(active ? 'a stale v2 snapshot cannot join or export an active v3 run' : 'a v2 snapshot and key cannot replay an acknowledged answer', async ({ page, context }) => {
       // Both copied tabs were able to start or continue a session when locks were unavailable.

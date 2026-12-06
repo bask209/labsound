@@ -1033,6 +1033,7 @@ const es: Dict = {
     importLabel: 'Importar resultados (JSON)',
     imported: { one: 'Se importó {count} resultado.', other: 'Se importaron {count} resultados.' },
     importSkipped: { one: 'Se omitió {count} conflicto.', other: 'Se omitieron {count} conflictos.' },
+    readStorageError: 'No se pudieron leer los resultados de este dispositivo.',
     importStorageError: 'No se pudieron guardar los resultados en este dispositivo.',
     importError: 'Este archivo no es una exportación de resultados de LabSound o usa una versión no compatible. No se importó nada.',
     deleteAll: 'Borrar todos los resultados',
@@ -1534,6 +1535,8 @@ const es: Dict = {
     made: 'Un proyecto educativo libre y abierto. Sin anuncios, sin cuentas, sin cookies.',
   },
   errors: {
+    E_DB_BLOCKED: 'LabSound se actualizó. Cierra las otras pestañas de LabSound para continuar.',
+    E_DB_RELOAD: 'LabSound se actualizó. Recarga esta pestaña para continuar.',
     E_ABX_STORAGE: 'No se pudo guardar la prueba en este dispositivo. Recarga la página para recuperar el progreso guardado.',
     E_UNSUPPORTED_FORMAT: 'Este tipo de archivo no es compatible. El Laboratorio indica los formatos admitidos junto al selector de archivos.',
     E_UNSUPPORTED_CODEC: 'El contenedor es compatible, pero el códec que contiene ({codec}) no lo es.',

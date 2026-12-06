@@ -21,7 +21,7 @@ import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
-import { updateAbxRun, getActiveProfile } from '../../lib/state/results';
+import { updateAbxRun, getActiveProfile, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -107,8 +107,8 @@ export default function AbxTest({ locale, files, preparePair }: {
     try {
       const initial = await readAbxResume();
       if (alive.current && generation === page.current.generation) restoreView(initial);
-    } catch {
-      if (alive.current && generation === page.current.generation) storageError();
+    } catch (error) {
+      if (alive.current && generation === page.current.generation) storageError(error);
     }
   }
 
@@ -136,13 +136,14 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
+    const unsubscribeVersion = onResultsVersionChange(() => storageError(new ResultsDatabaseError('E_DB_RELOAD')));
     if (!files) void restorePage();
     try {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
     } catch { /* ignore */ }
     return () => {
-      alive.current = false; unsub.current?.();
+      alive.current = false; unsub.current?.(); unsubscribeVersion();
       // Clear removes this inline instance's slots and unfinished snapshot.
       releaseSlots();
       if (files && owner.current) discardAbxResume(owner.current.id);
@@ -384,8 +385,8 @@ export default function AbxTest({ locale, files, preparePair }: {
         outChannels.current = peekAudioContext()?.destination.maxChannelCount ?? 0;
         if (outChannels.current !== meta.outChannels) return 'reasonDevice';
       } });
-    } catch {
-      if (owner.current === run) storageError();
+    } catch (error) {
+      if (owner.current === run) storageError(error);
     } finally {
       answering.current = false;
       if (owner.current === run && !run.writing) setTrialPending(false);
@@ -449,8 +450,8 @@ export default function AbxTest({ locale, files, preparePair }: {
         restoreView(current);
         if (current?.status === 'ended') setNotice('endedElsewhere');
       }
-    } catch {
-      if (owner.current === run) storageError();
+    } catch (error) {
+      if (owner.current === run) storageError(error);
     } finally {
       run.writing = false;
       const reason = run.pendingReason;
@@ -460,11 +461,11 @@ export default function AbxTest({ locale, files, preparePair }: {
     }
   }
 
-  function storageError() {
+  function storageError(error: unknown) {
     pauseTrial();
     releaseRun();
     resetSetup();
-    setErr('E_ABX_STORAGE');
+    setErr(error instanceof ResultsDatabaseError ? error.code : 'E_ABX_STORAGE');
   }
 
   function showResult(r: ExperimentResult) {

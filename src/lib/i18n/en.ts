@@ -1032,6 +1032,7 @@ const en = {
     importLabel: 'Import results (JSON)',
     imported: { one: 'Imported {count} result.', other: 'Imported {count} results.' },
     importSkipped: { one: 'Skipped {count} conflict.', other: 'Skipped {count} conflicts.' },
+    readStorageError: 'The results could not be read from this device.',
     importStorageError: 'The results could not be saved on this device.',
     importError: 'This file is not a LabSound results export, or it uses an unsupported version. Nothing was imported.',
     deleteAll: 'Delete all results',
@@ -1533,6 +1534,8 @@ const en = {
     made: 'A free, open educational project. No ads, no accounts, no cookies.',
   },
   errors: {
+    E_DB_BLOCKED: 'LabSound was updated. Close other LabSound tabs to continue.',
+    E_DB_RELOAD: 'LabSound was updated. Reload this tab to continue.',
     E_ABX_STORAGE: 'The test could not be saved on this device. Reload to recover any saved progress.',
     E_UNSUPPORTED_FORMAT: 'This file type is unsupported. The Audio Lab lists accepted formats beside the file picker.',
     E_UNSUPPORTED_CODEC: 'The container is supported, but the codec inside ({codec}) is not.',

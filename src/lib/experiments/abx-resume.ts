@@ -1,6 +1,6 @@
 import type { ExperimentConfig, ExperimentResult, Trial } from '../../contracts';
 import {
-  getAbxRun, latestLibraryAbxRun, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
+  getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
 } from '../state/results';
 import { restoreAbx, type AbxSession } from './abx';
 
@@ -53,12 +53,7 @@ export type AbxResume =
 type KeyEntry = { key: CryptoKey; at: number };
 
 async function keyTransaction<T>(mode: IDBTransactionMode, request: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const open = indexedDB.open(KEY_DB, 1);
-    open.onupgradeneeded = () => { open.result.createObjectStore(KEY_STORE); };
-    open.onsuccess = () => resolve(open.result);
-    open.onerror = () => reject(open.error);
-  });
+  const db = await openLocalDatabase(KEY_DB, 1, (db) => db.createObjectStore(KEY_STORE));
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(KEY_STORE, mode, { durability: 'strict' });

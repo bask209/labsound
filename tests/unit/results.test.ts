@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { parseImport, exportPayload, getAbxRun, importResults, listProfiles, listResults } from '../../src/lib/state/results';
+import { parseImport, exportPayload, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
 
 const good = { id: 'abc', config: { id: 'abc' }, status: 'completed', n: 16, correct: 12, pValue: 0.0384 };
 describe('results import validation', () => {
@@ -41,4 +41,57 @@ it('keeps v2 history and profiles on upgrade, and counts persisted imports and c
     expect(await importResults([good, { ...pending, correct: 10 }])).toEqual({ written: 0, skipped: 2 });
     expect(await listResults()).toEqual(expect.arrayContaining([expect.objectContaining(good), expect.objectContaining(pending)]));
   } finally { vi.unstubAllGlobals(); }
+});
+
+describe('results database availability', () => {
+  async function openVersion(version: number, upgrade?: (db: IDBDatabase) => void) {
+    return new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('labsound', version);
+      request.onupgradeneeded = () => upgrade?.(request.result);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  it('rejects a blocked read and preserves history when the holder closes', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    try {
+      const holder = await openVersion(1, (db) => {
+        const results = db.createObjectStore('results', { keyPath: 'id' });
+        results.add(good);
+      });
+      try {
+        await expect(listResults()).rejects.toMatchObject({ code: 'E_DB_BLOCKED' });
+      } finally { holder.close(); }
+      expect(await listResults()).toEqual([good]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('closes connections on version change and rejects reads and imports on a newer schema', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const listener = vi.fn();
+    const unsubscribe = onResultsVersionChange(listener);
+    try {
+      await importResults([good]);
+      const holder = await openLocalDatabase('labsound', 3, () => {});
+      try {
+        const newer = await openVersion(4, (db) => db.createObjectStore('additive'));
+        newer.close();
+        expect(listener).toHaveBeenCalledOnce();
+        expect(() => holder.transaction('results')).toThrow(/InvalidStateError/);
+        await expect(listResults()).rejects.toMatchObject({ code: 'E_DB_RELOAD' });
+        await expect(importResults([{ ...good, config: { id: 'another' } }])).rejects.toMatchObject({ code: 'E_DB_RELOAD' });
+      } finally { holder.close(); }
+    } finally { unsubscribe(); vi.unstubAllGlobals(); }
+  });
+
+  it('rejects a write when the current version is missing a required store', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    try {
+      const incomplete = await openVersion(3, (db) => db.createObjectStore('results', { keyPath: 'id' }));
+      incomplete.close();
+      await expect(importResults([good])).rejects.toMatchObject({ name: 'NotFoundError' });
+      expect(await listResults()).toEqual([]);
+    } finally { vi.unstubAllGlobals(); }
+  });
 });
