@@ -119,3 +119,35 @@ for (const [route, loudness, spectrum, chart, json, csv] of [
     expect(text.split('\n')[0]).toBe('frequency_hz,level_dbfs');
   });
 }
+
+function numericValues(text: string) {
+  return text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+}
+
+for (const [card, cardEs, development] of [
+  ['matching', 'alineacion', 'Validación de desarrollo'],
+  ['provenance', 'procedencia', 'Datos y validación de desarrollo'],
+]) {
+  test(`${card} model card localizes the same quantitative evidence`, async ({ page }) => {
+    const article = page.locator('.model-card');
+    const evidence = async () => ({
+      values: numericValues(await article.innerText()).sort(),
+      tableRows: (await article.locator('tbody tr').allInnerTexts()).map(numericValues),
+      links: await article.getByRole('link').evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href)),
+    });
+    await page.goto(`/en/open-science/${card}-v2`);
+    await expect(article.getByRole('heading', { name: 'Sealed evaluation', exact: true })).toBeVisible();
+    const english = await evidence();
+    expect(english.tableRows.length).toBeGreaterThan(2);
+    expect(english.links.some((href) => href.endsWith('/SEALED_EVALUATION.md'))).toBe(true);
+    for (const href of english.links) {
+      expect(href).toMatch(/^https:\/\/github\.com\/bask209\/labsound\/blob\/[a-f0-9]{40}\//);
+    }
+    await page.goto(`/es/ciencia-abierta/${cardEs}-v2`);
+    await expect(article.getByRole('heading', { name: development, exact: true })).toBeVisible();
+    await expect(article.getByRole('heading', { name: 'Evaluación sellada', exact: true })).toBeVisible();
+    await expect(article.getByRole('heading', { name: 'Ficha archivada del modelo v1', exact: true })).toBeVisible();
+    await expect(article.getByRole('columnheader', { name: 'Sensibilidad', exact: true }).first()).toBeVisible();
+    expect(await evidence()).toEqual(english);
+  });
+}
