@@ -459,7 +459,7 @@ test('ABX survives a language switch mid-test without losing answers or re-rando
   expect(answers).toEqual(['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B']);
 });
 
-async function openInspector(page: Page, name: 'Loudness' | 'Spectrum' | 'Provenance') {
+async function openInspector(page: Page, name: 'Loudness' | 'Sonoridad' | 'Spectrum' | 'Provenance') {
   if (await page.evaluate(() => matchMedia('(min-width: 1200px)').matches)) {
     await page.getByRole('tab', { name, exact: true }).click();
   }
@@ -1757,4 +1757,201 @@ test.describe('A7 release blockers (Opus)', () => {
     await run.click();
     await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });
+});
+
+test.describe('A14 science blockers (Opus)', () => {
+  for (const locale of ['en', 'es'] as const) {
+    const es = locale === 'es';
+    const museum = es ? '/es/museo' : '/en/museum';
+    const loudness = es ? 'ilusion-de-sonoridad' : 'loudness-illusion';
+    const start = es ? 'Empezar' : 'Start';
+    const better = (version: number) => es ? `La versión ${version} suena mejor` : `Version ${version} sounds better`;
+    const play = (version: number) => es ? `Reproducir versión ${version}` : `Play version ${version}`;
+    const skip = es ? 'Saltar este par' : 'Skip this pair';
+    const scored = es ? /Probabilidad de elegir la más fuerte/ : /Chance of choosing the louder one/;
+
+    test(`${locale} loudness requires two rendered versions and excludes a skipped pair from the probability`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const random = crypto.getRandomValues.bind(crypto);
+        crypto.getRandomValues = (array) => {
+          const values = random(array);
+          if (values instanceof Uint8Array && values.length === 1) values[0] = 1;
+          return values;
+        };
+        const rendered = { slot: '', frames: 0 };
+        Object.assign(window, { a14Rendered: rendered });
+        const RealWorklet = AudioWorkletNode;
+        window.AudioWorkletNode = class extends RealWorklet {
+          constructor(...args: ConstructorParameters<typeof AudioWorkletNode>) {
+            super(...args);
+            this.port.addEventListener('message', ({ data }) => {
+              if (data.type === 'state' && data.status === 'playing' && data.positionFrames > 0) {
+                rendered.slot = data.activeSlot;
+                rendered.frames = data.positionFrames;
+              }
+            });
+          }
+        };
+      });
+      await page.goto(`${museum}/${loudness}`);
+      const experiment = page.locator('.ld__exp');
+      await experiment.getByRole('button', { name: start, exact: true }).click();
+      const prefer = experiment.getByRole('button', { name: better(1), exact: true });
+      const other = experiment.getByRole('button', { name: better(2), exact: true });
+      await expect(prefer).toBeDisabled();
+      await expect(other).toBeDisabled();
+      await expect(prefer).toHaveAccessibleDescription(es ? /Reproduce ambas versiones/ : /Play both versions/);
+      for (let i = 0; i < 5; i++) {
+        await experiment.getByRole('button', { name: play(1) }).click();
+        await expect.poll(() => page.evaluate(() => {
+          const rendered = (window as Window & { a14Rendered?: { slot: string; frames: number } }).a14Rendered;
+          return rendered?.slot === 'loudness-loud' && rendered.frames > 0;
+        })).toBe(true);
+        await expect(prefer).toBeDisabled();
+        await expect(other).toBeDisabled();
+        await experiment.getByRole('button', { name: play(2) }).click();
+        await expect(prefer).toBeEnabled();
+        await expect(other).toBeEnabled();
+        await prefer.press('Enter');
+        await expect(prefer).toBeDisabled();
+      }
+      for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
+      await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
+      // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
+      await expect(experiment.getByText(scored)).toHaveText(es ? /5 de 5.*0,0313/ : /5 of 5.*0\.0313/);
+    });
+
+    test(`${locale} silent preference alternation yields no chance probability`, async ({ page }) => {
+      await page.goto(`${museum}/${loudness}`);
+      const experiment = page.locator('.ld__exp');
+      await experiment.getByRole('button', { name: start, exact: true }).click();
+      await expect(experiment.getByRole('button', { name: better(1) })).toBeVisible();
+      for (let i = 0; i < 12; i++) {
+        const preference = experiment.getByRole('button', { name: better(1 + i % 2), exact: true });
+        await preference.evaluate((button: HTMLButtonElement) => button.click());
+      }
+      await expect(experiment.getByText(scored)).toHaveCount(0);
+      for (let i = 0; i < 12; i++) await experiment.getByRole('button', { name: skip }).click();
+      await expect(experiment.getByText(es ? /Respondiste 0 y saltaste 6/ : /You answered 0 and skipped 6/)).toHaveCount(2);
+      await expect(experiment.getByText(es ? /requiere responder al menos 5 pares/ : /needs at least 5 answered pairs/)).toBeVisible();
+      await expect(experiment.getByText(scored)).toHaveCount(0);
+    });
+
+    test(`${locale} hardware element nine starts unknown and names a self-reported setup`, async ({ page }) => {
+      const hardware = `${museum}/${es ? 'equipos' : 'hardware'}`;
+      await page.goto(hardware);
+      const chain = page.locator('.hw');
+      const transducer = chain.getByRole('button', { name: es ? /Audífonos o parlantes/ : /Headphones or speakers/ });
+      await transducer.click();
+      await expect(transducer).toContainText(es ? 'Desconocido' : 'Unknown');
+      await expect(chain).not.toContainText(/You confirmed|Lo confirmaste|Confirmado por ti/i);
+
+      await page.goto(es ? '/es/mis-resultados' : '/en/my-results');
+      await page.getByLabel(es ? 'Nombre' : 'Name', { exact: true }).fill('A14 headphones');
+      await page.getByLabel(es ? 'Tipo' : 'Type').selectOption('wired');
+      await page.getByRole('button', { name: es ? 'Guardar equipo' : 'Save setup' }).click();
+      await expect(page.locator('.setups__list')).toContainText(es ? 'En uso' : 'In use');
+      await page.goto(hardware);
+      await transducer.click();
+      await expect(transducer).toContainText(es ? 'Declarado por ti' : 'Self-reported');
+      await expect(chain.getByText(es ? /A14 headphones \(Audífonos con cable\)/ : /A14 headphones \(Wired headphones\)/)).toBeVisible();
+    });
+
+    test(`${locale} hearing shows staircase estimates and counts for pitch and gaps`, async ({ page }) => {
+      test.setTimeout(100_000);
+      await page.addInitScript(() => {
+        const random = crypto.getRandomValues.bind(crypto);
+        crypto.getRandomValues = (array) => {
+          const values = random(array);
+          if (values instanceof Uint8Array && values.length === 1) values[0] = 0;
+          return values;
+        };
+      });
+      await page.goto(es ? '/es/tu-audicion' : '/en/your-hearing');
+      await page.getByRole('link', { name: es ? /Experimentos de escucha/ : /Listening experiments/ }).click();
+      for (const [id, estimate] of [
+        ['pt', es ? /Estimación por escalera de la diferencia de altura/ : /Staircase estimate for pitch difference/],
+        ['gt', es ? /Estimación por escalera de la duración de la pausa/ : /Staircase estimate for gap duration/],
+      ] as const) {
+        const task = page.locator(`section[aria-labelledby="${id}"]`);
+        await task.getByRole('button', { name: start, exact: true }).click();
+        // Two correct then one wrong reaches 10 actual reversals after six cycles, within both task bounds.
+        for (let trial = 0; trial < 17; trial++) {
+          await task.getByRole('button', { name: es ? 'Reproducir el par' : 'Play the pair', exact: true }).click();
+          const first = trial % 3 !== 2;
+          await task.getByRole('button', { name: es ? (first ? 'El primero' : 'El segundo') : (first ? 'First' : 'Second'), exact: true }).click();
+        }
+        const result = task.getByRole('status');
+        await expect(result).not.toContainText(/% of the time|% de las veces/);
+        await expect(result).toContainText(estimate);
+        await expect(result).toContainText(es ? 'Ensayos usados: 17. Inversiones válidas: 10.' : 'Trials used: 17. Usable reversals: 10.');
+        await expect(result).toContainText(es ? /70,7 % de aciertos \(1\/√2\)/ : /70\.7% correct \(1\/√2\)/);
+      }
+    });
+
+    const wording = [
+      ['Fourier pitch', `${museum}/fourier`, es ? /armónico 2, oyes un tono una octava más agudo/ : /only harmonic 2, you hear a tone one octave higher/, /pitch stays put|la nota se mantiene/],
+      ['Gibbs', `${museum}/fourier`, es ? /discontinuidad de salto.*8,95 % de la altura del salto/ : /jump discontinuity.*8\.95% of the jump height/, /spectrum is cut off sharply|espectro se corta de golpe/],
+      ['spectrogram resolution', `${museum}/${es ? 'universo-de-frecuencias' : 'frequency-universe'}`, es ? /separación entre bins es fs\/N.*tiempo entre ventanas.*nivel de un tono respecto al otro/i : /bin spacing is fs\/N.*time between frames is hop\/fs.*how strong one tone is relative to the other/i, /frequency resolution \(fs\/N\)|resolución en frecuencia \(fs\/N\)/],
+      ['stereo correlation', `${museum}/${es ? 'estereo' : 'stereo'}`, es ? /correlación a desfase cero.*retrasada un cuarto de período/i : /zero-lag correlation.*delayed by a quarter period/i, /near 0, unrelated|cercana a 0, señales no relacionadas/],
+      ['lossy residual', `${museum}/${es ? 'con-perdida' : 'lossy'}`, es ? /diferencia entre las formas de onda.*cambios de fase, errores de reconstrucción/ : /waveform difference.*phase changes, reconstruction error/, /exactly what was removed|exactamente qué se eliminó/],
+      ['DSD', `${museum}/dsd`, es ? /cada muestra.*uno de dos niveles.*filtro pasa bajos/i : /each Direct Stream Digital sample has one of two levels.*low-pass filtering/i, /stores no sample values|no guarda valores de muestra|fifth order or higher|quinto orden o más/],
+      ['native decode precision', es ? '/es/ciencia-abierta' : '/en/open-science', es ? /muestras enteras exactas.*para PCM entero.*Float32.*WAV Float64/ : /exact integer samples.*for integer PCM.*Float32.*Float64 WAV/, /WAV, AIFF\/AIFC and FLAC are decoded.*exact integer samples|WAV, AIFF\/AIFC y FLAC se decodifican.*muestras enteras exactas/],
+    ] as const;
+    for (const [item, path, correct, overclaim] of wording) {
+      test(`${locale} ${item} wording`, async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('labsound.depth', 'investigate'));
+        await page.goto(path);
+        await expect(page.getByText(correct)).toBeVisible();
+        await expect(page.getByText(overclaim)).toHaveCount(0);
+        if (item === 'Fourier pitch') {
+          await page.getByRole('button', { name: es ? 'Senoidal' : 'Sine', exact: true }).click();
+          await page.getByRole('slider', { name: es ? 'Amplitud del armónico 1' : 'Amplitude of harmonic 1', exact: true }).press('Home');
+          await expect(page.getByRole('cell', { name: es ? 'Silencio. Todas las amplitudes de los parciales son cero.' : 'Silence. All partial amplitudes are zero.' })).toBeVisible();
+        }
+        if (item === 'DSD') {
+          await expect(page.locator('details[data-method]')).toContainText(es ? /DSF y DFF dejan sin especificar el orden del modulador/ : /DSF and DFF leave the modulator order and noise floor unspecified/);
+        }
+        if (item === 'stereo correlation') {
+          await expect(page.getByRole('meter', { name: es ? 'Correlación a desfase cero' : 'Zero-lag correlation' })).toBeVisible();
+        }
+        if (item === 'lossy residual') {
+          const difference = page.getByRole('radio', { name: es ? 'Escuchar la diferencia' : 'Hear the difference' });
+          await expect(difference).toHaveAccessibleDescription(es ? /un residuo fuerte puede ser inaudible/ : /a loud residual can be inaudible/, { timeout: 30_000 });
+        }
+      });
+    }
+
+    test(`${locale} Lab report identifies Float64 WAV decoded into Float32`, async ({ page }) => {
+      // IEEE float WAV. This value lies between adjacent Float32 values.
+      const sampleRate = 48_000;
+      const dataBytes = sampleRate * 8;
+      const wav = Buffer.alloc(44 + dataBytes);
+      wav.write('RIFF', 0);
+      wav.writeUInt32LE(wav.length - 8, 4);
+      wav.write('WAVEfmt ', 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(3, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(sampleRate, 24);
+      wav.writeUInt32LE(sampleRate * 8, 28);
+      wav.writeUInt16LE(8, 32);
+      wav.writeUInt16LE(64, 34);
+      wav.write('data', 36);
+      wav.writeUInt32LE(dataBytes, 40);
+      for (let i = 0; i < sampleRate; i++) wav.writeDoubleLE((0.5 + 2 ** -25) * Math.sin(2 * Math.PI * i / 48), 44 + 8 * i);
+
+      await page.goto(es ? '/es/laboratorio' : '/en/lab');
+      await page.locator('input[type=file]').setInputFiles({ name: 'float64.wav', mimeType: 'audio/wav', buffer: wav });
+      const precision = es ? /Float32.*64 bits puede perder precisión/ : /Float32.*64-bit source can lose precision/;
+      await expect(page.locator('.lab__table').getByText(precision)).toBeVisible();
+      await openInspector(page, es ? 'Sonoridad' : 'Loudness');
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: es ? 'Exportar análisis (JSON)' : 'Export analysis (JSON)' }).click(),
+      ]);
+      const { source } = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+      expect(source).toMatchObject({ codec: 'pcm_float', bitsPerSample: 64, decodedSamples: expect.stringMatching(precision) });
+    });
+  }
 });
