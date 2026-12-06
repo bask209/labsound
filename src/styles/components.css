@@ -916,7 +916,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__label { font: 650 21px/1 var(--font-display); letter-spacing: -.02em; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; pointer-events: none; }
 .atlas__num { font: 800 14px/1 var(--font-display); fill: var(--ink); pointer-events: none; }
 .atlas__num--terminal { fill: var(--paper); }
-.atlas__card { margin: 0; padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line);
+.atlas__card { max-width: none; margin: 0; padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line);
   background: var(--wall-2); color: var(--ink); font-size: var(--step--1); display: grid; gap: var(--s-1); }
 .atlas__card strong { font: 700 var(--step-0)/1.2 var(--font-display); }
 .atlas__card em { font-style: normal; color: var(--ink-2); }
