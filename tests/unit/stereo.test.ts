@@ -53,6 +53,15 @@ describe('stereo coordinates and panning', () => {
 });
 
 describe('Pearson stereo correlation', () => {
+  it('reads zero at zero lag for a sine and its quarter-period-delayed copy', () => {
+    const period = 48; // 1 kHz at 48 kHz. Use whole periods so both means are zero.
+    const tone = (i: number) => Math.sin(2 * Math.PI * i / period);
+    const left = Float64Array.from({ length: 10 * period }, (_, i) => tone(i));
+    const right = Float64Array.from(left, (_, i) => tone(i - period / 4));
+    // Sine and cosine are orthogonal over a whole number of periods.
+    expect(correlation(left, right)).toBeCloseTo(0, 12);
+  });
+
   it('distinguishes identical, inverted, and constant channels', () => {
     const left = Float64Array.of(-1, 1, 0, 0.5);
     expect(correlation(left, left)).toBe(1);
