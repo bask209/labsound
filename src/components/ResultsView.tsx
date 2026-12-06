@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
-import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportPayload, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
@@ -56,8 +56,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   };
   const exportAll = async () => {
     try {
-      const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
-      downloadText('labsound-results.json', exportPayload(currentRows, currentProfiles));
+      downloadText('labsound-results.json', await exportStoredResults());
     } catch (error) {
       showStorageError(error, 'results.readStorageError');
     }

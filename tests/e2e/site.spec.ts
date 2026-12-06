@@ -1603,8 +1603,9 @@ test.describe('A15 (Opus)', () => {
   for (const active of [false, true]) {
     test(active ? 'a stale v2 snapshot cannot join or export an active v3 run' : 'a v2 snapshot and key cannot replay an acknowledged answer', async ({ page, context }) => {
       // Both copied tabs were able to start or continue a session when locks were unavailable.
-      if (active) await context.addInitScript(() => { delete (Navigator.prototype as Partial<Navigator>).locks; });
+      if (active) await context.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, 'locks'); });
       await startFileAbx(page);
+      if (active) expect(await page.evaluate(() => navigator.locks === undefined)).toBe(true);
       const id = await resumeId(page);
       const acknowledged = active ? 9 : 8;
       for (let i = 0; i < acknowledged; i++) await answerAbxX(page);

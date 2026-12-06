@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { parseImport, exportPayload, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
+import { parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
 
 const good = { id: 'abc', config: { id: 'abc' }, status: 'completed', n: 16, correct: 12, pValue: 0.0384 };
 describe('results import validation', () => {
@@ -40,6 +40,19 @@ it('keeps v2 history and profiles on upgrade, and counts persisted imports and c
     expect(await importResults([good, pending, { ...good, correct: 0, status: 'invalid' }])).toEqual({ written: 2, skipped: 1 });
     expect(await importResults([good, { ...pending, correct: 10 }])).toEqual({ written: 0, skipped: 2 });
     expect(await listResults()).toEqual(expect.arrayContaining([expect.objectContaining(good), expect.objectContaining(pending)]));
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('exports rows committed after a history snapshot was read', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  try {
+    await importResults([good]);
+    const earlier = await listResults();
+    const later = { ...good, id: 'later', config: { id: 'later' } };
+    await importResults([later]);
+    expect(earlier.map(({ id }) => id)).toEqual([good.id]);
+    const { results } = JSON.parse(await exportStoredResults());
+    expect(results.map(({ id }: { id: string }) => id).sort()).toEqual([good.id, later.id]);
   } finally { vi.unstubAllGlobals(); }
 });
 

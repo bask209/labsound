@@ -282,6 +282,11 @@ export async function importResults(rs: ResultRow[]): Promise<{ written: number;
 export function exportPayload(rs: any[], profiles: Profile[] = []) {
   return JSON.stringify({ format: 'labsound.results', schema: RESULTS_SCHEMA, exportedAt: new Date().toISOString(), profiles, results: rs }, null, 2);
 }
+export async function exportStoredResults(): Promise<string> {
+  const [rows, profiles] = await Promise.all([listResults(), listProfiles()]);
+  return exportPayload(rows, profiles);
+}
+
 /** Profiles contained in an export (validated; invalid entries reject the whole file). */
 export function parseImportProfiles(text: string): Profile[] | null {
   try { const d = JSON.parse(text); const ps = d.profiles ?? []; return Array.isArray(ps) && ps.length <= 100 && ps.every(validProfile) ? ps : null; } catch { return null; }
