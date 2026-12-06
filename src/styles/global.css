@@ -110,7 +110,7 @@ body {
   font-variant-numeric: tabular-nums; overflow-x: clip;
 }
 img, svg, canvas, video { max-width: 100%; display: block; }
-h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 .5em; text-wrap: balance; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 .5em; text-wrap: balance; overflow-wrap: anywhere; }
 h1 { font-size: var(--step-5); font-weight: 800; letter-spacing: -0.045em; line-height: .98; }
 h2 { font-size: var(--step-3); font-weight: 750; }
 h3 { font-size: var(--step-1); font-weight: 650; letter-spacing: -0.02em; }

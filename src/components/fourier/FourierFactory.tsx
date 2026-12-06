@@ -224,7 +224,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
                 {partials.map((p) => <option key={p.n} value={p.n}>{p.n}</option>)}
               </select>
             </label>
-            <div class="table-wrap"><table class="data">
+            <div class="table-wrap table-wrap--scroll" role="region" tabIndex={0} aria-label={labels.fourierTable}><table class="data">
               <thead><tr>
                 <th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th>
                 <th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th>
@@ -308,14 +308,16 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       </div>
 
       {atLeast(depth, 'investigate') && (
-        <div class="panel table-wrap">
-          <div class="section-row"><h3>{t('fourier.coefTable')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('fourier.export')}</button></div>
-          <table class="data">
-            <thead><tr><th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th><th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th><th scope="col">{t('fourier.colRe')}</th><th scope="col">{t('fourier.colIm')}</th></tr></thead>
-            <tbody>{coefRows.map((r) => (
-              <tr><td>{r.n}</td><td>{formatNumber(r.f, locale)}</td><td>{formatFixed(r.a, 5, locale)}</td><td>{formatFixed(r.ph, 4, locale)}</td><td>{formatFixed(r.re, 5, locale)}</td><td>{formatFixed(r.im, 5, locale)}</td></tr>
-            ))}</tbody>
-          </table>
+        <div class="panel ff__coefficients">
+          <div class="section-row"><h3 id="ff-coefficients">{t('fourier.coefTable')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('fourier.export')}</button></div>
+          <div class="table-wrap table-wrap--scroll" role="region" tabIndex={0} aria-labelledby="ff-coefficients">
+            <table class="data">
+              <thead><tr><th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th><th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th><th scope="col">{t('fourier.colRe')}</th><th scope="col">{t('fourier.colIm')}</th></tr></thead>
+              <tbody>{coefRows.map((r) => (
+                <tr><td>{r.n}</td><td>{formatNumber(r.f, locale)}</td><td>{formatFixed(r.a, 5, locale)}</td><td>{formatFixed(r.ph, 4, locale)}</td><td>{formatFixed(r.re, 5, locale)}</td><td>{formatFixed(r.im, 5, locale)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

@@ -1,0 +1,95 @@
+import { readdirSync } from 'node:fs';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { wavPair } from './audio-harness/wav-pair';
+
+async function expectPageToFit(page: Page) {
+  await expect(page.locator('astro-island[client="load"][ssr]')).toHaveCount(0);
+  const { width, limit } = await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return { width: document.documentElement.scrollWidth, limit: innerWidth };
+  });
+  const offenders = width > limit + 1 ? await page.evaluate(() =>
+    [...document.body.querySelectorAll('*')]
+      .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+      .slice(0, 8)
+      .map((el) => `${el.localName}.${el.getAttribute('class') ?? ''}`),
+  ) : [];
+  expect.soft(width, `${page.url()} at ${limit}px: ${offenders.join(', ')}`).toBeLessThanOrEqual(limit + 1);
+}
+
+async function expectScrollableTable(region: Locator) {
+  await expect(region.getByRole('table')).toBeVisible();
+  expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(1);
+  await region.focus();
+  await region.press('ArrowRight');
+  await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+}
+
+test.describe('A14 layout (Opus)', () => {
+  for (const locale of ['en', 'es', 'shared']) {
+    for (const [width, height] of [[390, 844], [1440, 900]]) {
+      test(`all ${locale} routes at ${width}px`, async ({ page }) => {
+        test.setTimeout(120_000);
+        await page.setViewportSize({ width, height });
+        const routes = readdirSync(new URL('../../dist/', import.meta.url), { recursive: true, encoding: 'utf8' })
+          .filter((file) => file.endsWith('.html') && (locale === 'shared'
+            ? !/^(en|es)(?:\/|\.html$)/.test(file)
+            : file === `${locale}.html` || file.startsWith(`${locale}/`)))
+          .sort();
+        expect(routes.length).toBeGreaterThan(1);
+        for (const file of routes) {
+          const route = `/${file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')}`;
+          await test.step(route, async () => {
+            expect((await page.goto(route))?.status()).toBe(200);
+            for (const island of await page.locator('astro-island[client="visible"]').all()) {
+              await island.locator(':scope > :visible').first().scrollIntoViewIfNeeded();
+              await expect(island).not.toHaveAttribute('ssr');
+            }
+            await page.waitForLoadState('networkidle');
+            await expectPageToFit(page);
+          });
+        }
+      });
+    }
+  }
+
+  for (const [route, depth, summary] of [
+    ['/en/museum/fourier', 'Investigate', 'Harmonic values'],
+    ['/es/museo/fourier', 'Investiga', 'Valores de los armónicos'],
+  ]) {
+    test(`${route} with harmonic values open at 390px`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(route);
+      await page.getByRole('button', { name: depth, exact: true }).click();
+      await page.locator('summary').filter({ hasText: summary }).click();
+      await expectScrollableTable(page.getByRole('region', { name: summary, exact: true }));
+      await expectPageToFit(page);
+    });
+  }
+
+  test('Spanish Lab with a measured comparison at 390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/es/laboratorio');
+    await page.locator('.wf--files').click();
+    await page.locator('.lab input[type=file]').setInputFiles(wavPair().map((buffer, i) => ({
+      name: `take-${i + 1}.wav`, mimeType: 'audio/wav', buffer,
+    })));
+    await expect(page.locator('.lab__compare .readouts')).toContainText('300 muestras', { timeout: 30_000 });
+    await expect(page.locator('.lab__cols .readouts')).toContainText('LUFS');
+    await page.locator('.lab__compare summary').click();
+    await expectScrollableTable(page.getByRole('region', { name: 'Mediciones de alineación local' }));
+    await expectPageToFit(page);
+  });
+
+  test('Spanish Frequency Hunter after guessing at 1440px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/es/retos/cazador-de-frecuencias');
+    await page.getByRole('button', { name: 'Empezar', exact: true }).click();
+    await expect(page.getByRole('slider')).toBeVisible();
+    await expectPageToFit(page);
+    await page.getByRole('button', { name: 'Fijar', exact: true }).click();
+    await expect(page.getByText(/El tono oculto era de/)).toBeVisible();
+    await expectPageToFit(page);
+  });
+});
