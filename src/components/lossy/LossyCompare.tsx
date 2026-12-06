@@ -173,16 +173,16 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
               <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
               <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
-              {cmp.residual && <button type="button" role="radio" aria-checked={slot === 'R'} onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
+              {cmp.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
             </div>
             <p class="small">{t('lossy.switchHint')}</p>
+            {cmp.residual && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
             {slot === 'R' && (
               <div class="lc__residual">
                 <div class="field">
                   <label for="lc-rg">{t('lossy.residualGain')}</label>
                   <div class="ff__row"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => setS({ ...s, residualGainDb: +(e.target as HTMLInputElement).value })} /><output for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
                 </div>
-                <p class="note note--safety small">{t('lossy.residualWarn')}</p>
               </div>
             )}
           </div>
