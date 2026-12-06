@@ -42,7 +42,7 @@ export const METHODS: Record<string, MethodCard> = {
   frequency: {
     equations: [
       { label: L('Short-time Fourier transform (frame k, hop H)', 'Transformada de Fourier de tiempo corto (cuadro k, salto H)'), mathml: m('<mi>X</mi><mo>[</mo><mi>k</mi><mo>,</mo><mi>m</mi><mo>]</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mi>w</mi><mo>[</mo><mi>n</mi><mo>]</mo><mi>x</mi><mo>[</mo><mi>k</mi><mi>H</mi><mo>+</mo><mi>n</mi><mo>−</mo><mfrac><mi>N</mi><mn>2</mn></mfrac><mo>]</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><mn>2</mn><mi>π</mi><mi>m</mi><mi>n</mi><mo>/</mo><mi>N</mi></mrow></msup>') },
-      { label: L('Time and frequency of each cell', 'Tiempo y frecuencia de cada celda'), mathml: m('<msub><mi>t</mi><mi>k</mi></msub><mo>=</mo><mfrac><mrow><mi>k</mi><mi>H</mi></mrow><msub><mi>f</mi><mi>s</mi></msub></mfrac><mo>,</mo><mspace width="1em"/><msub><mi>f</mi><mi>m</mi></msub><mo>=</mo><mfrac><mrow><mi>m</mi><msub><mi>f</mi><mi>s</mi></msub></mrow><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>f</mi><mo>=</mo><mfrac><msub><mi>f</mi><mi>s</mi></msub><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>t</mi><mo>=</mo><mfrac><mi>H</mi><msub><mi>f</mi><mi>s</mi></msub></mfrac>') },
+      { label: L('Bin spacing and time between frames', 'Separación entre bins y tiempo entre ventanas'), mathml: m('<msub><mi>t</mi><mi>k</mi></msub><mo>=</mo><mfrac><mrow><mi>k</mi><mi>H</mi></mrow><msub><mi>f</mi><mi>s</mi></msub></mfrac><mo>,</mo><mspace width="1em"/><msub><mi>f</mi><mi>m</mi></msub><mo>=</mo><mfrac><mrow><mi>m</mi><msub><mi>f</mi><mi>s</mi></msub></mrow><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>f</mi><mo>=</mo><mfrac><msub><mi>f</mi><mi>s</mi></msub><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>t</mi><mo>=</mo><mfrac><mi>H</mi><msub><mi>f</mi><mi>s</mi></msub></mfrac>') },
       { label: L('White-noise bin reading vs its sine-referenced RMS', 'Lectura de un bin con ruido blanco frente a su RMS referido a senoidal'), mathml: m('<msub><mi>L</mi><mtext>RMS</mtext></msub><mo>−</mo><msub><mi>L</mi><mtext>bin</mtext></msub><mo>=</mo><mn>10</mn><msub><mi>log</mi><mn>10</mn></msub><mfrac><mi>N</mi><mrow><mn>2</mn><mspace width="0.2em"/><mtext>ENBW</mtext></mrow></mfrac>') },
     ],
     params: [
@@ -53,7 +53,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     verify: [
       { path: 'tests/reference/stft.test.ts', what: L('Frame count/centres, impulse & chirp tracks vs NumPy', 'Cantidad y centros de cuadros, impulso y barrido frente a NumPy') },
-      { path: 'tests/unit/noise-reading.test.ts', what: L('Noise bin offset formula (Hann and rectangular)', 'Fórmula del desplazamiento del ruido por bin (Hann y rectangular)') },
+      { path: 'tests/unit/noise-reading.test.ts', what: L('First-null spacing, equivalent noise bandwidth and noise bin offset (Hann and rectangular)', 'Separación hasta el primer cero, ancho de banda equivalente de ruido y nivel de ruido por bin (Hann y rectangular)') },
       { path: 'tests/e2e/site.spec.ts', what: L('Playhead and click-to-seek linked to playback', 'Cursor de reproducción y clic para saltar, vinculados a la reproducción') },
     ],
     limits: {
