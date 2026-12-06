@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import { createAbx } from '../../src/lib/experiments/abx';
 import {
-  deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume, sealAbxRun,
+  acquireAbxRun, deleteAbxKey, discardAbxResume, noteAbxAnswer, pointToAbxRun, readAbxResume, sealAbxRun,
   startAbxRun, type AbxAnswer,
 } from '../../src/lib/experiments/abx-resume';
 import { clearResults, getAbxRun, listResults, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
@@ -156,16 +156,54 @@ describe('ABX run and tab resume', () => {
     expect(replay).not.toHaveBeenCalled();
   });
 
-  it('drops only the pointer, and expires an active record strictly after the cutoff', async () => {
+  it('drops only the pointer; expiry needs two distinct visits strictly beyond the cutoff', async () => {
     await start();
     discardAbxResume(config.id);
     expect(storage.has(storageKey)).toBe(false);
     expect(await keyEntry()).toHaveProperty('key');
-    const { updatedAt } = (await getAbxRun(config.id))!;
-    expect(await sweepAbxRuns(updatedAt)).toEqual([]);
     expect((await readAbxResume())?.status).toBe('ready'); // another tab can discover a library run
-    expect(await sweepAbxRuns(updatedAt + 1)).toEqual([config.id]);
+    const { updatedAt } = (await getAbxRun(config.id))!;
+    const unprotected = () => false;
+    expect(await sweepAbxRuns(updatedAt, 'boundary', unprotected)).toEqual([]);
+    expect(await sweepAbxRuns(updatedAt + 1, 'first', unprotected)).toEqual([]);
+    expect(await sweepAbxRuns(updatedAt + 1, 'first', unprotected)).toEqual([]);
+    expect(await sweepAbxRuns(updatedAt + 1, 'second', unprotected)).toEqual([config.id]);
     expect(await readAbxResume()).toEqual({ status: 'ended' });
+  });
+
+  it('protects a future timestamp and resets any expiry observation after a backward clock step', async () => {
+    await start();
+    const { updatedAt } = (await getAbxRun(config.id))!;
+    const unprotected = () => false;
+    expect(await sweepAbxRuns(updatedAt + 1, 'first', unprotected)).toEqual([]);
+    expect(await sweepAbxRuns(updatedAt - 1, 'backward', unprotected)).toEqual([]);
+    expect(await getAbxRun(config.id)).not.toHaveProperty('expiryVisit');
+    vi.spyOn(Date, 'now').mockReturnValue(updatedAt - 10_000);
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    expect(await getAbxRun(config.id)).toMatchObject({ updatedAt });
+    expect(await sweepAbxRuns(updatedAt + 1, 'next-forward', unprotected)).toEqual([]);
+  });
+
+  it('protects a locally owned or answered run even after another visit marks it old', async () => {
+    const first = Date.UTC(2026, 0, 1);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(first);
+    await start();
+    // Let the background Begin sweep finish before simulating a later visit.
+    expect((await readAbxResume())?.status).toBe('ready');
+    const later = first + 49 * 3600 * 1000;
+    clock.mockReturnValue(later);
+    const release = await acquireAbxRun(config.id);
+    expect(release).not.toBeNull();
+    const unprotected = () => false;
+    expect(await sweepAbxRuns(later, 'other', unprotected)).toEqual([]);
+    expect((await readAbxResume())?.status).toBe('ready');
+    release!();
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    noteAbxAnswer(config.id);
+    clock.mockReturnValue(later + 49 * 3600 * 1000);
+    expect(await sweepAbxRuns(Date.now(), 'other', unprotected)).toEqual([]);
+    expect((await readAbxResume())?.status).toBe('ready');
+    expect(await keyEntry()).toHaveProperty('key');
   });
 
   it.each(['v2', 'legacy plaintext', 'extra pointer fields', 'invalid JSON'])('discards %s without producing history', async (format) => {

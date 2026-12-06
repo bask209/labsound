@@ -13,7 +13,7 @@ import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/sta
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
-  acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume,
+  acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, noteAbxAnswer, pointToAbxRun, readAbxResume,
   sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
@@ -424,9 +424,13 @@ export default function AbxTest({ locale, files, preparePair }: {
         }
         return { answer, result: saved };
       });
-      if (outcome === 'committed' && saved) {
-        discardAbxResume(run.id);
-        void deleteAbxKey(run.id);
+      if (outcome === 'committed') {
+        if (saved) {
+          discardAbxResume(run.id);
+          void deleteAbxKey(run.id);
+        } else {
+          noteAbxAnswer(run.id);
+        }
       }
       if (owner.current !== run || outcome === 'cancelled') return;
       pauseTrial();

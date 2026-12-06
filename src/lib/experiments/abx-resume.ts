@@ -5,19 +5,52 @@ import {
 import { restoreAbx, type AbxSession } from './abx';
 
 const RESUME_KEY = 'labsound.abx.resume';
+const ANSWERED_PREFIX = 'labsound.abx.answered:';
+const owners = new Map<string, number>();
+const answeredHere = new Set<string>();
+let visit: string | undefined;
 const KEY_DB = 'labsound-abx-resume';
 const KEY_STORE = 'keys';
 const RUN_MAX_AGE_MS = 48 * 3600 * 1000;
 const RESUME_LOST = 'reasonResumeLost';
 
+function trackOwner(id: string, release?: () => void): () => void {
+  owners.set(id, (owners.get(id) ?? 0) + 1);
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    const count = owners.get(id)!;
+    if (count === 1) owners.delete(id);
+    else owners.set(id, count - 1);
+    release?.();
+  };
+}
+
+/** Keep a run answered in this tab eligible for handoff even after navigating away. */
+export function noteAbxAnswer(id: string): void {
+  answeredHere.add(id);
+  try { sessionStorage.setItem(ANSWERED_PREFIX + id, '1'); } catch { /* storage unavailable */ }
+}
+
+function forgetAbxAnswer(id: string): void {
+  answeredHere.delete(id);
+  try { sessionStorage.removeItem(ANSWERED_PREFIX + id); } catch { /* storage unavailable */ }
+}
+
+function protectedHere(id: string): boolean {
+  if (owners.has(id) || answeredHere.has(id)) return true;
+  try { return sessionStorage.getItem(ANSWERED_PREFIX + id) !== null; } catch { return false; }
+}
+
 /** Web Locks avoid confusing concurrent controls. IndexedDB arbitrates writes independently. */
 export function acquireAbxRun(id: string): Promise<(() => void) | null> {
   const locks = globalThis.navigator?.locks;
-  if (!locks) return Promise.resolve(() => {});
+  if (!locks) return Promise.resolve(trackOwner(id));
   return new Promise((resolve) => {
     void locks.request(`labsound-abx-run:${id}`, { ifAvailable: true }, (lock) => {
       if (!lock) { resolve(null); return; }
-      return new Promise<void>((release) => resolve(release));
+      return new Promise<void>((release) => resolve(trackOwner(id, release)));
     }).catch(() => resolve(null));
   });
 }
@@ -43,6 +76,7 @@ export interface AbxRun {
   answers: AbxAnswer[];
   state: 'active' | 'completed' | 'invalid';
   updatedAt: number;
+  expiryVisit?: string;
 }
 
 export type AbxResume =
@@ -98,14 +132,15 @@ export async function cancelUnstartedAbxRun(id: string): Promise<void> {
 }
 
 export async function deleteAbxKey(id: string): Promise<void> {
+  forgetAbxAnswer(id);
   try { await keyTransaction('readwrite', (store) => store.delete(id)); } catch { /* best effort after commit */ }
 }
 
 async function collectExpiredRuns(): Promise<void> {
   try {
     const cutoff = Date.now() - RUN_MAX_AGE_MS;
-    if (cutoff <= 0) return;
-    for (const id of await sweepAbxRuns(cutoff)) await deleteAbxKey(id);
+    visit ??= crypto.randomUUID();
+    for (const id of await sweepAbxRuns(cutoff, visit, protectedHere)) await deleteAbxKey(id);
   } catch { /* try again on the next visit or Begin */ }
 }
 
@@ -203,21 +238,26 @@ async function readRun(run: AbxRun | undefined, raw?: string): Promise<AbxResume
   }
   if (raw !== undefined) removeResume(raw);
   else if (run) discardAbxResume(run.config.id);
+  const id = run?.config.id ?? (raw !== undefined ? pointerId(parsePointer(raw)) : undefined);
+  if (id !== undefined) forgetAbxAnswer(id);
   return { status: 'ended' };
 }
 
 export async function readAbxResume(id?: string): Promise<AbxResume | null> {
   if (id !== undefined) return readRun(await getAbxRun(id));
-  await collectExpiredRuns();
   let raw: string | null = null;
   try { raw = sessionStorage.getItem(RESUME_KEY); } catch { /* storage unavailable */ }
   if (raw === null) {
+    await collectExpiredRuns();
     const latest = await latestLibraryAbxRun();
     return latest ? readRun(latest) : null;
   }
   const value = parsePointer(raw);
   const runId = pointerId(value);
-  if (runId !== undefined) return readRun(await getAbxRun(runId), raw);
+  if (runId !== undefined) {
+    await collectExpiredRuns();
+    return readRun(await getAbxRun(runId), raw);
+  }
   removeResume(raw);
   const keyId = value?.runId ?? value?.snap?.config?.id;
   try {

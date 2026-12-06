@@ -1530,6 +1530,31 @@ test.describe('A15 (Opus)', () => {
     await expect(page.getByText('Cargando…', { exact: true })).toHaveCount(0);
   });
 
+  test('a forward clock step preserves an answered run and its key', async ({ page, context }) => {
+    const start = Date.UTC(2026, 0, 1), later = start + 49 * 3600 * 1000;
+    await context.addInitScript(() => {
+      const now = Date.now;
+      Date.now = () => Number(sessionStorage.getItem('__a12Now') ?? now());
+    });
+    await startFileAbx(page, start);
+    await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    const id = await resumeId(page);
+
+    const visitor = await context.newPage();
+    await visitor.addInitScript((ms) => sessionStorage.setItem('__a12Now', String(ms)), later);
+    await visitor.goto('/en/challenges/abx');
+    await expect(visitor.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxRunRecord(visitor, id)).toMatchObject({ updatedAt: start, answers: [{ answer: 'A' }] });
+    expect(await abxKey(visitor, id)).toBe(true);
+
+    await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), later);
+    await page.reload();
+    await continueFileAbx(page);
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    expect(await abxHistory(page)).toEqual([]);
+  });
+
   for (const active of [false, true]) {
     test(active ? 'a stale v2 snapshot cannot join or export an active v3 run' : 'a v2 snapshot and key cannot replay an acknowledged answer', async ({ page, context }) => {
       // Both copied tabs were able to start or continue a session when locks were unavailable.
@@ -1883,7 +1908,13 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), start + age + 1);
     await answerAbxX(page);
     await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
-    await startFileAbx(await context.newPage(), start + age + 1);
+    const firstStaleVisit = await context.newPage();
+    await startFileAbx(firstStaleVisit, start + age + 1);
+    expect(await abxRunRecord(page, controlId)).toMatchObject({ updatedAt: start });
+    expect(await abxKey(page, controlId)).toBe(true);
+    await firstStaleVisit.close();
+
+    await setupFileAbx(await context.newPage(), start + age + 1);
     await expect.poll(() => abxRunRecord(page, controlId)).toBeNull();
     await expect.poll(() => abxKey(page, controlId)).toBe(false);
     expect(await abxRunRecord(page, id)).toMatchObject({ updatedAt: start + age + 1, answers: [{ answer: 'A' }, { answer: 'A' }] });

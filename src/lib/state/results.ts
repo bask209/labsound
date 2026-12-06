@@ -177,22 +177,36 @@ export function updateAbxRun(id: string, expectedIndex: number, terminal: boolea
         run.state = update.result.status;
       }
       run.updatedAt = Math.max(run.updatedAt, Date.now());
+      delete run.expiryVisit;
       runs.put(run);
       done('committed');
     };
   });
 }
 
-export function sweepAbxRuns(cutoff: number): Promise<string[]> {
+export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: string) => boolean): Promise<string[]> {
   return write([RUNS], (tx, done) => {
     const expired: string[] = [];
-    const range = IDBKeyRange.bound(['active', 0], ['active', cutoff], false, true);
-    const request = tx.objectStore(RUNS).index('stateTime').openCursor(range);
+    const request = tx.objectStore(RUNS).openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) { done(expired); return; }
-      expired.push(String(cursor.primaryKey));
-      cursor.delete();
+      const run: AbxRun = cursor.value;
+      if (run.state === 'active') {
+        if (run.updatedAt < cutoff && !protectedHere(run.config.id)) {
+          // A changed wall clock can make a fresh run look old during one visit.
+          if (run.expiryVisit === undefined) {
+            run.expiryVisit = visit;
+            cursor.update(run);
+          } else if (run.expiryVisit !== visit) {
+            expired.push(run.config.id);
+            cursor.delete();
+          }
+        } else if (run.expiryVisit !== undefined) {
+          delete run.expiryVisit;
+          cursor.update(run);
+        }
+      }
       cursor.continue();
     };
   });
