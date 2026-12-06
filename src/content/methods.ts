@@ -174,7 +174,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     params: [{ name: L('Assumptions', 'Supuestos'), value: L('purely resistive load; sensitivity at 1 kHz; steady sine', 'carga puramente resistiva; sensibilidad a 1 kHz; senoidal estable') }],
     verify: [{ path: 'tests/unit/hardware.test.ts', what: L('Hand-computed voltage/power cases', 'Casos de voltaje y potencia calculados a mano') }],
-    limits: { en: ['Browsers cannot observe the OS mixer, connection codec, DAC or amplifier.'], es: ['Los navegadores no pueden observar el mezclador del sistema, el códec de la conexión, el DAC ni el amplificador.'] },
+    limits: { en: ['Exact integer samples are retained for integer PCM and supported lossless integer formats. Floating-point PCM uses a Float32 working buffer, so Float64 WAV can lose precision.', 'Browsers cannot observe the OS mixer, connection codec, DAC or amplifier.'], es: ['Se conservan las muestras enteras exactas para PCM entero y los formatos enteros sin pérdida compatibles. El PCM de punto flotante usa un búfer de trabajo Float32, así que los WAV Float64 pueden perder precisión.', 'Los navegadores no pueden observar el mezclador del sistema, el códec de la conexión, el DAC ni el amplificador.'] },
   },
   microscope: {
     equations: [

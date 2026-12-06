@@ -62,6 +62,12 @@ function midSignal(audio: FileAudio, start: number, end: number): Float32Array {
   return analysisChannel({ float: [left, audio.float[1].subarray(start, end)] }, 'mid');
 }
 
+function decodedSamplesKey(audio: FileAudio) {
+  if (audio.int) return 'lab.decodedInteger';
+  if (audio.descriptor.codec === 'pcm_float') return audio.bitsPerSample === 64 ? 'lab.decodedFloat64' : 'lab.decodedFloat';
+  return null;
+}
+
 export default function AudioLab({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
@@ -406,9 +412,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const exportJson = () => {
     if (!current?.audio || analysisPending) return;
     const d = current.audio.descriptor;
+    const decodedSamples = decodedSamplesKey(current.audio);
     downloadText('labsound-analysis.json', JSON.stringify({
       tool: 'LabSound Audio Lab', exportedAt: new Date().toISOString(),
-      source: { name: showNames || current.builtin ? current.name : '(hidden)', container: d.container, codec: d.codec, sampleRateHz: d.sampleRate, channels: d.channels, bitsPerSample: d.bitsPerSample, frames: d.frames, durationS: d.durationSeconds, bytes: d.byteLength, sha256: d.sha256, decoder: d.decoder, delayRemoved: d.delayRemoved },
+      source: { name: showNames || current.builtin ? current.name : '(hidden)', container: d.container, codec: d.codec, sampleRateHz: d.sampleRate, channels: d.channels, bitsPerSample: d.bitsPerSample, frames: d.frames, durationS: d.durationSeconds, bytes: d.byteLength, sha256: d.sha256, decoder: d.decoder, delayRemoved: d.delayRemoved, ...(decodedSamples && { decodedSamples: t(decodedSamples) }) },
       interval: { startSample: s0, endSample: s1, sampleRateHz: sr },
       analysisStatus,
       loudness: loud ?? null, averageSpectrum: spec ? { method: 'power-averaged STFT', window: 'hann (periodic)', fftSize: 4096, hop: 1024, channel: 'mid (L+R)/2', scaling: 'amplitude dBFS (full-scale sine = 0 dBFS)', frames: spec.frames, bins: spec.freqs.length } : null,
@@ -629,6 +636,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                       [t('lab.avgBitrate'), `${formatNumber(Math.round((d.byteLength * 8) / d.durationSeconds / 1000), locale)} kbps`, 'measured'],
                       [t('lab.decoderPath'), `${d.decoder.name} (${d.decoder.path})`, d.decoder.path === 'ts-native' ? 'measured' : 'reported'],
                     ];
+                    const decodedSamples = decodedSamplesKey(current.audio!);
+                    if (decodedSamples) rows.push([t('lab.decodedSamples'), t(decodedSamples), 'measured']);
                     if (d.codec === 'dsd') rows.push([t('lab.dsdConverted'), t('lab.dsdConvertedValue'), 'measured']);
                     if (d.codec === 'flac') rows.push([t('lab.integrity'), d.valid ? t('lab.md5ok') : t('lab.md5none'), d.valid ? 'measured' : 'unverified']);
                     return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);

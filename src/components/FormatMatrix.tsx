@@ -3,11 +3,11 @@ import { useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatRate } from '../lib/i18n';
 
-type Sup = 'native' | 'convert' | 'browser' | 'none';
-interface Row { format: string; sup: Sup; ver: 'exact' | 'e2e' | 'dsd' | 'none'; probe?: string }
+type Sup = 'native' | 'nativePcm' | 'convert' | 'browser' | 'none';
+interface Row { format: string; sup: Sup; ver: 'exact' | 'pcmExact' | 'e2e' | 'dsd' | 'none'; probe?: string }
 const ROWS: Row[] = [
-  { format: 'WAV / RF64 (PCM 8–32-bit int, 32/64-bit float)', sup: 'native', ver: 'exact' },
-  { format: 'AIFF / AIFC (NONE, sowt, fl32)', sup: 'native', ver: 'exact' },
+  { format: 'WAV / RF64 (PCM 8–32-bit int, 32/64-bit float)', sup: 'nativePcm', ver: 'pcmExact' },
+  { format: 'AIFF / AIFC (NONE, sowt, fl32)', sup: 'nativePcm', ver: 'pcmExact' },
   { format: 'FLAC (4–32-bit, 1–8 ch, MD5 + CRC)', sup: 'native', ver: 'exact' },
   { format: 'MP3', sup: 'browser', ver: 'e2e', probe: '/audio/piano-nocturne/mp3-128.mp3' },
   { format: 'AAC-LC (M4A)', sup: 'browser', ver: 'none', probe: '/audio/piano-nocturne/aac-128.m4a' },
