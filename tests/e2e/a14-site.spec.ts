@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { wavPair } from './audio-harness/wav-pair';
 
@@ -93,3 +93,29 @@ test.describe('A14 layout (Opus)', () => {
     await expectPageToFit(page);
   });
 });
+
+for (const [route, loudness, spectrum, chart, json, csv] of [
+  ['/en/lab', 'Loudness', 'Spectrum', 'Average spectrum', 'Export analysis (JSON)', 'Export spectrum (CSV)'],
+  ['/es/laboratorio', 'Sonoridad', 'Espectro', 'Espectro promedio', 'Exportar análisis (JSON)', 'Exportar espectro (CSV)'],
+]) {
+  test(`${route} offers the spectrum CSV in the desktop inspector`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(route);
+    await page.locator('.wf--files').click();
+    await page.locator('.lab input[type=file]').setInputFiles(wavPair().map((buffer, i) => ({
+      name: `take-${i + 1}.wav`, mimeType: 'audio/wav', buffer,
+    })));
+    await page.getByRole('tab', { name: loudness, exact: true }).click();
+    await expect(page.getByRole('button', { name: json, exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: spectrum, exact: true }).click();
+    await expect(page.getByRole('tabpanel', { name: spectrum }).getByRole('img', { name: chart })).toBeVisible();
+    const exportButton = page.getByRole('button', { name: csv, exact: true });
+    await expect(exportButton).toBeEnabled();
+    const downloadEvent = page.waitForEvent('download');
+    await exportButton.click();
+    const download = await downloadEvent;
+    expect(download.suggestedFilename()).toBe('labsound-average-spectrum.csv');
+    const text = readFileSync(await download.path(), 'utf8');
+    expect(text.split('\n')[0]).toBe('frequency_hz,level_dbfs');
+  });
+}

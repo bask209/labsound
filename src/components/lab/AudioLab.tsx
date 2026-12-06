@@ -594,25 +594,30 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           {current?.audio && <>
             <div class="lab__cols">
               <section class="panel" hidden={bench && inspectorTab !== 'loudness' && inspectorTab !== 'spectrum'}>
-                <div {...inspectorPanel('loudness')}>
-                <div class="section-row"><h3>{selection ? t('lab.selAnalysis') : t('lab.wholeFile')}</h3>
-                  <div class="cluster"><button type="button" class="btn btn--small" onClick={exportJson} disabled={analysisPending} aria-describedby={analysisPending ? 'lab-export-pending' : undefined}>{t('lab.exportJson')}</button><button type="button" class="btn btn--small" onClick={exportCsv} disabled={!spec}>{t('lab.exportCsv')}</button></div></div>
+                <div class="section-row">
+                  <h3>{bench && inspectorTab === 'spectrum' ? t('lab.avgSpectrum') : selection ? t('lab.selAnalysis') : t('lab.wholeFile')}</h3>
+                  <div class="cluster">
+                    <button type="button" class="btn btn--small" onClick={exportJson} disabled={analysisPending} aria-describedby={analysisPending ? 'lab-export-pending' : undefined}>{t('lab.exportJson')}</button>
+                    <button type="button" class="btn btn--small" onClick={exportCsv} disabled={!spec}>{t('lab.exportCsv')}</button>
+                  </div>
+                </div>
                 {analysisPending && <p id="lab-export-pending" class="small" role="status">{t('lab.exportPending')}</p>}
-                {loud && (
-                  <dl class="readouts">
-                    <div><dt>{t('lab.loudness')}</dt><dd>{formatDb(loud.integratedLufs, 'LUFS', locale)}</dd></div>
-                    <div><dt>{t('lab.truePeak')}</dt><dd>{formatDb(loud.truePeakDbtp, 'dBTP', locale)}</dd></div>
-                    <div><dt>{t('lab.lra')}</dt><dd>{formatDb(loud.loudnessRangeLu, 'LU', locale, 1, false)}</dd></div>
-                    <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
-                  </dl>
-                )}
-                {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
+                <div {...inspectorPanel('loudness')}>
+                  {loud && (
+                    <dl class="readouts">
+                      <div><dt>{t('lab.loudness')}</dt><dd>{formatDb(loud.integratedLufs, 'LUFS', locale)}</dd></div>
+                      <div><dt>{t('lab.truePeak')}</dt><dd>{formatDb(loud.truePeakDbtp, 'dBTP', locale)}</dd></div>
+                      <div><dt>{t('lab.lra')}</dt><dd>{formatDb(loud.loudnessRangeLu, 'LU', locale, 1, false)}</dd></div>
+                      <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
+                    </dl>
+                  )}
+                  {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
                 </div>
                 <div {...inspectorPanel('spectrum')}>
-                <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>
-                {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
-                {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
-                <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
+                  {!bench && <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>}
+                  {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
+                  {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
+                  <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
                 </div>
               </section>
               <section class="panel" {...inspectorPanel('file')}>
