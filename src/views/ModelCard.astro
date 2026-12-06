@@ -13,8 +13,8 @@ const { locale, routeId } = Astro.props;
 const science = dict(locale).science;
 const isMatching = routeId === 'science.matchingV2';
 const title = isMatching ? science.matchingCard : science.provenanceCard;
-// This revision contains the reviewed development, archived and sealed evidence.
-const repository = 'https://github.com/bask209/labsound/blob/d28eb6dca95b818023cd76be0e0f06f696994c5c/docs/ml/';
+// The v2 release merge contains the reviewed development, archived and sealed evidence.
+const repository = 'https://github.com/bask209/labsound/blob/73a788ca96792ba881ae579750652ee37de5525b/docs/ml/';
 const card = isMatching
   ? { en: matching, es: matchingEs }
   : { en: provenance, es: provenanceEs };
