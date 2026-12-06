@@ -25,23 +25,26 @@ result gets a confidence score and the model abstains below 0.80. DSP alone
 sets offset, playback eligibility and gain. Training used 234 generated cases
 from the [development source/session split](DEVELOPMENT_SPLITS.md).
 
-## Recording rights / Derechos de las grabaciones
+## Recording rights
 
-> **EN** — Training used the Suk quartet, the Arturo de Nava tango and Scarlatti K.10. Validation used the BWV 1001 violin recording and the Clark recording. For provenance, validation also informed calibration and model selection. All five recordings are on hold for public redistribution. These model files contain numerical parameters learned from audio measurements. Permission to distribute the model files conveys no permission to use or redistribute the recordings. Worldwide clearance for all development recordings and uses has not been established. See the source ledger for credits, licence claims and unresolved rights.
+> Training used the Suk quartet, the Arturo de Nava tango and Scarlatti K.10. Validation used the BWV 1001 violin recording and the Clark recording. For provenance, validation also informed calibration and model selection. All five recordings are on hold for public redistribution. These model files contain numerical parameters learned from audio measurements. Permission to distribute the model files conveys no permission to use or redistribute the recordings. Worldwide clearance for all development recordings and uses has not been established. See the source ledger for credits, licence claims and unresolved rights.
 
-> **ES** — El entrenamiento utilizó el cuarteto de Suk, el tango de Arturo de Nava y la sonata K.10 de Scarlatti. La validación utilizó la grabación de violín de la BWV 1001 y la grabación de Clark. En el modelo de procedencia, la validación también sirvió para calibrar el modelo y seleccionar su familia. La redistribución pública de las cinco grabaciones sigue en suspenso. Estos archivos de modelo contienen parámetros numéricos aprendidos a partir de mediciones de audio. El permiso para distribuir los modelos no otorga permiso para usar ni redistribuir las grabaciones. No se ha acreditado la autorización mundial para todas las grabaciones y todos los usos durante el desarrollo. El registro de fuentes detalla los créditos, las licencias declaradas y los derechos pendientes de aclaración.
-
-[Source ledger / Registro de fuentes](../../scripts/library/sources.json) · [Development splits / Particiones de desarrollo](DEVELOPMENT_SPLITS.md) · [A8 rights findings / Revisión de derechos de A8](../review/ASTRA_A8.md#high--training-permissions-and-label-quality)
+[Source ledger](../../scripts/library/sources.json) · [Development splits](DEVELOPMENT_SPLITS.md) · [A8 rights findings](../review/ASTRA_A8.md#high--training-permissions-and-label-quality)
 
 ## Development validation
 
 108 pairs from six sessions, including 78 stable-offset positives and 30 cases
 where a constant offset should be refused. An accepted offset counts as correct
 within a predeclared ±0.125 ms. Values are percentages with 95% session-bootstrap
-intervals. The v1 ML row assesses the advisory model's first candidate, whose
+intervals. Precision divides correct offsets by accepted offsets. Recall divides
+correct offsets by expected matches, counting abstentions as misses. The
+abstention rate uses all pairs, and false acceptance uses all refusal cases.
+The v1 ML row assesses the advisory model's first candidate, whose
 decision gate was disabled in the shipped v1 Lab. The excerpt DSP row uses a
 four-second comparison, and the Lab DSP row uses the full pair. Both use the
 v1 search bound of ±0.5 seconds.
+
+<div class="table-wrap table-wrap--scroll" role="region" tabindex="0" aria-label="Development validation">
 
 | Method | Precision | Recall | Abstention | False acceptance on refusal cases |
 | --- | ---: | ---: | ---: | ---: |
@@ -50,6 +53,8 @@ v1 search bound of ±0.5 seconds.
 | v1 ML advisory | 62.50 [51.72, 71.43] | 38.46 [38.46, 38.46] | 45.37 [36.11, 52.78] | 46.67 [40.00, 53.33] |
 | v2 DSP | 100 [100, 100] | 98.72 [96.15, 100] | 23.15 [22.22, 25.00] | 0 [0, 0] |
 | v2 with advisory threshold simulated | 100 [100, 100] | 98.72 [96.15, 100] | 23.15 [22.22, 25.00] | 0 [0, 0] |
+
+</div>
 
 V2 recovered 77/78 positive offsets, with one one-second piano excerpt
 classified as ambiguous. It identified all six each of drift, an inserted
@@ -92,31 +97,33 @@ drift and edit checks have been validated for controlled single transforms.
 Strong long-duration drift can split across coarse groups, and small or complex
 edits may produce an insufficient or ambiguous result.
 
-The [completed sealed evaluation](SEALED_EVALUATION.md) used held-out recordings
-and sessions. The sealed Allemande violinist may also play on the BWV 1001
-validation recording, so performer independence remains unresolved.
 See the [development reproduction instructions](../../ml/README.md).
 
-## Límites actuales de v2
+## Sealed evaluation
 
-El modelo estima la probabilidad de que el desfase calculado por DSP sea
-correcto con un margen de 0,125 ms en las condiciones evaluadas. Se abstiene
-por debajo de 0,80. El DSP determina el desfase, la aptitud para la reproducción
-comparada y la ganancia. Una correlación alta deja abierta la identidad del máster.
+The [completed sealed evaluation](SEALED_EVALUATION.md) used four files from
+three sessions and generated 72 pairs, including 52 expected matches. The
+95% intervals use 1,000 session-bootstrap replicates. Recall counts abstentions
+as misses. When all three sessions gave the same result, the interval reduces
+to a single value.
 
-Las señales casi periódicas, débiles o con poco solapamiento y las coincidencias
-en conflicto pueden dar lugar a una abstención. El análisis admite mono y estéreo
-de 8 a 384 kHz. La mezcla de los canales puede cancelar señales en oposición de
-fase y deja indeterminado el orden de los canales. El PCM decodificado debe
-caber en la memoria del dispositivo. Las pruebas de deriva y edición abarcan
-transformaciones individuales controladas. Una deriva intensa y prolongada,
-o una edición pequeña o compleja, pueden producir resultados insuficientes
-o ambiguos.
+<div class="table-wrap table-wrap--scroll" role="region" tabindex="0" aria-label="Sealed evaluation">
 
-La [evaluación sellada concluida](SEALED_EVALUATION.md) utilizó grabaciones y
-sesiones reservadas. Es posible que el violinista de la Allemande sellada también
-toque en la grabación de validación de la BWV 1001. La independencia de los
-intérpretes sigue sin resolverse.
+| Method | Precision | Recall | False-match rate | Abstention |
+| --- | ---: | ---: | ---: | ---: |
+| v2 DSP | 100% | 100% | 0% | 22.2% |
+| v2 with advisory threshold | 100% | 98.1% [96.2–100] | 0% | 23.6% [22.2–25.0] |
+
+</div>
+
+The sealed material shares no recording or session with development. The
+Allemande violinist may also play on the BWV 1001 validation recording, so
+performer independence remains unresolved. The planned analysis without
+Allemande retained two sessions and 34 pairs, including 26 expected matches.
+V2 gave 100% precision, 100% recall and 23.5% abstention. The 0/8 false
+matches in this subset cover only the remaining refusal conditions. No
+unrelated-recording pairs remained. Three sessions give limited evidence about
+error rates on other recordings.
 
 ## Archived v1 model card
 
@@ -127,7 +134,7 @@ remain authoritative. The model provides a separate advisory identity
 probability, coarse hypotheses with scores, and a possible-mastering flag.
 It grants no formal ABX eligibility.
 
-## Data and methods
+### Data and methods
 
 Eight CC0 LabSound catalog recordings and nine locally audited excerpts
 (CC0, public domain, or CC BY 3.0) are split by original source
@@ -159,12 +166,16 @@ lags at peak correlation ≥0.35 also cause abstention. Mastering flags use
 feature extraction and scoring run entirely on the device.
 [Evaluation, split IDs and lineage](evaluation-matching.json)
 
-## Holdout results
+### Holdout results
+
+<div class="table-wrap table-wrap--scroll" role="region" tabindex="0" aria-label="Holdout results">
 
 | Method | Precision | Recall | False-match rate | Abstention |
 | --- | ---: | ---: | ---: | ---: |
 | Native xcorr and existing thresholds | 100% | 92.17% | 0/30 | 8.97% |
 | Calibrated gradient boosting and ambiguity gates | 100% | 91.30% | 0/30 | 25.52% |
+
+</div>
 
 The test set is 145 pairs, with 115 positives. Abstentions count as misses in
 recall. Source-cluster bootstrap 95% intervals for recall are 91.30–93.91%
@@ -187,7 +198,7 @@ The training/evaluation command took 66.85 s. Warm synthetic browser PCM
 inference was 36.9 ms median end-to-end and 1.08 μs for one evaluator call.
 [Browser benchmark](browser-benchmark.json)
 
-## Limitations / Límites
+### Limitations
 
 The source cohort is small, the positive prior is artificial, and one FFmpeg
 build supplied the encoders. A model probability describes this evaluation
@@ -197,10 +208,3 @@ can lose stereo-only evidence and cannot detect a channel swap by itself.
 A low mastering score does not establish identical masters. Unsupported rates,
 layouts and short PCM return the out-of-distribution flag. Quiet and ambiguous
 inputs abstain. This gate is limited to known input conditions.
-
-La muestra de grabaciones es reducida y la proporción de pares relacionados es
-artificial. La probabilidad solo se calibró para estas condiciones. Los pasajes
-repetidos, la deriva, las ediciones y el contenido estéreo pueden confundir la
-comparación. Una puntuación baja de masterización no demuestra que las
-versiones procedan del mismo máster. La alineación y la ganancia se calculan
-con los métodos deterministas.

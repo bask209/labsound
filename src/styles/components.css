@@ -123,7 +123,9 @@
 .ff__plots figure { margin: 0; }
 .ff__plot { width: 100%; height: 260px; }
 .ff__plot--tall { height: 340px; }
-@media (max-width: 980px) { .ff__stage, .ff__plots { grid-template-columns: 1fr; } }
+.ff__coefficients { margin-top: var(--s-5); }
+.ff__coefficients .table-wrap { margin-top: 0; }
+@media (max-width: 980px) { .ff__stage, .ff__plots { grid-template-columns: minmax(0, 1fr); } }
 
 .gibbs, .dft { display: grid; gap: var(--s-4); }
 .dft__controls { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; gap: var(--s-4); align-items: end; }
@@ -132,6 +134,16 @@
 
 /* ---------- Tables ---------- */
 .table-wrap { overflow-x: auto; margin-top: var(--s-5); max-width: 100%; }
+.table-wrap--scroll {
+  scrollbar-color: var(--ink-3) var(--wall-2);
+  background:
+    linear-gradient(90deg, var(--paper) 50%, transparent) left / 18px 100% local,
+    linear-gradient(270deg, var(--paper) 50%, transparent) right / 18px 100% local,
+    linear-gradient(90deg, var(--line-strong), transparent) left / 10px 100% scroll,
+    linear-gradient(270deg, var(--line-strong), transparent) right / 10px 100% scroll;
+  background-repeat: no-repeat;
+}
+.table-wrap--scroll:focus-visible { outline-offset: 2px; }
 table.data { border-collapse: collapse; width: 100%; font-size: var(--step--1); }
 table.data th, table.data td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.data th:first-child, table.data td:first-child { text-align: left; }
@@ -249,7 +261,7 @@ table.data.qc__table td:last-child { text-align: right; }
 .abx__verdict { font-size: var(--step-1); border-left: 4px solid var(--sodium); padding-left: var(--s-4); }
 
 /* ---------- Audio Lab ---------- */
-.lab { display: grid; gap: var(--s-4); }
+.lab { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
 .lab__drop { border: 2px dashed var(--line-strong); padding: var(--s-7) var(--s-5); display: grid; justify-items: center; gap: var(--s-3); text-align: center; background: var(--paper); }
 .lab__drop.is-drag { border-color: var(--room); background: color-mix(in srgb, var(--room) 6%, var(--paper)); }
 .lab__list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
@@ -359,7 +371,7 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 .wov__canvas { width: 100%; height: 150px; cursor: crosshair; touch-action: none; border-radius: 10px; }
 .wov__head { top: 0; height: calc(100% - 18px); }
 .lab__wave-selection { position: absolute; inset-block: 0 18px; background: color-mix(in srgb, var(--room) 20%, transparent); pointer-events: none; }
-@media (max-width: 960px) { .lab__wf-grid, .lab__cols { grid-template-columns: 1fr; } .lab__ex { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 960px) { .lab__wf-grid, .lab__cols { grid-template-columns: minmax(0, 1fr); } .lab__ex { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .lab__ex { grid-template-columns: 1fr; } }
 /* property tables in narrow columns: evidence badge stacks under the value */
 .lab__table { table-layout: fixed; }
@@ -631,7 +643,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 @media (max-width: 900px) { .method__body { grid-template-columns: 1fr; } }
 
 /* ---------- Casual games ---------- */
-.game { background: var(--paper); border-radius: var(--radius-tile); box-shadow: var(--shadow-lift); padding: clamp(20px, 4vw, 44px); display: grid; gap: var(--s-4); max-width: 1040px; justify-items: start; }
+.game { background: var(--paper); border-radius: var(--radius-tile); box-shadow: var(--shadow-lift); padding: clamp(20px, 4vw, 44px); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); max-width: 1040px; justify-items: start; }
 .game > * { max-width: 100%; }
 .game__score { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; margin: 0; }
 .game__clip { font-weight: 700; margin: 0; }
@@ -639,7 +651,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .game__options { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .game__options .is-right { --btn-bg: var(--mint); --btn-bd: var(--mint); --btn-fg: #1A0B47; opacity: 1; }
 .game__options .is-wrong { --btn-bg: var(--coral); --btn-bd: var(--coral); --btn-fg: #1A0B47; opacity: 1; }
-.game__fb { display: grid; gap: var(--s-2); justify-items: start; }
+.game__fb { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); justify-items: start; overflow-wrap: anywhere; }
 .game__slider { width: 100%; }
 .game__slider .label { font: 750 var(--step-3)/1 var(--font-display); }
 .memory__pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 560px; }
@@ -861,11 +873,12 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__line.is-off { opacity: .13; }
 .atlas__line.is-on { stroke-width: 11; }
 .atlas__station { cursor: pointer; outline: none; }
-.atlas__station circle, .atlas__station rect { fill: var(--paper); stroke: var(--ink); stroke-width: 4; transition: fill .15s, transform .15s var(--ease); transform-box: fill-box; transform-origin: center; }
-.atlas__station--terminal rect { fill: var(--ink); stroke: var(--ink); }
-.atlas__station:hover circle, .atlas__station.is-hot circle, .atlas__station:focus-visible circle { fill: var(--room, var(--lemon)); transform: scale(1.18); }
-.atlas__station:hover rect, .atlas__station.is-hot rect, .atlas__station:focus-visible rect { fill: var(--lemon); }
-.atlas__station:focus-visible circle, .atlas__station:focus-visible rect { stroke: var(--focus); stroke-width: 6; }
+.atlas__hit { fill: transparent; }
+.atlas__marker { fill: var(--paper); stroke: var(--ink); stroke-width: 4; transition: fill .15s, transform .15s var(--ease); transform-box: fill-box; transform-origin: center; }
+.atlas__station--terminal .atlas__marker { fill: var(--ink); stroke: var(--ink); }
+.atlas__station:is(:hover, .is-hot, :focus-visible) circle.atlas__marker { fill: var(--room, var(--lemon)); transform: scale(1.18); }
+.atlas__station:is(:hover, .is-hot, :focus-visible) rect.atlas__marker { fill: var(--lemon); }
+.atlas__station:focus-visible .atlas__marker { stroke: var(--focus); stroke-width: 6; }
 .atlas__label { font: 650 21px/1 var(--font-display); letter-spacing: -.02em; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; pointer-events: none; }
 .atlas__num { font: 800 14px/1 var(--font-display); fill: var(--ink); pointer-events: none; }
 .atlas__num--terminal { fill: var(--lemon); }

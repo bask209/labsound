@@ -260,6 +260,7 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
     const cardPaths = lang === 'en'
       ? ['/en/open-science/matching-v2', '/en/open-science/provenance-v2']
       : ['/es/ciencia-abierta/alineacion-v2', '/es/ciencia-abierta/procedencia-v2'];
+    const rightsHeading = lang === 'en' ? 'Recording rights' : 'Derechos de las grabaciones';
     const panels = [
       ['#lab-tab-compare', '.lab__compare', cardPaths[0]],
       ['#lab-tab-provenance', '.prov', cardPaths[1]],
@@ -271,7 +272,7 @@ for (const [lang, route, segment, run, evidence, exportButton] of [
       await expect(link).toHaveAttribute('href', path);
       const response = await request.get((await link.getAttribute('href'))!);
       expect(response.status()).toBe(200);
-      expect(await response.text()).toContain('Recording rights / Derechos de las grabaciones');
+      expect(await response.text()).toContain(`>${rightsHeading}</h2>`);
     }
     await page.locator('#lab-tab-loudness').click();
     const [download] = await Promise.all([

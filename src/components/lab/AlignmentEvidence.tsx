@@ -28,7 +28,7 @@ export default function AlignmentEvidence({ locale, match }: {
       {match.segments.length > 0 && (
         <details class="small">
           <summary>{t('matchSegments', { agreement: fmt(100 * match.agreement, 0) })}</summary>
-          <div class="table-wrap" tabIndex={0} role="region" aria-label={t('matchSegmentCaption')}>
+          <div class="table-wrap table-wrap--scroll" tabIndex={0} role="region" aria-label={t('matchSegmentCaption')}>
             <table>
               <caption>{t('matchSegmentCaption')}</caption>
               <thead><tr>

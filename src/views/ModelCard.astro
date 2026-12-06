@@ -4,15 +4,21 @@ import Base from '../layouts/Base.astro';
 import { dict, pathFor } from '../lib/i18n';
 import type { ModelCardRoute } from '../lib/i18n/routes';
 import { compiledContent as matching } from '../../docs/ml/MODEL_CARD_matching.md';
+import { compiledContent as matchingEs } from '../../docs/ml/MODEL_CARD_matching.es.md';
 import { compiledContent as provenance } from '../../docs/ml/MODEL_CARD_provenance.md';
+import { compiledContent as provenanceEs } from '../../docs/ml/MODEL_CARD_provenance.es.md';
 
 interface Props { locale: Locale; routeId: ModelCardRoute }
 const { locale, routeId } = Astro.props;
 const science = dict(locale).science;
 const isMatching = routeId === 'science.matchingV2';
 const title = isMatching ? science.matchingCard : science.provenanceCard;
-const repository = 'https://github.com/bask209/labsound/blob/main/docs/ml/';
-const content = await (isMatching ? matching() : provenance());
+// The v2 release merge contains the reviewed development, archived and sealed evidence.
+const repository = 'https://github.com/bask209/labsound/blob/73a788ca96792ba881ae579750652ee37de5525b/docs/ml/';
+const card = isMatching
+  ? { en: matching, es: matchingEs }
+  : { en: provenance, es: provenanceEs };
+const content = await card[locale]();
 // Keep the checked-in Markdown links relative for repository readers.
 const html = content.replace(
   /href="((?![a-z][a-z\d+.-]*:|[\/#])[^"]+)"/gi,
@@ -26,5 +32,7 @@ const html = content.replace(
 
 <style>
   .model-card { padding-block: var(--s-8); overflow-wrap: anywhere; }
-  .model-card :global(table) { display: block; overflow-x: auto; }
+  .model-card :global(.table-wrap) { margin-block: var(--s-4); background-color: var(--paper); border-radius: var(--radius-field); }
+  .model-card :global(table) { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
+  .model-card :global(th), .model-card :global(td) { padding: 6px 10px; border-bottom: 1px solid var(--line); }
 </style>
