@@ -14,7 +14,7 @@ import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
   acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume,
-  RESUME_LOST, sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
+  sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { onRouteChange } from '../../lib/state/route';
@@ -99,8 +99,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       setSource(source); setClipId(clipId); setVariantId(variantId); setN(n); setChecks(checks);
     }
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
-    else if (r.result) showResult(r.result);
-    else { setInvalidReason(RESUME_LOST); setPhase('invalid'); }
+    else showResult(r.result);
   }
 
   async function restorePage() {

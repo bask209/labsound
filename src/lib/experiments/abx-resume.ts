@@ -8,7 +8,7 @@ const RESUME_KEY = 'labsound.abx.resume';
 const KEY_DB = 'labsound-abx-resume';
 const KEY_STORE = 'keys';
 const RUN_MAX_AGE_MS = 48 * 3600 * 1000;
-export const RESUME_LOST = 'reasonResumeLost';
+const RESUME_LOST = 'reasonResumeLost';
 
 /** Web Locks avoid confusing concurrent controls. IndexedDB arbitrates writes independently. */
 export function acquireAbxRun(id: string): Promise<(() => void) | null> {
@@ -45,19 +45,12 @@ export interface AbxRun {
   updatedAt: number;
 }
 
-interface LegacySnapshot {
-  config: ExperimentConfig;
-  index: number;
-  trials: PublicTrial[];
-}
-interface LegacyResume { v: 2; snap: LegacySnapshot; meta: ResumeMeta; sealed: SealedAssignments | null }
-
 export type AbxResume =
   | { status: 'ready'; session: AbxSession; meta: ResumeMeta }
   | { status: 'ended' }
-  | { status: 'invalid'; result: ExperimentResult | null; meta?: ResumeMeta };
+  | { status: 'invalid'; result: ExperimentResult; meta?: ResumeMeta };
 
-type KeyEntry = { key: CryptoKey; at: number } | { ended: true; at: number } | CryptoKey;
+type KeyEntry = { key: CryptoKey; at: number };
 
 async function keyTransaction<T>(mode: IDBTransactionMode, request: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -121,9 +114,13 @@ async function collectExpiredRuns(): Promise<void> {
   } catch { /* try again on the next visit or Begin */ }
 }
 
-function pointerId(value: any): string | undefined {
-  const id = value?.runId ?? value?.snap?.config?.id;
-  return typeof id === 'string' && id ? id : undefined;
+function parsePointer(raw: string) {
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+function pointerId(value: ReturnType<typeof parsePointer>): string | undefined {
+  const id = value?.runId;
+  if (typeof id === 'string' && id && Object.keys(value).length === 1) return id;
 }
 
 export function pointToAbxRun(id: string): void {
@@ -140,17 +137,8 @@ function removeResume(raw: string): void {
 export function discardAbxResume(id?: string): void {
   try {
     const raw = sessionStorage.getItem(RESUME_KEY);
-    if (raw && (id === undefined || pointerId(JSON.parse(raw)) === id)) removeResume(raw);
+    if (raw && (id === undefined || pointerId(parsePointer(raw)) === id)) removeResume(raw);
   } catch { /* storage unavailable */ }
-}
-
-function validProgress(snap: LegacySnapshot): boolean {
-  const { index, trials } = snap;
-  return Number.isSafeInteger(index) && index >= 0 && index < snap.config.trials &&
-    Array.isArray(trials) && trials.length === snap.config.trials && trials.every((trial, i) =>
-      trial?.index === i && (i < index ? trial.answer === 'A' || trial.answer === 'B' : trial.answer === null) &&
-      [trial.playsA, trial.playsB, trial.playsX].every((n) => Number.isSafeInteger(n) && n >= 0) &&
-      Number.isFinite(trial.durationMs) && trial.durationMs >= 0);
 }
 
 function validBytes(bytes: unknown, length: number): bytes is number[] {
@@ -175,7 +163,7 @@ function readKey(id: string) {
 
 async function unseal(run: AbxRun, entry: KeyEntry | undefined): Promise<{ session: AbxSession; meta: ResumeMeta }> {
   const { config, meta, sealed, answers } = run;
-  const key = entry && !('ended' in entry) ? ('key' in entry ? entry.key : entry) : null;
+  const key = entry?.key;
   if (!key || !validMeta(meta, config) || !sealed ||
       !validBytes(sealed.iv, 12) || !validBytes(sealed.ciphertext, config.trials + 16)) throw new Error(RESUME_LOST);
   const plaintext = await crypto.subtle.decrypt({
@@ -188,41 +176,6 @@ async function unseal(run: AbxRun, entry: KeyEntry | undefined): Promise<{ sessi
     xIs: choice === 0 ? 'A' : 'B',
   }));
   return { session: restoreAbx({ v: 1, config, index: answers.length, state: 'ready', trials }), meta };
-}
-
-async function migrateLegacy(value: LegacyResume, raw: string): Promise<AbxResume> {
-  const { snap } = value ?? {};
-  const config = snap?.config;
-  if (!config || config.kind !== 'abx' || typeof config.id !== 'string' || !config.id) {
-    removeResume(raw);
-    return { status: 'invalid', result: null };
-  }
-  const existing = await getAbxRun(config.id);
-  if (existing) return readRun(existing, raw);
-  const meta = validMeta(value.meta, config) ? value.meta : undefined;
-  const run: AbxRun = { config, meta, sealed: value.sealed ?? null, answers: [], state: 'active', updatedAt: Date.now() };
-  const key = await readKey(config.id);
-  let invalid: ReturnType<typeof lostResult> | undefined;
-  try {
-    if (value.v !== 2 || !validProgress(snap)) throw new Error(RESUME_LOST);
-    run.answers = snap.trials.slice(0, snap.index).map(({ index, answer, playsA, playsB, playsX, durationMs }) => ({
-      index, answer: answer!, playsA, playsB, playsX, durationMs,
-    }));
-    await unseal(run, key); // authenticate the original ciphertext and associated data before writing anything
-  } catch {
-    run.state = 'invalid';
-    run.sealed = null;
-    const n = Number.isSafeInteger(snap.index) && snap.index >= 0 && snap.index < config.trials ? snap.index : 0;
-    invalid = lostResult(config, n);
-  }
-  const outcome = await registerAbxRun(run, invalid);
-  if (outcome === 'exists') return readRun(await getAbxRun(config.id), raw);
-  if (outcome === 'ended' || invalid) {
-    removeResume(raw);
-    void deleteAbxKey(config.id);
-    return outcome === 'created' ? { status: 'invalid', result: invalid!, meta } : { status: 'ended' };
-  }
-  return readRun(run, raw);
 }
 
 async function readRun(run: AbxRun | undefined, raw?: string): Promise<AbxResume> {
@@ -267,8 +220,16 @@ export async function readAbxResume(id?: string): Promise<AbxResume | null> {
     const latest = await latestLibraryAbxRun();
     return latest ? readRun(latest) : null;
   }
-  let value;
-  try { value = JSON.parse(raw); } catch { /* handled below */ }
-  if (typeof value?.runId === 'string') return readRun(await getAbxRun(value.runId), raw);
-  return migrateLegacy(value, raw);
+  const value = parsePointer(raw);
+  const runId = pointerId(value);
+  if (runId !== undefined) return readRun(await getAbxRun(runId), raw);
+  removeResume(raw);
+  const keyId = value?.runId ?? value?.snap?.config?.id;
+  try {
+    // An obsolete snapshot may name the same ID as an authoritative run.
+    if (typeof keyId === 'string' && keyId && (await getAbxRun(keyId))?.state !== 'active') {
+      await deleteAbxKey(keyId);
+    }
+  } catch { /* best-effort cleanup */ }
+  return null;
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import { createAbx } from '../../src/lib/experiments/abx';
 import {
-  deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume, RESUME_LOST, sealAbxRun,
+  deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume, sealAbxRun,
   startAbxRun, type AbxAnswer,
 } from '../../src/lib/experiments/abx-resume';
 import { getAbxRun, listResults, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
@@ -42,9 +42,9 @@ async function keyEntry(replace?: CryptoKey): Promise<any> {
 }
 
 // An actual v2 record and bare legacy key. The independently chosen X assignments spell A, B, B, A.
-async function legacy() {
+async function legacy(writeKey = true) {
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  await keyEntry(key);
+  if (writeKey) await keyEntry(key);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const additionalData = new TextEncoder().encode(JSON.stringify([config, meta]));
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, Uint8Array.of(0, 1, 1, 0));
@@ -151,32 +151,44 @@ describe('ABX run and tab resume', () => {
     expect(await readAbxResume()).toEqual({ status: 'ended' });
   });
 
-  it('migrates an authenticated v2 snapshot once and ignores an older copy afterwards', async () => {
+  it.each(['v2', 'legacy plaintext', 'extra pointer fields', 'invalid JSON'])('discards %s without producing history', async (format) => {
     const old = await legacy();
-    storage.set(storageKey, JSON.stringify(old));
-    expect((await readAbxResume())?.status).toBe('ready');
-    expect(JSON.parse(storage.get(storageKey)!)).toEqual({ runId: config.id });
-    expect(await getAbxRun(config.id)).toMatchObject({ answers: [answer(0)] });
-    await updateAbxRun(config.id, 1, false, () => ({ answer: answer(1, 'B') }));
-    storage.set(storageKey, JSON.stringify(old));
-    const resumed = await readAbxResume();
-    expect(resumed?.status === 'ready' && resumed.session.current()).toBe(2);
-    expect(await getAbxRun(config.id)).toMatchObject({ answers: [answer(0), answer(1, 'B')] });
+    const raw = format === 'invalid JSON' ? '{' : JSON.stringify(
+      format === 'extra pointer fields' ? { runId: config.id, ...old } :
+      format === 'legacy plaintext' ? { ...old, v: 1, sealed: null } : old,
+    );
+    storage.set(storageKey, raw);
+    expect(await readAbxResume()).toBeNull();
+    expect(await getAbxRun(config.id)).toBeUndefined();
+    expect(await listResults()).toEqual([]);
+    expect(storage.has(storageKey)).toBe(false);
+    if (format !== 'invalid JSON') expect(await keyEntry()).toBeUndefined();
   });
 
-  it.each(['missing key', 'damaged ciphertext', 'legacy plaintext'] as const)('invalidates a v2 resume with %s once', async (cause) => {
-    const old = await legacy();
-    if (cause === 'missing key') await deleteAbxKey(config.id);
-    if (cause === 'damaged ciphertext') old.sealed.ciphertext[0] ^= 1;
-    const raw = JSON.stringify(cause === 'legacy plaintext' ? { ...old, v: 1, sealed: null } : old);
-    storage.set(storageKey, raw);
-    const invalid = { status: 'invalid', invalidReason: RESUME_LOST, trials: [], n: 1, pValue: null, ci95: null };
+  it('discards a stale v2 copy and preserves the authoritative run and its key', async () => {
+    const old = await legacy(false);
+    await start();
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    await updateAbxRun(config.id, 1, false, () => ({ answer: answer(1, 'B') }));
+    const before = await getAbxRun(config.id);
+    storage.set(storageKey, JSON.stringify(old));
+    expect(await readAbxResume()).toBeNull();
+    expect(storage.has(storageKey)).toBe(false);
+    expect(await getAbxRun(config.id)).toEqual(before);
+    expect(await keyEntry()).toHaveProperty('key');
+    expect(await listResults()).toEqual([]);
+    pointToAbxRun(config.id);
+    const resumed = await readAbxResume();
+    expect(resumed?.status === 'ready' && resumed.session.current()).toBe(2);
+  });
+
+  it('records a missing key for an authoritative run as a lost resume', async () => {
+    await start();
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    await deleteAbxKey(config.id);
+    const invalid = { status: 'invalid', invalidReason: 'reasonResumeLost', trials: [], n: 1, pValue: null, ci95: null };
     expect(await readAbxResume()).toMatchObject({ status: 'invalid', result: invalid });
     expect(await listResults()).toMatchObject([invalid]);
-    expect(await getAbxRun(config.id)).toMatchObject({ state: 'invalid' });
     expect(storage.has(storageKey)).toBe(false);
-    storage.set(storageKey, raw);
-    expect(await readAbxResume()).toEqual({ status: 'ended' });
-    expect(await listResults()).toHaveLength(1);
   });
 });

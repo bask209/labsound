@@ -85,8 +85,8 @@ async function write<T>(stores: string[], work: (tx: IDBTransaction, done: (valu
   } finally { db.close(); }
 }
 
-/** Register a new ID or migrate a legacy snapshot without replacing an existing run or terminal result. */
-export function registerAbxRun(run: AbxRun, invalid?: ResultRow): Promise<'created' | 'exists' | 'ended'> {
+/** Register a new ID without replacing an existing run or terminal result. */
+export function registerAbxRun(run: AbxRun): Promise<'created' | 'exists' | 'ended'> {
   return write([RUNS, STORE], (tx, done) => {
     const runs = tx.objectStore(RUNS), results = tx.objectStore(STORE);
     const id = run.config.id;
@@ -96,7 +96,6 @@ export function registerAbxRun(run: AbxRun, invalid?: ResultRow): Promise<'creat
       const history = results.get(id);
       history.onsuccess = () => {
         if (history.result?.status === 'completed' || history.result?.status === 'invalid') { done('ended'); return; }
-        if (invalid) putResult(results, invalid);
         runs.add(run);
         done('created');
       };
