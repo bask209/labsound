@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const atlases = ['/en/museum', '/es/museo'];
 const pitchPages = [
-  ['/en/challenges/frequency-hunter', 'Start', 'Play the hidden tone', 'Stop all sound'],
-  ['/es/retos/cazador-de-frecuencias', 'Empezar', 'Reproducir el tono oculto', 'Detener todo el sonido'],
+  ['/en/challenges/frequency-hunter', 'Start', 'Play the hidden tone', 'Stop all sound', 'Your tone', 'Lock it in', 'Next round', '6,000 Hz', '−2,943 cents', '+2,945 cents'],
+  ['/es/retos/cazador-de-frecuencias', 'Empezar', 'Reproducir el tono oculto', 'Detener todo el sonido', 'Tu tono', 'Fijar', 'Siguiente ronda', '6000 Hz', '−2943 cents', '+2945 cents'],
 ];
 
 function luminance(rgb: string) {
@@ -95,7 +95,7 @@ for (const [route, development, sealed, holdout] of [
   });
 }
 
-for (const [route, start, play, stopName] of pitchPages) {
+for (const [route, start, play, stopName, guess, lock, next, highHz, below, above] of pitchPages) {
   test(`${route} keeps the desktop header fixed when the stop control appears`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(route);
@@ -114,5 +114,52 @@ for (const [route, start, play, stopName] of pitchPages) {
     await expect(stop).toBeVisible();
     expect(await layout()).toEqual(idle);
     await expect(stop).toBeHidden();
+  });
+
+  test(`${route} labels the slider limits and compares both signs on its log scale`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      const random = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = (array) => {
+        if (array instanceof Uint32Array && array.length === 1) {
+          array[0] = 1800;
+          return array;
+        }
+        return random(array);
+      };
+    });
+    await page.goto(route);
+    await page.getByRole('button', { name: start, exact: true }).click();
+    const slider = page.getByRole('slider', { name: guess, exact: true });
+    await expect(slider).toHaveAccessibleDescription(`200 Hz ${highHz}`);
+    await expect(page.locator('.game__slider .pitch__scale span')).toHaveText(['200 Hz', highHz]);
+    const difference = page.locator('.pitch__gap strong');
+    const lockGuess = page.getByRole('button', { name: lock, exact: true });
+
+    // A midpoint draw selects 1095 Hz, the nearest whole Hz to sqrt(200 × 6000).
+    // The two endpoint errors round to −2943 and +2945 cents by 1200 log2(guess / 1095).
+    await slider.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuetext', '200 Hz');
+    await lockGuess.click();
+    await expect(difference).toHaveText(below);
+    await expect(page.getByRole('status').filter({ hasText: below })).toHaveCount(1);
+    await expect(page.locator('.pitch__history')).toHaveCount(0);
+
+    await page.getByRole('button', { name: next, exact: true }).click();
+    await slider.press('End');
+    await expect(slider).toHaveAttribute('aria-valuetext', highHz);
+    await lockGuess.click();
+    await expect(difference).toHaveText(above);
+    await expect(page.locator('.pitch__history')).toContainText(/2,?943 ¢$/);
+    const positions = await page.locator('.pitch__strip').evaluate((strip) => {
+      const { left, width } = strip.getBoundingClientRect();
+      const ratio = (selector: string) => {
+        const marker = strip.querySelector(selector)!.getBoundingClientRect();
+        return (marker.left + marker.width / 2 - left) / width;
+      };
+      return [ratio('.pitch__marker--target'), ratio('.pitch__marker--guess')];
+    });
+    expect(positions[0]).toBeCloseTo(0.5, 2);
+    expect(positions[1]).toBeCloseTo(1, 2);
   });
 }
