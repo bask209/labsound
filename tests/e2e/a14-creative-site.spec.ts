@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const atlases = ['/en/museum', '/es/museo'];
+const pitchPages = [
+  ['/en/challenges/frequency-hunter', 'Start', 'Play the hidden tone', 'Stop all sound'],
+  ['/es/retos/cazador-de-frecuencias', 'Empezar', 'Reproducir el tono oculto', 'Detener todo el sonido'],
+];
 
 function luminance(rgb: string) {
   const channels = rgb.match(/[\d.]+/g)!.map((value) => {
@@ -88,5 +92,27 @@ for (const [route, development, sealed, holdout] of [
       await region.press('ArrowRight');
       await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     }
+  });
+}
+
+for (const [route, start, play, stopName] of pitchPages) {
+  test(`${route} keeps the desktop header fixed when the stop control appears`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(route);
+    await page.getByRole('button', { name: start, exact: true }).click();
+    const stop = page.getByRole('button', { name: stopName, exact: true });
+    const layout = () => page.locator('.site-header :is(.site-header__inner, .primary-nav, .utility)').evaluateAll((nodes) => ({
+      widths: nodes.map((node) => node.scrollWidth),
+      boxes: nodes.map((node) => node.getBoundingClientRect().toJSON()),
+      documentWidth: document.documentElement.scrollWidth,
+    }));
+    await page.evaluate(() => document.fonts.ready);
+    await expect(stop).toBeHidden();
+    const idle = await layout();
+    expect(idle.documentWidth).toBeLessThanOrEqual(1440);
+    await page.getByRole('button', { name: play, exact: true }).click();
+    await expect(stop).toBeVisible();
+    expect(await layout()).toEqual(idle);
+    await expect(stop).toBeHidden();
   });
 }

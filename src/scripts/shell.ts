@@ -42,9 +42,12 @@ nav?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a
 
 /* Global stop */
 const stopBtn = document.querySelector<HTMLButtonElement>('[data-stop-all]');
-stopBtn?.addEventListener('click', () => stopAll());
-onActiveChange((n) => { if (stopBtn) stopBtn.hidden = n === 0; });
-if (stopBtn) stopBtn.hidden = activeCount() === 0;
+if (stopBtn) {
+  const updateStop = (count: number) => stopBtn.toggleAttribute('data-playing', count > 0);
+  stopBtn.addEventListener('click', stopAll);
+  onActiveChange(updateStop);
+  updateStop(activeCount());
+}
 
 /* Language switch: stop sound (never carry playback across a navigation) and
    let islands persist their state in sessionStorage (they listen to this event). */

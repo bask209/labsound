@@ -4,7 +4,7 @@
   position: sticky; top: 0; z-index: 50; background: var(--wall);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
-.site-header__inner { display: flex; align-items: center; gap: var(--s-5); min-height: var(--header-h); }
+.site-header__inner { display: flex; align-items: center; gap: var(--s-4); min-height: var(--header-h); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.15rem/1 var(--font-display); letter-spacing: -.04em; text-decoration: none; color: var(--ink); flex: none; }
 .brand--footer { font-size: 1.15rem; }
 
@@ -12,7 +12,7 @@
 .primary-nav { margin-left: auto; }
 .primary-nav ul { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; }
 .primary-nav a, .nav-soon {
-  display: block; padding: 9px 13px; border-radius: 999px;
+  display: block; padding: 9px; border-radius: 999px;
   font-size: .94rem; font-weight: 600; text-decoration: none; color: var(--ink); white-space: nowrap; transition: background-color .15s;
 }
 .primary-nav a:hover { background: var(--wall-2); }
@@ -31,9 +31,10 @@
 .menu-toggle { display: none; gap: 8px; padding: 0 12px; }
 .menu-toggle__bars { width: 18px; height: 12px; position: relative; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 .menu-toggle__bars::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid currentColor; }
-.stop-all { white-space: nowrap; }
+.stop-all.btn--small { padding: 0; min-width: 44px; min-height: 44px; }
+.stop-all:not([data-playing]) { visibility: hidden; }
 
-@media (max-width: 1320px) {
+@media (max-width: 1360px) {
   .menu-toggle { display: inline-flex; }
   .primary-nav {
     position: fixed; inset: var(--header-h) 0 auto 0; height: calc(100dvh - var(--header-h)); overflow: auto; overscroll-behavior: contain;
@@ -52,10 +53,9 @@
 @media (max-width: 520px) {
   /* Visually hidden, still the button's accessible name (A5 §3d). */
   .menu-toggle__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  /* Icon-only while sound plays, so the header never pushes the menu off screen; the text stays the accessible name. */
-  .stop-all.btn--small { padding: 0; min-width: 44px; min-height: 44px; justify-content: center; }
-  .stop-all__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .site-header .brand { font-size: 1rem; }
 }
+@media (max-width: 360px) { .site-header .brand span { display: none; } }
 
 .crumbs { padding-top: var(--s-4); font-size: var(--step--1); }
 .crumbs ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; color: var(--ink-2); }
