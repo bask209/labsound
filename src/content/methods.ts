@@ -19,7 +19,7 @@ export const METHODS: Record<string, MethodCard> = {
     equations: [
       { label: L('Fourier series used by the synthesizer', 'Serie de Fourier que usa el sintetizador'), mathml: m('<mi>x</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow><mi>H</mi></munderover><msub><mi>a</mi><mi>n</mi></msub><mi>sin</mi><mo>(</mo><mn>2</mn><mi>π</mi><mi>n</mi><msub><mi>f</mi><mn>0</mn></msub><mi>t</mi><mo>+</mo><msub><mi>φ</mi><mi>n</mi></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><mi>n</mi><msub><mi>f</mi><mn>0</mn></msub><mo>&lt;</mo><mi>min</mi><mo>(</mo><mn>20</mn><mtext> kHz</mtext><mo>,</mo><msub><mi>f</mi><mi>s</mi></msub><mo>/</mo><mn>2</mn><mo>)</mo>') },
       { label: L('Square wave coefficients (odd n)', 'Coeficientes de la onda cuadrada (n impar)'), mathml: m('<msub><mi>a</mi><mi>n</mi></msub><mo>=</mo><mfrac><mn>4</mn><mrow><mi>π</mi><mi>n</mi></mrow></mfrac><mo>,</mo><mspace width="1em"/><msub><mi>φ</mi><mi>n</mi></msub><mo>=</mo><mn>0</mn>') },
-      { label: L('Gibbs overshoot limit (fraction of the jump)', 'Límite del sobreimpulso de Gibbs (fracción del salto)'), mathml: m('<munder><mo>lim</mo><mrow><mi>H</mi><mo>→</mo><mi>∞</mi></mrow></munder><mfrac><mrow><mo>max</mo><msub><mi>S</mi><mi>H</mi></msub><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mo>=</mo><mfrac><mrow><mtext>Si</mtext><mo>(</mo><mi>π</mi><mo>)</mo></mrow><mi>π</mi></mfrac><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>≈</mo><mn>0.0895</mn>') },
+      { label: L('Gibbs limit for the truncated square-wave series (fraction of the jump)', 'Límite de Gibbs para la serie truncada de la onda cuadrada (fracción del salto)'), mathml: m('<munder><mo>lim</mo><mrow><mi>H</mi><mo>→</mo><mi>∞</mi></mrow></munder><mfrac><mrow><mo>max</mo><msub><mi>S</mi><mi>H</mi></msub><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac><mo>=</mo><mfrac><mrow><mtext>Si</mtext><mo>(</mo><mi>π</mi><mo>)</mo></mrow><mi>π</mi></mfrac><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>≈</mo><mn>0.0895</mn>') },
       { label: L('DFT and amplitude scaling shown in the leakage lab', 'DFT y escala de amplitud del laboratorio de fuga'), mathml: m('<mi>X</mi><mo>[</mo><mi>k</mi><mo>]</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mi>w</mi><mo>[</mo><mi>n</mi><mo>]</mo><mi>x</mi><mo>[</mo><mi>n</mi><mo>]</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><mn>2</mn><mi>π</mi><mi>k</mi><mi>n</mi><mo>/</mo><mi>N</mi></mrow></msup><mo>,</mo><mspace width="1em"/><msub><mi>A</mi><mi>k</mi></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mo>|</mo><mi>X</mi><mo>[</mo><mi>k</mi><mo>]</mo><mo>|</mo></mrow><mrow><mstyle displaystyle="false"><munderover><mo>∑</mo><mi>n</mi><mrow/></munderover></mstyle><mi>w</mi><mo>[</mo><mi>n</mi><mo>]</mo></mrow></mfrac>') },
     ],
     params: [
@@ -42,7 +42,7 @@ export const METHODS: Record<string, MethodCard> = {
   frequency: {
     equations: [
       { label: L('Short-time Fourier transform (frame k, hop H)', 'Transformada de Fourier de tiempo corto (cuadro k, salto H)'), mathml: m('<mi>X</mi><mo>[</mo><mi>k</mi><mo>,</mo><mi>m</mi><mo>]</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><mi>w</mi><mo>[</mo><mi>n</mi><mo>]</mo><mi>x</mi><mo>[</mo><mi>k</mi><mi>H</mi><mo>+</mo><mi>n</mi><mo>−</mo><mfrac><mi>N</mi><mn>2</mn></mfrac><mo>]</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>i</mi><mn>2</mn><mi>π</mi><mi>m</mi><mi>n</mi><mo>/</mo><mi>N</mi></mrow></msup>') },
-      { label: L('Time and frequency of each cell', 'Tiempo y frecuencia de cada celda'), mathml: m('<msub><mi>t</mi><mi>k</mi></msub><mo>=</mo><mfrac><mrow><mi>k</mi><mi>H</mi></mrow><msub><mi>f</mi><mi>s</mi></msub></mfrac><mo>,</mo><mspace width="1em"/><msub><mi>f</mi><mi>m</mi></msub><mo>=</mo><mfrac><mrow><mi>m</mi><msub><mi>f</mi><mi>s</mi></msub></mrow><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>f</mi><mo>=</mo><mfrac><msub><mi>f</mi><mi>s</mi></msub><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>t</mi><mo>=</mo><mfrac><mi>H</mi><msub><mi>f</mi><mi>s</mi></msub></mfrac>') },
+      { label: L('Bin spacing and time between frames', 'Separación entre bins y tiempo entre ventanas'), mathml: m('<msub><mi>t</mi><mi>k</mi></msub><mo>=</mo><mfrac><mrow><mi>k</mi><mi>H</mi></mrow><msub><mi>f</mi><mi>s</mi></msub></mfrac><mo>,</mo><mspace width="1em"/><msub><mi>f</mi><mi>m</mi></msub><mo>=</mo><mfrac><mrow><mi>m</mi><msub><mi>f</mi><mi>s</mi></msub></mrow><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>f</mi><mo>=</mo><mfrac><msub><mi>f</mi><mi>s</mi></msub><mi>N</mi></mfrac><mo>,</mo><mspace width="1em"/><mi>Δ</mi><mi>t</mi><mo>=</mo><mfrac><mi>H</mi><msub><mi>f</mi><mi>s</mi></msub></mfrac>') },
       { label: L('White-noise bin reading vs its sine-referenced RMS', 'Lectura de un bin con ruido blanco frente a su RMS referido a senoidal'), mathml: m('<msub><mi>L</mi><mtext>RMS</mtext></msub><mo>−</mo><msub><mi>L</mi><mtext>bin</mtext></msub><mo>=</mo><mn>10</mn><msub><mi>log</mi><mn>10</mn></msub><mfrac><mi>N</mi><mrow><mn>2</mn><mspace width="0.2em"/><mtext>ENBW</mtext></mrow></mfrac>') },
     ],
     params: [
@@ -53,7 +53,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     verify: [
       { path: 'tests/reference/stft.test.ts', what: L('Frame count/centres, impulse & chirp tracks vs NumPy', 'Cantidad y centros de cuadros, impulso y barrido frente a NumPy') },
-      { path: 'tests/unit/noise-reading.test.ts', what: L('Noise bin offset formula (Hann and rectangular)', 'Fórmula del desplazamiento del ruido por bin (Hann y rectangular)') },
+      { path: 'tests/unit/noise-reading.test.ts', what: L('First-null spacing, equivalent noise bandwidth and noise bin offset (Hann and rectangular)', 'Separación hasta el primer cero, ancho de banda equivalente de ruido y nivel de ruido por bin (Hann y rectangular)') },
       { path: 'tests/e2e/site.spec.ts', what: L('Playhead and click-to-seek linked to playback', 'Cursor de reproducción y clic para saltar, vinculados a la reproducción') },
     ],
     limits: {
@@ -117,7 +117,7 @@ export const METHODS: Record<string, MethodCard> = {
   },
   perception: {
     equations: [
-      { label: L('2-down-1-up staircase converges where p² = ½', 'La escalera 2 abajo, 1 arriba converge donde p² = ½'), mathml: m('<msup><mi>p</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.5em"/><mo>⇒</mo><mspace width="0.5em"/><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mo>≈</mo><mn>0.707</mn>') },
+      { label: L('Theoretical 2-down-1-up target for a stationary observer', 'Objetivo teórico de la escalera 2 abajo, 1 arriba con un observador estable'), mathml: m('<msup><mi>p</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.5em"/><mo>⇒</mo><mspace width="0.5em"/><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mo>≈</mo><mn>0.707</mn>') },
       { label: L('Threshold estimate (last k reversals)', 'Estimación del umbral (últimas k inversiones)'), mathml: m('<mover><mi>θ</mi><mo>^</mo></mover><mo>=</mo><mi>exp</mi><mo>(</mo><mfrac><mn>1</mn><mi>k</mi></mfrac><munder><mo>∑</mo><mi>i</mi></munder><mi>ln</mi><msub><mi>r</mi><mi>i</mi></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><mtext>cents</mtext><mo>=</mo><mn>1200</mn><msub><mi>log</mi><mn>2</mn></msub><mfrac><mrow><mi>f</mi><mo>+</mo><mi>Δ</mi><mi>f</mi></mrow><mi>f</mi></mfrac>') },
     ],
     params: [
@@ -126,10 +126,10 @@ export const METHODS: Record<string, MethodCard> = {
       { name: L('Noise filter', 'Filtro del ruido'), value: L('511-tap Blackman windowed-sinc low-pass at 8 kHz', 'pasa bajos de sinc con ventana Blackman de 511 coeficientes a 8 kHz') },
     ],
     verify: [
-      { path: 'tests/unit/staircase.test.ts', what: L('Simulated observer: median of 200 runs within ±25 % of the true 70.7 % point', 'Observador simulado: mediana de 200 corridas dentro de ±25 % del verdadero punto de 70,7 %') },
+      { path: 'tests/unit/staircase.test.ts', what: L('Bias and spread for 1000 simulated runs per task with the visitor settings', 'Sesgo y dispersión de 1000 rondas simuladas por tarea con los parámetros de la sala') },
       { path: 'tests/unit/stimuli.test.ts', what: L('Noise ≥ 60 dB down at 12 and 20 kHz; gap exactly silent', 'Ruido ≥ 60 dB por debajo en 12 y 20 kHz; pausa exactamente silenciosa') },
     ],
-    limits: { en: ['One short run has large uncertainty (a factor of about 1.5 or more).', 'Not an audiogram: levels are digital and uncalibrated.'], es: ['Una sola corrida breve tiene gran incertidumbre (un factor de 1,5 o más).', 'No es un audiograma: los niveles son digitales y no están calibrados.'] },
+    limits: { en: ['Estimates from short runs can vary with the responses.', 'Not an audiogram: levels are digital and uncalibrated.'], es: ['Las estimaciones de rondas breves pueden variar según las respuestas.', 'No es un audiograma: los niveles son digitales y no están calibrados.'] },
   },
   dsd: {
     equations: [
@@ -147,7 +147,7 @@ export const METHODS: Record<string, MethodCard> = {
       { path: 'tests/unit/dsd-dsp.test.ts', what: L('Filter passband ≤ 0.05 dB, stopband ≤ −140 dB vs SciPy; 1 kHz amplitude and frequency; ultrasonic rejection', 'Banda de paso ≤ 0,05 dB, banda de rechazo ≤ −140 dB frente a SciPy; amplitud y frecuencia de 1 kHz; rechazo ultrasónico') },
       { path: 'tests/unit/dsd-room.test.ts', what: L('Density equals (1 + level)/2 for both modulators; noise rise measured on the real file', 'La densidad es igual a (1 + nivel)/2 en ambos moduladores; aumento del ruido medido en el archivo real') },
     ],
-    limits: { en: ['The files use an educational second-order modulator; commercial DSD is fifth order or higher, with a far lower in-band noise floor.', 'Browsers play PCM only: native DSD and DoP output are not possible here.', 'DST-compressed DFF and the 48 kHz-family DSD rates are not supported.'], es: ['Los archivos usan un modulador educativo de segundo orden; el DSD comercial es de quinto orden o más, con un piso de ruido mucho más bajo en la banda de audio.', 'Los navegadores solo reproducen PCM: aquí no es posible la salida DSD nativa ni DoP.', 'No se admiten DFF comprimidos con DST ni las frecuencias DSD de la familia de 48 kHz.'] },
+    limits: { en: ['The room’s files use an educational second-order modulator. DSF and DFF leave the modulator order and noise floor unspecified.', 'Browsers play PCM only: native DSD and DoP output are not possible here.', 'DST-compressed DFF and the 48 kHz-family DSD rates are not supported.'], es: ['Los archivos de la sala usan un modulador educativo de segundo orden. DSF y DFF dejan sin especificar el orden del modulador y el nivel de fondo del ruido.', 'Los navegadores solo reproducen PCM: aquí no es posible la salida DSD nativa ni DoP.', 'No se admiten DFF comprimidos con DST ni las frecuencias DSD de la familia de 48 kHz.'] },
   },
   mastering: {
     equations: [
@@ -174,7 +174,7 @@ export const METHODS: Record<string, MethodCard> = {
     ],
     params: [{ name: L('Assumptions', 'Supuestos'), value: L('purely resistive load; sensitivity at 1 kHz; steady sine', 'carga puramente resistiva; sensibilidad a 1 kHz; senoidal estable') }],
     verify: [{ path: 'tests/unit/hardware.test.ts', what: L('Hand-computed voltage/power cases', 'Casos de voltaje y potencia calculados a mano') }],
-    limits: { en: ['Browsers cannot observe the OS mixer, connection codec, DAC or amplifier.'], es: ['Los navegadores no pueden observar el mezclador del sistema, el códec de la conexión, el DAC ni el amplificador.'] },
+    limits: { en: ['Exact integer samples are retained for integer PCM and supported lossless integer formats. Floating-point PCM uses a Float32 working buffer, so Float64 WAV can lose precision.', 'Browsers cannot observe the OS mixer, connection codec, DAC or amplifier.'], es: ['Se conservan las muestras enteras exactas para PCM entero y los formatos enteros sin pérdida compatibles. El PCM de punto flotante usa un búfer de trabajo Float32, así que los WAV Float64 pueden perder precisión.', 'Los navegadores no pueden observar el mezclador del sistema, el códec de la conexión, el DAC ni el amplificador.'] },
   },
   microscope: {
     equations: [
@@ -209,7 +209,7 @@ export const METHODS: Record<string, MethodCard> = {
   stereo: {
     equations: [
       { label: L('Width via mid/side', 'Anchura mediante medio/lateral'), mathml: m('<msup><mi>L</mi><mo>′</mo></msup><mo>=</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>L</mi><mo>+</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>R</mi><mo>,</mo><mspace width="1em"/><msup><mi>R</mi><mo>′</mo></msup><mo>=</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>L</mi><mo>+</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mi>w</mi></mrow><mn>2</mn></mfrac><mi>R</mi>') },
-      { label: L('Correlation (Pearson)', 'Correlación (Pearson)'), mathml: m('<mi>r</mi><mo>=</mo><mfrac><mrow><mo>∑</mo><mo>(</mo><msub><mi>L</mi><mi>i</mi></msub><mo>−</mo><mover><mi>L</mi><mo>¯</mo></mover><mo>)</mo><mo>(</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mover><mi>R</mi><mo>¯</mo></mover><mo>)</mo></mrow><msqrt><mrow><mo>∑</mo><msup><mrow><mo>(</mo><msub><mi>L</mi><mi>i</mi></msub><mo>−</mo><mover><mi>L</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup><mo>∑</mo><msup><mrow><mo>(</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mover><mi>R</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup></mrow></msqrt></mfrac>') },
+      { label: L('Zero-lag correlation (Pearson)', 'Correlación a desfase cero (Pearson)'), mathml: m('<mi>r</mi><mo>=</mo><mfrac><mrow><mo>∑</mo><mo>(</mo><msub><mi>L</mi><mi>i</mi></msub><mo>−</mo><mover><mi>L</mi><mo>¯</mo></mover><mo>)</mo><mo>(</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mover><mi>R</mi><mo>¯</mo></mover><mo>)</mo></mrow><msqrt><mrow><mo>∑</mo><msup><mrow><mo>(</mo><msub><mi>L</mi><mi>i</mi></msub><mo>−</mo><mover><mi>L</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup><mo>∑</mo><msup><mrow><mo>(</mo><msub><mi>R</mi><mi>i</mi></msub><mo>−</mo><mover><mi>R</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup></mrow></msqrt></mfrac>') },
       { label: L('Mono compatibility', 'Compatibilidad con mono'), mathml: m('<msub><mi>M</mi><mi>dB</mi></msub><mo>=</mo><mn>20</mn><msub><mi>log</mi><mn>10</mn></msub><mfrac><mrow><mi>rms</mi><mo>(</mo><mo>(</mo><mi>L</mi><mo>+</mo><mi>R</mi><mo>)</mo><mo>/</mo><mn>2</mn><mo>)</mo></mrow><msqrt><mrow><mi>rms</mi><msup><mo>(</mo><mn>2</mn></msup><mi>L</mi><mo>)</mo><mo>+</mo><mi>rms</mi><msup><mo>(</mo><mn>2</mn></msup><mi>R</mi><mo>)</mo></mrow></msqrt></mfrac>') },
     ],
     params: [
@@ -217,7 +217,7 @@ export const METHODS: Record<string, MethodCard> = {
       { name: L('Balance', 'Balance'), value: L('gL = min(1, 1 − b), gR = min(1, 1 + b)', 'gL = mín(1, 1 − b), gR = mín(1, 1 + b)') },
       { name: L('Level', 'Nivel'), value: '−18 dB' },
     ],
-    verify: [{ path: 'tests/unit/stereo.test.ts', what: L('Mono → r = 1, inverted → r = −1, independent noise ≈ 0, pan-law identities, exact M/S round trip', 'Mono → r = 1, invertido → r = −1, ruido independiente ≈ 0, identidades de leyes de paneo, ida y vuelta M/S exacta') }],
+    verify: [{ path: 'tests/unit/stereo.test.ts', what: L('Mono → r = 1, inverted → r = −1, independent noise and quarter-period-delayed tone ≈ 0, pan-law identities, exact M/S round trip', 'Mono → r = 1, invertido → r = −1, ruido independiente y tono retrasado un cuarto de período ≈ 0, identidades de leyes de paneo, ida y vuelta M/S exacta') }],
     limits: { en: ['Correlation and mono level describe the signal, not where you will hear the sound in your room.'], es: ['La correlación y el nivel en mono describen la señal, no dónde oirás el sonido en tu habitación.'] },
   },
 };

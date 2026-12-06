@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
 import { seriesCoefficients } from '../../lib/dsp/fourier';
@@ -24,6 +24,7 @@ export default function GibbsPanel({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [count, setCount] = useState(5);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const limitId = useId();
   const data = useMemo(() => overshoot(count), [count]);
   useEffect(() => {
     const draw = () => {
@@ -46,8 +47,8 @@ export default function GibbsPanel({ locale }: { locale: Locale }) {
         <label for="gibbs-n">{t('fourier.count')}</label>
         <div class="ff__row"><input id="gibbs-n" type="range" min={1} max={200} value={count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="gibbs-n">{count}</output></div>
       </div>
-      <canvas ref={canvas} class="ff__plot" role="img" aria-label={t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })} />
-      <p class="readout" aria-live="polite"><strong>{t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })}</strong><br /><span class="small">{t('fourier.gibbsLimit')}</span></p>
+      <canvas ref={canvas} class="ff__plot" role="img" aria-describedby={limitId} aria-label={t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })} />
+      <p class="readout" aria-live="polite"><strong>{t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })}</strong><br /><span class="small" id={limitId}>{t('fourier.gibbsLimit')}</span></p>
     </div>
   );
 }

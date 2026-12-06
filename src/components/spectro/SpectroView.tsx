@@ -389,7 +389,7 @@ export default function SpectroView(p: Props) {
         {p.settings.log && <span>{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}
-        {spec && <span>{t('spectro.resolution', { df: formatFixed(sr / p.settings.fftSize, 2, p.locale), dt: formatFixed((p.settings.hop / sr) * 1000, 2, p.locale) })}</span>}
+        {spec && <span>{t('spectro.gridSpacing', { df: formatFixed(sr / p.settings.fftSize, 2, p.locale), dt: formatFixed((p.settings.hop / sr) * 1000, 2, p.locale) })}</span>}
       </figcaption>
       {p.showSlice && (
         <div class="spectro__slice">

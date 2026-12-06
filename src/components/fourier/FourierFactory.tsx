@@ -234,7 +234,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
                 <th scope="row">{row.n}</th><td>{formatNumber(row.f, locale)}</td>
                 <td>{formatFixed(row.a, 5, locale)}</td><td>{formatFixed(row.ph, 4, locale)}</td>
                 <td>{formatFixed(1000 / row.f, 3, locale)}</td>
-              </tr>)}</tbody>
+              </tr>)}{coefRows.length === 0 && <tr><td colSpan={5}>{t('fourier.silentTerms')}</td></tr>}</tbody>
             </table></div>
           </details>
         </figure>
@@ -314,7 +314,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
             <thead><tr><th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th><th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th><th scope="col">{t('fourier.colRe')}</th><th scope="col">{t('fourier.colIm')}</th></tr></thead>
             <tbody>{coefRows.map((r) => (
               <tr><td>{r.n}</td><td>{formatNumber(r.f, locale)}</td><td>{formatFixed(r.a, 5, locale)}</td><td>{formatFixed(r.ph, 4, locale)}</td><td>{formatFixed(r.re, 5, locale)}</td><td>{formatFixed(r.im, 5, locale)}</td></tr>
-            ))}</tbody>
+            ))}{coefRows.length === 0 && <tr><td colSpan={6}>{t('fourier.silentTerms')}</td></tr>}</tbody>
           </table>
         </div>
       )}

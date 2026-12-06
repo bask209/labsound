@@ -1,12 +1,17 @@
 /**
  * Transformed up-down staircase (Levitt 1971). With `down` = 2, `up` = 1 it
- * converges on the 70.7%-correct point of the psychometric function.
+ * targets the 70.7%-correct point of a stationary psychometric function.
  * Steps are multiplicative (log domain), so the tracked quantity must be > 0.
  */
 export interface StaircaseConfig { start: number; factor: number; min: number; max: number; down: number; up: number; maxTrials: number; maxReversals: number; finalReversals: number }
 export interface StaircaseState { value: number; trials: number; reversals: number[]; history: { value: number; correct: boolean }[]; done: boolean }
 
 export const DEFAULT_2DOWN1UP: Omit<StaircaseConfig, 'start' | 'min' | 'max'> = { factor: Math.SQRT2, down: 2, up: 1, maxTrials: 40, maxReversals: 10, finalReversals: 6 };
+
+export const PERCEPTION_STAIRCASES = {
+  pitch: { ...DEFAULT_2DOWN1UP, start: 20, min: 0.25, max: 100 },
+  gap: { ...DEFAULT_2DOWN1UP, start: 20, min: 0.5, max: 80 },
+};
 
 export function createStaircase(cfg: StaircaseConfig): { state: StaircaseState; respond(correct: boolean): StaircaseState; threshold(): number | null } {
   const state: StaircaseState = { value: cfg.start, trials: 0, reversals: [], history: [], done: false };
