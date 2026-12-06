@@ -1,13 +1,13 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-05. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-06. Last full gate on 090d252: i18n 1616, unit 686, Chromium 269 passed / 14 skipped, Firefox 176 passed / 8 skipped, 0 failed. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
 Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
 
 | § | Item | State | Evidence / owner |
 |---|---|---|---|
-| 1 | Reconciliation vs external review (a880375) | **ABX still blocked** | A7 P1s fixed; A9 → A11 → A12 → A13 retests (docs/review/ASTRA_A1x.md) cleared provenance, analytics, Lab Clear, volume/output-at-consent, key lifetime. A13 found 2 P1s left in cross-tab resume (an acknowledged answer replaceable after handoff; two tabs answering one trial without Web Locks). Sol `wp/sol-abx4` is replacing per-tab snapshots with one authoritative IndexedDB run record (first-writer-wins answer transactions, atomic terminal write); Astra retest follows |
+| 1 | Reconciliation vs external review (a880375) | **ABX round 4 integrated; Astra A15 retest running** | A7 → A13 retests in docs/review/ASTRA_A1x.md. Round 4 (d8934e9): one authoritative IndexedDB run record, first-writer-wins answers, atomic terminal write; the six A13 reproductions are e2e regressions that fail on b57ae1f and pass now; A7 describe ×3 green in both browsers |
 | 2 | UI SDK evaluation | **decided: defer (ADR-008)** | Sol `wp/uisdk-eval`: 3 prototypes (native / Web Components / React compat), +61 KB gzip startup for the SDK, React path cannot prerender, 0 underruns; Lab workspace builds on native Preact |
 | 3 | Dev-only agent bridge | **evaluated, not merged** | snapshot/query/act with redaction + deny-by-default allowlist, absent from production (0 hits / 159 files); ADR-008 rules |
 | 4 | Room identity | **integrated** | compact heroes, each room's mathematics as its signature, per-room surfaces (ce6c901); axe light/dark pass |
@@ -19,8 +19,8 @@ Status words: **implemented** (code exists) → **integrated** (on `integration`
 | 10 | Library to ~24 excerpts | **integrated, tested** (c73074f) | Astra A8 licence audit: 7 real recordings published (piano Bach/Ishizaka, Spanish guitar, Figaro orchestra + flute/trumpet stems as mono-with-bleed, jazz CC BY, Xedone never a reference) with CREDITS.txt and caveats; 5 held for rights (Scarlatti K10, BWV 1001, Suk, de Nava 1907, Clark 1913) and rain pending the owner's listening check. Squash-merged so held audio never entered `integration`. Gate: unit 653, Chromium 194, Firefox 114. Freesound charango/cajón need the owner's login. **Owner: delete remote branch `wp/opus-lib`** (contains held recordings) |
 | 11 | Analytics isolation | **integrated, tested** | ADR-007; Perception and Loudness Illusion also excluded after A7 (5dc1d95). Stronger options (separate origin) need the owner |
 | 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | **integrated, tested** | f56516f: ALAC + WavPack decoders (PCM = FFmpeg on 9 fixtures), destination digital null (Chromium + Firefox), 0 underruns under encode + 3D load, hardware check with local export; physical DAC transparency still needs an external measurement |
-| 13 | Visitor-journey testing EN/ES | planned | Astra review after A7 |
-| 14 | Release report | planned | after A7 |
+| 13 | Visitor-journey testing EN/ES | **integrated, tested** (090d252) | Astra A14: 96 journey checks EN/ES × Chromium/Firefox × 390/1440; 10 P1 science/wording fixes (e11947f, 48 regressions fail on d28eb6d) and 4 P2 (090d252, 80-route overflow sweep). Opus creative review (OPUS_CREATIVE_A14.md): no blockers, C1–C6 polish with Sol |
+| 14 | Release report | **draft** | docs/review/RELEASE_REPORT.md; final after A15 |
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |

@@ -6,9 +6,9 @@ _Draft started 2026-12-05 by Opus. The release decision belongs to the owner. **
 
 | Gate | State | Evidence |
 | --- | --- | --- |
-| Regression (unit, i18n, build, Chromium + Firefox e2e) | PENDING final run | to be filled from the final gate on the release candidate |
+| Regression (unit, i18n, build, Chromium + Firefox e2e) | PASSING on 090d252 (rerun on the final candidate) | i18n 1616, unit 686, Chromium 269/14 skipped, Firefox 176/8 skipped, 0 failed |
 | ABX formal-result integrity (A7→A15) | PENDING Astra A15 | A13's two P1s fixed in round 4 (d8934e9); six regressions fail on b57ae1f and pass on d8934e9 |
-| Scientific wording and behaviour (A14, 10 P1) | PENDING `wp/sol-a14sci` | docs/review/ASTRA_A14.md |
+| Scientific wording and behaviour (A14, 10 P1) | FIXED (e11947f), independent recheck folded into A15 follow-up | 48 EN/ES regressions fail on d28eb6d and pass now |
 | Privacy (no personal audio, names, results or ABX assignments leave the device) | PASSING | A14: 96 journey checks, no outbound HTTP(S), WebSocket or non-GET request; e2e network audits; ADR-007 analytics route isolation |
 | Licensing (code, notices, models, recordings) | PASSING | notice provenance build gate (WP-A5LIC/A6LIC); Astra A8 recording audit; 5 recordings held |
 | SDK work isolated, does not block | PASSING | ADR-008: defer; nothing from `wp/uisdk-eval` merged |
