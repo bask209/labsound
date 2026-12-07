@@ -203,12 +203,12 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--small" onClick={() => inspect(offset)}>{text.stereoInspect}</button>
           <button type="button" class="btn btn--small" onClick={exportWindow}>{text.csv}</button>
         </details>}
-        <div class="st__meter" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-label={t('stereo.correlation')}>
+        <div class="st__meter" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-valuetext={c !== null ? formatFixed(c, 2, locale) : whole ? t('stereo.correlationUndefined') : t('common.loading')} aria-label={t('stereo.correlation')}>
           <span class="st__needle" ref={(el) => { if (el) el.style.left = `${cPos}%`; }} />
           <span>−1</span><span>0</span><span>+1</span>
         </div>
         <dl class="readouts" aria-live="polite">
-          <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? '—' : formatFixed(c, 2, locale)}</dd></div>
+          <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? '—' : formatFixed(c, 2, locale)}</dd>{c === null && whole && <dd>{t('stereo.correlationUndefined')}</dd>}</div>
           <div><dt>{t('stereo.mono')}</dt><dd>{whole?.mono == null ? '—' : whole.mono === -Infinity ? '−∞ dB' : `${formatFixed(whole.mono, 1, locale)} dB`}</dd><dd>{t('stereo.monoNote')}</dd></div>
         </dl>
         {whole && whole.mono !== null && whole.mono < -12 && <p class="stamp" role="status">{t('stereo.cancelStamp')}</p>}

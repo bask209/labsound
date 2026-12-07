@@ -2181,3 +2181,42 @@ test.describe('A14 science blockers (Opus)', () => {
     });
   }
 });
+
+test.describe('A16 science wording (Opus)', () => {
+  for (const locale of ['en', 'es'] as const) {
+    const es = locale === 'es';
+    const museum = es ? '/es/museo' : '/en/museum';
+    const cases = [
+      ['STFT peak narrowing scoped to steady tones', `${museum}/${es ? 'universo-de-frecuencias' : 'frequency-universe'}`,
+        es ? /Para un tono estable, una ventana más larga da un pico más estrecho.*barrido rápido/ : /For a steady tone, a longer window gives a narrower peak.*fast sweep/,
+        /Longer windows narrow peaks in frequency|Las ventanas más largas estrechan los picos/],
+      ['stereo cloud needs a distribution', `${museum}/${es ? 'estereo' : 'stereo'}`,
+        es ? /ruido gaussiano independiente.*la forma por sí sola no demuestra independencia/ : /Independent Gaussian.*a shape alone does not prove independence/,
+        /Independent noise at the same level in each channel makes a round cloud\.|El ruido independiente al mismo nivel en cada canal forma una nube redonda\./],
+      ['encoder trimming needs consistent evidence', es ? '/es/ciencia-abierta' : '/en/open-science',
+        es ? /se recortan solo cuando la información de tiempo del archivo es coherente/ : /trimmed only when the file’s timing information is consistent/,
+        /padding are trimmed when the file states them|se recortan cuando el archivo los declara/],
+      ['lossy pipeline trimming needs consistent evidence', `${museum}/${es ? 'con-perdida' : 'lossy'}`,
+        es ? /se elimina solo si los metadatos de tiempo son coherentes/ : /removed only when the file’s timing metadata is consistent/,
+        /Declared encoder delay is removed from metadata when present|Si los metadatos declaran un retardo del codificador, se elimina/],
+    ] as const;
+    for (const [item, path, correct, overclaim] of cases) {
+      test(`${locale} ${item}`, async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('labsound.depth', 'investigate'));
+        await page.goto(path);
+        await expect(page.locator('body')).toContainText(correct, { timeout: 30_000 });
+        await expect(page.locator('body')).not.toContainText(overclaim);
+      });
+    }
+
+    test(`${locale} hard pan exposes undefined correlation to assistive technology`, async ({ page }) => {
+      await page.goto(`${museum}/${es ? 'estereo' : 'stereo'}`);
+      const meter = page.getByRole('meter', { name: es ? 'Correlación a desfase cero' : 'Zero-lag correlation' });
+      await expect(meter).toHaveAttribute('aria-valuetext', /^[−-]?\d/, { timeout: 30_000 });
+      await page.locator('.st input[type=range][min="-1"]').first().press('End');
+      const undefinedText = es ? /Sin definir: un canal está en silencio/ : /Undefined: one channel is silent/;
+      await expect(meter).toHaveAttribute('aria-valuetext', undefinedText);
+      await expect(page.locator('.readouts')).toContainText(undefinedText);
+    });
+  }
+});
