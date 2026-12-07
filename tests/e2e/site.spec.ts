@@ -497,7 +497,7 @@ test('games: guess the codec gives feedback; frequency hunter scores in cents; m
   await page.goto('/en/challenges/frequency-hunter');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.getByRole('button', { name: 'Lock it in' }).click();
-  await expect(page.locator('.game__fb')).toContainText('cents away');
+  await expect(page.locator('[data-game="pitch"]').getByRole('status')).toContainText('cents away');
   await page.goto('/en/challenges/audio-memory');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('Your turn: repeat it.')).toBeVisible({ timeout: 10_000 });

@@ -67,24 +67,26 @@ export default function MuseumAtlas({ locale }: Props) {
 
   const hotStation = hot ? byId(hot) : null;
   return (
-    <div class={`atlas${sel ? ' has-journey' : ''}`}>
+    <div class="atlas">
       <div class="atlas__stage">
         <div class="atlas__scroll">
           <svg ref={mapRef} class="atlas__map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={t('atlas.mapLabel')}>
             <g aria-hidden="true">
               {JOURNEYS.map((j) => (
                 <path key={j.id} ref={(el) => { lineRefs.current[j.id] = el; }} d={paths[j.id]} stroke={j.color}
-                  class={`atlas__line${sel === j.id ? ' is-on' : ''}${sel && sel !== j.id ? ' is-off' : ''}`} />
+                  class={`atlas__line${sel === j.id ? ' is-on' : ''}`} />
               ))}
             </g>
             {STATIONS.map((s) => {
               const lines = journeysThrough(s.id);
-              const stop = journey ? journey.stops.indexOf(s.id) : -1;
+              const onJourney = journey?.stops.includes(s.id);
+              const line = onJourney ? journey?.color : lines[0]?.color;
               const [lx, ly, anchor] = s.label === 'n' ? [s.x, s.y - 28, 'middle'] : s.label === 's' ? [s.x, s.y + 42, 'middle'] : s.label === 'e' ? [s.x + 26, s.y + 7, 'start'] : [s.x - 26, s.y + 7, 'end'];
               return (
-                <a key={s.id} href={href(s)} class={`atlas__station${s.terminal ? ' atlas__station--terminal' : ''}${journey && stop < 0 ? ' is-dim' : ''}${hot === s.id ? ' is-hot' : ''}`}
+                <a key={s.id} href={href(s)} class={`atlas__station${s.terminal ? ' atlas__station--terminal' : ''}${onJourney ? ' is-on' : ''}`}
+                  ref={(el) => { if (el && line) el.style.setProperty('--station-line', line); }}
                   data-room={s.terminal ? 'challenges' : s.id} aria-label={`${t(`atlas.short.${s.id}`)}, ${name(s)}${s.terminal ? '' : `: ${question(s)}`}`}
-                  onMouseEnter={() => setHot(s.id)} onFocus={() => setHot(s.id)} onMouseLeave={() => setHot(null)}>
+                  onMouseEnter={() => setHot(s.id)} onFocus={() => setHot(s.id)} onMouseLeave={() => setHot(null)} onBlur={() => setHot(null)}>
                   <rect class="atlas__hit" aria-hidden="true" />
                   <g class="atlas__station-art" aria-hidden="true">
                     {s.terminal
@@ -113,14 +115,15 @@ export default function MuseumAtlas({ locale }: Props) {
         <h2 id="atlas-j">{t('atlas.journeysTitle')}</h2>
         <ul class="atlas__chips">
           {JOURNEYS.map((j) => (
-            <li key={j.id}><button type="button" class="atlas__chip" style={`--jl:${j.color}`} aria-pressed={sel === j.id}
+            <li key={j.id}><button type="button" class="atlas__chip" aria-pressed={sel === j.id}
+              ref={(el) => el?.style.setProperty('--jl', j.color)}
               onClick={() => setSel(sel === j.id ? null : j.id)}>
               <span class="atlas__swatch" aria-hidden="true" />{t(`atlas.journeys.${j.id}.title`)}
             </button></li>
           ))}
         </ul>
         {journey && (
-          <div class="atlas__detail" style={`--jl:${journey.color}`}>
+          <div class="atlas__detail" ref={(el) => el?.style.setProperty('--jl', journey.color)}>
             <p class="atlas__desc">{t(`atlas.journeys.${journey.id}.desc`)} <span class="atlas__time">{t('atlas.minutes', { n: journey.minutes })}</span></p>
             <ol class="atlas__stops" aria-label={t('atlas.stops')}>
               {journey.stops.map((id) => <li key={id}><a href={href(byId(id))}>{name(byId(id))}</a></li>)}

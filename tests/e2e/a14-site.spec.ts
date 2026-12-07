@@ -89,7 +89,7 @@ test.describe('A14 layout (Opus)', () => {
     await expect(page.getByRole('slider')).toBeVisible();
     await expectPageToFit(page);
     await page.getByRole('button', { name: 'Fijar', exact: true }).click();
-    await expect(page.getByText(/El tono oculto era de/)).toBeVisible();
+    await expect(page.locator('.pitch__gap')).toBeVisible();
     await expectPageToFit(page);
   });
 });

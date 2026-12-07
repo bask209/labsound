@@ -33,6 +33,8 @@ const html = content.replace(
 <style>
   .model-card { padding-block: var(--s-8); overflow-wrap: anywhere; }
   .model-card :global(.table-wrap) { margin-block: var(--s-4); background-color: var(--paper); border-radius: var(--radius-field); }
-  .model-card :global(table) { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
-  .model-card :global(th), .model-card :global(td) { padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .model-card :global(table) { width: 100%; min-width: 38rem; border-collapse: collapse; font-size: var(--step--1); overflow-wrap: normal; }
+  .model-card :global(th), .model-card :global(td) { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: end; }
+  .model-card :global(tr > :first-child) { min-width: 9rem; text-align: start; }
+  .model-card :global(td:not(:first-child)) { white-space: nowrap; font-variant-numeric: tabular-nums; }
 </style>

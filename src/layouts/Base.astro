@@ -84,9 +84,9 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
           </ul>
         </nav>
         <div class="utility">
-          <button class="stop-all btn btn--stop btn--small" type="button" hidden data-stop-all>
+          <button class="stop-all btn btn--stop btn--small" type="button" data-stop-all
+            aria-label={d.safety.stopAll} title={d.safety.stopAll}>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="1.5" fill="currentColor"/></svg>
-            <span class="stop-all__label">{d.safety.stopAll}</span>
           </button>
           <a class="lang" href={pathFor(routeId, other)} hreflang={other} lang={other} data-lang-switch>
             <span aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>

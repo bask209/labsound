@@ -85,6 +85,10 @@ export function GuessCodec({ locale }: { locale: Locale }) {
 }
 
 /* ---------------- Frequency hunter ---------------- */
+const PITCH_MIN = 200;
+const PITCH_MAX = 6000;
+const PITCH_RATIO = PITCH_MAX / PITCH_MIN;
+
 export function PitchHunter({ locale }: { locale: Locale }) {
   const t = T(locale);
   const [target, setTarget] = useState<number | null>(null);
@@ -92,32 +96,63 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   const [done, setDone] = useState(false);
   const [history, setHistory] = useState<number[]>([]);
   const tone = (f: number) => ramp(toneSamples(f, FS, 800), FS, 30);
-  const start = () => { const f = Math.round(200 * Math.pow(2, (rnd(3600) / 3600) * Math.log2(6000 / 200))); setTarget(f); setMine(1000); setDone(false); };
+  const start = () => { const f = Math.round(PITCH_MIN * Math.pow(2, (rnd(3600) / 3600) * Math.log2(PITCH_RATIO))); setTarget(f); setMine(1000); setDone(false); };
   const cents = target ? 1200 * Math.log2(mine / target) : 0;
   const lock = () => { setDone(true); setHistory((h) => [...h, Math.abs(cents)]); };
   // slider in log-frequency so equal moves are equal musical steps
-  const toPos = (f: number) => Math.log2(f / 200) / Math.log2(6000 / 200);
-  const fromPos = (p: number) => Math.round(200 * Math.pow(6000 / 200, p) * 10) / 10;
+  const toPos = (f: number) => Math.log2(f / PITCH_MIN) / Math.log2(PITCH_RATIO);
+  const fromPos = (p: number) => Math.round(PITCH_MIN * Math.pow(PITCH_RATIO, p) * 10) / 10;
+  const hz = (f: number) => `${formatNumber(f, locale)} Hz`;
+  const roundedCents = Math.round(cents);
+  const signedCents = `${roundedCents > 0 ? '+' : ''}${formatNumber(roundedCents, locale)}`;
+  const previousRounds = done ? history.slice(0, -1) : history;
+  const scale = <div id="pitch-range" class="pitch__scale"><span>{hz(PITCH_MIN)}</span><span>{hz(PITCH_MAX)}</span></div>;
   return (
     <section class="game" data-game="pitch">
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
+      <p class="visually-hidden" role="status">{done && target ? t('games.pitchResult', { target: formatNumber(target, locale), mine: formatNumber(mine, locale), cents: signedCents }) : ''}</p>
       {!target ? <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button> : (
         <>
           <div class="cluster">
             <button type="button" class="btn btn--solid" onClick={() => { stopAll(); playOnce('pitch-target', tone(target), FS, -30); }}>{t('games.pitchHidden')}</button>
             <button type="button" class="btn" onClick={() => { stopAll(); playOnce('pitch-mine', tone(mine), FS, -30); }}>{t('games.pitchMine')}</button>
           </div>
-          <label class="field game__slider"><span class="label">{formatNumber(mine, locale)} Hz</span>
-            <input type="range" min={0} max={1} step={0.0005} value={toPos(mine)} disabled={done} aria-valuetext={`${formatNumber(mine, locale)} Hz`}
-              onInput={(e) => setMine(fromPos(+(e.target as HTMLInputElement).value))} onChange={() => { stopAll(); playOnce('pitch-mine', tone(mine), FS, -30); }} /></label>
-          {!done ? <button type="button" class="btn btn--lemon" onClick={lock}>{t('games.pitchLock')}</button> : (
-            <div class="game__fb" role="status">
-              <p class="ld__big">{t('games.pitchResult', { target: formatNumber(target, locale), mine: formatNumber(mine, locale), cents: formatNumber(Math.round(cents), locale) })}</p>
-              <p class="small">{t('games.pitchCents')}</p>
+          {!done ? (
+            <>
+              <div class="field game__slider">
+                <label for="pitch-guess">{t('games.pitchGuess')}</label>
+                <span class="pitch__frequency" aria-hidden="true">{hz(mine)}</span>
+                <input id="pitch-guess" type="range" min={0} max={1} step={0.0005} value={toPos(mine)} aria-valuetext={hz(mine)} aria-describedby="pitch-range"
+                  onInput={(e) => setMine(fromPos(+(e.target as HTMLInputElement).value))} onChange={() => { stopAll(); playOnce('pitch-mine', tone(mine), FS, -30); }} />
+                {scale}
+              </div>
+              <button type="button" class="btn btn--lemon" onClick={lock}>{t('games.pitchLock')}</button>
+            </>
+          ) : (
+            <div class="game__fb pitch__result">
+              <div class="pitch__comparison" aria-hidden="true">
+                <p class="pitch__gap"><strong>{t('games.pitchGap', { cents: signedCents })}</strong><span>{t('games.pitchDifference')}</span></p>
+                <div>
+                  <div class="pitch__strip" ref={(el) => {
+                    el?.style.setProperty('--pitch-target', `${100 * toPos(target)}%`);
+                    el?.style.setProperty('--pitch-guess', `${100 * toPos(mine)}%`);
+                  }}>
+                    <span class="pitch__distance" />
+                    <span class="pitch__marker pitch__marker--target" />
+                    <span class="pitch__marker pitch__marker--guess" />
+                  </div>
+                  {scale}
+                </div>
+                <dl class="pitch__legend">
+                  <div><dt class="pitch__target">{t('games.pitchTarget')}</dt><dd>{hz(target)}</dd></div>
+                  <div><dt class="pitch__guess">{t('games.pitchGuess')}</dt><dd>{hz(mine)}</dd></div>
+                </dl>
+              </div>
+              <p class="small pitch__explanation">{t('games.pitchCents')}</p>
               <button type="button" class="btn btn--solid" onClick={start}>{t('games.next')}</button>
             </div>
           )}
-          {history.length > 0 && <p class="small">{history.map((c) => `${Math.round(c)} ¢`).join(' · ')}</p>}
+          {previousRounds.length > 0 && <p class="small pitch__history">{t('games.pitchHistory')} {previousRounds.map((c) => `${formatNumber(Math.round(c), locale)} ¢`).join(' · ')}</p>}
         </>
       )}
     </section>
