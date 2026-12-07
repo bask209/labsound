@@ -13,15 +13,15 @@ import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/sta
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
-  acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, pointToAbxRun, readAbxResume,
-  RESUME_LOST, sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
+  acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, noteAbxAnswer, pointToAbxRun, readAbxResume,
+  sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
-import { updateAbxRun, getActiveProfile } from '../../lib/state/results';
+import { updateAbxRun, getActiveProfile, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -99,8 +99,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       setSource(source); setClipId(clipId); setVariantId(variantId); setN(n); setChecks(checks);
     }
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
-    else if (r.result) showResult(r.result);
-    else { setInvalidReason(RESUME_LOST); setPhase('invalid'); }
+    else showResult(r.result);
   }
 
   async function restorePage() {
@@ -108,8 +107,8 @@ export default function AbxTest({ locale, files, preparePair }: {
     try {
       const initial = await readAbxResume();
       if (alive.current && generation === page.current.generation) restoreView(initial);
-    } catch {
-      if (alive.current && generation === page.current.generation) storageError();
+    } catch (error) {
+      if (alive.current && generation === page.current.generation) storageError(error);
     }
   }
 
@@ -137,13 +136,14 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
+    const unsubscribeVersion = onResultsVersionChange(() => storageError(new ResultsDatabaseError('E_DB_RELOAD')));
     if (!files) void restorePage();
     try {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
     } catch { /* ignore */ }
     return () => {
-      alive.current = false; unsub.current?.();
+      alive.current = false; unsub.current?.(); unsubscribeVersion();
       // Clear removes this inline instance's slots and unfinished snapshot.
       releaseSlots();
       if (files && owner.current) discardAbxResume(owner.current.id);
@@ -292,6 +292,8 @@ export default function AbxTest({ locale, files, preparePair }: {
       if (routeChanged || channels !== meta.outChannels) { invalidate('reasonDevice'); return; }
       if (current.session.current() !== r.session.current()) setNotice('continuedElsewhere');
       setTrialIndex(current.session.current()); setPhase('trial');
+    } catch (error) {
+      if (owner.current === run) storageError(error);
     } finally {
       offRoute();
       if (!session.current) releaseRun(run);
@@ -385,8 +387,8 @@ export default function AbxTest({ locale, files, preparePair }: {
         outChannels.current = peekAudioContext()?.destination.maxChannelCount ?? 0;
         if (outChannels.current !== meta.outChannels) return 'reasonDevice';
       } });
-    } catch {
-      if (owner.current === run) storageError();
+    } catch (error) {
+      if (owner.current === run) storageError(error);
     } finally {
       answering.current = false;
       if (owner.current === run && !run.writing) setTrialPending(false);
@@ -424,9 +426,13 @@ export default function AbxTest({ locale, files, preparePair }: {
         }
         return { answer, result: saved };
       });
-      if (outcome === 'committed' && saved) {
-        discardAbxResume(run.id);
-        void deleteAbxKey(run.id);
+      if (outcome === 'committed') {
+        if (saved) {
+          discardAbxResume(run.id);
+          void deleteAbxKey(run.id);
+        } else {
+          noteAbxAnswer(run.id);
+        }
       }
       if (owner.current !== run || outcome === 'cancelled') return;
       pauseTrial();
@@ -450,8 +456,8 @@ export default function AbxTest({ locale, files, preparePair }: {
         restoreView(current);
         if (current?.status === 'ended') setNotice('endedElsewhere');
       }
-    } catch {
-      if (owner.current === run) storageError();
+    } catch (error) {
+      if (owner.current === run) storageError(error);
     } finally {
       run.writing = false;
       const reason = run.pendingReason;
@@ -461,11 +467,11 @@ export default function AbxTest({ locale, files, preparePair }: {
     }
   }
 
-  function storageError() {
+  function storageError(error: unknown) {
     pauseTrial();
     releaseRun();
     resetSetup();
-    setErr('E_ABX_STORAGE');
+    setErr(error instanceof ResultsDatabaseError ? error.code : 'E_ABX_STORAGE');
   }
 
   function showResult(r: ExperimentResult) {

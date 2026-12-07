@@ -1308,6 +1308,364 @@ function noiseWav(seconds: number, channels: number, seed = 7) {
   return b;
 }
 
+async function selectAbxFiles(page: Page) {
+  const [a, b] = wavPair();
+  await page.getByLabel('File for A').setInputFiles({ name: 'x.wav', mimeType: 'audio/wav', buffer: a });
+  await page.getByLabel('File for B').setInputFiles({ name: 'y.wav', mimeType: 'audio/wav', buffer: b });
+}
+
+async function setupFileAbx(page: Page, now?: number) {
+  if (now !== undefined) await page.addInitScript((ms) => {
+    if (!sessionStorage.getItem('__a12Now')) sessionStorage.setItem('__a12Now', String(ms));
+  }, now);
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  await selectAbxFiles(page);
+  await page.selectOption('#abx-n', '10');
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible();
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+}
+
+async function answerAbxX(page: Page, choice: 'A' | 'B' = 'A') {
+  await page.getByRole('button', { name: 'Play X' }).click();
+  await page.getByRole('button', { name: `X is ${choice}` }).click();
+}
+
+async function startFileAbx(page: Page, now?: number) {
+  await setupFileAbx(page, now);
+  await page.getByRole('button', { name: 'Begin test' }).click();
+  await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+}
+
+async function copyAbxSnapshot(page: Page, url = '/en/challenges/abx') {
+  const [copy] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate((path) => { window.open(path); }, url),
+  ]);
+  await copy.waitForLoadState();
+  expect(await resumeId(copy)).toBe(await resumeId(page));
+  return copy;
+}
+
+async function continueFileAbx(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+  await selectAbxFiles(page);
+  await page.getByRole('button', { name: 'Continue the test' }).click();
+}
+
+async function resumeId(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const resume = JSON.parse(sessionStorage.getItem('labsound.abx.resume')!);
+    return resume.runId ?? resume.snap.config.id; // shared by the A13 baseline probes
+  });
+}
+
+async function exportAbx(page: Page) {
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export result (JSON)' }).click();
+  return JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
+}
+
+async function storedAbxResults(page: Page) {
+  type SavedResult = { id: string; status: string; n: number; correct: number; pValue: number; trials: { answer: string }[] };
+  return page.evaluate(() => new Promise<SavedResult[]>((resolve, reject) => {
+    const open = indexedDB.open('labsound');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('results');
+      const read = tx.objectStore('results').getAll();
+      tx.oncomplete = () => {
+        db.close();
+        resolve(read.result);
+      };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }));
+}
+
+async function abxHistory(page: Page) {
+  return (await storedAbxResults(page)).map(({ id, status, n }) => ({ id, status, n }));
+}
+
+async function abxRunRecord(page: Page, id: string, remove = false) {
+  return page.evaluate(({ id, remove }) => new Promise((resolve, reject) => {
+    const open = indexedDB.open('labsound');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('abxRuns', remove ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('abxRuns');
+      const read = store.get(id);
+      if (remove) read.onsuccess = () => { store.delete(id); };
+      tx.oncomplete = () => { db.close(); resolve(read.result ?? null); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }), { id, remove });
+}
+
+async function abxKey(page: Page, id: string, bare = false) {
+  return page.evaluate(({ id, bare }) => new Promise<boolean>((resolve, reject) => {
+    const open = indexedDB.open('labsound-abx-resume', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('keys', bare ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('keys');
+      const read = store.get(id);
+      if (bare) read.onsuccess = () => { store.put(read.result.key, id); };
+      tx.oncomplete = () => { db.close(); resolve(!!read.result); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }), { id, bare });
+}
+
+test.describe('A15 (Opus)', () => {
+  test('Delete all results erases terminal ABX data from IndexedDB', async ({ page, context }) => {
+    await startFileAbx(page);
+    await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    const id = await resumeId(page);
+    const copy = await copyAbxSnapshot(page);
+    await expect(copy.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
+    await expect(page.getByRole('alert')).toContainText('volume setting changed');
+    expect(await abxRunRecord(page, id)).toMatchObject({ state: 'invalid' });
+
+    const history = await context.newPage();
+    await history.goto('/en/my-results');
+    await expect(history.getByRole('cell', { name: 'Invalid', exact: true })).toBeVisible();
+    history.once('dialog', (dialog) => dialog.accept());
+    await history.getByRole('button', { name: 'Delete all results' }).click();
+    await expect(history.getByRole('status')).toContainText('All results were deleted');
+    expect(await abxHistory(history)).toEqual([]);
+    expect(await abxRunRecord(history, id)).toBeNull();
+    expect(await abxKey(history, id)).toBe(false);
+    await copy.reload();
+    await expect(copy.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxHistory(copy)).toEqual([]);
+  });
+
+  test('Export all includes a result committed in another tab', async ({ page, context }) => {
+    const row = (id: string) => ({ id, config: { id }, status: 'invalid', n: 2, correct: 0, pValue: null });
+    const upload = async (tab: Page, id: string) => {
+      await tab.locator('input[type=file]').setInputFiles({
+        name: 'backup.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ format: 'labsound.results', schema: 1, results: [row(id)] })),
+      });
+      await expect(tab.getByRole('status')).toContainText('Imported 1 result.');
+    };
+    await page.goto('/en/my-results');
+    await upload(page, 'first');
+    const table = page.getByRole('cell', { name: 'Invalid', exact: true });
+    await expect(table).toHaveCount(1);
+    const other = await context.newPage();
+    await other.goto('/en/my-results');
+    await upload(other, 'second');
+    await expect(table).toHaveCount(1);
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export all (JSON)' }).click();
+    const { results } = JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
+    expect(results.map(({ id }: { id: string }) => id).sort()).toEqual(['first', 'second']);
+  });
+
+  test('a blocked database upgrade gives history a notice and preserves its rows', async ({ page, context }) => {
+    await page.goto('/en');
+    await page.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('results', { keyPath: 'id' }).add({
+        id: 'previous', config: { id: 'previous' }, status: 'completed', n: 10, correct: 8,
+      });
+      open.onsuccess = () => {
+        window.addEventListener('release-v1', () => open.result.close(), { once: true });
+        resolve();
+      };
+      open.onerror = () => reject(open.error);
+    }));
+    const history = await context.newPage();
+    await history.goto('/en/my-results');
+    await expect(history.getByRole('status')).toContainText('LabSound was updated. Close other LabSound tabs to continue.');
+    await expect(history.getByText('Loading…', { exact: true })).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('release-v1')));
+    await history.reload();
+    await expect(history.getByRole('cell', { name: '8/10', exact: true })).toBeVisible();
+  });
+
+  test('an open results connection closes on version change and a failed import reports an error', async ({ page, context }) => {
+    await page.addInitScript(() => {
+      // Keep a real app connection open past its first read, then allow the app's
+      // versionchange handler to close it and acknowledge the change in the UI.
+      const close = IDBDatabase.prototype.close;
+      let held: IDBDatabase | undefined;
+      IDBDatabase.prototype.close = function () {
+        if (this.name === 'labsound' && !held) { held = this; return; }
+        close.call(this);
+      };
+    });
+    await page.goto('/es/mis-resultados');
+    await expect(page.getByText('Todavía no hay resultados', { exact: false })).toBeVisible();
+    const updater = await context.newPage();
+    await updater.goto('/en');
+    await updater.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound', 4);
+      open.onupgradeneeded = () => open.result.createObjectStore('additive');
+      open.onsuccess = () => { open.result.close(); resolve(); };
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => reject(new Error('The history connection failed to close'));
+    }));
+    const reload = 'LabSound se actualizó. Recarga esta pestaña para continuar.';
+    await expect(page.getByRole('alert')).toHaveText(reload);
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'backup.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ format: 'labsound.results', schema: 1, results: [
+        { id: 'future-schema', config: { id: 'future-schema' }, status: 'invalid', n: 2, correct: 0, pValue: null },
+      ] })),
+    });
+    await expect(page.getByRole('status')).toHaveText(reload);
+    await expect(page.getByText(/Se importó|Se importaron/)).toHaveCount(0);
+    expect(await abxHistory(updater)).toEqual([]);
+    await page.reload();
+    await expect(page.getByRole('status')).toHaveText(reload);
+    await expect(page.getByText('Cargando…', { exact: true })).toHaveCount(0);
+  });
+
+  test('continuing a blind test after a database upgrade tells the listener to reload', async ({ page, context }) => {
+    await startFileAbx(page);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+    const updater = await context.newPage();
+    await updater.goto('/en');
+    await updater.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound', 4);
+      open.onsuccess = () => { open.result.close(); resolve(); };
+      open.onerror = () => reject(open.error);
+    }));
+    await continueFileAbx(page);
+    await expect(page.getByRole('alert')).toHaveText('LabSound was updated. Reload this tab to continue.');
+    await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxHistory(updater)).toEqual([]);
+  });
+
+  test('a forward clock step preserves an answered run and its key', async ({ page, context }) => {
+    const start = Date.UTC(2026, 0, 1), later = start + 49 * 3600 * 1000;
+    await context.addInitScript(() => {
+      const now = Date.now;
+      Date.now = () => Number(sessionStorage.getItem('__a12Now') ?? now());
+    });
+    await startFileAbx(page, start);
+    await answerAbxX(page);
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    const id = await resumeId(page);
+
+    const visitor = await context.newPage();
+    await visitor.addInitScript((ms) => sessionStorage.setItem('__a12Now', String(ms)), later);
+    await visitor.goto('/en/challenges/abx');
+    await expect(visitor.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxRunRecord(visitor, id)).toMatchObject({ updatedAt: start, answers: [{ answer: 'A' }] });
+    expect(await abxKey(visitor, id)).toBe(true);
+
+    await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), later);
+    await page.reload();
+    await continueFileAbx(page);
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    expect(await abxHistory(page)).toEqual([]);
+  });
+
+  test('a later visit retries deleting an orphan key after an aborted sweep', async ({ page, context }) => {
+    const start = Date.UTC(2026, 0, 1), later = start + 49 * 3600 * 1000;
+    await context.addInitScript(() => {
+      const now = Date.now;
+      Date.now = () => Number(sessionStorage.getItem('__a12Now') ?? now());
+    });
+    await startFileAbx(page, start);
+    const id = await resumeId(page);
+    await page.goto('/en');
+
+    const visit = async (abortKeyDelete: boolean) => {
+      const tab = await context.newPage();
+      await tab.addInitScript(({ later, id, abortKeyDelete }) => {
+        sessionStorage.setItem('__a12Now', String(later));
+        if (!abortKeyDelete) return;
+        const remove = IDBObjectStore.prototype.delete;
+        IDBObjectStore.prototype.delete = function (key) {
+          const request = remove.call(this, key);
+          if (this.name === 'keys' && key === id && !document.documentElement.dataset.abortedKeyDelete) {
+            request.addEventListener('success', () => {
+              this.transaction.abort();
+              document.documentElement.dataset.abortedKeyDelete = 'true';
+            });
+          }
+          return request;
+        };
+      }, { later, id, abortKeyDelete });
+      await tab.goto('/en/challenges/abx');
+      await expect(tab.getByRole('button', { name: 'Load and check' })).toBeVisible();
+      return tab;
+    };
+
+    const first = await visit(false);
+    expect(await abxRunRecord(first, id)).toMatchObject({ updatedAt: start });
+    await first.close();
+    const second = await visit(true);
+    await expect(second.locator('html')).toHaveAttribute('data-aborted-key-delete', 'true');
+    expect(await abxRunRecord(second, id)).toBeNull();
+    expect(await abxKey(second, id)).toBe(true);
+    await second.close();
+    const third = await visit(false);
+    expect(await abxRunRecord(third, id)).toBeNull();
+    expect(await abxKey(third, id)).toBe(false);
+  });
+
+  for (const active of [false, true]) {
+    test(active ? 'a stale v2 snapshot cannot join or export an active v3 run' : 'a v2 snapshot and key cannot replay an acknowledged answer', async ({ page, context }) => {
+      // Both copied tabs were able to start or continue a session when locks were unavailable.
+      if (active) await context.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, 'locks'); });
+      await startFileAbx(page);
+      if (active) expect(await page.evaluate(() => navigator.locks === undefined)).toBe(true);
+      const id = await resumeId(page);
+      const acknowledged = active ? 9 : 8;
+      for (let i = 0; i < acknowledged; i++) await answerAbxX(page);
+      await expect(page.getByRole('heading', { name: `Trial ${acknowledged + 1} of 10` })).toBeVisible();
+      const run = await abxRunRecord(page, id, !active) as {
+        config: { trials: number }; meta: unknown; sealed: unknown; answers: unknown[];
+      };
+      // The standalone v2 snapshot has its original bare key. The same-ID active run owns the v3 key.
+      expect(await abxKey(page, id, !active)).toBe(true);
+      const copy = await context.newPage();
+      const downloads: string[] = [];
+      copy.on('download', (download) => downloads.push(download.suggestedFilename()));
+      await copy.addInitScript(({ run, index }) => {
+        const trials = Array.from({ length: run.config.trials }, (_, i) => i < index ? run.answers[i] :
+          { index: i, answer: null, playsA: 0, playsB: 0, playsX: 0, durationMs: 0 });
+        sessionStorage.setItem('labsound.abx.resume', JSON.stringify({
+          v: 2, meta: run.meta, sealed: run.sealed, snap: { config: run.config, index, trials },
+        }));
+      }, { run, index: active ? 9 : 7 });
+      if (!active) await page.goto('/en');
+      await copy.goto('/en/challenges/abx');
+      await expect(copy.getByRole('button', { name: 'Load and check' })).toBeVisible();
+      await expect(copy.getByRole('heading', { name: 'Continue your blind test' })).toHaveCount(0);
+      await expect(copy.getByRole('button', { name: 'Export result (JSON)' })).toHaveCount(0);
+      expect(await copy.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).toBeNull();
+      expect(await abxRunRecord(copy, id)).toEqual(active ? run : null);
+      await expect.poll(() => abxKey(copy, id)).toBe(active);
+      expect(await abxHistory(copy)).toEqual([]);
+      expect(downloads).toEqual([]);
+
+      if (active) {
+        await page.reload();
+        await continueFileAbx(page);
+        await expect(page.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
+        await answerAbxX(page, 'B');
+        const result = await exportAbx(page);
+        expect(result.trials.map((trial: { answer: string }) => trial.answer)).toEqual([...Array(9).fill('A'), 'B']);
+        expect(await abxHistory(page)).toEqual([{ id, status: 'completed', n: 10 }]);
+      }
+    });
+  }
+});
+
 test.describe('A7 release blockers (Opus)', () => {
   async function startInlineAbx(page: any) {
     const [a, b] = wavPair();
@@ -1470,119 +1828,6 @@ test.describe('A7 release blockers (Opus)', () => {
     await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible({ timeout: 45_000 });
   });
 
-  async function selectAbxFiles(page: Page) {
-    const [a, b] = wavPair();
-    await page.getByLabel('File for A').setInputFiles({ name: 'x.wav', mimeType: 'audio/wav', buffer: a });
-    await page.getByLabel('File for B').setInputFiles({ name: 'y.wav', mimeType: 'audio/wav', buffer: b });
-  }
-
-  async function setupFileAbx(page: Page, now?: number) {
-    if (now !== undefined) await page.addInitScript((ms) => {
-      if (!sessionStorage.getItem('__a12Now')) sessionStorage.setItem('__a12Now', String(ms));
-    }, now);
-    await page.goto('/en/challenges/abx');
-    await page.getByRole('button', { name: 'Your own two files' }).click();
-    await selectAbxFiles(page);
-    await page.selectOption('#abx-n', '10');
-    await page.getByRole('button', { name: 'Load and check' }).click();
-    await expect(page.getByText('Ready. Both versions are aligned')).toBeVisible();
-    for (const box of await page.locator('.abx__checks input').all()) await box.check();
-  }
-
-  async function answerAbxX(page: Page, choice: 'A' | 'B' = 'A') {
-    await page.getByRole('button', { name: 'Play X' }).click();
-    await page.getByRole('button', { name: `X is ${choice}` }).click();
-  }
-
-  async function startFileAbx(page: Page, now?: number) {
-    await setupFileAbx(page, now);
-    await page.getByRole('button', { name: 'Begin test' }).click();
-    await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
-  }
-
-  async function copyAbxSnapshot(page: Page, url = '/en/challenges/abx') {
-    const [copy] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.evaluate((path) => { window.open(path); }, url),
-    ]);
-    await copy.waitForLoadState();
-    expect(await resumeId(copy)).toBe(await resumeId(page));
-    return copy;
-  }
-
-  async function continueFileAbx(page: Page) {
-    await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
-    await selectAbxFiles(page);
-    await page.getByRole('button', { name: 'Continue the test' }).click();
-  }
-
-  async function resumeId(page: Page): Promise<string> {
-    return page.evaluate(() => {
-      const resume = JSON.parse(sessionStorage.getItem('labsound.abx.resume')!);
-      return resume.runId ?? resume.snap.config.id; // shared by the A13 baseline probes
-    });
-  }
-
-  async function exportAbx(page: Page) {
-    const dl = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export result (JSON)' }).click();
-    return JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
-  }
-
-  async function storedAbxResults(page: Page) {
-    type SavedResult = { id: string; status: string; n: number; correct: number; pValue: number; trials: { answer: string }[] };
-    return page.evaluate(() => new Promise<SavedResult[]>((resolve, reject) => {
-      const open = indexedDB.open('labsound');
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const tx = db.transaction('results');
-        const read = tx.objectStore('results').getAll();
-        tx.oncomplete = () => {
-          db.close();
-          resolve(read.result);
-        };
-        tx.onabort = () => { db.close(); reject(tx.error); };
-      };
-    }));
-  }
-
-  async function abxHistory(page: Page) {
-    return (await storedAbxResults(page)).map(({ id, status, n }) => ({ id, status, n }));
-  }
-
-  async function abxRunRecord(page: Page, id: string, remove = false) {
-    return page.evaluate(({ id, remove }) => new Promise((resolve, reject) => {
-      const open = indexedDB.open('labsound');
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const tx = db.transaction('abxRuns', remove ? 'readwrite' : 'readonly');
-        const store = tx.objectStore('abxRuns');
-        const read = store.get(id);
-        if (remove) read.onsuccess = () => { store.delete(id); };
-        tx.oncomplete = () => { db.close(); resolve(read.result ?? null); };
-        tx.onabort = () => { db.close(); reject(tx.error); };
-      };
-    }), { id, remove });
-  }
-
-  async function abxKey(page: Page, id: string, bare = false) {
-    return page.evaluate(({ id, bare }) => new Promise<boolean>((resolve, reject) => {
-      const open = indexedDB.open('labsound-abx-resume', 1);
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const tx = db.transaction('keys', bare ? 'readwrite' : 'readonly');
-        const store = tx.objectStore('keys');
-        const read = store.get(id);
-        if (bare) read.onsuccess = () => { store.put(read.result.key, id); };
-        tx.oncomplete = () => { db.close(); resolve(!!read.result); };
-        tx.onabort = () => { db.close(); reject(tx.error); };
-      };
-    }), { id, bare });
-  }
-
   for (const change of ['silent output change', 'notified route change'] as const) {
     test(`A12: ${change} during Begin withdraws the sealed run`, async ({ page }) => {
       await page.addInitScript(() => {
@@ -1726,7 +1971,13 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), start + age + 1);
     await answerAbxX(page);
     await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
-    await startFileAbx(await context.newPage(), start + age + 1);
+    const firstStaleVisit = await context.newPage();
+    await startFileAbx(firstStaleVisit, start + age + 1);
+    expect(await abxRunRecord(page, controlId)).toMatchObject({ updatedAt: start });
+    expect(await abxKey(page, controlId)).toBe(true);
+    await firstStaleVisit.close();
+
+    await setupFileAbx(await context.newPage(), start + age + 1);
     await expect.poll(() => abxRunRecord(page, controlId)).toBeNull();
     await expect.poll(() => abxKey(page, controlId)).toBe(false);
     expect(await abxRunRecord(page, id)).toMatchObject({ updatedAt: start + age + 1, answers: [{ answer: 'A' }, { answer: 'A' }] });
@@ -1734,36 +1985,6 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.reload();
     await continueFileAbx(page);
     await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
-  });
-
-  test('A12: a v2 file snapshot with a bare key migrates and survives the next seal and reload', async ({ page, context }) => {
-    await startFileAbx(page);
-    await answerAbxX(page);
-    await answerAbxX(page);
-    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
-    const id = await resumeId(page);
-    const run = await abxRunRecord(page, id, true) as {
-      config: { trials: number }; meta: unknown; sealed: unknown; answers: unknown[];
-    };
-    await abxKey(page, id, true);
-    await page.evaluate(({ config, meta, sealed, answers }) => {
-      const trials = Array.from({ length: config.trials }, (_, index) => answers[index] ??
-        { index, answer: null, playsA: 0, playsB: 0, playsX: 0, durationMs: 0 });
-      sessionStorage.setItem('labsound.abx.resume', JSON.stringify({
-        v: 2, meta, sealed, snap: { config, index: answers.length, trials },
-      }));
-    }, run);
-    await page.reload();
-    await continueFileAbx(page);
-    await expect(page.getByRole('heading', { name: 'Trial 3 of 10' })).toBeVisible();
-    await answerAbxX(page);
-    await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
-
-    await startFileAbx(await context.newPage());
-    await page.reload();
-    await continueFileAbx(page);
-    await expect(page.getByRole('heading', { name: 'Trial 4 of 10' })).toBeVisible();
-    expect(await abxRunRecord(page, id)).toMatchObject({ answers: [{ answer: 'A' }, { answer: 'A' }, { answer: 'A' }] });
   });
 
   async function completeAbx(page: Page, answers: ('A' | 'B')[], from: number) {

@@ -12,24 +12,50 @@ type ResultRow = { config: { id: string }; status?: string; profile?: unknown };
 export type ProfileKind = 'laptop' | 'wired' | 'usb-dac' | 'bluetooth' | 'monitors' | 'other';
 export interface Profile { id: string; name: string; kind: ProfileKind; notes: string; createdAt: string }
 
-function open(): Promise<IDBDatabase> {
+type DatabaseNotice = 'E_DB_BLOCKED' | 'E_DB_RELOAD';
+const versionChanges = new EventTarget();
+
+export class ResultsDatabaseError extends Error {
+  constructor(readonly code: DatabaseNotice) { super(code); }
+}
+
+export function onResultsVersionChange(listener: () => void): () => void {
+  versionChanges.addEventListener('versionchange', listener);
+  return () => versionChanges.removeEventListener('versionchange', listener);
+}
+
+export function openLocalDatabase(name: string, version: number, upgrade: (db: IDBDatabase) => void): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, DB_VERSION);
-    req.onupgradeneeded = () => {
-      // Migration is additive: existing stores and records are never touched.
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
-      if (!req.result.objectStoreNames.contains(PROFILES)) req.result.createObjectStore(PROFILES, { keyPath: 'id' });
-      if (!req.result.objectStoreNames.contains(RUNS)) {
-        const runs = req.result.createObjectStore(RUNS, { keyPath: 'config.id' });
-        runs.createIndex('stateTime', ['state', 'updatedAt']);
-        runs.createIndex('sourceStateTime', ['meta.source', 'state', 'updatedAt']);
-      }
+    const req = indexedDB.open(name, version);
+    let blocked = false;
+    req.onupgradeneeded = () => upgrade(req.result);
+    req.onblocked = () => {
+      blocked = true;
+      reject(new ResultsDatabaseError('E_DB_BLOCKED'));
     };
     req.onsuccess = () => {
-      req.result.onversionchange = () => req.result.close();
-      resolve(req.result);
+      const db = req.result;
+      if (blocked) { db.close(); return; }
+      db.onversionchange = () => {
+        db.close();
+        versionChanges.dispatchEvent(new Event('versionchange'));
+      };
+      resolve(db);
     };
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error?.name === 'VersionError' ? new ResultsDatabaseError('E_DB_RELOAD') : req.error);
+  });
+}
+
+function open(): Promise<IDBDatabase> {
+  return openLocalDatabase(DB, DB_VERSION, (db) => {
+    // Database upgrades are additive to preserve existing history and profiles.
+    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+    if (!db.objectStoreNames.contains(PROFILES)) db.createObjectStore(PROFILES, { keyPath: 'id' });
+    if (!db.objectStoreNames.contains(RUNS)) {
+      const runs = db.createObjectStore(RUNS, { keyPath: 'config.id' });
+      runs.createIndex('stateTime', ['state', 'updatedAt']);
+      runs.createIndex('sourceStateTime', ['meta.source', 'state', 'updatedAt']);
+    }
   });
 }
 
@@ -60,16 +86,28 @@ export async function saveResult<R extends ResultRow>(r: R): Promise<boolean> {
 }
 
 export async function listResults(): Promise<any[]> {
-  try {
-    const db = await open();
-    const all = await new Promise<any[]>((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-    db.close();
-    return all.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
-  } catch { return []; }
+  const rows = await tx<any[]>(STORE, 'readonly', (store) => store.getAll());
+  return (rows ?? []).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
 }
 
-export async function clearResults(): Promise<void> {
-  try { const db = await open(); await new Promise<void>((res) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).clear(); tx.oncomplete = () => res(); }); db.close(); } catch { /* ignore */ }
+export function clearResults(): Promise<string[]> {
+  return write([STORE, RUNS], (tx, done) => {
+    tx.objectStore(STORE).clear();
+    const removed: string[] = [];
+    const runs = tx.objectStore(RUNS);
+    const request = runs.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) { done(removed); return; }
+      const state = cursor.value.state;
+      // A stale pointer and a stale answer can only look up an existing active run.
+      if (state === 'completed' || state === 'invalid') {
+        removed.push(String(cursor.primaryKey));
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+  });
 }
 
 async function write<T>(stores: string[], work: (tx: IDBTransaction, done: (value: T) => void) => void): Promise<T> {
@@ -85,8 +123,8 @@ async function write<T>(stores: string[], work: (tx: IDBTransaction, done: (valu
   } finally { db.close(); }
 }
 
-/** Register a new ID or migrate a legacy snapshot without replacing an existing run or terminal result. */
-export function registerAbxRun(run: AbxRun, invalid?: ResultRow): Promise<'created' | 'exists' | 'ended'> {
+/** Reserve a new ID before writing its key in the separate key database. */
+export function registerAbxRun(run: AbxRun): Promise<'created' | 'exists' | 'ended'> {
   return write([RUNS, STORE], (tx, done) => {
     const runs = tx.objectStore(RUNS), results = tx.objectStore(STORE);
     const id = run.config.id;
@@ -96,10 +134,25 @@ export function registerAbxRun(run: AbxRun, invalid?: ResultRow): Promise<'creat
       const history = results.get(id);
       history.onsuccess = () => {
         if (history.result?.status === 'completed' || history.result?.status === 'invalid') { done('ended'); return; }
-        if (invalid) putResult(results, invalid);
-        runs.add(run);
+        runs.add({ ...run, state: 'starting' });
         done('created');
       };
+    };
+  });
+}
+
+export function activateAbxRun(id: string): Promise<boolean> {
+  return write([RUNS], (tx, done) => {
+    const runs = tx.objectStore(RUNS);
+    const request = runs.get(id);
+    request.onsuccess = () => {
+      const run: AbxRun | undefined = request.result;
+      if (run?.state !== 'starting') { done(false); return; }
+      run.state = 'active';
+      run.updatedAt = Math.max(run.updatedAt, Date.now());
+      delete run.expiryVisit;
+      runs.put(run);
+      done(true);
     };
   });
 }
@@ -140,22 +193,34 @@ export function updateAbxRun(id: string, expectedIndex: number, terminal: boolea
         run.state = update.result.status;
       }
       run.updatedAt = Math.max(run.updatedAt, Date.now());
+      delete run.expiryVisit;
       runs.put(run);
       done('committed');
     };
   });
 }
 
-export function sweepAbxRuns(cutoff: number): Promise<string[]> {
+export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: string) => boolean): Promise<void> {
   return write([RUNS], (tx, done) => {
-    const expired: string[] = [];
-    const range = IDBKeyRange.bound(['active', 0], ['active', cutoff], false, true);
-    const request = tx.objectStore(RUNS).index('stateTime').openCursor(range);
+    const request = tx.objectStore(RUNS).openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
-      if (!cursor) { done(expired); return; }
-      expired.push(String(cursor.primaryKey));
-      cursor.delete();
+      if (!cursor) { done(undefined); return; }
+      const run: AbxRun = cursor.value;
+      if (run.state === 'active' || run.state === 'starting') {
+        if (run.updatedAt < cutoff && !protectedHere(run.config.id)) {
+          // A changed wall clock can make a fresh run look old during one visit.
+          if (run.expiryVisit === undefined) {
+            run.expiryVisit = visit;
+            cursor.update(run);
+          } else if (run.expiryVisit !== visit) {
+            cursor.delete();
+          }
+        } else if (run.expiryVisit !== undefined) {
+          delete run.expiryVisit;
+          cursor.update(run);
+        }
+      }
       cursor.continue();
     };
   });
@@ -168,7 +233,7 @@ export function withdrawAbxRun(id: string): Promise<boolean> {
     const request = runs.get(id);
     request.onsuccess = () => {
       const run: AbxRun | undefined = request.result;
-      const untouched = run?.state === 'active' && run.answers.length === 0;
+      const untouched = run?.state === 'starting' || (run?.state === 'active' && run.answers.length === 0);
       if (untouched) runs.delete(id);
       done(untouched);
     };
@@ -198,7 +263,7 @@ export async function importResults(rs: ResultRow[]): Promise<{ written: number;
       const r = rs[i];
       const run = runs.get(r.config.id);
       run.onsuccess = () => {
-        if (run.result?.state === 'active') { next(i + 1); return; }
+        if (run.result?.state === 'active' || run.result?.state === 'starting') { next(i + 1); return; }
         const existing = results.get(r.config.id);
         existing.onsuccess = () => {
           if (existing.result?.status !== 'completed' && (existing.result?.status !== 'invalid' || r.status === 'completed')) {
@@ -217,6 +282,11 @@ export async function importResults(rs: ResultRow[]): Promise<{ written: number;
 export function exportPayload(rs: any[], profiles: Profile[] = []) {
   return JSON.stringify({ format: 'labsound.results', schema: RESULTS_SCHEMA, exportedAt: new Date().toISOString(), profiles, results: rs }, null, 2);
 }
+export async function exportStoredResults(): Promise<string> {
+  const [rows, profiles] = await Promise.all([listResults(), listProfiles()]);
+  return exportPayload(rows, profiles);
+}
+
 /** Profiles contained in an export (validated; invalid entries reject the whole file). */
 export function parseImportProfiles(text: string): Profile[] | null {
   try { const d = JSON.parse(text); const ps = d.profiles ?? []; return Array.isArray(ps) && ps.length <= 100 && ps.every(validProfile) ? ps : null; } catch { return null; }
@@ -247,7 +317,8 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   } finally { db.close(); }
 }
 export async function listProfiles(): Promise<Profile[]> {
-  try { return ((await tx<Profile[]>(PROFILES, 'readonly', (s) => s.getAll())) ?? []).sort((a, b) => a.createdAt.localeCompare(b.createdAt)); } catch { return []; }
+  const profiles = await tx<Profile[]>(PROFILES, 'readonly', (store) => store.getAll());
+  return (profiles ?? []).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 export async function saveProfile(p: Omit<Profile, 'id' | 'createdAt'> & { id?: string; createdAt?: string }): Promise<Profile> {
   const full: Profile = { id: p.id ?? crypto.randomUUID(), createdAt: p.createdAt ?? new Date().toISOString(), name: p.name.slice(0, 80), kind: p.kind, notes: (p.notes ?? '').slice(0, 500) };
