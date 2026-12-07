@@ -1530,6 +1530,23 @@ test.describe('A15 (Opus)', () => {
     await expect(page.getByText('Cargando…', { exact: true })).toHaveCount(0);
   });
 
+  test('continuing a blind test after a database upgrade tells the listener to reload', async ({ page, context }) => {
+    await startFileAbx(page);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toBeVisible();
+    const updater = await context.newPage();
+    await updater.goto('/en');
+    await updater.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound', 4);
+      open.onsuccess = () => { open.result.close(); resolve(); };
+      open.onerror = () => reject(open.error);
+    }));
+    await continueFileAbx(page);
+    await expect(page.getByRole('alert')).toHaveText('LabSound was updated. Reload this tab to continue.');
+    await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxHistory(updater)).toEqual([]);
+  });
+
   test('a forward clock step preserves an answered run and its key', async ({ page, context }) => {
     const start = Date.UTC(2026, 0, 1), later = start + 49 * 3600 * 1000;
     await context.addInitScript(() => {

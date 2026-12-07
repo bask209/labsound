@@ -292,6 +292,8 @@ export default function AbxTest({ locale, files, preparePair }: {
       if (routeChanged || channels !== meta.outChannels) { invalidate('reasonDevice'); return; }
       if (current.session.current() !== r.session.current()) setNotice('continuedElsewhere');
       setTrialIndex(current.session.current()); setPhase('trial');
+    } catch (error) {
+      if (owner.current === run) storageError(error);
     } finally {
       offRoute();
       if (!session.current) releaseRun(run);
