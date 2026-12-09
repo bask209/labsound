@@ -2057,6 +2057,7 @@ test.describe('A7 release blockers (Opus)', () => {
   });
 
   test('A13: a renderer crash at the final results database open leaves a recoverable run', async ({ page, context, browserName }) => {
+    test.skip(browserName === 'webkit', 'Playwright has no way to crash a WebKit renderer (no CDP Page.crash, no about:crashcontent)');
     await startFileAbx(page);
     for (let i = 0; i < 9; i++) await answerAbxX(page);
     await expect(page.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
@@ -2110,7 +2111,8 @@ test.describe('A7 release blockers (Opus)', () => {
     await copy.goto('/en');
     await page.goto('/en/challenges/abx');
     await continueFileAbx(page);
-    await expect(page.getByRole('heading', { name: 'Trial 5 of 10' })).toBeVisible();
+    // Continuing re-decodes and re-aligns both files; WebKit on CI takes longer than 5 s.
+    await expect(page.getByRole('heading', { name: 'Trial 5 of 10' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('A13: an answer waiting on a live output check cannot advance after another tab ends the run', async ({ page, context }) => {
@@ -2353,7 +2355,8 @@ test.describe('A14 science blockers (Opus)', () => {
         await expect(page.getByText(overclaim)).toHaveCount(0);
         if (item === 'Fourier pitch') {
           await page.getByRole('button', { name: es ? 'Senoidal' : 'Sine', exact: true }).click();
-          await page.getByRole('slider', { name: es ? 'Amplitud del armónico 1' : 'Amplitude of harmonic 1', exact: true }).press('Home');
+          // fill() rather than the Home key: WebKit's range input ignores Home under Playwright.
+          await page.getByRole('slider', { name: es ? 'Amplitud del armónico 1' : 'Amplitude of harmonic 1', exact: true }).fill('0');
           await expect(page.getByRole('cell', { name: es ? 'Silencio. Todas las amplitudes de los parciales son cero.' : 'Silence. All partial amplitudes are zero.' })).toBeVisible();
         }
         if (item === 'DSD') {

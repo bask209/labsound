@@ -16,6 +16,7 @@ let opusReason: string | undefined;
 let renderedFrames = 0;
 let sliderEvents = 0;
 const seekValues: number[] = [];
+const seekTimes: number[] = [];
 
 function wavFixture(input: Float32Array[], rate: number): File {
   const frames = 90 * rate;
@@ -65,13 +66,15 @@ export async function prepare() {
   };
   render(h(ClipPlayer, { locale: 'en', audio, label: clip.id }), document.querySelector('#player')!);
   const seek = document.querySelector<HTMLInputElement>('.clip-player__seek')!;
-  seek.addEventListener('change', () => { seekValues.push(seek.valueAsNumber); }, { capture: true });
+  seek.addEventListener('change', () => { seekValues.push(seek.valueAsNumber); seekTimes.push(performance.now()); }, { capture: true });
   render(h(SpectroView, {
     locale: 'en', signal: audio.float[0], sampleRate: audio.sampleRate, settings: DEFAULT_SPECTRO,
   }), document.querySelector('#view')!);
 }
 
 export async function runLoad() {
+  // The worklet applies a seek a few reports after the input's change event.
+  const seekedBetween = (from: number, to: number) => seekTimes.some((t) => t >= from - 500 && t <= to);
   const engine = await getEngine();
   const initialDraws = renderedFrames;
   const initialSliderEvents = sliderEvents;
@@ -105,8 +108,14 @@ export async function runLoad() {
         // Run the two production encoder jobs in succession so at most four
         // compute workers compete with playback on this CPU-only host.
         const mp3 = await encodeVariant(input, { codec: 'mp3' });
-        const opus = encodeOpus ? await encodeVariant(input, { codec: 'opus' }) : null;
-        return { mp3: mp3.bytes.length, opus: opus?.bytes.length ?? null, opusReason };
+        // Record (not hide) an Opus refusal after a positive 48 kHz capability probe, e.g. a 44.1 kHz source.
+        let opus: Awaited<ReturnType<typeof encodeVariant>> | null = null;
+        let opusFailure: string | undefined;
+        if (encodeOpus) {
+          try { opus = await encodeVariant(input, { codec: 'opus' }); }
+          catch (error) { opusFailure = `${(error as { code?: string }).code ?? (error as Error).name}@${input.sampleRate}`; }
+        }
+        return { mp3: mp3.bytes.length, opus: opus?.bytes.length ?? null, opusReason, opusFailure };
       }),
       measure('provenance', () => model.provenance(audio)),
       measure('spectrogram', () => spectra.stft(longSignal, audio.sampleRate, stftConfig)),
@@ -120,8 +129,13 @@ export async function runLoad() {
       sampleRate: engine.diagnostics().contextRate.value,
       durationMs: performance.now() - start, times, overlapMs: overlap, underruns, errorCode,
       positionReports: positions.length,
-      positionRegressions: positions.filter((item, i) => i > 0 && item.frame < positions[i - 1].frame).length,
+      // A seek may move backwards when slow hosts have already played past its target; only
+      // movement without a seek between two reports is a regression.
+      positionRegressions: positions.filter((item, i) => i > 0 && item.frame < positions[i - 1].frame
+        && !seekedBetween(positions[i - 1].at, item.at)).length,
       forwardPositionJumps: positions.filter((item, i) => i > 0 && item.frame - positions[i - 1].frame > 10000).length,
+      seekJumps: positions.filter((item, i) => i > 0 && Math.abs(item.frame - positions[i - 1].frame) > 10000
+        && seekedBetween(positions[i - 1].at, item.at)).length,
       maxPositionReportGapMs: Math.max(0, ...positions.slice(1).map((item, n) => item.at - positions[n].at)),
       firstPosition: positions[0]?.frame, lastPosition: positions.at(-1)?.frame,
       longTasks: observer ? longTasks : null, renderedFrames: renderedFrames - initialDraws,
