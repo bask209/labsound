@@ -1,13 +1,13 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-06. Last full gate on 81f8d50: i18n 1626, unit 697, Chromium 303 passed / 14 skipped, Firefox 210 passed / 8 skipped, A7 describe ×3 138 passed, 0 failed. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-09. Last full gate on b08d5da: i18n 1627, unit 697, Chromium 305 passed / 14 skipped, Firefox 211 passed / 8 skipped / 1 known flaky, 0 failed. Astra A17: RELEASE-READY. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
 Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
 
 | § | Item | State | Evidence / owner |
 |---|---|---|---|
-| 1 | Reconciliation vs external review (a880375) | **ABX round 5 integrated; Astra A17 final retest running** | A13 → A15 → A16 in docs/review/. Round 4 (d8934e9) closed A13; round 5 (81f8d50) closes A15: unreleased v2 snapshots discarded (production never had ABX resume), Delete all erases run records, live export, blocked-upgrade notices, two-visit expiry, orphan-key cleanup |
+| 1 | Reconciliation vs external review (a880375) | **done: A17 RELEASE-READY** | A13 → A15 → A16 → A17 in docs/review/. Round 4 (d8934e9) closed A13; round 5 (81f8d50) closes A15: unreleased v2 snapshots discarded (production never had ABX resume), Delete all erases run records, live export, blocked-upgrade notices, two-visit expiry, orphan-key cleanup. A17 cleared all six A15 findings in both engines; b08d5da (Opus) adds Delete all for unfinished runs, accurate Leave retention text and a waiting notice behind upgrades |
 | 2 | UI SDK evaluation | **decided: defer (ADR-008)** | Sol `wp/uisdk-eval`: 3 prototypes (native / Web Components / React compat), +61 KB gzip startup for the SDK, React path cannot prerender, 0 underruns; Lab workspace builds on native Preact |
 | 3 | Dev-only agent bridge | **evaluated, not merged** | snapshot/query/act with redaction + deny-by-default allowlist, absent from production (0 hits / 159 files); ADR-008 rules |
 | 4 | Room identity | **integrated** | compact heroes, each room's mathematics as its signature, per-room surfaces (ce6c901); axe light/dark pass |
@@ -19,8 +19,8 @@ Status words: **implemented** (code exists) → **integrated** (on `integration`
 | 10 | Library to ~24 excerpts | **integrated, tested** (c73074f) | Astra A8 licence audit: 7 real recordings published (piano Bach/Ishizaka, Spanish guitar, Figaro orchestra + flute/trumpet stems as mono-with-bleed, jazz CC BY, Xedone never a reference) with CREDITS.txt and caveats; 5 held for rights (Scarlatti K10, BWV 1001, Suk, de Nava 1907, Clark 1913) and rain pending the owner's listening check. Squash-merged so held audio never entered `integration`. Gate: unit 653, Chromium 194, Firefox 114. Freesound charango/cajón need the owner's login. **Owner: delete remote branch `wp/opus-lib`** (contains held recordings) |
 | 11 | Analytics isolation | **integrated, tested** | ADR-007; Perception and Loudness Illusion also excluded after A7 (5dc1d95). Stronger options (separate origin) need the owner |
 | 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | **integrated, tested** | f56516f: ALAC + WavPack decoders (PCM = FFmpeg on 9 fixtures), destination digital null (Chromium + Firefox), 0 underruns under encode + 3D load, hardware check with local export; physical DAC transparency still needs an external measurement |
-| 13 | Visitor-journey testing EN/ES | **integrated, tested; final retest running** | A14 (96 journey checks) → A16 cleared 8/10 P1 + 4/4 P2; last 3 wording P1s fixed (8ad426f); creative polish C1–C6 merged (1e3a571). Astra A17 verifies |
-| 14 | Release report | **draft** | docs/review/RELEASE_REPORT.md; final after A15 |
+| 13 | Visitor-journey testing EN/ES | **done** | A14 (96 journey checks) → A16 cleared 8/10 P1 + 4/4 P2; last 3 wording P1s fixed (8ad426f) and CLEARED by A17; creative polish C1–C6 merged (1e3a571) and measured by A17; A17 journeys: 48/48 width checks, 1,511 loopback-only requests |
+| 14 | Release report | **final, awaiting owner** | docs/review/RELEASE_REPORT.md: recommendation RELEASE, no blockers, rollback path and owner decisions listed |
 
 ## Agents actually used (verified, not assumed)
 | Role | Model (actual) | Mechanism | Delivered |
