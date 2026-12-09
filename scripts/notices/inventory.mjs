@@ -20,13 +20,16 @@ export function isStyleModule(id) {
     || /[?&]type=style(?:&|$)/.test(id);
 }
 
+const posix = (path) => path.replaceAll('\\', '/');
+
 function assetSource(id, file, rootDirectory) {
   const css = file.endsWith('.css');
   const page = id.match(/^\0?virtual:astro:page:(src\/pages\/.+)@_@astro$/);
   const source = css && page ? `${page[1]}.astro` : id.split('?')[0];
   const path = resolve(rootDirectory, source);
-  const inProject = relative(rootDirectory, path).startsWith('src/');
-  const isPackage = /(?:^|\/)node_modules\//.test(path);
+  // Compare with forward slashes so Windows paths match the same rules.
+  const inProject = posix(relative(rootDirectory, path)).startsWith('src/');
+  const isPackage = /(?:^|\/)node_modules\//.test(posix(path));
   if (!(inProject || isPackage) || !statSync(path, { throwIfNoEntry: false })?.isFile()) return;
   if (css ? page || isStyleModule(id) : extname(source) === extname(file)) return path;
 }
@@ -96,7 +99,7 @@ export function emittedInventory({
   for (const entry of readdirSync(distDirectory, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
-    const file = relative(distDirectory, path);
+    const file = posix(relative(distDirectory, path));
     if (file.endsWith('.html')) {
       pages.push({ file, path });
       continue;

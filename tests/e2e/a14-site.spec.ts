@@ -33,6 +33,7 @@ test.describe('A14 layout (Opus)', () => {
         test.setTimeout(120_000);
         await page.setViewportSize({ width, height });
         const routes = readdirSync(new URL('../../dist/', import.meta.url), { recursive: true, encoding: 'utf8' })
+          .map((file) => file.replaceAll('\\', '/')) // Windows lists with backslashes
           .filter((file) => file.endsWith('.html') && (locale === 'shared'
             ? !/^(en|es)(?:\/|\.html$)/.test(file)
             : file === `${locale}.html` || file.startsWith(`${locale}/`)))

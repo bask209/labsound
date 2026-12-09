@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AlignmentResult, Spectrogram } from '../../src/contracts';
 import { AUTO_WORK, GpuCompute, type GpuOptions } from '../../src/lib/gpu';
 import { diagnosticFft } from '../../src/lib/gpu/diagnostic-fft';
-import { fftError, lagError, parityPass, PROBE_CONFIG, PROBE_RATE, stftError } from '../../src/lib/gpu/parity';
+import { fftError, gpuTooSlow, lagError, parityPass, PROBE_CONFIG, PROBE_RATE, stftError } from '../../src/lib/gpu/parity';
 import { GpuSelector } from '../../src/lib/gpu/select';
 import type { Device } from '../../src/lib/gpu/webgpu';
 
@@ -123,7 +123,7 @@ describe('session WebGPU selection', () => {
       expect(b).toBe(a);
       expect(open).toHaveBeenCalledOnce();
       expect(device.compute.fftReal).toHaveBeenCalledTimes(2);
-      expect(device.compute.stft).toHaveBeenCalledTimes(2);
+      expect(device.compute.stft).toHaveBeenCalledTimes(5); // 2 parity + 3 speed (CPU once, GPU best of two)
       expect(device.compute.estimateLag).toHaveBeenCalledTimes(2);
     } finally { selector.dispose(); }
   });
@@ -135,6 +135,24 @@ describe('session WebGPU selection', () => {
     expect(evidence).toMatchObject({ backend: 'cpu', reason: 'parity-failed', shaderExecuted: true });
     expect(await selector.withGpu(signal(), async () => 'GPU pixels')).toBeNull();
     expect(device.device.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the CPU when a parity-verified GPU is slower than the CPU', async () => {
+    const device = hardware();
+    const speed = vi.fn(async () => ({ cpuMs: 4.7, gpuMs: 99.6 })); // Firefox 159 on an Intel Arc 130V
+    const selector = new GpuSelector(async () => device, undefined, undefined, false, speed);
+    const evidence = await selector.select('auto', AUTO_WORK, signal());
+    expect(evidence).toMatchObject({ backend: 'cpu', reason: 'slower', shaderExecuted: true, speed: { cpuMs: 4.7, gpuMs: 99.6 } });
+    expect(evidence.parity).not.toBeNull();
+    expect(await selector.withGpu(signal(), async () => 'GPU pixels')).toBeNull();
+    expect(device.device.destroy).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [{ cpuMs: 4.7, gpuMs: 3.7 }, false], [{ cpuMs: 10, gpuMs: 34 }, false], [{ cpuMs: 0.1, gpuMs: 19 }, false],
+    [{ cpuMs: 10, gpuMs: 36 }, true], [{ cpuMs: 4.7, gpuMs: 99.6 }, true],
+  ])('speed rule %j → too slow %s', (speed, slow) => {
+    expect(gpuTooSlow(speed)).toBe(slow);
   });
 
   it('falls back during device loss and validates at most one recovery device', async () => {

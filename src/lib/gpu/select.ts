@@ -1,12 +1,12 @@
 import { GpuDevice, isSoftwareAdapter, supportsCompute } from './device';
 import { AUTO_WORK, GpuCompute } from './index';
 import { untilAborted } from './options';
-import { parityPass, runParity, type ParityCompute, type ParityErrors } from './parity';
+import { compareSpeed, gpuTooSlow, parityPass, runParity, type ParityCompute, type ParityErrors, type SpeedCheck } from './parity';
 import { browserGpu, type Device } from './webgpu';
 
 export type DisplayPreference = 'auto' | 'cpu';
 export type BackendReason = 'unprobed' | 'disabled' | 'small-workload' | 'unavailable' | 'software'
-  | 'limits' | 'shader-failed' | 'timeout' | 'parity-failed' | 'verified' | 'device-lost' | 'job-fallback';
+  | 'limits' | 'shader-failed' | 'timeout' | 'parity-failed' | 'slower' | 'verified' | 'device-lost' | 'job-fallback';
 export interface AdapterSummary {
   kind: 'hardware' | 'software' | 'unknown';
   limitsMeetRequirements: boolean | null;
@@ -17,6 +17,7 @@ export interface BackendEvidence {
   parity: ParityErrors | null;
   adapter: AdapterSummary | null;
   shaderExecuted: boolean;
+  speed?: SpeedCheck;
 }
 
 type Compute = ParityCompute & Pick<GpuCompute, 'dispose' | 'fftRealBatch'>;
@@ -60,6 +61,7 @@ export class GpuSelector {
     private readonly probe = runParity,
     private readonly timeoutMs = 8000,
     private readonly diagnostic = false,
+    private readonly speed: (compute: Compute, signal: AbortSignal) => Promise<SpeedCheck> = compareSpeed,
   ) {}
 
   static forDiagnostic(): GpuSelector {
@@ -110,9 +112,18 @@ export class GpuSelector {
       const probeSignal = AbortSignal.any([signal, active.loss.signal]);
       const parity = await untilAborted(this.probe(active.compute, probeSignal), probeSignal);
       observed = { ...observed, parity };
-      if (parityPass(parity)) return this.#store({ ...observed, backend: 'gpu', reason: 'verified' });
-      if (!this.diagnostic) this.#release(active);
-      return this.#store(cpuEvidence('parity-failed', observed));
+      if (!parityPass(parity)) {
+        if (!this.diagnostic) this.#release(active);
+        return this.#store(cpuEvidence('parity-failed', observed));
+      }
+      // Some browsers wait about 100 ms for every GPU job; then the CPU draws the display sooner.
+      const speed = await untilAborted(this.speed(active.compute, probeSignal), probeSignal);
+      observed = { ...observed, speed };
+      if (gpuTooSlow(speed)) {
+        if (!this.diagnostic) this.#release(active);
+        return this.#store(cpuEvidence('slower', observed));
+      }
+      return this.#store({ ...observed, backend: 'gpu', reason: 'verified' });
     } catch {
       if (session) this.#release(session);
       if (caller.aborted) {
