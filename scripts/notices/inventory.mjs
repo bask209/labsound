@@ -130,7 +130,7 @@ export function emittedInventory({
       if (!source) throw new Error(`Unknown source ${id} for emitted asset ${file}`);
       addPackage(modulePackage(source, rootDirectory));
       if (file.endsWith('.wasm')) {
-        const codec = source.match(/\/wasm-media-encoders\/wasm\/([^/]+\.wasm)$/);
+        const codec = posix(source).match(/\/wasm-media-encoders\/wasm\/([^/]+\.wasm)$/);
         if (codec) codecs.add(codec[1]);
       }
     }
