@@ -2441,3 +2441,60 @@ test.describe('A16 science wording (Opus)', () => {
     });
   }
 });
+
+test.describe('A17 follow-ups (Opus)', () => {
+  test('Delete all results also erases an unfinished ABX run and its key', async ({ page, context }) => {
+    await startFileAbx(page);
+    await answerAbxX(page, 'B');
+    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    const id = await resumeId(page);
+    expect(await abxRunRecord(page, id)).toMatchObject({ state: 'active' });
+    expect(await abxKey(page, id)).toBe(true);
+
+    const history = await context.newPage();
+    await history.goto('/en/my-results');
+    history.once('dialog', (dialog) => {
+      expect(dialog.message()).toContain('unfinished ABX test');
+      void dialog.accept();
+    });
+    await history.getByRole('button', { name: 'Delete all results' }).click();
+    await expect(history.getByRole('status')).toContainText('All results were deleted');
+    expect(await abxRunRecord(history, id)).toBeNull();
+    expect(await abxKey(history, id)).toBe(false);
+
+    // The tab that owned the run cannot write it back.
+    await answerAbxX(page);
+    await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+    expect(await abxRunRecord(history, id)).toBeNull();
+    expect(await abxHistory(history)).toEqual([]);
+  });
+
+  test('an answer waiting behind a database upgrade says so, then asks for reload', async ({ page, context }) => {
+    await startFileAbx(page);
+    const id = await resumeId(page);
+    const holder = await context.newPage();
+    await holder.goto('/en');
+    await holder.evaluate(() => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound'); // a connection that ignores versionchange
+      open.onsuccess = () => {
+        window.addEventListener('release', () => open.result.close(), { once: true });
+        resolve();
+      };
+      open.onerror = () => reject(open.error);
+    }));
+    const updater = await context.newPage();
+    await updater.goto('/en');
+    await updater.evaluate(() => new Promise<void>((resolve) => {
+      const open = indexedDB.open('labsound', 4);
+      open.onblocked = () => resolve();
+      open.onsuccess = () => open.result.close();
+    }));
+    await answerAbxX(page);
+    await expect(page.getByRole('status').filter({ hasText: 'Saving your answer' }))
+      .toHaveText('Saving your answer… If this takes more than a few seconds, close other LabSound tabs.');
+    await holder.evaluate(() => window.dispatchEvent(new Event('release')));
+    await expect(page.getByRole('alert')).toHaveText('LabSound was updated. Reload this tab to continue.');
+    await expect(page.locator('[data-abx-saving]')).toHaveCount(0);
+    expect(await abxRunRecord(updater, id)).toMatchObject({ answers: [] });
+  });
+});

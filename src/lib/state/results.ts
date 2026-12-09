@@ -99,12 +99,11 @@ export function clearResults(): Promise<string[]> {
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) { done(removed); return; }
-      const state = cursor.value.state;
-      // A stale pointer and a stale answer can only look up an existing active run.
-      if (state === 'completed' || state === 'invalid') {
-        removed.push(String(cursor.primaryKey));
-        cursor.delete();
-      }
+      // Every run goes, finished or not: an unfinished run holds answers, file hashes and sealed
+      // assignments. Run IDs are never reused, so a tab still showing a deleted run ends it on its
+      // next answer; a key written by a Begin in flight is removed by the orphan sweep.
+      removed.push(String(cursor.primaryKey));
+      cursor.delete();
       cursor.continue();
     };
   });

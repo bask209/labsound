@@ -139,20 +139,21 @@ describe('ABX run and tab resume', () => {
     expect(storage.has(storageKey)).toBe(false);
   });
 
-  it('clears terminal runs and history, and stale writes stay ended', async () => {
+  it('clears every run, finished or not, and stale writes stay ended', async () => {
     await start();
     await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
     await updateAbxRun(config.id, 1, true, () => ({ result: { config, status: 'invalid' } }));
     const other = { ...config, id: 'other-run' };
     await startAbxRun(await sealAbxRun(createAbx(other, () => 0.25), meta));
-    const otherRun = await getAbxRun(other.id);
-    expect(await clearResults()).toEqual([config.id]);
+    await updateAbxRun(other.id, 0, false, () => ({ answer: answer(0) }));
+    expect((await clearResults()).sort()).toEqual([config.id, other.id].sort());
     expect(await listResults()).toEqual([]);
     expect(await getAbxRun(config.id)).toBeUndefined();
-    expect(await getAbxRun(other.id)).toEqual(otherRun);
+    expect(await getAbxRun(other.id)).toBeUndefined(); // unfinished answers, hashes and sealed data go too
     expect(await readAbxResume()).toEqual({ status: 'ended' });
     const replay = vi.fn(() => ({ answer: answer(1) }));
     expect(await updateAbxRun(config.id, 1, false, replay)).toBe('ended');
+    expect(await updateAbxRun(other.id, 1, false, replay)).toBe('ended');
     expect(replay).not.toHaveBeenCalled();
   });
 

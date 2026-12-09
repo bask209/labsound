@@ -56,6 +56,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [beginning, setBeginning] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [trialPending, setTrialPending] = useState(false);
+  const [slowSave, setSlowSave] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<ExperimentResult | null>(null);
   const [invalidReason, setInvalidReason] = useState<string | null>(null);
@@ -403,6 +404,8 @@ export default function AbxTest({ locale, files, preparePair }: {
     run.writing = true;
     setTrialPending(true);
     setXHeard(false);
+    // A save can wait behind a database upgrade held by another tab; say so instead of looking frozen.
+    const slow = setTimeout(() => { if (owner.current === run) setSlowSave(true); }, 800);
     const index = sess.current();
     const terminal = 'reason' in action || index + 1 === sess.publicView().n;
     let saved: ReturnType<typeof resultRecord<TerminalResult>> | undefined;
@@ -459,6 +462,8 @@ export default function AbxTest({ locale, files, preparePair }: {
     } catch (error) {
       if (owner.current === run) storageError(error);
     } finally {
+      clearTimeout(slow);
+      setSlowSave(false);
       run.writing = false;
       const reason = run.pendingReason;
       run.pendingReason = undefined;
@@ -657,6 +662,7 @@ export default function AbxTest({ locale, files, preparePair }: {
         <button type="button" class="btn btn--solid abx__answer" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}</button>
         <button type="button" class="btn btn--solid abx__answer" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}</button>
       </div>
+      {trialPending && slowSave && <p class="note" role="status" data-abx-saving>{t('abx.saving')}</p>}
       <p id="abx-gate" class="small" aria-live="polite">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
       <p class="small">{t('abx.keys')}</p>
       <p class="small">{t('abx.noFeedback')}</p>
