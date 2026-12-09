@@ -8,6 +8,7 @@ _Started 2026-12-05 and finalised 2026-12-09 by Opus. The release decision belon
 
 | Gate | State | Evidence |
 | --- | --- | --- |
+| GitHub CI (Chromium, Firefox, WebKit) | PASSING on fcb6e03 (first green run since 2026-12-03) | test-build, cross-browser firefox, cross-browser webkit all success |
 | Regression (unit, i18n, build, Chromium + Firefox e2e) | PASSING on b08d5da | i18n 1627, unit 697, build OK, Chromium 305 passed / 14 skipped, Firefox 211 passed / 8 skipped / 1 flaky (codec game, known), 0 failed. The ABX groups (A7, A15, A17 follow-ups) passed 34/34 per engine with retries off. |
 | ABX formal-result integrity (A7→A17) | PASSING | A17: all six A15 findings CLEARED in Chromium and Firefox. A concurrent completion race, a replay after Delete all, two-visit expiry under clock skew, and a blocked upgrade mid-answer each produced exactly one result or none. Scores matched recounts and the exact binomial tail to 10⁻¹². |
 | Scientific wording and behaviour (A14 10 P1 → A16 → A17) | PASSING | A16 cleared 7 of the 10 P1s. A17 cleared the last three, STFT narrowing, the stereo cloud and AAC trimming, against independent NumPy/SciPy/FFmpeg references in EN and ES. |
@@ -82,7 +83,7 @@ ADR-008: **defer**. Native Preact did all three workspace jobs at about a quarte
 | --- | --- |
 | Chromium | full e2e suite locally and in CI |
 | Firefox | full site suite locally and in CI |
-| WebKit | cross-browser suite in CI only (host lacks system libraries) |
+| WebKit | cross-browser suite in CI only (host lacks system libraries). **Correction (2026-12-09):** CI was red on every `integration` push from 2026-12-03 to fcb6e03 and earlier drafts of this report wrongly implied CI coverage; the failures were test-harness issues (fixed in fcb6e03, CI green on all jobs). WebKitGTK reports Opus encoding as supported but refuses it (E_UNSUPPORTED_CODEC at 48 kHz); the Lab shows an error rather than a file. Real Safari not tested. |
 | Real Safari / iOS / Android hardware | not tested |
 WebGL scenes probe-skip on this host (SELinux blocks the SwiftShader JIT) and run in CI under xvfb; A14 also rendered them in Chromium and in headed Firefox on llvmpipe.
 
@@ -99,6 +100,8 @@ CPU-only development host, virtual 48 kHz PipeWire sink. No DAC, headphones, GPU
 - Intermittent tests under host load: phase-3 audio continuity, Beyond CD, Stereo Space, codec game, docked player.
 - WebKit in local runs.
 - An independent audit of b08d5da.
+- WebKit Opus encoding refusal (verify on real Safari; hide Opus when a trial encode fails).
+- Owner laptop test (Windows 11, Intel Arc 130V) in progress: GPU parity, 3D at 60 fps, and Lab correctness pass; follow-ups on `wp/opus-win` (Windows build portability, Auto keeps CPU when the GPU is slower, Lab lag direction).
 
 **Owner decisions:**
 1. Approve deploying PR #1 (merge `integration` → `main`).
