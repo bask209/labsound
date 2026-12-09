@@ -101,7 +101,7 @@ CPU-only development host, virtual 48 kHz PipeWire sink. No DAC, headphones, GPU
 - WebKit in local runs.
 - An independent audit of b08d5da.
 - WebKit Opus encoding refusal (verify on real Safari; hide Opus when a trial encode fails).
-- Owner laptop test (Windows 11, Intel Arc 130V) in progress: GPU parity, 3D at 60 fps, and Lab correctness pass; follow-ups on `wp/opus-win` (Windows build portability, Auto keeps CPU when the GPU is slower, Lab lag direction).
+- Owner hardware tests (Intel Arc 130V laptop, RTX 5080 desktop): see HARDWARE_TESTS_2026-12-09.md. No blockers; open P2/P3 items listed there (light-theme error contrast, CSP inline styles, stereo mono readout wording, Windows dev tooling).
 
 **Owner decisions:**
 1. Approve deploying PR #1 (merge `integration` → `main`).

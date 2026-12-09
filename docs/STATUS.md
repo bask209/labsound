@@ -1,6 +1,6 @@
 # LabSound: live status (owner-facing)
 
-_Last updated: 2026-12-09. Last full gate on b08d5da: i18n 1627, unit 697, Chromium 305 passed / 14 skipped, Firefox 211 passed / 8 skipped / 1 known flaky, 0 failed. Astra A17: RELEASE-READY. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
+_Last updated: 2026-12-09. Last full gate on b08d5da: i18n 1627, unit 697, Chromium 305 passed / 14 skipped, Firefox 211 passed / 8 skipped / 1 known flaky, 0 failed. Astra A17: RELEASE-READY. CI green on 9e5595a. Owner hardware tests (Arc 130V, RTX 5080): no blockers. Deployed to main on 2026-12-09 with owner approval. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
 ## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
 Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
