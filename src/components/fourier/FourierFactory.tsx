@@ -1,9 +1,12 @@
 /** @jsxImportSource preact */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
-import { translate, formatFixed, formatNumber } from '../../lib/i18n';
+import { translate, dict, formatFixed, formatNumber } from '../../lib/i18n';
 import { seriesCoefficients, synthesize } from '../../lib/dsp/fourier';
-import { playLoop, normalizePeak, type LoopHandle } from '../../lib/state/synth';
+import { normalizePeak } from '../../lib/state/synth';
+import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialView';
+import { useRoomLoop } from '../spatial/useRoomLoop';
+import { harmonicAngle, mixTime } from './helixMath';
 import { useDepth, atLeast, usePersisted, prefersReducedMotion, downloadText } from '../../lib/state/depth';
 import { setupPlot, drawSeries, drawStems, themeColors } from '../../lib/viz/plot2d';
 
@@ -26,9 +29,11 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth] = useDepth();
   const [mix, setMix] = usePersisted<MixState>('fourier.mix', INITIAL);
-  const [playing, setPlaying] = useState(false);
   const [moving, setMoving] = useState(true);
-  const loop = useRef<LoopHandle | null>(null);
+  const spatial = useSpatialView(locale);
+  const { mode, setMode } = spatial;
+  const [selection, setSelection] = useState<number>();
+  const labels = dict(locale).spatial;
   const phasorCanvas = useRef<HTMLCanvasElement>(null);
   const waveCanvas = useRef<HTMLCanvasElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
@@ -36,12 +41,25 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
 
   const partials = useMemo(() => mix.amps.map((a, i) => ({ n: i + 1, amp: a, phase: mix.phases[i] })).filter((p) => p.amp > 1e-6), [mix]);
 
+  const selected = partials.find((p) => p.n === selection);
+  const audioSignal = useCallback(() => {
+    const audible = partials.filter((p) => p.n * mix.f0 < Math.min(AUDIBLE_LIMIT, SR / 2));
+    // The integer-Hz fundamental completes an integer number of periods in a one-second buffer.
+    const pcm = Float32Array.from(normalizePeak(synthesize(audible, mix.f0, SR, SR), 0.9));
+    return { sourceId: 'fourier-mix', sampleRate: SR, channels: 2, frames: pcm.length, float: [pcm, pcm], bitsPerSample: null };
+  }, [partials, mix.f0]);
+  const { playing, busy, error, toggle, stop, positions } = useRoomLoop('fourier-mix', audioSignal, -6);
+  const loadHelix = useCallback(async (host: HTMLElement) => {
+    const { makeHelix } = await import('./helixScene');
+    return makeHelix(host, partials, mix.f0, selected?.n, positions, labels, setSelection);
+  }, [partials, mix.f0, selected, positions, labels]);
+
   useEffect(() => {
     setMoving(!prefersReducedMotion());
     const on = () => setThemeTick((x) => x + 1);
     window.addEventListener('labsound:theme', on);
     const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', on);
-    return () => { window.removeEventListener('labsound:theme', on); mq.removeEventListener('change', on); loop.current?.stop(); };
+    return () => { window.removeEventListener('labsound:theme', on); mq.removeEventListener('change', on); };
   }, []);
 
   /* ---------- Waveform + spectrum (static, exact) ---------- */
@@ -61,19 +79,21 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       drawSeries(f, xs, ys, f.colors.room, 2.5);
       const sf = setupPlot(sc, { min: 0, max: MAX_H + 1, label: t('fourier.axisHarm'), ticks: [1, 4, 8, 12, 16, 20, 24] }, { min: 0, max: 1.4, label: t('fourier.axisAmp') }, { padding: { l: 48 } });
       drawStems(sf, partials.map((p) => p.n), partials.map((p) => p.amp), 0, sf.colors.room, 3);
+      if (selected) drawStems(sf, [selected.n], [selected.amp], 0, sf.colors.ink, 7);
     };
     draw();
     const ro = new ResizeObserver(draw);
     waveCanvas.current && ro.observe(waveCanvas.current);
     return () => ro.disconnect();
-  }, [partials, themeTick, locale]);
+  }, [partials, selected, themeTick, locale]);
 
   /* ---------- Phasor animation ---------- */
   useEffect(() => {
-    const c = phasorCanvas.current!;
+    if (!phasorCanvas.current || mode !== '2d') return;
+    const c = phasorCanvas.current;
     let raf = 0, visible = true, phase = 0, last = performance.now();
     const trail: number[] = [];
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && moving) raf = requestAnimationFrame(frame); });
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && moving && !raf) raf = requestAnimationFrame(frame); });
     io.observe(c);
     const colors = () => themeColors(c);
     function render() {
@@ -91,7 +111,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       g.lineWidth = 1;
       for (const p of partials) {
         const r = p.amp * scale;
-        const ang = 2 * Math.PI * p.n * phase + p.phase;
+        const ang = harmonicAngle(p, mix.f0, phase / mix.f0);
         g.strokeStyle = col.grid; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
         // sine convention: projection on vertical axis = amp·sin(angle)
         const nx = x + r * Math.cos(ang), ny = y - r * Math.sin(ang);
@@ -107,39 +127,27 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       g.stroke();
     }
     function frame(now: number) {
+      raf = 0;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      phase = (phase + dt * 0.25) % 1; // one fundamental period per 4 s
+      const position = positions.get();
+      phase = position?.status === 'playing'
+        ? (mixTime(position.positionFrames, position.contextRate) * mix.f0) % 1
+        : (phase + dt * 0.25) % 1; // one fundamental period per 4 s
       render();
       if (moving && visible) raf = requestAnimationFrame(frame);
     }
-    // Pre-fill one full period of trace so the picture is informative immediately.
-    { const steps = Math.max(1, Math.floor(c.clientWidth * 0.6)); for (let k = steps; k > 0; k--) { phase = (1 - k / 240 + 10) % 1; render(); } phase = 0; }
-    if (moving) { last = performance.now(); raf = requestAnimationFrame(frame); }
-    else {
-      // Static, complete trace for reduced motion: render one full period
-      trail.length = 0;
-      for (let k = 600; k >= 0; k--) { phase = k / 600; render(); }
+    // Populate one period analytically instead of redrawing the whole canvas for each pixel.
+    const radius = Math.min(c.clientHeight * 0.44, c.clientWidth * 0.22);
+    const scale = radius / Math.max(1, partials.reduce((sum, p) => sum + p.amp, 0));
+    const steps = Math.max(1, Math.floor(c.clientWidth - 2 * radius - 48));
+    for (let k = 1; k < steps; k++) {
+      const y = partials.reduce((sum, p) => sum + p.amp * Math.sin(harmonicAngle(p, mix.f0, -k / (steps * mix.f0))), 0);
+      trail.push(c.clientHeight / 2 - scale * y);
     }
+    render();
+    if (moving) { last = performance.now(); raf = requestAnimationFrame(frame); }
     return () => { cancelAnimationFrame(raf); io.disconnect(); };
-  }, [partials, moving, themeTick]);
-
-  /* ---------- Audio ---------- */
-  const audioSignal = (m: MixState) => {
-    const limit = Math.min(AUDIBLE_LIMIT, SR / 2);
-    const ps = m.amps.map((a, i) => ({ n: i + 1, amp: a, phase: m.phases[i] })).filter((p) => p.amp > 1e-6 && p.n * m.f0 < limit);
-    // loop length: integer number of periods closest to 1 s → seamless loop
-    const periods = Math.max(1, Math.round(m.f0));
-    const len = Math.round((periods / m.f0) * SR);
-    const f0Exact = (periods * SR) / len; // tiny retune so the loop is exactly periodic
-    return normalizePeak(synthesize(ps, f0Exact, SR, len), 0.9);
-  };
-  useEffect(() => { loop.current?.update(audioSignal(mix)); }, [mix]);
-  const toggle = async () => {
-    if (loop.current) { loop.current.stop(); return; }
-    const h = await playLoop('fourier-mix', audioSignal(mix), SR, -24) as LoopHandle & { onstop?: () => void };
-    h.onstop = () => { loop.current = null; setPlaying(false); };
-    loop.current = h; setPlaying(true);
-  };
+  }, [partials, moving, themeTick, mode, mix.f0, positions]);
 
   /* ---------- Controls ---------- */
   const choose = (shape: Shape) => {
@@ -151,8 +159,27 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   };
   const setAmp = (i: number, v: number) => { const amps = [...mix.amps]; amps[i] = v; setMix({ ...mix, amps, shape: 'custom' }); };
   const setPhase = (i: number, v: number) => { const phases = [...mix.phases]; phases[i] = v; setMix({ ...mix, phases, shape: 'custom' }); };
-  const reset = () => { loop.current?.stop(); setMix(INITIAL); };
+  const reset = () => { stop(); setMix(INITIAL); setSelection(undefined); };
 
+  // Discovery moment: a hand-made mix that matches a canonical shape's coefficients (relative L2 error < 8 %).
+  const built = useMemo(() => {
+    if (mix.shape !== 'custom') return null;
+    for (const sh of ['square', 'triangle', 'sawtooth'] as const) {
+      const ref = new Array(MAX_H).fill(0); const refPh = new Array(MAX_H).fill(0);
+      for (const p of seriesCoefficients(sh, 9)) { ref[p.n - 1] = p.amp; refPh[p.n - 1] = p.phase; }
+      let num = 0, den = 0;
+      for (let i = 0; i < 9; i++) {
+        // compare complex coefficients so phase matters too
+        const re = mix.amps[i] * Math.cos(mix.phases[i]) - ref[i] * Math.cos(refPh[i]);
+        const im = mix.amps[i] * Math.sin(mix.phases[i]) - ref[i] * Math.sin(refPh[i]);
+        num += re * re + im * im; den += ref[i] * ref[i];
+      }
+      for (let i = 9; i < MAX_H; i++) num += mix.amps[i] * mix.amps[i];
+      const err = Math.sqrt(num / den);
+      if (err < 0.08) return { sh, err };
+    }
+    return null;
+  }, [mix]);
   const shown = Math.max(mix.count, mix.shape === 'custom' ? MAX_H : mix.count);
   const coefRows = partials.map((p) => {
     const ang = p.phase - Math.PI / 2;
@@ -171,12 +198,45 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
         <figure class="ff__phasors panel">
           <figcaption class="ff__figtitle">
             <h3>{t('fourier.phasorsTitle')}</h3>
+            <SpatialToggle locale={locale} mode={mode} setMode={setMode} />
+          </figcaption>
+          {mode === '3d' && <p class="small">{labels.fourierIntro}</p>}
+          {spatial.mountScene && <SpatialView locale={locale} label={labels.fourierTitle} load={loadHelix}
+              presets={[labels.fourierQuarter, labels.fourierSide, labels.fourierEnd]}
+              hidden={mode === '2d'} onFallback={spatial.onFallback} onContextChange={spatial.onContextChange}
+              readout={selected ? t('spatial.fourierReadout', {
+                n: selected.n, hz: formatFixed(selected.n * mix.f0, 0, locale),
+                amp: formatFixed(selected.amp, 5, locale), phase: formatFixed(selected.phase, 4, locale),
+                period: formatFixed(1000 / (selected.n * mix.f0), 3, locale),
+              }) : ''} />}
+          {mode === '2d' && <>
+            {spatial.notice && <p role="status">{spatial.notice}</p>}
+            <canvas ref={phasorCanvas} class="ff__phasor-canvas" role="img" aria-label={t('fourier.phasorsCaption')} />
+            <p class="ff__caption">{t('fourier.phasorsCaption')}</p>
             <button type="button" class="btn btn--small" aria-pressed={!moving} onClick={() => setMoving(!moving)}>
               {moving ? t('fourier.pauseMotion') : t('fourier.resumeMotion')}
             </button>
-          </figcaption>
-          <canvas ref={phasorCanvas} class="ff__phasor-canvas" role="img" aria-label={t('fourier.phasorsCaption')} />
-          <p class="ff__caption">{t('fourier.phasorsCaption')}</p>
+          </>}
+          <details class="spatial__data"><summary>{labels.fourierTable}</summary>
+            <label class="field">{labels.fourierSelect}
+              <select value={selected?.n ?? ''} onChange={(e) => setSelection(Number(e.currentTarget.value) || undefined)}>
+                <option value="">—</option>
+                {partials.map((p) => <option key={p.n} value={p.n}>{p.n}</option>)}
+              </select>
+            </label>
+            <div class="table-wrap table-wrap--scroll" role="region" tabIndex={0} aria-label={labels.fourierTable}><table class="data">
+              <thead><tr>
+                <th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th>
+                <th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th>
+                <th scope="col">{labels.period}</th>
+              </tr></thead>
+              <tbody>{coefRows.map((row) => <tr key={row.n}>
+                <th scope="row">{row.n}</th><td>{formatNumber(row.f, locale)}</td>
+                <td>{formatFixed(row.a, 5, locale)}</td><td>{formatFixed(row.ph, 4, locale)}</td>
+                <td>{formatFixed(1000 / row.f, 3, locale)}</td>
+              </tr>)}{coefRows.length === 0 && <tr><td colSpan={5}>{t('fourier.silentTerms')}</td></tr>}</tbody>
+            </table></div>
+          </details>
         </figure>
 
         <div class="ff__mixer panel" role="group" aria-labelledby="ff-mixer-title">
@@ -197,7 +257,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           )}
           <div class="ff__faders">
             {Array.from({ length: Math.min(shown, MAX_H) }, (_, i) => (
-              <div class="ff__fader">
+              <div class={selected?.n === i + 1 ? "ff__fader spatial__selection" : "ff__fader"}>
                 <input type="range" min={0} max={1.3} step={0.005} value={mix.amps[i]} aria-label={t('fourier.harmonicAmp', { n: i + 1 })}
                   aria-valuetext={formatFixed(mix.amps[i], 3, locale)} onInput={(e) => setAmp(i, +(e.target as HTMLInputElement).value)} />
                 <span aria-hidden="true">{i + 1}</span>
@@ -225,9 +285,10 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
               <div class="ff__row"><input id="ff-f0" type="range" min={55} max={880} step={1} value={mix.f0} onInput={(e) => setMix({ ...mix, f0: +(e.target as HTMLInputElement).value })} /><output for="ff-f0">{formatNumber(mix.f0, locale)} Hz</output></div>
             </div>
             <div class="cluster">
-              <button type="button" class="btn btn--solid" aria-pressed={playing} onClick={toggle}>{playing ? t('common.stop') : t('fourier.listen')}</button>
+              <button type="button" class="btn btn--solid" disabled={busy} aria-pressed={playing} onClick={toggle}>{playing ? t('common.stop') : t('fourier.listen')}</button>
               <button type="button" class="btn" onClick={reset}>{t('common.reset')}</button>
             </div>
+            {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
             <p class="small note note--safety">{t('fourier.listenNote')}</p>
           </div>
         </div>
@@ -239,6 +300,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           <figcaption class="ff__caption">{t('fourier.spectrumCaption')} <span class="evidence" data-e="measured">{t('common.measured')}</span></figcaption></figure>
       </div>
 
+      {built && <p class="stamp" role="status">{t('fourier.built', { shape: t(`fourier.shapes.${built.sh}`).toLowerCase(), err: formatFixed(built.err * 100, 1, locale) })}</p>}
       <div class="explain">
         <p>{t('fourier.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('fourier.understand')}</p>}
@@ -246,14 +308,16 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       </div>
 
       {atLeast(depth, 'investigate') && (
-        <div class="panel table-wrap">
-          <div class="section-row"><h3>{t('fourier.coefTable')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('fourier.export')}</button></div>
-          <table class="data">
-            <thead><tr><th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th><th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th><th scope="col">{t('fourier.colRe')}</th><th scope="col">{t('fourier.colIm')}</th></tr></thead>
-            <tbody>{coefRows.map((r) => (
-              <tr><td>{r.n}</td><td>{formatNumber(r.f, locale)}</td><td>{formatFixed(r.a, 5, locale)}</td><td>{formatFixed(r.ph, 4, locale)}</td><td>{formatFixed(r.re, 5, locale)}</td><td>{formatFixed(r.im, 5, locale)}</td></tr>
-            ))}</tbody>
-          </table>
+        <div class="panel ff__coefficients">
+          <div class="section-row"><h3 id="ff-coefficients">{t('fourier.coefTable')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('fourier.export')}</button></div>
+          <div class="table-wrap table-wrap--scroll" role="region" tabIndex={0} aria-labelledby="ff-coefficients">
+            <table class="data">
+              <thead><tr><th scope="col">{t('fourier.colN')}</th><th scope="col">{t('fourier.colFreq')}</th><th scope="col">{t('fourier.colAmp')}</th><th scope="col">{t('fourier.colPhase')}</th><th scope="col">{t('fourier.colRe')}</th><th scope="col">{t('fourier.colIm')}</th></tr></thead>
+              <tbody>{coefRows.map((r) => (
+                <tr><td>{r.n}</td><td>{formatNumber(r.f, locale)}</td><td>{formatFixed(r.a, 5, locale)}</td><td>{formatFixed(r.ph, 4, locale)}</td><td>{formatFixed(r.re, 5, locale)}</td><td>{formatFixed(r.im, 5, locale)}</td></tr>
+              ))}{coefRows.length === 0 && <tr><td colSpan={6}>{t('fourier.silentTerms')}</td></tr>}</tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

@@ -179,10 +179,103 @@ function editTiming(mp4: Mp4, trak: Box, moov: Box, rate: number, mediaScale: nu
   return { delay, frames, rounding: Math.ceil(rate / movieScale) };
 }
 
-export function probeMp4(bytes: Uint8Array): LossyProbe {
+function requireMediaRange(media: Box[], offset: number, length: number): void {
+  let first = 0, last = media.length;
+  while (first < last) {
+    const mid = Math.floor((first + last) / 2);
+    if (offset < media[mid].start) last = mid;
+    else first = mid + 1;
+  }
+  const box = media[first - 1];
+  if (!box || offset >= box.end) throw new LabSoundError('E_TRUNCATED');
+  boundedEnd(offset, length, box.end);
+}
+
+function* sampleRanges(mp4: Mp4, stbl: Box, media: Box[], samples: number): Generator<{ offset: number; length: number }> {
+  const { view, bytes } = mp4;
+  const stsz = mp4.find(stbl, 'stsz');
+  const stz2 = mp4.find(stbl, 'stz2');
+  const sampleSizes = stsz ?? stz2;
+  if (!sampleSizes || (stsz && stz2)) invalid();
+  const sampleTable = boundedEnd(sampleSizes.start, 12, sampleSizes.end);
+  if (view.getUint32(sampleSizes.start) || view.getUint32(sampleTable - 4) !== samples) invalid();
+  const fixedSize = stsz ? view.getUint32(stsz.start + 4) : 0;
+  const field = stsz ? 32 : bytes[sampleSizes.start + 7];
+  if (!stsz && field !== 4 && field !== 8 && field !== 16) invalid();
+  if (!fixedSize) boundedEnd(sampleTable, Math.ceil(samples * field / 8), sampleSizes.end);
+
+  const stco = mp4.find(stbl, 'stco');
+  const co64 = mp4.find(stbl, 'co64');
+  const chunkOffsets = stco ?? co64;
+  if (!chunkOffsets || (stco && co64)) invalid();
+  const offsetTable = boundedEnd(chunkOffsets.start, 8, chunkOffsets.end);
+  const chunks = view.getUint32(offsetTable - 4);
+  const width = stco ? 4 : 8;
+  if (view.getUint32(chunkOffsets.start) || !chunks || chunks > samples) invalid();
+  boundedEnd(offsetTable, chunks * width, chunkOffsets.end);
+
+  const stsc = mp4.need(stbl, 'stsc');
+  const mapping = boundedEnd(stsc.start, 8, stsc.end);
+  const mapEnd = boundedEnd(mapping, view.getUint32(mapping - 4) * 12, stsc.end);
+  if (view.getUint32(stsc.start) || mapping === mapEnd || view.getUint32(mapping) !== 1) invalid();
+
+  let sample = 0;
+  for (let pos = mapping; pos < mapEnd; pos += 12) {
+    const firstChunk = view.getUint32(pos);
+    const nextChunk = pos + 12 < mapEnd ? view.getUint32(pos + 12) : chunks + 1;
+    const perChunk = view.getUint32(pos + 4);
+    if (nextChunk <= firstChunk || nextChunk > chunks + 1 || !perChunk ||
+        view.getUint32(pos + 8) !== 1 || (nextChunk - firstChunk) * perChunk > samples - sample) invalid();
+    for (let chunk = firstChunk; chunk < nextChunk; chunk++) {
+      const offsetIndex = offsetTable + (chunk - 1) * width;
+      const offset = stco ? view.getUint32(offsetIndex) : Number(view.getBigUint64(offsetIndex));
+      const sampleEnd = sample + perChunk;
+      let packetOffset = offset;
+      for (; sample < sampleEnd; sample++) {
+        const at = sampleTable + Math.floor(sample * field / 8);
+        const length = fixedSize || (field === 32 ? view.getUint32(at) : field === 16 ? view.getUint16(at)
+          : field === 8 ? bytes[at] : (bytes[at] >> (sample % 2 === 0 ? 4 : 0)) & 15);
+        if (!length) invalid();
+        requireMediaRange(media, packetOffset, length);
+        yield { offset: packetOffset, length };
+        packetOffset += length;
+      }
+      // All packets in an MP4 chunk must reside in the same mdat.
+      requireMediaRange(media, offset, packetOffset - offset);
+    }
+  }
+  if (sample !== samples) invalid();
+}
+
+export interface AlacProbe {
+  codec: 'alac';
+  sampleRate: number;
+  channels: number;
+  rawFrames: number;
+  packetFrames: number;
+  bits: number;
+  historyMult: number;
+  initialHistory: number;
+  riceLimit: number;
+  packets: Iterable<{ offset: number; length: number }>;
+}
+
+export function probeMp4Audio(bytes: Uint8Array): LossyProbe | AlacProbe {
   const mp4 = new Mp4(bytes);
   const { view } = mp4;
-  const moov = mp4.need({ start: 0, end: bytes.length }, 'moov');
+  let moov: Box | undefined;
+  const media: Box[] = [];
+  for (const box of mp4.boxes({ start: 0, end: bytes.length })) {
+    if (box.type === 'moov') {
+      if (moov) invalid();
+      moov = box;
+    } else if (box.type === 'mdat' && box.start < box.end) {
+      // Account for objects and array slots as well as the input.
+      guardBytes(bytes.byteLength + (media.length + 1) * 64);
+      media.push(box);
+    }
+  }
+  if (!moov) invalid();
   if (mp4.find(moov, 'mvex')) return unsupported();
   let track: { trak: Box; mdia: Box } | undefined;
   for (const trak of mp4.boxes(moov)) {
@@ -201,17 +294,13 @@ export function probeMp4(bytes: Uint8Array): LossyProbe {
   const stsd = mp4.need(stbl, 'stsd');
   const entryStart = boundedEnd(stsd.start, 8, stsd.end);
   if (view.getUint32(stsd.start + 4) !== 1) return unsupported();
-  const entry = mp4.find({ start: entryStart, end: stsd.end }, 'mp4a');
-  if (!entry) return unsupported();
+  const entry = mp4.boxes({ start: entryStart, end: stsd.end }).next().value;
+  if (!entry || (entry.type !== 'mp4a' && entry.type !== 'alac')) return unsupported();
   const fieldsEnd = boundedEnd(entry.start, 28, entry.end);
   const version = view.getUint16(entry.start + 8);
   if (version > 1) return unsupported();
   const nested = { start: boundedEnd(fieldsEnd, version ? 16 : 0, entry.end), end: entry.end };
   const wave = mp4.find(nested, 'wave');
-  const esds = mp4.find(nested, 'esds') ?? (wave && mp4.find(wave, 'esds'));
-  if (!esds) return unsupported();
-  const { sampleRate, channels, frameSamples } = audioSpecificConfig(mp4, esds);
-
   const stts = mp4.need(stbl, 'stts');
   const table = boundedEnd(stts.start, 8, stts.end);
   const end = boundedEnd(table, view.getUint32(stts.start + 4) * 8, stts.end);
@@ -219,40 +308,75 @@ export function probeMp4(bytes: Uint8Array): LossyProbe {
   let ticks = 0;
   for (let pos = table; pos < end; pos += 8) {
     const count = view.getUint32(pos);
+    const delta = view.getUint32(pos + 4);
+    if (!count || !delta) invalid();
     samples += count;
-    ticks += count * view.getUint32(pos + 4);
-    guardBytes(samples * channels * frameSamples * 4);
+    ticks += count * delta;
     if (!Number.isSafeInteger(ticks)) invalid();
   }
-  const stsz = mp4.find(stbl, 'stsz');
-  const sampleSizes = stsz ?? mp4.need(stbl, 'stz2');
-  const sampleTable = boundedEnd(sampleSizes.start, 12, sampleSizes.end);
-  if (view.getUint32(sampleTable - 4) !== samples) invalid();
-  if (stsz) {
-    if (!view.getUint32(stsz.start + 4)) boundedEnd(sampleTable, samples * 4, stsz.end);
-  } else {
-    const field = bytes[sampleSizes.start + 7];
-    if (field !== 4 && field !== 8 && field !== 16) invalid();
-    boundedEnd(sampleTable, Math.ceil(samples * field / 8), sampleSizes.end);
+  if (entry.type === 'alac') {
+    const refused = () => { throw new LabSoundError('E_UNSUPPORTED_CODEC', { codec: 'ALAC' }); };
+    const config = mp4.find(nested, 'alac') ?? (wave && mp4.find(wave, 'alac'));
+    if (!config) return invalid();
+    const at = boundedEnd(config.start, 4, config.end);
+    boundedEnd(at, 24, config.end);
+    const packetFrames = view.getUint32(at);
+    const bits = bytes[at + 5];
+    const channels = bytes[at + 9];
+    const sampleRate = view.getUint32(at + 20);
+    const riceLimit = bytes[at + 8];
+    if (view.getUint32(config.start) || bytes[at + 4] || ![16, 20, 24, 32].includes(bits) ||
+        channels < 1 || channels > 2 || riceLimit < 1 || riceLimit > 16) return refused();
+    if (!packetFrames || !sampleRate || !samples) return invalid();
+    const rawFrames = ticks * sampleRate / mediaScale;
+    if (rawFrames < samples || rawFrames > samples * packetFrames || !Number.isSafeInteger(rawFrames)) invalid();
+    const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);
+    if (edit && (edit.delay || Math.abs(rawFrames - edit.frames) > edit.rounding)) return refused();
+    return {
+      codec: 'alac', sampleRate, channels, rawFrames, packetFrames, bits, riceLimit,
+      historyMult: bytes[at + 6], initialHistory: bytes[at + 7],
+      packets: sampleRanges(mp4, stbl, media, samples),
+    };
   }
+  const esds = mp4.find(nested, 'esds') ?? (wave && mp4.find(wave, 'esds'));
+  if (!esds) return unsupported();
+  const { sampleRate, channels, frameSamples } = audioSpecificConfig(mp4, esds);
   const rawFrames = samples * frameSamples;
+  guardBytes(rawFrames * channels * 4);
   const timestampFrames = Math.round(ticks / mediaScale * sampleRate);
   if (!rawFrames || timestampFrames > rawFrames || !timestampFrames) invalid();
+  for (const _packet of sampleRanges(mp4, stbl, media, samples)) {
+    // Consuming the iterator validates the sample ranges without storing them.
+  }
   const itun = itunTiming(mp4, moov);
-  let encoderDelay: number | null = null;
-  let encoderPadding: number | null = null;
-  if (itun && itun.frames === rawFrames - itun.delay - itun.padding && itun.frames > 0) {
-    encoderDelay = itun.delay;
-    encoderPadding = itun.padding;
-  } else {
-    const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);
-    if (edit) {
-      const mediaFrames = timestampFrames - edit.delay;
-      const frames = Math.abs(edit.frames - mediaFrames) <= edit.rounding || !edit.frames ? mediaFrames : edit.frames;
-      if (frames <= 0 || rawFrames < frames + edit.delay) invalid();
+  const tagged = itun && itun.frames === rawFrames - itun.delay - itun.padding && itun.frames > 0 ? itun : undefined;
+  const edit = editTiming(mp4, trak, moov, sampleRate, mediaScale);
+  let encoderDelay = tagged?.delay ?? null;
+  let encoderPadding = tagged?.padding ?? null;
+  let trimNoteKey: LossyProbe['trimNoteKey'];
+  if (edit) {
+    const mediaFrames = timestampFrames - edit.delay;
+    const frames = Math.abs(edit.frames - mediaFrames) <= edit.rounding || !edit.frames ? mediaFrames : edit.frames;
+    if (frames <= 0 || rawFrames < frames + edit.delay) invalid();
+    if (tagged) {
+      // Edit duration can be quantized to the movie timescale. Sample origins
+      // are in the audio track's timescale and must agree at the native rate.
+      const sameEnd = tagged.frames === frames ||
+        (edit.frames > 0 && Math.abs(tagged.frames - edit.frames) < edit.rounding);
+      if (tagged.delay !== edit.delay || !sameEnd) trimNoteKey = 'audio.note.conflictingAacTiming';
+    } else {
       encoderDelay = edit.delay;
       encoderPadding = rawFrames - frames - edit.delay;
     }
   }
-  return { codec: 'aac', sampleRate, channels, rawFrames, timestampFrames, encoderDelay, encoderPadding };
+  return {
+    codec: 'aac', sampleRate, channels, rawFrames, timestampFrames, encoderDelay, encoderPadding,
+    ...(trimNoteKey && { trimNoteKey }),
+  };
+}
+
+export function probeMp4(bytes: Uint8Array): LossyProbe {
+  const probe = probeMp4Audio(bytes);
+  if (probe.codec === 'alac') return unsupported();
+  return probe;
 }

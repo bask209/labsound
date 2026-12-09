@@ -1,0 +1,10 @@
+import { chromium } from '@playwright/test';
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+await p.goto('http://127.0.0.1:47841/en/lab');
+await p.locator('.wf--examples').click(); await p.locator('.lab__ex .btn--solid').click();
+await p.waitForSelector('.lab__compare'); await p.waitForTimeout(3000);
+const bx = await p.locator('.wov__canvas').boundingBox(); await p.locator('.wov__canvas').scrollIntoViewIfNeeded();
+const b2 = await p.locator('.wov__canvas').boundingBox();
+await p.mouse.move(b2.x + b2.width * .25, b2.y + 40); await p.mouse.down(); await p.mouse.move(b2.x + b2.width * .5, b2.y + 40, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(800);
+console.log(await p.evaluate(() => { const W = document.documentElement.clientWidth; return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > W + 1).slice(0, 6).map((e) => `${e.tagName}.${String(e.className).slice(0, 40)} r=${Math.round(e.getBoundingClientRect().right)} w=${Math.round(e.getBoundingClientRect().width)}`).join('\n'); }));
+await b.close();

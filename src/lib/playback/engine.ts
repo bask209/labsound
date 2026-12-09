@@ -23,17 +23,24 @@ interface RoutedContext extends AudioContext {
 
 const unavailable = <T>(): Datum<T> => ({ value: null, evidence: 'unavailable' });
 const reported = <T>(value: T): Datum<T> => ({ value, evidence: 'reported' });
+const publicSlot = <T extends string | null>(slot: T) => slot === 'XA' || slot === 'XB' ? 'X' : slot;
+type SourceScope = { released: boolean; engine?: PlaybackEngine; admit: (bytes: number) => void };
+const sourceScopes = new WeakMap<DecodedAudio, SourceScope>();
 
 function latency(value: number | undefined): Datum<number> {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? reported(value) : unavailable();
 }
 
 export class PlaybackEngine {
+  private static shared: PlaybackEngine | undefined;
+  private static readonly pcmReleaseListeners = new Set<() => void>();
   private readonly listeners = new Set<StateListener>();
-  private readonly slots = new Map<string, { channels: number; frames: number; gainDb: number; records: ProcessingRecord[] }>();
+  private readonly slots = new Map<string, { channels: number; frames: number; gainDb: number; records: ProcessingRecord[]; scope?: SourceScope }>();
+  private pendingPcm: { node: AudioWorkletNode; revision: number; bytes: number }[] = [];
   private readonly state: PlaybackState;
   private readonly devices = globalThis.navigator?.mediaDevices;
   private readonly document = globalThis.document;
+  private destinationLayout?: Pick<AudioDestinationNode, 'channelCount' | 'channelInterpretation'>;
   private node: AudioWorkletNode | undefined;
   private loadQueue = Promise.resolve();
   private sinkLabel: { id: string; label: string } | undefined;
@@ -82,12 +89,40 @@ export class PlaybackEngine {
       }
       const base = import.meta.env?.BASE_URL ?? '/';
       await context.audioWorklet.addModule(`${base.replace(/\/$/, '')}/worklets/transport-processor.js`);
-      return new PlaybackEngine(context, !shared);
+      const engine = new PlaybackEngine(context, !shared);
+      if (shared) PlaybackEngine.shared = engine;
+      return engine;
     } catch (error) {
       if (!shared) await context.close().catch(() => {});
       if (error instanceof LabSoundError) throw error;
       throw new LabSoundError('E_NO_AUDIO_CONTEXT');
     }
+  }
+
+  /** Bind a player's loads to a single mount, even when a load is still queued at release. */
+  static scopeSource(audio: DecodedAudio, admit: (bytes: number) => void) {
+    const scoped = { ...audio };
+    const scope: SourceScope = { released: false, admit };
+    sourceScopes.set(scoped, scope);
+    return { audio: scoped, release: () => {
+      scope.released = true;
+      return scope.engine?.releaseSource(scope) ?? false;
+    } };
+  }
+
+  /** PCM transferred to the app's shared worklet, including changes awaiting acknowledgement. */
+  static sharedPcmBytes(): number {
+    const engine = PlaybackEngine.shared;
+    if (!engine) return 0;
+    let bytes = 0;
+    for (const { channels, frames } of engine.slots.values()) bytes += channels * frames * 4;
+    for (const pending of engine.pendingPcm) bytes += pending.bytes;
+    return bytes;
+  }
+
+  static onSharedPcmRelease(listener: () => void): () => void {
+    PlaybackEngine.pcmReleaseListeners.add(listener);
+    return () => PlaybackEngine.pcmReleaseListeners.delete(listener);
   }
 
   load(slot: string, audio: DecodedAudio, gainDb = 0): Promise<void> {
@@ -98,8 +133,14 @@ export class PlaybackEngine {
 
   private async prepareSlot(slot: string, audio: DecodedAudio, gainDb: number): Promise<void> {
     this.ensureOpen();
+    const scope = sourceScopes.get(audio);
+    if (scope?.released) throw new LabSoundError('E_CANCELLED');
     const { channels, frames, sampleRate, float } = audio;
-    if (!Number.isInteger(channels) || channels < 1 || channels > this.context.destination.maxChannelCount ||
+    if (!Number.isInteger(channels) || channels < 1 || channels > 32 ||
+        // Mono/stereo play on any device: a mono output (or a browser reporting 0 for an unknown device, e.g. headless
+        // WebKit) gets Web Audio's standard down-mix, and the device's count is shown in the Quality Center. Layouts
+        // beyond stereo are routed discretely (connectNode), so they still need that many device channels.
+        (channels > 2 && channels > this.context.destination.maxChannelCount) ||
         float.length !== channels || [...this.slots.values()].some((loaded) => loaded.channels !== channels)) {
       throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
     }
@@ -116,33 +157,71 @@ export class PlaybackEngine {
         channels * outputFrames * 4 >= 2 ** 31) throw new LabSoundError('E_TOO_LARGE');
     const resample = convert ? (await import('../dsp/resample')).resample : undefined;
     this.ensureOpen();
+    if (scope?.released) throw new LabSoundError('E_CANCELLED');
     if (outputFrames < 1 || (this.state.loop && outputFrames < this.state.loop.end)) {
       throw new LabSoundError('E_DECODE_FAILED');
     }
+    scope?.admit(channels * outputFrames * 4);
     const data = float.map((channel) => resample ? resample(channel, sampleRate, this.context.sampleRate) : channel.slice());
     if (data.some((channel) => channel.length !== outputFrames)) throw new LabSoundError('E_DECODE_FAILED');
     const records: ProcessingRecord[] = [];
     const mode = gainDb === 0 ? 'pure' : 'scientific';
     if (convert) records.push({
       kind: 'resample', method: 'labsound.resample.sinc@1', appliedTo: 'playback', mode,
-      params: { slot, fromRate: sampleRate, toRate: this.context.sampleRate },
+      params: { slot: publicSlot(slot), fromRate: sampleRate, toRate: this.context.sampleRate },
     });
     if (gainDb !== 0) records.push({
       kind: 'gain', method: 'labsound.playback.constant-gain@1', appliedTo: 'playback', mode,
-      params: { slot, gainDb },
+      params: { slot: publicSlot(slot), gainDb },
     });
     if (!this.node) this.connectNode(channels);
     this.node!.port.postMessage(
       { type: 'load', slot, channels: data, gain, revision: ++this.revision },
       data.map((channel) => channel.buffer),
     );
-    this.slots.set(slot, { channels, frames: outputFrames, gainDb, records });
+    this.retainPreviousPcm(slot);
+    this.slots.set(slot, { channels, frames: outputFrames, gainDb, records, scope });
+    if (scope) scope.engine = this;
     this.state.mode = [...this.slots.values()].some((loaded) => loaded.gainDb !== 0) ? 'scientific' : 'pure';
     if (this.state.activeSlot === null) {
       this.state.activeSlot = slot;
       this.state.status = 'ready';
     }
     this.emit();
+  }
+
+  private retainPreviousPcm(slot: string): void {
+    const previous = this.slots.get(slot);
+    if (this.node && previous) this.pendingPcm.push({
+      node: this.node, revision: this.revision, bytes: previous.channels * previous.frames * 4,
+    });
+  }
+
+  private releaseSource(scope: SourceScope): boolean {
+    const owned = [...this.slots].filter(([, slot]) => slot.scope === scope);
+    if (!owned.length || !this.node) return false;
+    const active = owned.some(([slot]) => slot === this.state.activeSlot);
+    this.stop();
+    this.setLoop(null);
+    for (const [slot] of owned) {
+      // The worklet replaces the slot's backing arrays on load. A stopped slot needs no samples.
+      this.send('load', { slot, channels: [new Float32Array(0)], gain: 0 });
+      this.retainPreviousPcm(slot);
+      this.slots.delete(slot);
+    }
+    this.state.mode = [...this.slots.values()].some((slot) => slot.gainDb !== 0) ? 'scientific' : 'pure';
+    if (!this.slots.size) {
+      // Retire the node after acknowledgement so a subsequent clip can use a new output layout.
+      this.node = undefined;
+      this.restoreDestinationLayout();
+      this.state.activeSlot = null;
+      this.state.status = 'idle';
+    } else if (active) {
+      this.state.activeSlot = this.slots.keys().next().value!;
+      this.switchTo(this.state.activeSlot);
+    }
+    this.emit();
+    return true;
   }
 
   async play(): Promise<void> {
@@ -212,6 +291,9 @@ export class PlaybackEngine {
     this.send('switch', { slot });
   }
 
+  /** The digital output gain currently applied (dB). */
+  get volumeDb(): number { return this.state.volumeDb; }
+
   setVolumeDb(db: number): void {
     this.ensureOpen();
     if (Number.isNaN(db)) throw new LabSoundError('E_DECODE_FAILED');
@@ -254,11 +336,18 @@ export class PlaybackEngine {
     this.context.removeEventListener('sinkchange', this.onSinkChange);
     this.devices?.removeEventListener('devicechange', this.onDeviceChange);
     this.document?.removeEventListener('visibilitychange', this.onVisibility);
-    this.node?.disconnect();
-    this.node?.port.close();
+    const nodes = new Set(this.pendingPcm.map(({ node }) => node));
+    if (this.node) nodes.add(this.node);
+    for (const node of nodes) {
+      node.disconnect();
+      node.port.close();
+    }
     this.node = undefined;
+    this.restoreDestinationLayout();
+    this.pendingPcm = [];
     this.listeners.clear();
     this.slots.clear();
+    if (PlaybackEngine.shared === this) PlaybackEngine.shared = undefined;
     if (this.ownsContext && this.context.state !== 'closed') await this.context.close();
   }
 
@@ -268,11 +357,25 @@ export class PlaybackEngine {
       numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [channels], channelInterpretation: 'discrete',
     });
     if (channels > 2) {
+      const { channelCount, channelInterpretation } = context.destination;
+      this.destinationLayout = { channelCount, channelInterpretation };
       context.destination.channelCount = channels;
       context.destination.channelInterpretation = 'discrete';
     }
     node.port.onmessage = ({ data }: MessageEvent<WorkletReport>) => {
       if (this.disposed) return;
+      if (data.type === 'state' && this.pendingPcm.length) {
+        const pendingCount = this.pendingPcm.length;
+        this.pendingPcm = this.pendingPcm.filter((pending) => pending.node !== node || pending.revision > data.revision);
+        if (this === PlaybackEngine.shared && this.pendingPcm.length < pendingCount) {
+          for (const listener of PlaybackEngine.pcmReleaseListeners) listener();
+        }
+        if (node !== this.node && !this.pendingPcm.some((pending) => pending.node === node)) {
+          node.disconnect();
+          node.port.close();
+        }
+      }
+      if (node !== this.node) return;
       if (data.type !== 'state') {
         this.state.underruns = data.underruns;
         this.emit(data);
@@ -284,7 +387,7 @@ export class PlaybackEngine {
       }
     };
     node.onprocessorerror = () => {
-      if (this.disposed) return;
+      if (this.disposed || node !== this.node) return;
       this.state.status = 'error';
       this.emit({ type: 'error', code: 'E_DECODE_FAILED' });
     };
@@ -292,6 +395,17 @@ export class PlaybackEngine {
     this.node = node;
     this.send('volume', { gain: 10 ** (this.state.volumeDb / 20) });
     if (this.state.loop) this.send('loop', { range: this.state.loop });
+  }
+
+  private restoreDestinationLayout(): void {
+    if (!this.destinationLayout) return;
+    const { channelCount, channelInterpretation } = this.destinationLayout;
+    this.destinationLayout = undefined;
+    if (this.context.state === 'closed') return;
+    const destination = this.context.destination;
+    const max = destination.maxChannelCount;
+    destination.channelCount = max > 0 ? Math.min(channelCount, max) : channelCount;
+    destination.channelInterpretation = channelInterpretation;
   }
 
   private send(type: string, params: object = {}): void {
@@ -304,7 +418,7 @@ export class PlaybackEngine {
   }
 
   private snapshot(): PlaybackState {
-    return { ...this.state, loop: this.state.loop && { ...this.state.loop } };
+    return { ...this.state, activeSlot: publicSlot(this.state.activeSlot), loop: this.state.loop && { ...this.state.loop } };
   }
 
   private emit(event?: PlaybackEvent): void {

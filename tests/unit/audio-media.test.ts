@@ -157,6 +157,90 @@ describe('malformed inputs', () => {
 });
 
 describe('lossy stream probes and native-rate Web Audio fallback', () => {
+  it('passes only verified MPEG frames to Web Audio and hashes the complete input', async () => {
+    const frames = 9973;
+    const mpeg = fixture('trailer.mp3', 44100, 1, frames, ['-c:a', 'libmp3lame']);
+    const bytes = Buffer.concat([mpeg, Buffer.from('APETAGEX unverified trailer')]);
+    let received: Buffer | undefined;
+    vi.stubGlobal('OfflineAudioContext', class {
+      readonly sampleRate = 44100;
+      async decodeAudioData(input: ArrayBuffer) {
+        received = Buffer.from(input);
+        return { sampleRate: 44100, numberOfChannels: 1, length: frames, getChannelData: () => new Float32Array(frames) };
+      }
+    });
+    try {
+      const audio = await decodeFile(bytes);
+      expect(received?.equals(mpeg)).toBe(true);
+      expect(audio.descriptor.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+      expect(audio.descriptor.byteLength).toBe(bytes.length);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('verifies that fast-start MP4 sample chunks fit inside local media', () => {
+    const bytes = fixture('fast.m4a', 44100, 1, 8820, ['-c:a', 'aac', '-movflags', '+faststart']);
+    expect(probeLossy(bytes).rawFrames).toBe(10 * 1024);
+    const mdat = bytes.indexOf('mdat') - 4;
+    const offset = bytes.indexOf('stco') + 12;
+    expect(bytes.readUInt32BE(offset)).toBe(mdat + 8);
+    expect(mdat + bytes.readUInt32BE(mdat)).toBe(bytes.length);
+
+    const truncated = Buffer.from(bytes.subarray(0, -1));
+    truncated.writeUInt32BE(bytes.readUInt32BE(mdat) - 1, mdat);
+    expect(() => probeLossy(truncated)).toThrow('E_TRUNCATED');
+    const outsideMedia = Buffer.from(bytes);
+    outsideMedia.writeUInt32BE(mdat, offset);
+    expect(() => probeLossy(outsideMedia)).toThrow('E_TRUNCATED');
+  });
+
+  // Reference CRC computed directly one bit at a time, without a lookup table.
+  function checksum(page: Buffer): number {
+    let crc = 0;
+    for (const [i, byte] of page.entries()) {
+      crc ^= (i >= 22 && i < 26 ? 0 : byte) << 24;
+      for (let bit = 0; bit < 8; bit++) crc = (crc << 1) ^ (crc < 0 ? 0x04c11db7 : 0);
+    }
+    return crc >>> 0;
+  }
+
+  function lastOggPage(bytes: Buffer): number {
+    let last = 0;
+    for (let pos = 0; pos < bytes.length;) {
+      last = pos;
+      const segments = bytes[pos + 26];
+      pos += 27;
+      const lacing = bytes.subarray(pos, pos + segments);
+      pos += segments + lacing.reduce((sum, segment) => sum + segment, 0);
+    }
+    return last;
+  }
+
+  it('rejects an Ogg page with a checksum mismatch', () => {
+    const bytes = fixture('checksum.opus', 48000, 1, 2568, ['-c:a', 'libopus']);
+    const last = lastOggPage(bytes);
+    expect(checksum(bytes.subarray(last))).toBe(bytes.readUInt32LE(last + 22));
+    expect(probeLossy(bytes)).toMatchObject({ rawFrames: 2880, encoderDelay: 312, encoderPadding: 0 });
+    bytes[last + 22] ^= 1;
+    expect(checksum(bytes.subarray(last))).not.toBe(bytes.readUInt32LE(last + 22));
+    expect(() => probeLossy(bytes)).toThrow('E_CORRUPT_HEADER');
+  });
+
+  it('rejects a checksum-valid terminal Opus granule beyond the final audio packet', () => {
+    const bytes = fixture('granule.opus', 48000, 1, 2568, ['-c:a', 'libopus']);
+    const last = bytes.subarray(lastOggPage(bytes));
+    expect(last.readBigUInt64LE(6)).toBe(2880n);
+    const emptyEos = Buffer.from(last.subarray(0, 27));
+    emptyEos[26] = 0;
+    emptyEos.writeUInt32LE(last.readUInt32LE(18) + 1, 18);
+    emptyEos.writeBigUInt64LE(2881n, 6);
+    emptyEos.writeUInt32LE(checksum(emptyEos), 22);
+    last[5] &= ~4;
+    last.writeUInt32LE(checksum(last), 22);
+    expect(() => probeLossy(Buffer.concat([bytes, emptyEos]))).toThrow('E_CORRUPT_HEADER');
+  });
+
   it.each([
     ['mp3', 'test.mp3', 'libmp3lame', 44100, 1, 44100, 9973],
     ['aac', 'test.m4a', 'aac', 44100, 1, 44100, 8820],
@@ -222,7 +306,7 @@ describe('lossy stream probes and native-rate Web Audio fallback', () => {
 
     const accessUnit = 1024;
     const coded = Math.ceil((frames + accessUnit) / accessUnit) * accessUnit;
-    const delay = 512;
+    const delay = accessUnit; // The FFmpeg edit start and the iTunSMPB delay agree.
     const padding = coded - frames - delay;
     const hex = (value: number, width: number) => value.toString(16).padStart(width, '0');
     const timing = Buffer.from(` 00000000 ${hex(delay, 8)} ${hex(padding, 8)} ${hex(frames, 16)}`);
@@ -236,16 +320,18 @@ describe('lossy stream probes and native-rate Web Audio fallback', () => {
     expect(moov + bytes.readUInt32BE(moov)).toBe(bytes.length);
     bytes.writeUInt32BE(bytes.readUInt32BE(moov) + metadata.length, moov);
 
-    expect(probeLossy(Buffer.concat([bytes, metadata]))).toMatchObject({
+    const probe = probeLossy(Buffer.concat([bytes, metadata]));
+    expect(probe).toMatchObject({
       codec: 'aac', channels: 1, sampleRate: 44100, rawFrames: coded,
       encoderDelay: delay, encoderPadding: padding,
     });
+    expect(probe.trimNoteKey).toBeUndefined();
   });
 
-  it('recognizes other containers without claiming their codec is decoded', async () => {
+  it('recognizes WavPack and WebM markers and rejects an incomplete WavPack header', async () => {
     expect(sniffContainer(Buffer.from('DSD '))).toBe('dsf');
     expect(sniffContainer(Buffer.from('wvpk'))).toBe('wv');
     expect(sniffContainer(Uint8Array.of(26, 69, 223, 163))).toBe('webm');
-    await expect(decodeFile(Buffer.from('wvpk'))).rejects.toMatchObject({ code: 'E_UNSUPPORTED_CODEC' });
+    await expect(decodeFile(Buffer.from('wvpk'))).rejects.toMatchObject({ code: 'E_TRUNCATED' });
   });
 });

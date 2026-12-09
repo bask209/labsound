@@ -1,0 +1,24 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
+import StereoStage from '../../components/stereo/StereoStage';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).stereo;
+const refs = [
+  { label: 'A. D. Blumlein, British Patent 394,325, “Improvements in and relating to sound-transmission, sound-recording and sound-reproducing systems,” 1931.' },
+  { label: 'J. Blauert, Spatial Hearing: The Psychophysics of Human Sound Localization, rev. ed., MIT Press, 1997.' },
+  { label: 'M. A. Gerzon, “Stereo shuffling: new approach, old technique,” Studio Sound, July 1986.' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.stereo" room="stereo" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.waves', 'exhibit.perception', 'exhibit.mastering', 'exhibit.hardware']}>
+  <section class="room-section" aria-label={f.title}><StereoStage client:load locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope>
+    <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
+  </section>
+  <MethodCard locale={locale} room="stereo" />
+</ExhibitShell>

@@ -2,6 +2,7 @@
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import SpotGame from '../components/abx/SpotGame';
+import JourneyBar from '../components/atlas/JourneyBar';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -9,6 +10,7 @@ const d = dict(locale);
 const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title }, { label: d.spot.title }];
 ---
 <Base locale={locale} routeId={routeId} title={d.spot.metaTitle} description={d.spot.lede} room="challenges" crumbs={crumbs}>
+  <div class="wrap"><JourneyBar client:load locale={locale} routeId={routeId} /></div>
   <header class="wrap abx-head"><h1>{d.spot.title}</h1><p class="lede">{d.spot.lede}</p></header>
   <div class="wrap"><SpotGame client:load locale={locale} /></div>
 </Base>

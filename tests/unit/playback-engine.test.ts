@@ -6,7 +6,7 @@ class Context extends EventTarget {
   static latest: Context;
   readonly sampleRate = 48000;
   readonly baseLatency = 0.02;
-  readonly destination = { maxChannelCount: 2, channelCount: 2 };
+  destination = { maxChannelCount: 2, channelCount: 2, channelInterpretation: 'speakers' };
   readonly audioWorklet = { addModule: vi.fn(async (_path: string) => {}) };
   state = 'running';
   sinkId = '';
@@ -131,6 +131,43 @@ describe('PlaybackEngine browser boundary', () => {
     expect(engine.diagnostics().routeChanges).toBe(1);
   });
 
+  it('publishes X for either blinded slot while the worklet still switches to the private slot', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    const observed: (string | null)[] = [];
+    engine.onState((state) => observed.push(state.activeSlot));
+    await engine.load('XA', source(), -3);
+    await engine.load('XB', source(), -4);
+    await engine.load('A', source());
+    await engine.load('B', source());
+    const worklet = Worklet.latest!;
+    for (const slot of ['A', 'XA', 'B', 'XB']) {
+      engine.switchTo(slot);
+      const command = worklet.commands.at(-1)!;
+      expect(command).toMatchObject({ type: 'switch', slot });
+      worklet.port.onmessage!({ data: {
+        type: 'state', status: 'playing', activeSlot: slot, positionFrames: 1, revision: command.revision,
+      } });
+    }
+    engine.onState((state) => observed.push(state.activeSlot));
+    expect(observed).toEqual([null, 'X', 'X', 'X', 'X', 'A', 'X', 'B', 'X', 'X']);
+    expect(engine.diagnostics().appProcessing.map(({ params }) => params.slot)).toEqual(['X', 'X']);
+    await engine.dispose();
+  });
+
+  it('plays stereo on a device that reports fewer channels (mono output, or WebKit reporting 0), but refuses 6 discrete channels there', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    Context.latest.destination.maxChannelCount = 0;
+    await expect(engine.load('A', source())).resolves.toBeUndefined();
+    const six: DecodedAudio = { sourceId: 'six', sampleRate: 48000, channels: 6, frames: 4, bitsPerSample: null, float: Array.from({ length: 6 }, () => new Float32Array(4)) };
+    const fresh = await PlaybackEngine.create();
+    Context.latest.destination.maxChannelCount = 2;
+    await expect(fresh.load('A', six)).rejects.toMatchObject({ code: 'E_UNSUPPORTED_LAYOUT' });
+    Context.latest.destination.maxChannelCount = 6;
+    await expect(fresh.load('A', six)).resolves.toBeUndefined();
+  });
+
   it('cancels a pending resume when stopped', async () => {
     setupNavigator();
     const engine = await PlaybackEngine.create();
@@ -141,6 +178,84 @@ describe('PlaybackEngine browser boundary', () => {
     engine.stop();
     await pending;
     expect(Worklet.latest!.commands.map(({ type }) => type)).toEqual(['volume', 'load', 'volume', 'stop']);
+    await engine.dispose();
+  });
+
+  it('releases scoped worklet PCM and permits a new output layout', async () => {
+    setupNavigator();
+    const context = new Context({});
+    const engine = await PlaybackEngine.create({ context: context as unknown as AudioContext });
+    const admit = vi.fn();
+    const first = PlaybackEngine.scopeSource(source(), admit);
+    await engine.load('A', first.audio);
+    expect(admit).toHaveBeenCalledExactlyOnceWith(32);
+    const old = Worklet.latest!;
+    await engine.play();
+    const released = vi.fn();
+    const unsubscribe = PlaybackEngine.onSharedPcmRelease(released);
+    expect(first.release()).toBe(true);
+    expect(first.release()).toBe(false);
+    expect(old.commands.slice(-3)).toMatchObject([
+      { type: 'stop' }, { type: 'loop', range: null }, { type: 'load', slot: 'A', channels: [new Float32Array(0)] },
+    ]);
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(32);
+    expect(released).not.toHaveBeenCalled();
+    await expect(engine.load('A', first.audio)).rejects.toMatchObject({ code: 'E_CANCELLED' });
+
+    const stereo = source();
+    await engine.load('A', { ...stereo, channels: 1, float: stereo.float.slice(0, 1) });
+    const current = Worklet.latest!;
+    expect(current).not.toBe(old);
+    expect(current.options.outputChannelCount).toEqual([1]);
+    await engine.play();
+    const listener = vi.fn();
+    engine.onState(listener);
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(48);
+    old.port.onmessage!({ data: { type: 'state', status: 'paused', revision: old.commands.at(-1)!.revision } });
+    expect(old.disconnect).toHaveBeenCalledOnce();
+    expect(old.port.close).toHaveBeenCalledOnce();
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(16);
+    expect(released).toHaveBeenCalledOnce();
+    unsubscribe();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'playing' }));
+    await engine.dispose();
+    expect(PlaybackEngine.sharedPcmBytes()).toBe(0);
+  });
+
+  it('cancels a queued scoped load and leaves a newer slot owner alone', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    const queued = PlaybackEngine.scopeSource(source(), vi.fn());
+    const pending = engine.load('A', queued.audio);
+    expect(queued.release()).toBe(false);
+    await expect(pending).rejects.toMatchObject({ code: 'E_CANCELLED' });
+    expect(Worklet.latest).toBeUndefined();
+
+    const first = PlaybackEngine.scopeSource(source(), vi.fn());
+    await engine.load('A', first.audio);
+    await engine.load('A', source());
+    await engine.play();
+    expect(first.release()).toBe(false);
+    expect(Worklet.latest!.commands.at(-1)?.type).toBe('play');
+    await engine.dispose();
+  });
+
+  it('restores speaker routing when releasing a discrete multichannel source', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    Context.latest.destination.maxChannelCount = 6;
+    const surround = PlaybackEngine.scopeSource({
+      ...source(), channels: 6, float: Array.from({ length: 6 }, () => new Float32Array(4)),
+    }, vi.fn());
+    await engine.load('A', surround.audio);
+    expect(Context.latest.destination).toMatchObject({ channelCount: 6, channelInterpretation: 'discrete' });
+    await engine.play();
+    expect(surround.release()).toBe(true);
+    const stereo = source();
+    await engine.load('A', { ...stereo, channels: 1, float: stereo.float.slice(0, 1) });
+    expect(Worklet.latest!.options.outputChannelCount).toEqual([1]);
+    expect(Context.latest.destination).toMatchObject({ channelCount: 2, channelInterpretation: 'speakers' });
     await engine.dispose();
   });
 });

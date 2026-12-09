@@ -4,18 +4,20 @@ import type { Evidence, Locale } from '../../contracts';
 import { translate, formatFixed, formatRate, pathFor } from '../../lib/i18n';
 import { peekAudioContext } from '../../lib/state/audio';
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
+import { getActiveProfile } from '../../lib/state/results';
 
 const NODES = ['file', 'decoder', 'app', 'browser', 'os', 'link', 'dac', 'amp', 'transducer', 'ear'] as const;
 type Node = (typeof NODES)[number];
-const EVIDENCE: Record<Node, Evidence> = { file: 'measured', decoder: 'measured', app: 'measured', browser: 'reported', os: 'unavailable', link: 'unavailable', dac: 'unavailable', amp: 'unavailable', transducer: 'user-confirmed', ear: 'unavailable' };
+const EVIDENCE: Record<Node, Evidence> = { file: 'measured', decoder: 'measured', app: 'measured', browser: 'reported', os: 'unavailable', link: 'unavailable', dac: 'unavailable', amp: 'unavailable', transducer: 'unavailable', ear: 'unavailable' };
+const DECLARED_NODE = { laptop: 'transducer', wired: 'transducer', bluetooth: 'transducer', monitors: 'transducer', 'usb-dac': 'dac', other: null };
 
-/** Nominal maxima from the codecs' public specifications (identifiers are not translated). */
+/** Example negotiated bitrates computed from each codec's frame format (Astra A2); identifiers are not translated. */
 const BT = [
-  { codec: 'SBC', kbps: '≤ 328', note: 'sbc' },
+  { codec: 'SBC', kbps: '328 / 345', note: 'sbc' },
   { codec: 'AAC (A2DP)', kbps: '≈ 256–320', note: 'aac' },
-  { codec: 'aptX', kbps: '352 / 384', note: 'aptx' },
-  { codec: 'aptX HD', kbps: '529 / 576', note: 'aptxhd' },
-  { codec: 'LDAC', kbps: '330 / 660 / 990', note: 'ldac' },
+  { codec: 'aptX', kbps: '352.8 / 384', note: 'aptx' },
+  { codec: 'aptX HD', kbps: '529.2 / 576', note: 'aptxhd' },
+  { codec: 'LDAC', kbps: '303 / 606 / 909 · 330 / 660 / 990', note: 'ldac' },
 ];
 
 /** Voltage for a target SPL. unit 'mW': S in dB SPL/mW; 'V': S in dB SPL/V. Returns V RMS and mW. */
@@ -30,6 +32,18 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
   const [sel, setSel] = useState<Node>('browser');
   const [calc, setCalc] = usePersisted('hardware.calc', { s: 100, unit: 'mW' as 'mW' | 'V', z: 32, l: 100 });
   const [live, setLive] = useState<string | null>(null);
+  const [profile, setProfile] = useState<ReturnType<typeof getActiveProfile>>(null);
+
+  useEffect(() => {
+    const refresh = () => setProfile(getActiveProfile());
+    refresh();
+    window.addEventListener('labsound:profile', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('labsound:profile', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   useEffect(() => {
     const ctx = peekAudioContext();
@@ -39,16 +53,20 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
 
   const r = requiredVoltage(calc.s, calc.unit, calc.z, calc.l);
   const n = (k: string) => t(`hardware.nodes.${sel}.${k}`);
+  const declaredNode = profile && DECLARED_NODE[profile.kind];
+  const evidence = (id: Node) => id === declaredNode ? 'user-confirmed' : EVIDENCE[id];
+  const evidenceLabel = (id: Node) => t(id === declaredNode ? 'hardware.selfReported'
+    : EVIDENCE[id] === 'unavailable' ? 'hardware.unknown' : `evidence.${EVIDENCE[id]}`);
 
   return (
     <div class="hw">
       <ol class="hw__chain" aria-label={t('hardware.chainLabel')}>
         {NODES.map((id, i) => (
           <li>
-            <button type="button" class="hw__node" data-e={EVIDENCE[id]} aria-pressed={sel === id} onClick={() => setSel(id)}>
+            <button type="button" class="hw__node" data-e={evidence(id)} aria-pressed={sel === id} onClick={() => setSel(id)}>
               <span class="hw__idx" aria-hidden="true">{i + 1}</span>
               <span class="hw__name">{t(`hardware.nodes.${id}.name`)}</span>
-              <span class="evidence" data-e={EVIDENCE[id]}>{t(`evidence.${EVIDENCE[id]}`)}</span>
+              <span class="evidence" data-e={evidence(id)}>{evidenceLabel(id)}</span>
             </button>
           </li>
         ))}
@@ -58,7 +76,8 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
         <dl class="hw__dl">
           <div><dt>{t('hardware.happens')}</dt><dd>{n('happens')}</dd></div>
           <div><dt>{t('hardware.pitfalls')}</dt><dd>{n('pitfalls')}</dd></div>
-          <div><dt>{t('hardware.know')}</dt><dd>{n('know')} <span class="evidence" data-e={EVIDENCE[sel]}>{t(`evidence.${EVIDENCE[sel]}`)}</span></dd></div>
+          <div><dt>{t('hardware.know')}</dt><dd>{n('know')} <span class="evidence" data-e={evidence(sel)}>{evidenceLabel(sel)}</span></dd></div>
+          {sel === declaredNode && profile && <div><dt>{t('hardware.declaration')}</dt><dd>{t('hardware.activeDeclaration', { name: profile.name, kind: t(`results.kinds.${profile.kind}`) })}</dd></div>}
           {sel === 'browser' && live && <div><dt>{t('hardware.live')}</dt><dd>{live}</dd></div>}
         </dl>
         {(sel === 'browser' || sel === 'os' || sel === 'dac' || sel === 'link') && <p class="small"><a href={pathFor('quality', locale)}>{t('nav.quality')}</a></p>}
@@ -86,7 +105,7 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
 
       <section class="panel" aria-labelledby="bt-t">
         <h3 id="bt-t">{t('hardware.btTitle')}</h3>
-        <div class="table-wrap"><table class="data hw__bt"><thead><tr><th scope="col">Codec</th><th scope="col">kbps</th><th scope="col">{t('hardware.btCond')}</th></tr></thead>
+        <div class="table-wrap" role="region" tabIndex={0} aria-labelledby="bt-t"><table class="data hw__bt"><thead><tr><th scope="col">Codec</th><th scope="col">kbps</th><th scope="col">{t('hardware.btCond')}</th></tr></thead>
           <tbody>{BT.map((b) => <tr><td>{b.codec}</td><td>{b.kbps}</td><td>{t(`hardware.bt.${b.note}`)}</td></tr>)}</tbody></table></div>
         <p class="small">{t('hardware.btNote')}</p>
       </section>

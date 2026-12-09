@@ -1,0 +1,554 @@
+{
+ "note": "Inputs for the curated real-recording library (spec/15 §10). Originals live in git-ignored fixtures/datasets/real-v2/raw/<id>/ (or the archive.org item folder). Publication follows the owner-approved list after A8 review.",
+ "items": [
+  {
+   "id": "piano-bach-ishizaka",
+   "title": "J.S. Bach, The Art of Fugue BWV 1080, Contrapunctus 1",
+   "performer": "Kimiko Ishizaka",
+   "source": "https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac",
+   "license": "CC0-1.0",
+   "basis": "CC0 dedication (Libre Art of the Fugue)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "90ae30d4cafe8aed8fe2c428b95674147457d390d8a54ed5ebf59335751c6af3"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac",
+   "native": {
+    "sampleRate": 96000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Libre Art of the Fugue",
+   "rights": {
+    "recording": {
+     "status": "CC0-1.0",
+     "basis": "Libre Art of the Fugue dedicated Ishizaka’s performance and recording under CC0 1.0."
+    },
+    "composition": {
+     "status": "term-expiry",
+     "basis": "Bach’s original composition is in the public domain."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "allowed",
+    "basis": "CC0 permits training copies of the performance and recording."
+   },
+   "referenceGrade": true,
+   "stereoScoring": true
+  },
+  {
+   "id": "harpsichord-scarlatti-k10",
+   "title": "D. Scarlatti, Sonata K. 10",
+   "performer": "David Joseph Stith",
+   "source": "https://commons.wikimedia.org/wiki/File:Domenico_Scarlatti_Sonata_K10.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 by uploader (own work)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "uploader-as-performer not explicit",
+   "sha256": {
+    "original.wav": "c2f08057c6b464f18bc6cd3e9d5f13ba06d1a45b9c177c1a3dce691e3e2db5eb"
+   },
+   "publication": "held",
+   "publicationReason": "Obtain public cross-identification or authorization from David Joseph Stith and the master holder for this take. FrancoisCouperin is the CC0 declarant.",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Domenico_Scarlatti_Sonata_K10.wav",
+   "native": {
+    "sampleRate": 44100,
+    "bitsPerSample": 16,
+    "channels": 2,
+    "format": "wav"
+   },
+   "declarant": "FrancoisCouperin",
+   "rights": {
+    "recording": {
+     "status": "unresolved",
+     "basis": "FrancoisCouperin declared CC0 as uploader and author. Performance rights for David Joseph Stith’s take still require verification."
+    },
+    "composition": {
+     "status": "term-expiry",
+     "basis": "Scarlatti’s original score is in the public domain."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "held",
+    "basis": "Hold training copies pending verification of performance and master rights."
+   },
+   "referenceGrade": false,
+   "stereoScoring": false
+  },
+  {
+   "id": "guitar-spanish-chords-08",
+   "title": "Spanish guitar chords 08",
+   "performer": "Wilfredor",
+   "source": "https://commons.wikimedia.org/wiki/File:Audio_files_of_spanish_guitar_chords_08.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 (own work)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "chords, not a piece",
+   "sha256": {
+    "original.wav": "4e2a97b74ed2f1f86517f3896572c84b52c3d29ba84f6f4b0a31eab7af0d891e"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Audio_files_of_spanish_guitar_chords_08.wav",
+   "native": {
+    "sampleRate": 96000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "wav"
+   },
+   "declarant": "Wilfredor",
+   "rights": {
+    "recording": {
+     "status": "CC0-1.0",
+     "basis": "Wilfredor declared CC0 for this own-work recording."
+    },
+    "composition": {
+     "status": "CC0-1.0",
+     "basis": "The CC0 declaration covers any original musical contribution to the chord demonstration; no third-party work is credited."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "allowed",
+    "basis": "CC0 covers the recording and any original musical contribution."
+   },
+   "referenceGrade": true,
+   "stereoScoring": true
+  },
+  {
+   "id": "orchestra-figaro-musopen",
+   "title": "W. A. Mozart, Le nozze di Figaro K. 492, Overture",
+   "performer": "Musopen Symphony",
+   "source": "https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac",
+   "license": "PD",
+   "basis": "Musopen’s PD-author dedication with an any-purpose fallback for the recording; Mozart’s composition is public domain by term expiry",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "484cb77a1a5ba764c17128e385058baefc0cf2076c542bc07cb91b05450d121d"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac",
+   "native": {
+    "sampleRate": 48000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Musopen",
+   "rights": {
+    "recording": {
+     "status": "PD-author-dedication",
+     "basis": "Musopen declared a worldwide public-domain dedication of its commissioned performance and recording, with an any-purpose fallback. The source page credits Musopen Symphony; the original FLAC artist tag credits Czech National Symphony Orchestra."
+    },
+    "composition": {
+     "status": "term-expiry",
+     "basis": "Mozart’s original overture is in the public domain."
+    }
+   },
+   "session": "figaro-musopen",
+   "training": {
+    "status": "allowed",
+    "basis": "Musopen’s dedication and fallback allow training copies. Group the mix and both spot microphones in one split."
+   },
+   "referenceGrade": true,
+   "stereoScoring": true
+  },
+  {
+   "id": "strings-suk-musopen",
+   "title": "J. Suk, Meditation on the Old Czech Chorale \"St Wenceslas\" Op. 35a",
+   "performer": "Musopen String Quartet",
+   "source": "https://commons.wikimedia.org/wiki/File:Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac",
+   "license": "PD",
+   "basis": "Musopen public-domain dedication of the recording; composition clearance is territory-specific",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "6a8015cef8733a9755eec9ac7ac23a1afa90fc8bdae605e8c64d0855248e9e92"
+   },
+   "publication": "held",
+   "publicationReason": "The recording dedication does not clear the separate Suk composition (Op. 35a); obtain a grant or document the position in longer-term territories.",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Suk_-_Meditation_on_the_Old_Czech_Chorale_Saint_Wenceslas,_Op._35a_(Musopen_String_Quartet).flac",
+   "native": {
+    "sampleRate": 48000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Musopen",
+   "rights": {
+    "recording": {
+     "status": "PD-author-dedication",
+     "basis": "Musopen dedicated the commissioned quartet performance and recording."
+    },
+    "composition": {
+     "status": "unresolved",
+     "basis": "The source declares the score public domain in the US and life-plus-70 countries. Longer-term territories need separate clearance."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "held",
+    "basis": "Hold worldwide clearance for training copies pending the rights analysis for Suk’s Op. 35a."
+   },
+   "referenceGrade": false,
+   "stereoScoring": false
+  },
+  {
+   "id": "trumpet-figaro-stem",
+   "title": "Figaro overture session, trumpet stem 02",
+   "performer": "Musopen Symphony",
+   "source": "https://commons.wikimedia.org/wiki/File:Trumpet_02.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 (archive.org Musopen item)",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "stem with bleed; same session as orchestra-figaro-musopen and flute-figaro-stem",
+   "sha256": {
+    "original.wav": "31c1e5112314e31a6900538a1c230e1c9f174b831e29714b4ece76bc1ea4655f"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Trumpet_02.wav",
+   "native": {
+    "sampleRate": 96000,
+    "bitsPerSample": 24,
+    "channels": 1,
+    "format": "wav"
+   },
+   "declarant": "Musopen",
+   "rights": {
+    "recording": {
+     "status": "CC0-1.0",
+     "basis": "Musopen dedicated the commissioned performance and multitrack recording under CC0 1.0, including this mono spot microphone."
+    },
+    "composition": {
+     "status": "term-expiry",
+     "basis": "Mozart’s original overture is in the public domain."
+    }
+   },
+   "session": "figaro-musopen",
+   "training": {
+    "status": "allowed",
+    "basis": "CC0 permits training copies. Keep this spot microphone in the same split as the other Figaro recordings."
+   },
+   "referenceGrade": true,
+   "stereoScoring": false
+  },
+  {
+   "id": "jazz-revolution-void",
+   "title": "As We May Think",
+   "performer": "Revolution Void",
+   "source": "https://commons.wikimedia.org/wiki/File:Revolution_Void_-_As_We_May_Think.flac",
+   "license": "CC-BY-3.0",
+   "basis": "CC BY 3.0: attribution \"Revolution Void — As We May Think (CC BY 3.0)\"",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "caveat": "nu-jazz, partly programmed",
+   "sha256": {
+    "original.flac": "d55af3eb7b19d6da7ff9f8bc6152e16ba5953bf040e7e3d41d0fea421b6da4d5"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Revolution_Void_-_As_We_May_Think.flac",
+   "native": {
+    "sampleRate": 44100,
+    "bitsPerSample": 16,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Jonah Dempcy / Revolution Void",
+   "rights": {
+    "recording": {
+     "status": "CC-BY-3.0",
+     "basis": "Jonah Dempcy / Revolution Void released track 4 of Thread Soul under CC BY 3.0 Unported. Preserve the supplied attribution and notice with redistributed copies."
+    },
+    "composition": {
+     "status": "CC-BY-3.0",
+     "basis": "Jonah Dempcy / Revolution Void released track 4 of Thread Soul under CC BY 3.0 Unported. Preserve the supplied attribution and notice with redistributed copies."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "allowed",
+    "basis": "CC BY 3.0 permits training copies. Carry the attribution in dataset documentation and with redistributed material."
+   },
+   "referenceGrade": true,
+   "stereoScoring": true
+  },
+  {
+   "id": "electronic-xedone-inter1",
+   "title": "Inter Album, Track 1",
+   "performer": "Xedone",
+   "source": "https://commons.wikimedia.org/wiki/File:Inter_Album_-_Track_1.flac",
+   "license": "CC0-1.0",
+   "basis": "CC0 (own work)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "4298afec704cc2202f7e27804030673b4ae6d03d7b35b546a2824fd4a65456e8"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Inter_Album_-_Track_1.flac",
+   "native": {
+    "sampleRate": 48000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Xedone",
+   "rights": {
+    "recording": {
+     "status": "CC0-1.0",
+     "basis": "Xedone declared CC0 for this own-work recording."
+    },
+    "composition": {
+     "status": "CC0-1.0",
+     "basis": "Xedone declared CC0 for this own-work composition."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "allowed",
+    "basis": "CC0 permits training copies for descriptive analysis or matching. Exclude from known-clean provenance controls pending an authenticated production master."
+   },
+   "referenceGrade": false,
+   "stereoScoring": true
+  },
+  {
+   "id": "ambient-rain-street",
+   "title": "Urban Street on a Rainy Afternoon",
+   "performer": "Extemporalist",
+   "source": "https://commons.wikimedia.org/wiki/File:Urban_Street_on_a_Rainy_Afternoon.flac",
+   "license": "CC0-1.0",
+   "basis": "CC0 (own work)",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "sha256": {
+    "original.flac": "ef0511593b1bb0ba47d5c5dafd83eb07ba854b5a65fd5d41b8c76a1b3ff2c22a"
+   },
+   "publication": "held",
+   "publicationReason": "Owner listening check pending for the exact excerpt: confirm no intelligible identifying speech or recognizable music. Side/mid RMS is −49.5 dB; exclude from scored stereo trials.",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Urban_Street_on_a_Rainy_Afternoon.flac",
+   "native": {
+    "sampleRate": 48000,
+    "bitsPerSample": 16,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Extemporalist",
+   "rights": {
+    "recording": {
+     "status": "CC0-1.0",
+     "basis": "Extemporalist dedicated the own-work field recording under CC0. The exact excerpt still needs a speech and music check."
+    },
+    "composition": {
+     "status": "unresolved",
+     "basis": "No composition is credited. The owner must audition the excerpt for recognizable third-party music."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "held",
+    "basis": "CC0 permits training on the ambience after the owner’s speech and music check clears the excerpt."
+   },
+   "referenceGrade": false,
+   "stereoScoring": false
+  },
+  {
+   "id": "violin-bach-bwv1001",
+   "title": "J.S. Bach, Violin Sonata No. 1 BWV 1001, I. Adagio (raw XY pair, take 08)",
+   "performer": "unnamed violinist (recorded at Goodenough College, London, 2014)",
+   "source": "https://archive.org/details/Bach1stViolinSonata_092014",
+   "license": "CC0-1.0",
+   "basis": "archive.org licenseurl CC0; Commons mirror CC0",
+   "use": "library",
+   "files": [
+    "Bach1stViolinSonata_092014/XyL08.aiff",
+    "Bach1stViolinSonata_092014/XyR08.aiff"
+   ],
+   "caveat": "performer unnamed; uploader appears to be the engineer",
+   "sha256": {
+    "Bach1stViolinSonata_092014/XyL08.aiff": "4f3a9d16b23e9a7337970dc8c6fde3c8c78ef6cedeb8359fafbf6d8cbb456d00",
+    "Bach1stViolinSonata_092014/XyR08.aiff": "89e3c83f9a91798e1b3a33ef5a1a8dad6d994b683aa26092b9b4e33492bb71ab"
+   },
+   "publication": "held",
+   "publicationReason": "Obtain authorization for the performance, recording, raw takes and intended uses from the performer or a representative authorized to grant those rights.",
+   "upstreamUrl": "https://archive.org/details/Bach1stViolinSonata_092014",
+   "native": {
+    "sampleRate": 96000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "aiff-pair"
+   },
+   "declarant": "Internet Archive session depositor",
+   "rights": {
+    "recording": {
+     "status": "unresolved",
+     "basis": "The session depositor applied CC0. Verify authority to license the performer’s rights and both raw takes."
+    },
+    "composition": {
+     "status": "term-expiry",
+     "basis": "Bach’s original composition is in the public domain."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "held",
+    "basis": "Hold training copies pending a release for the performance, recording and raw takes."
+   },
+   "referenceGrade": false,
+   "stereoScoring": false
+  },
+  {
+   "id": "flute-figaro-stem",
+   "title": "Figaro overture session, flute stem 02 L",
+   "performer": "Musopen Symphony",
+   "source": "https://commons.wikimedia.org/wiki/File:Flute_02_L.wav",
+   "license": "CC0-1.0",
+   "basis": "CC0 + Musopen",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "stem with rests/bleed; same session as orchestra-figaro-musopen",
+   "sha256": {
+    "original.wav": "9586d94944babeb8cb3bcc2b49af2002d67bdc6f5b2ca0bc81fd8d151b9bb8ec"
+   },
+   "publication": "approved",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Flute_02_L.wav",
+   "native": {
+    "sampleRate": 96000,
+    "bitsPerSample": 24,
+    "channels": 1,
+    "format": "wav"
+   },
+   "declarant": "Musopen",
+   "rights": {
+    "recording": {
+     "status": "CC0-1.0",
+     "basis": "Musopen dedicated the commissioned performance and multitrack recording under CC0 1.0, including this mono spot microphone."
+    },
+    "composition": {
+     "status": "term-expiry",
+     "basis": "Mozart’s original overture is in the public domain."
+    }
+   },
+   "session": "figaro-musopen",
+   "training": {
+    "status": "allowed",
+    "basis": "CC0 permits training copies. Keep this spot microphone in the same split as the other Figaro recordings."
+   },
+   "referenceGrade": true,
+   "stereoScoring": false
+  },
+  {
+   "id": "tango-de-nava-1907",
+   "title": "\"Tango de los negros\" (Victor 62206, Buenos Aires 1907)",
+   "performer": "Arturo de Nava, baritone, with guitar",
+   "source": "https://commons.wikimedia.org/wiki/File:PDP-UY_-_Arturo_de_Nava,_baritone_solo_with_guitar_-_Tango_de_los_negros_-_Victor-62206a-f87.flac",
+   "license": "PD",
+   "basis": "PD-US-record-expired (published 1908) + PD-AR-Music; composition PD-old",
+   "use": "library",
+   "files": [
+    "original.flac"
+   ],
+   "caveat": "historical 78 rpm transfer: naturally band-limited",
+   "sha256": {
+    "original.flac": "ad0bb65b0534dda5ad293f8821be2e376e35827ba86a7c752379cbe728ced6e2"
+   },
+   "publication": "held",
+   "publicationReason": "Document remaining territorial rights, any public-domain remuneration, and reuse of this specific Public Domain Project transfer. First issued in 1908.",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/PDP-UY_-_Arturo_de_Nava,_baritone_solo_with_guitar_-_Tango_de_los_negros_-_Victor-62206a-f87.flac",
+   "native": {
+    "sampleRate": 192000,
+    "bitsPerSample": 24,
+    "channels": 2,
+    "format": "flac"
+   },
+   "declarant": "Public Domain Project (transfer status assertion)",
+   "rights": {
+    "recording": {
+     "status": "term-expiry",
+     "basis": "The 1908 issue has expired in the US and Argentina. Worldwide status and reuse of this transfer remain to be documented."
+    },
+    "composition": {
+     "status": "unresolved",
+     "basis": "Arturo de Nava died in 1932. Argentine term expired; verify other territories and applicable public-domain remuneration."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "held",
+    "basis": "Hold training copies pending the territorial and transfer review."
+   },
+   "referenceGrade": false,
+   "stereoScoring": false
+  },
+  {
+   "id": "voice-clark-belmont-1913",
+   "title": "\"On an Afternoon in June\" (Victor 17488, 1913)",
+   "performer": "Helen Clark (soprano), Joe Belmont (whistling), orchestra",
+   "source": "https://commons.wikimedia.org/wiki/File:Helen_Clark_and_Joe_Belmont_-_On_an_Afternoon_in_June_(Victor_17488,_1913).wav",
+   "license": "PD",
+   "basis": "US recording term expired (issued 1914); composition and lyrics require separate review",
+   "use": "library",
+   "files": [
+    "original.wav"
+   ],
+   "caveat": "historical acoustic recording (Library of Congress National Jukebox transfer)",
+   "sha256": {
+    "original.wav": "517952b3c3bb35528642f23cefd4c77c640a1e8773f72357b2fc703a78aeec40"
+   },
+   "publication": "held",
+   "publicationReason": "Verify authorship of the sung words, score and lyrics publication, foreign terms and reuse conditions for the Library of Congress, National Jukebox transfer. First issued in 1914.",
+   "upstreamUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Helen_Clark_and_Joe_Belmont_-_On_an_Afternoon_in_June_(Victor_17488,_1913).wav",
+   "native": {
+    "sampleRate": 44100,
+    "bitsPerSample": 16,
+    "channels": 2,
+    "format": "wav"
+   },
+   "declarant": "Library of Congress, National Jukebox (transfer source)",
+   "rights": {
+    "recording": {
+     "status": "term-expiry",
+     "basis": "US recording term has expired for the 1914 issue. Worldwide and transfer reuse conditions remain to be verified."
+    },
+    "composition": {
+     "status": "unresolved",
+     "basis": "Verify the author of the sung words, publication of the score and lyrics, and applicable foreign terms."
+    }
+   },
+   "session": null,
+   "training": {
+    "status": "held",
+    "basis": "Hold training copies pending composition, foreign-term and transfer clearance."
+   },
+   "referenceGrade": false,
+   "stereoScoring": false
+  }
+ ]
+}

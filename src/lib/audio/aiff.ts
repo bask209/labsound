@@ -15,7 +15,7 @@ function extendedRate(view: DataView<ArrayBufferLike>, pos: number): number {
   return rate;
 }
 
-export function parseAiff(bytes: Uint8Array): NativeAudio {
+export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: number, floating: boolean) => void): NativeAudio {
   guardBytes(bytes.byteLength);
   if (bytes.length < 12) throw new LabSoundError('E_TRUNCATED');
   const aifc = tag(bytes, 8, 'AIFC');
@@ -56,6 +56,7 @@ export function parseAiff(bytes: Uint8Array): NativeAudio {
   const start = sound?.start ?? end;
   guardBytes(bytes.length + frames * channels * (floating ? 4 : 8));
   boundedEnd(start, frames * channels * storageBits / 8, sound?.end ?? end);
+  checkPcm?.(frames * channels, bits, floating);
   return readPcm(bytes, 'aiff', start, frames, {
     channels, rate, bits, storageBits, floating, littleEndian, unsigned8: false,
   });

@@ -4,13 +4,14 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "LabSound — an open, bilingual interactive museum of sound and a local-only audio laboratory.",
+  "description": "LabSound \u2014 an open, bilingual interactive museum of sound and a local-only audio laboratory.",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "dev": "astro dev --host 0.0.0.0",
     "build": "astro build && node scripts/audit-assets.mjs",
+    "notices": "node scripts/third-party-notices.mjs",
     "preview": "node scripts/serve.mjs 4321",
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "vitest run",
@@ -24,7 +25,8 @@
     "@fontsource-variable/unbounded": "5.3.0",
     "astro": "7.4.13",
     "preact": "11.2.0",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "wasm-media-encoders": "^0.7.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -33,8 +35,12 @@
     "@types/three": "0.187.0",
     "@vitest/web-worker": "5.1.2",
     "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.8",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
     "wrangler": "4.169.1"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   }
 }

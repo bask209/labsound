@@ -1,0 +1,58 @@
+LabSound audio credits / Créditos de audio de LabSound
+
+piano-bach-ishizaka
+Kimiko Ishizaka — J.S. Bach, The Art of Fugue, Contrapunctus 1 (CC0, Open Goldberg / Libre Art of the Fugue)
+Source / Fuente: https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_J.S._Bach,_The_Art_of_Fugue,_BWV_1080_-_01_Contrapunctus_1.flac
+CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+guitar-spanish-chords-08
+Wilfredor — Spanish guitar chords 08 (CC0)
+Source / Fuente: https://commons.wikimedia.org/wiki/File:Audio_files_of_spanish_guitar_chords_08.wav
+CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+orchestra-figaro-musopen
+Musopen Symphony — W. A. Mozart, Le nozze di Figaro, Overture (public domain, Musopen)
+Source / Fuente: https://commons.wikimedia.org/wiki/File:Mozart_-_Le_nozze_di_Figaro,_K492_-_Overture_(Musopen_Symphony).flac
+Public Domain Mark 1.0: https://creativecommons.org/publicdomain/mark/1.0/
+
+trumpet-figaro-stem
+Musopen Symphony — Figaro session, mono trumpet spot microphone (CC0)
+Source / Fuente: https://commons.wikimedia.org/wiki/File:Trumpet_02.wav
+CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+flute-figaro-stem
+Musopen Symphony — Figaro session, mono flute spot microphone (CC0)
+Source / Fuente: https://commons.wikimedia.org/wiki/File:Flute_02_L.wav
+CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+jazz-revolution-void
+“As We May Think” by Revolution Void (Jonah Dempcy), from Thread Soul. Copyright Jonah Dempcy / Revolution Void Records / Cheshire. LabSound excerpted, resampled, level-adjusted, faded and re-encoded the recording.
+Original recording: https://archive.org/details/RevolutionVoid-ThreadSoul2006
+CC BY 3.0 Unported: https://creativecommons.org/licenses/by/3.0/
+
+«As We May Think», de Revolution Void (Jonah Dempcy), del álbum Thread Soul. Copyright Jonah Dempcy / Revolution Void Records / Cheshire. LabSound seleccionó el fragmento, lo remuestreó, ajustó su nivel, aplicó fundidos y lo recodificó.
+Grabación original: https://archive.org/details/RevolutionVoid-ThreadSoul2006
+CC BY 3.0 Unported: https://creativecommons.org/licenses/by/3.0/deed.es
+
+electronic-xedone-inter1
+Xedone — Inter Album, Track 1 (CC0)
+Source / Fuente: https://commons.wikimedia.org/wiki/File:Inter_Album_-_Track_1.flac
+CC0-1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Procedural recordings / Grabaciones generadas por LabSound
+LabSound contributors / Colaboradores de LabSound
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+piano-nocturne
+brushed-cymbals
+plucked-guitar
+synth-pulse
+castanets-transients
+choir-pad
+sweep-tones
+jazz-trio
+
+DSD64 fixtures / Muestras DSD64
+LabSound contributors / Colaboradores de LabSound
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+dsd/sine-1khz
+dsd/piano-nocturne

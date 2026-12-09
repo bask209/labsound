@@ -29,10 +29,12 @@ jobs:
         run: npx vitest run
       - name: Build static site + asset budget audit (Cloudflare Free caps)
         run: npm run build
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: End-to-end tests (EN/ES, privacy network audit, a11y smoke)
-        run: npx playwright test
+      - name: Dependency audit (fails on high/critical)
+        run: npm audit --audit-level=high
+      - name: Install Playwright browsers (Chromium, Firefox, WebKit)
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: End-to-end tests (Chromium full suite; Firefox/WebKit cross-browser evidence)
+        run: npx playwright test --project=chromium --project=firefox --project=webkit
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,3 +49,46 @@ jobs:
           name: dist-${{ github.sha }}
           path: dist/
           retention-days: 30
+
+  cross-browser:
+    # The whole site suite in Firefox and WebKit (Safari's engine). Blocking since its first green run
+    # (it found two real playback bugs on 2026-12-02).
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install ${{ matrix.engine }}
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Virtual audio device (runners have no sound card; Firefox/WebKit need one to start an AudioContext)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_null
+          pactl set-default-sink ci_null
+          pactl info | grep -i 'default sink'
+      - name: Site suite in ${{ matrix.engine }}
+        run: npx playwright test --project=${{ matrix.engine }}-site --grep-invert '3D scenes'
+      - name: 3D scenes in ${{ matrix.engine }}
+        env:
+          PW_HEADED_3D: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/spatial
+        run: xvfb-run -a npx playwright test --project=${{ matrix.engine }}-site -g '3D scenes' --workers=1 --output=test-results/spatial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xb-${{ matrix.engine }}-${{ github.sha }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

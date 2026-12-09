@@ -1,0 +1,27 @@
+---
+import type { Locale } from '../contracts';
+import { dict, pathFor } from '../lib/i18n';
+import type { SiteRouteId } from '../lib/i18n/routes';
+import Base from '../layouts/Base.astro';
+import GpuDiagnostic from '../components/GpuDiagnostic';
+
+const { locale, routeId } = Astro.props as { locale: Locale; routeId: SiteRouteId };
+const d = dict(locale);
+---
+<Base locale={locale} routeId={routeId} title={d.gpu.diagnostic.title} description={d.gpu.diagnostic.intro}
+  room="hardware" crumbs={[{ href: pathFor('quality', locale), label: d.quality.title }, { label: d.gpu.diagnostic.title }]}>
+  <header class="wrap page-head">
+    <h1>{d.gpu.diagnostic.title}</h1>
+    <p class="lede">{d.gpu.diagnostic.intro}</p>
+    <p>{d.gpu.diagnostic.local}</p>
+  </header>
+  <section class="wrap diagnostic">
+    <GpuDiagnostic client:load locale={locale} />
+  </section>
+</Base>
+<style>
+  .page-head { padding-block: var(--s-8) var(--s-5); }
+  .diagnostic { padding-block: var(--s-6); border-top: 1px solid var(--line); }
+  .diagnostic :global(.gpu-diagnostic__fft) { overflow-x: auto; }
+  .diagnostic :global(caption) { text-align: left; font-weight: 700; }
+</style>

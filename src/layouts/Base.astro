@@ -4,12 +4,14 @@ import '../styles/shell.css';
 import '../styles/components.css';
 import type { Locale, RouteId } from '../contracts';
 import { dict, pathFor, LIVE_ROUTES } from '../lib/i18n';
+import type { SiteRouteId } from '../lib/i18n/routes';
 import Logo from '../components/Logo.astro';
+import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
 
 interface Crumb { href?: string; label: string }
 interface Props {
   locale: Locale;
-  routeId: RouteId;
+  routeId: SiteRouteId;
   title: string;
   description: string;
   room?: string;
@@ -17,6 +19,8 @@ interface Props {
 }
 const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
+// Public content pages only; private workflows keep the beacon blocked by CSP (ADR-007).
+if (analyticsAllowed(routeId)) Astro.csp.insertScriptResource(BEACON_SOURCE);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
 const canonical = new URL(pathFor(routeId, locale), site).href;
@@ -32,7 +36,7 @@ const navItems: { id: RouteId; label: string; desc: string }[] = [
   { id: 'quality', label: d.nav.quality, desc: d.nav.desc.quality },
   { id: 'science', label: d.nav.science, desc: d.nav.desc.science },
 ];
-const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
+const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeId === 'quality.gpuDiagnostic') || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
 ---
 <!doctype html>
 <html lang={locale} data-room={room}>
@@ -54,10 +58,11 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:locale" content={locale === 'en' ? 'en' : 'es_419'} />
-    <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en'} />
+    <meta property="og:locale" content={locale === 'en' ? 'en_US' : 'es_419'} />
+    <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en_US'} />
     <meta property="og:image" content={new URL(`/og/${locale}.png`, site).href} />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
     <script is:inline>
       try { var t = localStorage.getItem('labsound.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
@@ -79,13 +84,16 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
           </ul>
         </nav>
         <div class="utility">
-          <button class="stop-all btn btn--stop btn--small" type="button" hidden data-stop-all>
+          <button class="stop-all btn btn--stop btn--small" type="button" data-stop-all
+            aria-label={d.safety.stopAll} title={d.safety.stopAll}>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="1.5" fill="currentColor"/></svg>
-            {d.safety.stopAll}
           </button>
           <a class="lang" href={pathFor(routeId, other)} hreflang={other} lang={other} data-lang-switch>
             <span aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>
           </a>
+          <button class="settings-toggle" type="button" data-settings-open aria-haspopup="dialog" aria-label={d.nav.settings} title={d.nav.settings}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
           <button class="theme-toggle" type="button" data-theme-toggle aria-label={d.nav.theme} data-l-light={d.nav.themeLight} data-l-dark={d.nav.themeDark} data-l-system={d.nav.themeSystem}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
           </button>
@@ -100,6 +108,22 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
         <ol>{crumbs.map((c, i) => <li>{c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</li>)}</ol>
       </nav>
     )}
+    <dialog class="settings" data-settings aria-labelledby="settings-title">
+      <form method="dialog" class="settings__form">
+        <h2 id="settings-title">{d.nav.settingsTitle}</h2>
+        <fieldset><legend>{d.nav.language}</legend>
+          <div class="seg"><a href={pathFor(routeId, 'en')} aria-current={locale === 'en' ? 'true' : undefined} data-lang-switch-alt>English</a><a href={pathFor(routeId, 'es')} aria-current={locale === 'es' ? 'true' : undefined} data-lang-switch-alt>Español</a></div></fieldset>
+        <fieldset><legend>{d.nav.theme}</legend>
+          <div class="seg" data-settings-theme><button type="button" value="system">{d.nav.themeSystem}</button><button type="button" value="light">{d.nav.themeLight}</button><button type="button" value="dark">{d.nav.themeDark}</button></div></fieldset>
+        <fieldset><legend>{d.nav.depth}</legend>
+          <div class="seg" data-settings-depth><button type="button" value="explore">{d.depth.explore}</button><button type="button" value="understand">{d.depth.understand}</button><button type="button" value="investigate">{d.depth.investigate}</button></div></fieldset>
+        <label class="field"><span class="label">{d.nav.startVolume}: <output data-settings-vol-out>−18 dB</output></span>
+          <input type="range" min="-40" max="-6" step="1" value="-18" data-settings-vol /></label>
+        <p class="small">{d.nav.startVolumeNote}</p>
+        <p class="small">{d.nav.settingsNote} <a href={pathFor('privacy', locale)}>{d.nav.privacy}</a></p>
+        <button class="btn btn--solid" value="close">{d.nav.done}</button>
+      </form>
+    </dialog>
     <main id="main" tabindex="-1">
       <slot />
     </main>
@@ -111,6 +135,9 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'museum' && routeId
         <ul class="cluster small">
           <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
+          <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>
+          <li><a href="/third-party-licenses.txt">{d.footer.thirdParty}</a></li>
+          <li><a href={pathFor('sampleCredits', locale)}>{d.sampleCredits.title}</a></li>
           <li><a href={pathFor('glossary', locale)}>{d.nav.glossary}</a></li>
           <li><a href={pathFor('quality', locale)}>{d.nav.quality}</a></li>
         </ul>

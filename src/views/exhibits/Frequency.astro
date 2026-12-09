@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
 import FrequencyUniverse from '../../components/spectro/FrequencyUniverse';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
@@ -19,4 +20,5 @@ const refs = [
   <section class="room-section" aria-label={f.title}>
     <FrequencyUniverse client:visible locale={locale} />
   </section>
+  <MethodCard locale={locale} room="frequency" />
 </ExhibitShell>

@@ -1,0 +1,24 @@
+---
+import type { Locale } from '../../contracts';
+import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
+import LosslessRoom from '../../components/lossless/LosslessRoom';
+import { dict } from '../../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const f = dict(locale).lossless;
+const refs = [
+  { label: 'J. Coalson et al., FLAC format specification (RFC 9639, 2024).', href: 'https://www.rfc-editor.org/rfc/rfc9639' },
+  { label: 'T. Robinson, “SHORTEN: Simple lossless and near-lossless waveform compression,” Cambridge Univ. Eng. Dept. Tech. Report CUED/F-INFENG/TR.156, 1994.' },
+  { label: 'R. F. Rice, “Some practical universal noiseless coding techniques,” JPL Publication 79-22, 1979.' },
+];
+---
+<ExhibitShell locale={locale} routeId="exhibit.lossless" room="lossless" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
+  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  related={['exhibit.lossy', 'exhibit.microscope', 'exhibit.fourier', 'exhibit.frequency']}>
+  <section class="room-section" aria-label={f.title}><LosslessRoom client:load locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope>
+    <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
+  </section>
+  <MethodCard locale={locale} room="lossless" />
+</ExhibitShell>

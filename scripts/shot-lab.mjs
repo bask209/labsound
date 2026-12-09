@@ -1,0 +1,10 @@
+import { chromium } from '@playwright/test';
+const [base, out, w = '1366', scheme = 'light', lang = 'en'] = process.argv.slice(2);
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: +w, height: 900 }, colorScheme: scheme });
+await p.goto(`${base}/${lang}/${lang === 'en' ? 'lab' : 'laboratorio'}`);
+await p.locator('.wf--examples').click(); await p.locator('.lab__ex .btn--solid').click();
+await p.waitForSelector('.wov__canvas', { timeout: 30000 }); await p.waitForTimeout(2500);
+const bx = await p.locator('.wov__canvas').boundingBox();
+await p.mouse.move(bx.x + bx.width * 0.3, bx.y + 40); await p.mouse.down(); await p.mouse.move(bx.x + bx.width * 0.55, bx.y + 40, { steps: 8 }); await p.mouse.up();
+await p.waitForTimeout(1500);
+await p.screenshot({ path: out, fullPage: true }); await b.close();

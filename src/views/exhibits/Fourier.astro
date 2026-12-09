@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
+import MethodCard from '../../components/MethodCard.astro';
 import FourierFactory from '../../components/fourier/FourierFactory';
 import GibbsPanel from '../../components/fourier/GibbsPanel';
 import DftLab from '../../components/fourier/DftLab';
@@ -33,4 +34,5 @@ const refs = [
     <p class="lede-sm">{f.dftBody}</p>
     <DftLab client:visible locale={locale} />
   </section>
+  <MethodCard locale={locale} room="fourier" />
 </ExhibitShell>

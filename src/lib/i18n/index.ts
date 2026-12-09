@@ -55,8 +55,10 @@ export function useT(locale: Locale) {
 /** Locale-aware number formatting for display only (exports stay canonical). */
 export function formatNumber(v: number, locale: Locale, opts: Intl.NumberFormatOptions = {}): string {
   if (!Number.isFinite(v)) return v > 0 ? '∞' : v < 0 ? '−∞' : '—';
+  if (Object.is(v, -0)) v = 0;
   const s = new Intl.NumberFormat(locale === 'es' ? 'es' : 'en', { maximumFractionDigits: 6, ...opts }).format(v);
-  return s.replace(/^-/, '−');
+  // a value that rounds to zero must not print as "−0"
+  return /^-0([.,]0*)?$/.test(s) ? s.slice(1) : s.replace(/^-/, '−');
 }
 
 export function formatFixed(v: number, digits: number, locale: Locale): string {

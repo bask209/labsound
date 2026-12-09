@@ -4,38 +4,55 @@ import Base from '../layouts/Base.astro';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
-const d = dict(locale);
+const d = dict(locale), g = d.games;
+const games = [
+  { id: 'challenge.spot', title: d.spot.title, body: d.spot.lede, color: 'pink', glyph: '1 · 2' },
+  { id: 'challenge.codec', title: g.codecTitle, body: g.codecLede, color: 'mint', glyph: 'MP3?' },
+  { id: 'challenge.pitch', title: g.pitchTitle, body: g.pitchLede, color: 'sky', glyph: 'Hz' },
+  { id: 'challenge.memory', title: g.memoryTitle, body: g.memoryLede, color: 'tangerine', glyph: '♪♪♪' },
+  { id: 'challenge.volume', title: d.volume.title, body: d.volume.lede, color: 'pink', glyph: '±1 dB' },
+  { id: 'challenge.stereo', title: d.sdet.title, body: d.sdet.lede, color: 'sky', glyph: 'L⇄R' },
+  { id: 'challenge.beyondcd', title: d.bcd.title, body: d.bcd.lede, color: 'mint', glyph: '16/44' },
+  { id: 'challenge.detective', title: d.cdet.title, body: d.cdet.lede, color: 'lilac', glyph: 'kHz?' },
+] as const;
 ---
 <Base locale={locale} routeId={routeId} title={d.challenges.metaTitle} description={d.challenges.lede} room="challenges">
   <header class="wrap page-head">
     <h1>{d.challenges.title}</h1>
     <p class="lede">{d.challenges.lede}</p>
   </header>
-  <div class="wrap challenge-list">
-    <a class="challenge challenge--live" href={pathFor('challenge.abx', locale)}>
-      <span class="challenge__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
-      <span class="challenge__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--solid">{d.challenges.start}</span></span>
+  <div class="wrap">
+    <a class="formal" href={pathFor('challenge.abx', locale)}>
+      <span class="formal__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
+      <span class="formal__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--ink">{d.challenges.start}</span></span>
     </a>
-    <a class="challenge challenge--casual" href={pathFor('challenge.spot', locale)}>
-      <span class="challenge__body"><h2>{d.spot.title}</h2><p>{d.spot.lede}</p><span class="btn">{d.challenges.start}</span></span>
-    </a>
-    <div class="challenge challenge--soon">
-      <span class="challenge__body"><h2>{d.challenges.casualTitle}</h2><p>{d.challenges.casualBody}</p></span>
-    </div>
+    <h2 class="games-title">{d.challenges.casualTitle}</h2>
+    <ul class="games">
+      {games.map((x) => (
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span class="games__glyph" aria-hidden="true">{x.glyph}</span><strong>{x.title}</strong><span>{x.body}</span></a></li>
+      ))}
+    </ul>
+    <p class="small games-note">{g.casual}</p>
   </div>
 </Base>
 <style>
   .page-head { padding-block: var(--s-8) var(--s-6); }
-  .challenge-list { display: grid; gap: var(--s-5); }
-  .challenge { display: grid; grid-template-columns: auto 1fr; gap: var(--s-6); align-items: center; padding: var(--s-6); text-decoration: none; border: 1px solid var(--line); background: var(--paper); }
-  .challenge--live { background: var(--room-challenges); color: #181C34; border: 0; }
-  .challenge--live .btn { --btn-bg: #181C34; --btn-fg: #F4B400; --btn-bd: #181C34; }
-  .challenge__glyph { display: flex; gap: 8px; }
-  .challenge__glyph b { width: clamp(52px, 8vw, 92px); aspect-ratio: 1; display: grid; place-items: center; border: 3px solid currentColor; font: 800 var(--step-3) var(--font-display); }
-  .challenge__glyph b:last-child { background: #181C34; color: #F4B400; border-color: #181C34; }
-  .challenge--soon, .challenge--casual { grid-template-columns: 1fr; color: var(--ink-2); }
-  .challenge--casual { box-shadow: inset 8px 0 0 var(--room-challenges); color: var(--ink); }
-  .challenge--soon h2 { color: var(--ink); }
-  .challenge h2 { margin-bottom: var(--s-2); }
-  @media (max-width: 700px) { .challenge { grid-template-columns: 1fr; } }
+  .formal { display: grid; grid-template-columns: auto 1fr; gap: var(--s-7); align-items: center; padding: clamp(24px, 4vw, 48px); border-radius: var(--radius-tile); background: var(--lemon); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
+  .formal:hover { transform: translateY(-4px); }
+  .formal__glyph { display: flex; gap: 10px; }
+  .formal__glyph b { width: clamp(60px, 9vw, 104px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 22px; border: 4px solid #1A0B47; font: 800 var(--step-3) var(--font-display); }
+  .formal__glyph b:last-child { background: #1A0B47; color: var(--lemon); }
+  .formal h2 { font-size: var(--step-4); margin-bottom: var(--s-2); }
+  .games-title { margin-top: var(--s-8); font-size: var(--step-3); }
+  .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
+  .games a { display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 240px; }
+  .games a:hover { transform: translateY(-4px) rotate(-.5deg); }
+  .games [data-c='pink'] a { background: var(--pink); } .games [data-c='mint'] a { background: var(--mint); }
+  .games [data-c='sky'] a { background: var(--sky); } .games [data-c='tangerine'] a { background: var(--tangerine); } .games [data-c='lemon'] a { background: var(--lemon); } .games [data-c='lilac'] a { background: var(--lilac, #C9B6FF); }
+  .games__glyph { font: 800 var(--step-3)/1 var(--font-display); letter-spacing: -.04em; margin-bottom: var(--s-4); }
+  .games strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
+  .games span:last-child { font-weight: 500; }
+  .games-note { margin-top: var(--s-4); }
+  @media (max-width: 1000px) { .games { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 640px) { .games { grid-template-columns: 1fr; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
 </style>
