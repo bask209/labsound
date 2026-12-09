@@ -664,7 +664,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 <>
                   <dl class="readouts">
                     <div><dt>{t('lossy.alignment')}</dt>
-                      <dd>{cmp.match.condition === 'stable' ? t('common.samples', { count: Math.round(cmp.match.alignment.fineLag) }) : '—'}</dd>
+                      <dd>{cmp.match.condition === 'stable' ? t('common.samples', { count: Math.abs(Math.round(cmp.match.alignment.fineLag)) }) : '—'}</dd>
+                      {cmp.match.condition === 'stable' && pair && (() => {
+                        // Positive lag: the second file is delayed relative to the first.
+                        const lag = Math.round(cmp.match.alignment.fineLag);
+                        const n = t('common.samples', { count: Math.abs(lag) });
+                        return <dd class="small" data-lag-direction>{lag === 0 ? t('lab.lagNone')
+                          : t(lag > 0 ? 'lab.lagLater' : 'lab.lagEarlier', { a: label(pair[0]), b: label(pair[1]), lag: n })}</dd>;
+                      })()}
                       <dd class="small">
                         {cmp.match.condition === 'stable' && <>r = {formatFixed(cmp.match.alignment.peakCorrelation, 4, locale)} · </>}
                         {t(`lab.matchCondition_${cmp.match.condition}`)}

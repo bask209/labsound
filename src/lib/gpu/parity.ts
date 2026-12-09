@@ -127,3 +127,23 @@ export async function runParity(compute: ParityCompute, signal: AbortSignal): Pr
   const lag = ranOnGpu ? lagError(gpuLag, cpuLag) : null;
   return { fft, stft, lag };
 }
+
+/** One display-sized STFT on each backend. A GPU is only worth using for display if it is not slower. */
+export interface SpeedCheck { cpuMs: number; gpuMs: number }
+export const SPEED_SLACK = { ratio: 1.5, ms: 20 } as const;
+
+export async function compareSpeed(compute: Pick<GpuCompute, 'stft'>, signal: AbortSignal): Promise<SpeedCheck> {
+  const frame = Float32Array.from({ length: 64 * PROBE_CONFIG.fftSize }, (_, i) => Math.sin(i * 0.37) * 0.5 + ((i * 7919) % 101 - 50) / 500);
+  const time = async (backend: 'cpu' | 'gpu') => {
+    const start = performance.now();
+    await compute.stft(frame, PROBE_RATE, PROBE_CONFIG, { backend, signal });
+    return performance.now() - start;
+  };
+  const cpuMs = await time('cpu');
+  const gpuMs = Math.min(await time('gpu'), await time('gpu')); // best of two: ignore one-off scheduling noise
+  return { cpuMs, gpuMs };
+}
+
+export function gpuTooSlow({ cpuMs, gpuMs }: SpeedCheck): boolean {
+  return gpuMs > SPEED_SLACK.ratio * cpuMs + SPEED_SLACK.ms;
+}

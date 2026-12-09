@@ -2498,3 +2498,13 @@ test.describe('A17 follow-ups (Opus)', () => {
     expect(await abxRunRecord(updater, id)).toMatchObject({ answers: [] });
   });
 });
+
+test.describe('Laptop test follow-ups (Opus)', () => {
+  test('the Lab says which file starts later', async ({ page }) => {
+    const [a, b] = wavPair();
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
+    await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
+    await expect(page.locator('[data-lag-direction]')).toHaveText("#2 starts 300 samples later than #1.");
+  });
+});
