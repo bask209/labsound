@@ -88,6 +88,8 @@ test('phase3 audio digital null at the browser destination', async ({ page, brow
 });
 
 test('phase3 audio continuity during concurrent Lab and Frequency Universe work', async ({ page, browser }, info) => {
+  // Encodes MP3 + Opus, analyses, imports 90 s and draws 3D at once; shared CI runners need 37–60 s+.
+  test.setTimeout(120_000);
   const output = await mkdtemp(join(tmpdir(), 'labsound-load-'));
   try {
     await viteBuild({
