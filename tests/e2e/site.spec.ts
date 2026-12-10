@@ -682,6 +682,8 @@ test('homepage sound pad: keyboard-only first minute completes and links onward'
   await pad.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.pad__read')).toContainText('Hz');
+  // Guide steps count only while sound plays; slow CI audio start must finish before the moves.
+  await expect(pad).toHaveAttribute('aria-label', /Playing\./, { timeout: 15_000 });
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight'); // pitch ×(880/110)^0.6 ≈ 3.5 → "slide" step
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp'); // ≥ 8 harmonics
   await page.locator('.pad').getByRole('button', { name: 'Spectrum' }).click();
