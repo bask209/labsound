@@ -73,8 +73,9 @@ export async function prepare() {
 }
 
 export async function runLoad() {
-  // The worklet applies a seek a few reports after the input's change event.
-  const seekedBetween = (from: number, to: number) => seekTimes.some((t) => t >= from - 500 && t <= to);
+  // The seek reaches the reported position a few reports after the input's change event; on loaded CI
+  // runners reports arrive up to ~0.8 s apart behind ~0.5 s main-thread tasks, so allow 3 s.
+  const seekedBetween = (from: number, to: number) => seekTimes.some((t) => t >= from - 3000 && t <= to);
   const engine = await getEngine();
   const initialDraws = renderedFrames;
   const initialSliderEvents = sliderEvents;
