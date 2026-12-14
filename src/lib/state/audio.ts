@@ -7,8 +7,15 @@
 type Stopper = () => void;
 
 let ctx: AudioContext | null = null;
-const stoppers = new Map<string, Stopper>();
+/**
+ * Every playing sound has its own stopper. Several sounds can share an id (two overlapping starts of the
+ * same button), so an id maps to a set: a newer sound never hides an older one from Stop All, and a
+ * finished sound removes only its own entry (Astra 6.3 audit H8).
+ */
+const stoppers = new Map<string, Set<Stopper>>();
 const listeners = new Set<(active: number) => void>();
+/** Bumped by every Stop All, so starts that were still waiting for the AudioContext can cancel themselves. */
+let stopGeneration = 0;
 
 export const DEFAULT_VOLUME_DB = -18;
 export const MAX_VOLUME_DB = 0;
@@ -17,7 +24,7 @@ export function hasWebAudio(): boolean {
   return typeof window !== 'undefined' && typeof window.AudioContext === 'function';
 }
 
-/** Must be called from a user-gesture handler the first time. */
+/** Must be called from a user gesture the first time. */
 export async function getAudioContext(): Promise<AudioContext> {
   if (!hasWebAudio()) throw new Error('E_NO_AUDIO_CONTEXT');
   if (!ctx || ctx.state === 'closed') {
@@ -32,26 +39,44 @@ export async function getAudioContext(): Promise<AudioContext> {
 
 export function peekAudioContext(): AudioContext | null { return ctx; }
 
+/** Read before awaiting the AudioContext; if it changed afterwards, Stop All happened meanwhile and the start must not sound. */
+export function stopAllGeneration(): number { return stopGeneration; }
+
 export function registerSound(id: string, stop: Stopper): void {
-  stoppers.set(id, stop);
+  let set = stoppers.get(id);
+  if (!set) stoppers.set(id, (set = new Set()));
+  if (set.has(stop)) return;
+  set.add(stop);
   notify();
 }
-export function unregisterSound(id: string): void {
-  if (stoppers.delete(id)) notify();
+/** With `stop`, removes only that sound; without it, every sound under `id`. */
+export function unregisterSound(id: string, stop?: Stopper): void {
+  const set = stoppers.get(id);
+  if (!set) return;
+  const removed = stop ? set.delete(stop) : set.size > 0;
+  if (!stop) set.clear();
+  if (set.size === 0) stoppers.delete(id);
+  if (removed) notify();
 }
 export function stopAll(): void {
-  for (const [id, stop] of [...stoppers]) {
+  stopGeneration++;
+  const all = [...stoppers.values()].flatMap((set) => [...set]);
+  stoppers.clear();
+  for (const stop of all) {
     try { stop(); } catch { /* a failing stopper must not block the others */ }
-    stoppers.delete(id);
   }
   notify();
 }
-export function activeCount(): number { return stoppers.size; }
+export function activeCount(): number {
+  let n = 0;
+  for (const set of stoppers.values()) n += set.size;
+  return n;
+}
 export function onActiveChange(cb: (active: number) => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
 }
-function notify() { for (const l of listeners) l(stoppers.size); }
+function notify() { const n = activeCount(); for (const l of listeners) l(n); }
 
 export function dbToGain(db: number): number { return Math.pow(10, db / 20); }
 

@@ -12,7 +12,7 @@
  */
 import type { AlignmentResult, DecodedAudio, GainDecision, LoudnessReport, ProcessingRecord } from '../../contracts';
 import { estimateLag } from '../alignment/xcorr';
-import { measureLoudness, decideGain } from '../loudness/bs1770';
+import { measureLoudness, decideGain, refineGain } from '../loudness/bs1770';
 import { planResample, resample } from '../dsp/resample';
 
 export const PIPELINE_METHOD = 'labsound.compare@1';
@@ -81,14 +81,21 @@ export function compare(refA: DecodedAudio, candA: DecodedAudio): Comparison {
 
   const range = { start: 0, end: frames, sampleRate: sr };
   const lr = measureLoudness(r, sr, { range }), lc = measureLoudness(c, sr, { range });
-  const gain = decideGain({ ref: lr, cand: lc }, 'ref', { maxTruePeakDbtp: -1 });
+  const decided = decideGain({ ref: lr, cand: lc }, 'ref', { maxTruePeakDbtp: -1 });
+  let gain = decided;
   let remeasured: Comparison['remeasured'] = null, residual: Float32Array[] | null = null, residualRmsDb: number | null = null, residualRelDb: number | null = null;
-  if (gain.status !== 'refused') {
+  if (decided.status !== 'refused') {
+    let rg = scaled(r, decided.gainsDb.ref ?? 0), cg = scaled(c, decided.gainsDb.cand ?? 0);
+    const first = { ref: measureLoudness(rg, sr, { range }), cand: measureLoudness(cg, sr, { range }) };
+    const refined = refineGain(decided, first, (g) => ({
+      ref: measureLoudness(scaled(r, g.ref ?? 0), sr, { range }), cand: measureLoudness(scaled(c, g.cand ?? 0), sr, { range }),
+    }), { maxTruePeakDbtp: -1 });
+    gain = refined.decision;
     const gr = gain.gainsDb.ref ?? 0, gc = gain.gainsDb.cand ?? 0;
-    processing.push({ kind: 'gain', params: { refDb: gr, candDb: gc, commonDb: gain.commonAttenuationDb }, method: 'labsound.bs1770-5@1', appliedTo: 'both', mode: 'scientific' });
-    const rg = scaled(r, gr), cg = scaled(c, gc);
-    remeasured = { ref: measureLoudness(rg, sr, { range }), cand: measureLoudness(cg, sr, { range }) };
-    if (eligible) {
+    if (refined.changed) { rg = scaled(r, gr); cg = scaled(c, gc); }
+    remeasured = { ref: refined.reports.ref, cand: refined.reports.cand };
+    processing.push({ kind: 'gain', params: { refDb: gr, candDb: gc, commonDb: gain.commonAttenuationDb, residualLu: gain.residualMismatchLu }, method: 'labsound.bs1770-5@1', appliedTo: 'both', mode: 'scientific' });
+    if (eligible && gain.status !== 'refused') {
       residual = rg.map((x, ch) => { const o = new Float32Array(frames); const y = cg[ch]; for (let i = 0; i < frames; i++) o[i] = x[i] - y[i]; return o; });
       residualRmsDb = db(rms(residual));
       residualRelDb = residualRmsDb - db(rms(rg));

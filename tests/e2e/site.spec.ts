@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { wavPair } from './audio-harness/wav-pair';
+import { LIVE_ROUTES, pathFor, type SiteRouteId } from '../../src/lib/i18n/routes';
 
 const PAIRS: [string, string][] = [
   ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
@@ -587,13 +588,21 @@ test('analytics exception is narrow: on a public page only the official beacon r
 });
 
 test('analytics policy covers every route: beacon allowed only on public content pages (ADR-007)', async ({ request }) => {
-  const ROOM_PRIVATE = /\/(museum|museo)\/(perception|percepcion|loudness-illusion|ilusion-de-sonoridad)$/;
-  const PUBLIC = /^\/(en|es)(\/(museum|museo)(\/[a-z0-9-]+)?|\/(guides|guias)(\/[a-z0-9-]+)?|\/(glossary|glosario|privacy|privacidad|open-science|ciencia-abierta|challenges|retos))?$/;
-  for (const path of PAIRS.flat()) {
+  // Independent classification, kept here on purpose: a route added to the site but not to this list fails the test.
+  const PUBLIC_IDS = new Set<SiteRouteId>(['home', 'museum', 'challenges', 'science', 'glossary', 'privacy', 'guides', 'guide.flacmp3', 'guide.abx',
+    'guide.spectrogram', 'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.lossless', 'exhibit.lossy',
+    'exhibit.dsd', 'exhibit.stereo', 'exhibit.mastering']);
+  const PRIVATE_IDS = new Set<SiteRouteId>(['lab', 'results', 'hearing', 'quality', 'quality.gpuDiagnostic', 'sampleCredits', 'science.matchingV2',
+    'science.provenanceV2', 'exhibit.loudness', 'exhibit.perception', 'exhibit.hardware', 'challenge.abx', 'challenge.spot', 'challenge.codec',
+    'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective']);
+  const live = [...LIVE_ROUTES];
+  expect(live.filter((id) => !PUBLIC_IDS.has(id) && !PRIVATE_IDS.has(id)), 'unclassified live routes').toEqual([]);
+  for (const id of live) for (const locale of ['en', 'es'] as const) {
+    const path = pathFor(id, locale);
     const html = await (await request.get(path)).text();
     const csp = html.match(/<meta http-equiv="content-security-policy" content="([^"]+)"/i)?.[1] ?? '';
     expect(csp, path).toContain("script-src 'self'");
-    expect(csp.includes('static.cloudflareinsights.com/beacon.min.js/'), path).toBe(PUBLIC.test(path) && !ROOM_PRIVATE.test(path));
+    expect(csp.includes('static.cloudflareinsights.com/beacon.min.js/'), path).toBe(PUBLIC_IDS.has(id));
   }
 });
 
@@ -606,7 +615,7 @@ test('private workflows refuse the analytics beacon even when the edge injects i
   let rum = 0;
   await page.route('**/cdn-cgi/rum*', (r) => { rum++; return r.fulfill({ status: 204 }); });
   const inject = async (r: any) => { const res = await r.fetch(); const html = (await res.text()).replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script></body>'); await r.fulfill({ response: res, body: html }); };
-  const PRIVATE = ['/en/lab', '/es/laboratorio', '/en/challenges/abx', '/es/retos/abx', '/en/my-results', '/es/mis-resultados', '/en/your-hearing', '/es/tu-audicion', '/en/audio-quality', '/es/calidad-de-audio', '/en/challenges/guess-the-codec', '/es/retos/encuentra-la-comprimida', '/en/museum/perception', '/es/museo/percepcion', '/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'];
+  const PRIVATE = ['/en/museum/hardware', '/es/museo/equipos', '/en/lab', '/es/laboratorio', '/en/challenges/abx', '/es/retos/abx', '/en/my-results', '/es/mis-resultados', '/en/your-hearing', '/es/tu-audicion', '/en/audio-quality', '/es/calidad-de-audio', '/en/challenges/guess-the-codec', '/es/retos/encuentra-la-comprimida', '/en/museum/perception', '/es/museo/percepcion', '/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'];
   for (const path of PRIVATE) await page.route(`**${path}`, inject);
   await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
   for (const path of PRIVATE) {

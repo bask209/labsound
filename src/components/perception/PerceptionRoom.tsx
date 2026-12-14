@@ -23,6 +23,13 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
   const [target, setTarget] = useState<0 | 1>(0);
   const [busy, setBusy] = useState(false);
   const [heard, setHeard] = useState(false);
+  /** The finished row, kept while saving failed so the visitor can retry. */
+  type Row = Parameters<typeof saveResult>[0] & Record<string, unknown>;
+  const [unsaved, setUnsaved] = useState<Row | null>(null);
+  const persist = (row: Row) => {
+    setUnsaved(null);
+    saveResult(row).catch(() => setUnsaved(row));
+  };
   const [result, setResult] = useState<{ threshold: number | null; trials: number; reversals: number } | null>(null);
   const seed = useRef(1);
 
@@ -40,13 +47,13 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     try { await playOnce(`perception-${kind}`, stimulus(target, sc.current.state.value), FS, kind === 'pitch' ? TONE_DB : NOISE_DB); setHeard(true); }
     finally { setBusy(false); }
   };
-  const start = () => { sc.current = createStaircase(cfg); setResult(null); setTrialN(1); setTarget(coin()); setHeard(false); };
+  const start = () => { sc.current = createStaircase(cfg); setResult(null); setUnsaved(null); setTrialN(1); setTarget(coin()); setHeard(false); };
   const answer = (a: 0 | 1) => {
     const s = sc.current!; s.respond(a === target);
     if (s.state.done) {
       const th = s.threshold();
       setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length });
-      saveResult({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit: kind === 'pitch' ? 'Hz' : 'ms', method: 'labsound.staircase.2down1up@1', equipment: equipment.slice(0, 200) });
+      persist({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit: kind === 'pitch' ? 'Hz' : 'ms', method: 'labsound.staircase.2down1up@1', equipment: equipment.slice(0, 200) });
       setTrialN(0);
     } else { setTrialN(s.state.trials + 1); setTarget(coin()); setHeard(false); }
   };
@@ -64,6 +71,10 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
               )}
               <p class="small">{t('perception.resultCounts', { trials: result.trials, reversals: result.reversals })}</p>
               <p class="small note">{t('perception.resultNote')}</p>
+              {unsaved && (
+                <p class="note" role="alert">{t('perception.saveFailed')}{' '}
+                  <button type="button" class="btn" onClick={() => persist(unsaved)}>{t('perception.saveRetry')}</button></p>
+              )}
             </div>
           )}
           <button type="button" class="btn btn--solid" onClick={start}>{t('perception.start')}</button>
