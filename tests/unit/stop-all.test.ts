@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/** Astra 6.3 audit H8: Stop All must reach every sound, including overlapping starts that share an id. */
+
+class FakeParam {
+  value = 0;
+  setValueAtTime() { return this; }
+  linearRampToValueAtTime() { return this; }
+  cancelScheduledValues() { return this; }
+  setTargetAtTime() { return this; }
+}
+class FakeNode { gain = new FakeParam(); connect(n: unknown) { return n; } disconnect() {} }
+const sources: FakeSource[] = [];
+class FakeSource extends FakeNode {
+  buffer: unknown = null; loop = false; started = false; stopped = false; onended: (() => void) | null = null;
+  start() { this.started = true; }
+  stop() { this.stopped = true; }
+}
+let releaseContext: () => void = () => {};
+class FakeContext {
+  state = 'running'; currentTime = 0; destination = new FakeNode(); sampleRate = 48000;
+  addEventListener() {}
+  async resume() {}
+  createGain() { return new FakeNode(); }
+  createBufferSource() { const s = new FakeSource(); sources.push(s); return s; }
+  createBuffer(_c: number, n: number) { const d = new Float32Array(n); return { getChannelData: () => d }; }
+}
+
+async function load() {
+  vi.resetModules();
+  sources.length = 0;
+  const gate = new Promise<void>((r) => { releaseContext = r; });
+  // The constructor is synchronous; delay resume() so starts stay pending like a cold AudioContext.
+  class SlowContext extends FakeContext { state = 'suspended'; async resume() { await gate; this.state = 'running'; } }
+  vi.stubGlobal('window', { AudioContext: SlowContext, addEventListener() {} });
+  vi.stubGlobal('document', { addEventListener() {} });
+  vi.stubGlobal('AudioContext', SlowContext);
+  const audio = await import('../../src/lib/state/audio');
+  const synth = await import('../../src/lib/state/synth');
+  return { audio, synth };
+}
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('Stop All (H8)', () => {
+  it('stops every overlapping sound that shares an id', async () => {
+    const { audio, synth } = await load();
+    const a = synth.playLoop('perception-mask', new Float32Array(16), 48000);
+    const b = synth.playLoop('perception-mask', new Float32Array(16), 48000);
+    releaseContext();
+    await Promise.all([a, b]);
+    expect(sources.filter((s) => s.started)).toHaveLength(2);
+    expect(audio.activeCount()).toBe(2);
+    audio.stopAll();
+    expect(audio.activeCount()).toBe(0);
+    expect(sources.every((s) => s.stopped)).toBe(true);
+  });
+
+  it('a start still waiting for the AudioContext does not sound after Stop All', async () => {
+    const { audio, synth } = await load();
+    const pending = synth.playLoop('sound-pad', new Float32Array(16), 48000) as Promise<{ onstop?: () => void }>;
+    audio.stopAll();
+    releaseContext();
+    const handle = await pending;
+    const stopped = new Promise<void>((r) => { handle.onstop = r; });
+    await stopped;
+    expect(sources.some((s) => s.started)).toBe(false);
+    expect(audio.activeCount()).toBe(0);
+  });
+
+  it('a finished sound removes only its own entry, not a newer one with the same id', async () => {
+    const { audio, synth } = await load();
+    releaseContext();
+    const first = synth.playOnce('trial', new Float32Array(16), 48000, -20);
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    const second = synth.playOnce('trial', new Float32Array(16), 48000, -20);
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+    sources[0].onended?.();
+    await first;
+    expect(audio.activeCount()).toBe(1);
+    audio.stopAll();
+    expect(sources[1].stopped).toBe(true);
+    sources[1].onended?.();
+    await second;
+    expect(audio.activeCount()).toBe(0);
+  });
+});

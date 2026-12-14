@@ -238,3 +238,70 @@ export function decideGain(
     reasonCodes,
   };
 }
+
+/** Largest integrated-loudness difference, after gain, that still counts as level-matched. */
+export const MATCH_TOLERANCE_LU = 0.1;
+
+/**
+ * Check a gain decision on the gained signals and correct it when needed (Astra 6.3 audit H4).
+ * Gating makes integrated loudness non-linear in gain: amplifying a signal can bring quiet blocks above the
+ * relative gate, so `decideGain` alone can leave several LU between the sources. `reports` are the sources
+ * measured with `decision.gainsDb` applied; `remeasure` measures them again with other gains. The candidate
+ * gains are adjusted toward the reference a few times, the true-peak ceiling is kept, and the remaining
+ * mismatch is recorded. A decision still outside MATCH_TOLERANCE_LU is refused.
+ */
+export function refineGain(
+  decision: GainDecision,
+  reports: Record<string, LoudnessReport>,
+  remeasure: (gainsDb: Record<string, number>) => Record<string, LoudnessReport>,
+  opts?: { maxTruePeakDbtp?: number },
+): { decision: GainDecision; reports: Record<string, LoudnessReport>; changed: boolean } {
+  if (decision.status === 'refused') return { decision, reports, changed: false };
+  const ceiling = Math.min(0, opts?.maxTruePeakDbtp ?? -1);
+  const gains = { ...decision.gainsDb };
+  const ids = Object.keys(gains);
+  let current = reports;
+  let changed = false;
+  const mismatch = (r: Record<string, LoudnessReport>) => {
+    const reference = r[decision.referenceId]?.integratedLufs;
+    let worst = 0;
+    for (const id of ids) {
+      const level = r[id]?.integratedLufs;
+      if (reference === null || reference === undefined || level === null || level === undefined) return Infinity;
+      worst = Math.max(worst, Math.abs(reference - level));
+    }
+    return worst;
+  };
+  for (let round = 0; round < 4 && mismatch(current) > MATCH_TOLERANCE_LU && Number.isFinite(mismatch(current)); round++) {
+    const reference = current[decision.referenceId].integratedLufs!;
+    for (const id of ids) if (id !== decision.referenceId) gains[id] += reference - current[id].integratedLufs!;
+    current = remeasure(gains);
+    changed = true;
+  }
+  let extraAttenuation = 0;
+  const loudestPeak = Math.max(...ids.map((id) => current[id].truePeakDbtp));
+  if (changed && loudestPeak > ceiling) {
+    extraAttenuation = loudestPeak - ceiling;
+    for (const id of ids) gains[id] -= extraAttenuation;
+    current = remeasure(gains);
+  }
+  const residual = mismatch(current);
+  const reasonCodes = [...decision.reasonCodes];
+  if (extraAttenuation > 0 && !reasonCodes.includes('loudness.reason.truePeakHeadroom')) reasonCodes.push('loudness.reason.truePeakHeadroom');
+  const refused = !(residual <= MATCH_TOLERANCE_LU);
+  if (refused) reasonCodes.push('loudness.reason.residualMismatch');
+  const peak = Math.max(...ids.map((id) => current[id].truePeakDbtp));
+  return {
+    decision: {
+      ...decision,
+      gainsDb: gains,
+      commonAttenuationDb: decision.commonAttenuationDb + extraAttenuation,
+      residualMismatchLu: Number.isFinite(residual) ? residual : decision.residualMismatchLu,
+      headroomDbtp: -peak,
+      status: refused ? 'refused' : decision.status,
+      reasonCodes,
+    },
+    reports: current,
+    changed,
+  };
+}

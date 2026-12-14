@@ -7,7 +7,7 @@
  *  - registers with the global stop bus;
  *  - content is hard-limited to |x| ≤ 1 before scaling (no clipping surprises).
  */
-import { getAudioContext, registerSound, unregisterSound, dbToGain } from './audio';
+import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration } from './audio';
 
 export interface LoopHandle {
   stop(): void;
@@ -18,8 +18,18 @@ export interface LoopHandle {
 
 const FADE = 0.03;
 
+const silentHandle = (): LoopHandle & { onstop?: () => void } => {
+  const handle: LoopHandle & { onstop?: () => void } = { stop: () => {}, update: () => {}, setGainDb: () => {} };
+  // After the caller has attached onstop, so its UI returns to "stopped".
+  setTimeout(() => handle.onstop?.(), 0);
+  return handle;
+};
+
 export async function playLoop(id: string, samples: Float32Array | Float64Array, sampleRate: number, gainDb = -24): Promise<LoopHandle> {
+  const generation = stopAllGeneration();
   const ctx = await getAudioContext();
+  // Stop All was pressed while the AudioContext was starting: this sound must not begin.
+  if (stopAllGeneration() !== generation) return silentHandle();
   const out = ctx.createGain();
   out.gain.value = 0;
   out.connect(ctx.destination);
@@ -67,7 +77,7 @@ export async function playLoop(id: string, samples: Float32Array | Float64Array,
     out.gain.linearRampToValueAtTime(0, t + FADE);
     current?.src.stop(t + FADE + 0.01);
     setTimeout(() => out.disconnect(), (FADE + 0.05) * 1000);
-    unregisterSound(id);
+    unregisterSound(id, stop);
     handle.onstop?.();
   };
   registerSound(id, stop);
@@ -97,7 +107,9 @@ export function normalizePeak(x: Float64Array, peak = 1): Float64Array {
 
 /** Play a finite buffer once (trial stimuli). Hard-limited, fixed digital gain, registered with stop-all. */
 export async function playOnce(id: string, samples: Float32Array, sampleRate: number, gainDb: number): Promise<void> {
+  const generation = stopAllGeneration();
   const ctx = await getAudioContext();
+  if (stopAllGeneration() !== generation) return;
   const buf = ctx.createBuffer(1, samples.length, sampleRate);
   const ch = buf.getChannelData(0);
   for (let i = 0; i < samples.length; i++) ch[i] = Math.max(-1, Math.min(1, samples[i]));
@@ -107,7 +119,7 @@ export async function playOnce(id: string, samples: Float32Array, sampleRate: nu
   src.buffer = buf; src.connect(g).connect(ctx.destination);
   return new Promise((resolve) => {
     const stop = () => { try { src.stop(); } catch { /* already stopped */ } };
-    src.onended = () => { unregisterSound(id); g.disconnect(); resolve(); };
+    src.onended = () => { unregisterSound(id, stop); g.disconnect(); resolve(); };
     registerSound(id, stop);
     src.start();
   });

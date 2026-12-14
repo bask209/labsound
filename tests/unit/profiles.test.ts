@@ -39,3 +39,14 @@ describe('terminal results', () => {
     expect((await listResults()).find(({ id }) => id === config.id)).toMatchObject(first);
   });
 });
+
+describe('saving results when storage is refused (Astra 6.3 audit M5)', () => {
+  it('rejects instead of reporting success', async () => {
+    const { saveResult } = await import('../../src/lib/state/results');
+    const open = indexedDB.open;
+    (indexedDB as any).open = () => { throw new DOMException('blocked', 'SecurityError'); };
+    try {
+      await expect(saveResult({ config: { id: 'refused' }, status: 'completed', n: 1 })).rejects.toThrow();
+    } finally { (indexedDB as any).open = open; }
+  });
+});

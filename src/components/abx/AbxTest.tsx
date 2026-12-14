@@ -179,7 +179,12 @@ export default function AbxTest({ locale, files, preparePair }: {
       }
       const c = source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
         ? await preparePair(a, b) : compare(a, b);
-      if (!c.eligible || c.gain.status === 'refused') { setErr(c.eligible ? 'E_LOUDNESS_UNDEFINED' : 'E_ALIGNMENT_UNCERTAIN'); setPhase('configure'); return; }
+      // A formal test needs aligned, same-polarity material whose levels verifiably match after gain (Astra 6.3 audit H4, H5).
+      const refusal = !c.eligible ? 'E_ALIGNMENT_UNCERTAIN'
+        : c.alignment.polarityInverted ? 'E_POLARITY_INVERTED'
+        : c.gain.status !== 'refused' ? null
+        : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
+      if (refusal) { setErr(refusal); setPhase('configure'); return; }
       cmp.current = c;
       if (resume) { await continueResume(); return; }
       // Disclose a known mono fold-down before consent, not only after an optional preview.

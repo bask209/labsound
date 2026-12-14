@@ -21,10 +21,11 @@ export async function getEngine(): Promise<PlaybackEngine> {
     const applyVol = (v: number) => { if (Number.isFinite(v)) engine.setVolumeDb(Math.min(-6, Math.max(-60, v))); };
     try { const v = localStorage.getItem('labsound.volumeDb'); if (v !== null) applyVol(Number(v)); } catch { /* ignore */ }
     window.addEventListener('labsound:volume', (e) => applyVol((e as CustomEvent<number>).detail));
+    const pauseEngine = () => engine.pause();
     engine.onState((state: PlaybackState, event) => {
       if (state.underruns > lastUnderruns) { reportUnderrun(state.underruns - lastUnderruns); lastUnderruns = state.underruns; }
       if (event?.type === 'route-change') emitRouteChange(event.source);
-      if (state.status === 'playing') registerSound('playback-engine', () => engine.pause());
+      if (state.status === 'playing') registerSound('playback-engine', pauseEngine);
       else unregisterSound('playback-engine');
     });
     return engine;

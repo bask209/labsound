@@ -64,9 +64,12 @@ function putResult(store: IDBObjectStore, r: ResultRow) {
   store.put({ schema: RESULTS_SCHEMA, savedAt: new Date().toISOString(), profile, ...r, id: r.config.id });
 }
 
-/** Returns false if this ID already has a terminal result. Storage failures still allow local export. */
+/**
+ * Returns false if this ID already has a terminal result. Rejects when the browser refuses storage, so the
+ * caller can tell the visitor the result was not kept (Astra 6.3 audit M5).
+ */
 export async function saveResult<R extends ResultRow>(r: R): Promise<boolean> {
-  try {
+  {
     const db = await open();
     try {
       return await new Promise<boolean>((res, rej) => {
@@ -82,7 +85,7 @@ export async function saveResult<R extends ResultRow>(r: R): Promise<boolean> {
         tx.oncomplete = () => res(accepted); tx.onabort = () => rej(tx.error);
       });
     } finally { db.close(); }
-  } catch { return true; }
+  }
 }
 
 export async function listResults(): Promise<any[]> {
@@ -189,7 +192,11 @@ export function updateAbxRun(id: string, expectedIndex: number, terminal: boolea
       if (update.answer) run.answers.push(update.answer);
       if (update.result) {
         putResult(tx.objectStore(STORE), update.result);
-        run.state = update.result.status;
+        // The result now lives in history. Keep only a tombstone so a stale tab sees the run ended:
+        // file fingerprints, answers and sealed assignments go in the same transaction (Astra 6.3 audit H7).
+        runs.put(runTombstone(run, update.result.status));
+        done('committed');
+        return;
       }
       run.updatedAt = Math.max(run.updatedAt, Date.now());
       delete run.expiryVisit;
@@ -199,6 +206,11 @@ export function updateAbxRun(id: string, expectedIndex: number, terminal: boolea
   });
 }
 
+/** What a finished or invalid run keeps: its id and protocol settings, nothing personal. */
+function runTombstone(run: AbxRun, state: 'completed' | 'invalid'): AbxRun {
+  return { config: run.config, sealed: null, answers: [], state, updatedAt: Math.max(run.updatedAt, Date.now()) };
+}
+
 export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: string) => boolean): Promise<void> {
   return write([RUNS], (tx, done) => {
     const request = tx.objectStore(RUNS).openCursor();
@@ -206,7 +218,10 @@ export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: 
       const cursor = request.result;
       if (!cursor) { done(undefined); return; }
       const run: AbxRun = cursor.value;
-      if (run.state === 'active' || run.state === 'starting') {
+      if ((run.state === 'completed' || run.state === 'invalid') && (run.meta || run.sealed || run.answers.length || run.expiryVisit)) {
+        // Finished runs saved by the 2026-12-09 release kept fingerprints and answers; reduce them to tombstones.
+        cursor.update(runTombstone(run, run.state));
+      } else if (run.state === 'active' || run.state === 'starting') {
         if (run.updatedAt < cutoff && !protectedHere(run.config.id)) {
           // A changed wall clock can make a fresh run look old during one visit.
           if (run.expiryVisit === undefined) {

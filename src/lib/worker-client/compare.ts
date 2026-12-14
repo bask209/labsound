@@ -4,7 +4,7 @@ import { guardBytes } from '../audio/pcm';
 import { requireBudget } from '../memory/budget';
 import { PIPELINE_METHOD, type Comparison } from '../compare/pipeline';
 import { planResample, resample } from '../dsp/resample';
-import { decideGain, measureLoudness } from '../loudness/bs1770';
+import { decideGain, measureLoudness, refineGain } from '../loudness/bs1770';
 import type { Checkpoint } from './checkpoint';
 
 const CHUNK_FRAMES = 2 ** 16;
@@ -154,26 +154,40 @@ export async function compareInChunks(
   const lc = measureLoudness(c, sr, { range });
   await checkpoint(0.6);
   const loudness = { ref: lr, cand: lc };
-  const gain = decideGain(loudness, 'ref', { maxTruePeakDbtp: -1 });
+  const decided = decideGain(loudness, 'ref', { maxTruePeakDbtp: -1 });
+  let gain = decided;
   let remeasured: Comparison['remeasured'] = null;
   let difference: Pick<Comparison, 'residual' | 'residualRmsDb' | 'residualRelDb'> = {
     residual: null, residualRmsDb: null, residualRelDb: null,
   };
-  if (gain.status !== 'refused') {
-    const gr = gain.gainsDb.ref ?? 0;
-    const gc = gain.gainsDb.cand ?? 0;
-    processing.push({
-      kind: 'gain', params: { refDb: gr, candDb: gc, commonDb: gain.commonAttenuationDb },
-      method: 'labsound.bs1770-5@1', appliedTo: 'both', mode: 'scientific',
-    });
-    const rg = await scaled(r, gr, checkpoint, 0.6, 0.7);
-    const cg = await scaled(c, gc, checkpoint, 0.7, 0.8);
+  if (decided.status !== 'refused') {
+    let rg = await scaled(r, decided.gainsDb.ref ?? 0, checkpoint, 0.6, 0.7);
+    let cg = await scaled(c, decided.gainsDb.cand ?? 0, checkpoint, 0.7, 0.8);
     const gainedRef = measureLoudness(rg, sr, { range });
     await checkpoint(0.85);
     const gainedCand = measureLoudness(cg, sr, { range });
     await checkpoint(0.9);
-    remeasured = { ref: gainedRef, cand: gainedCand };
-    if (eligible) difference = await subtract(rg, cg, checkpoint);
+    // Gating can leave a level difference after gain: verify, correct, or refuse (Astra 6.3 audit H4).
+    const gainOnly = (channels: Float32Array[], db: number) => {
+      const k = Math.pow(10, db / 20);
+      return channels.map((x) => { const o = new Float32Array(x.length); for (let i = 0; i < x.length; i++) o[i] = x[i] * k; return o; });
+    };
+    const refined = refineGain(decided, { ref: gainedRef, cand: gainedCand }, (g) => ({
+      ref: measureLoudness(gainOnly(r, g.ref ?? 0), sr, { range }), cand: measureLoudness(gainOnly(c, g.cand ?? 0), sr, { range }),
+    }), { maxTruePeakDbtp: -1 });
+    gain = refined.decision;
+    const gr = gain.gainsDb.ref ?? 0;
+    const gc = gain.gainsDb.cand ?? 0;
+    processing.push({
+      kind: 'gain', params: { refDb: gr, candDb: gc, commonDb: gain.commonAttenuationDb, residualLu: gain.residualMismatchLu },
+      method: 'labsound.bs1770-5@1', appliedTo: 'both', mode: 'scientific',
+    });
+    if (refined.changed) {
+      rg = await scaled(r, gr, checkpoint, 0.9, 0.92);
+      cg = await scaled(c, gc, checkpoint, 0.92, 0.94);
+    }
+    remeasured = { ref: refined.reports.ref, cand: refined.reports.cand };
+    if (eligible && gain.status !== 'refused') difference = await subtract(rg, cg, checkpoint);
   }
   return {
     method: PIPELINE_METHOD, sampleRate: sr, channels: channelCount, alignment, eligible, integerLag: k,

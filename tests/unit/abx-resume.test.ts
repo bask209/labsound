@@ -139,6 +139,38 @@ describe('ABX run and tab resume', () => {
     expect(storage.has(storageKey)).toBe(false);
   });
 
+  it.each(['completed', 'invalid'] as const)('a %s run keeps no fingerprints, answers or sealed assignments (H7)', async (status) => {
+    await startAbxRun(await sealAbxRun(createAbx(config, () => 0.25), { ...meta, source: 'files', fileHashes: ['a'.repeat(64), 'b'.repeat(64)] }));
+    for (let i = 0; i < 3; i++) await updateAbxRun(config.id, i, false, () => ({ answer: answer(i) }));
+    const result = { config, status, n: 4, correct: 4, pValue: 1 / 16 };
+    expect(await updateAbxRun(config.id, 3, true, () => ({ answer: answer(3), result }))).toBe('committed');
+    const run = await getAbxRun(config.id);
+    expect(run).toMatchObject({ state: status, sealed: null, answers: [] });
+    expect(run).not.toHaveProperty('meta');
+    expect(JSON.stringify(run)).not.toContain('aaaa');
+    expect(await updateAbxRun(config.id, 3, false, () => ({ answer: answer(3) }))).toBe('ended');
+  });
+
+  it('reduces a finished run saved by the previous release to a tombstone on the next sweep (H7)', async () => {
+    const legacy = { config, meta: { ...meta, source: 'files', fileHashes: ['a'.repeat(64), 'b'.repeat(64)] },
+      sealed: { iv: [1], ciphertext: [2] }, answers: [answer(0)], state: 'starting' as const, updatedAt: Date.now() };
+    expect(await registerAbxRun(legacy as any)).toBe('created');
+    // Write the shape the 2026-12-09 release left behind for a finished run.
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('labsound');
+      open.onsuccess = () => {
+        const tx = open.result.transaction('abxRuns', 'readwrite');
+        tx.objectStore('abxRuns').put({ ...legacy, state: 'completed' });
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onabort = () => reject(tx.error);
+      };
+    });
+    await sweepAbxRuns(0, 'visit-1', () => false);
+    const run = await getAbxRun(config.id);
+    expect(run).toMatchObject({ state: 'completed', sealed: null, answers: [] });
+    expect(JSON.stringify(run)).not.toContain('aaaa');
+  });
+
   it('clears every run, finished or not, and stale writes stay ended', async () => {
     await start();
     await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
