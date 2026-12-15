@@ -61,8 +61,11 @@ Rebuilding and substituting
 5. In a local LabSound checkout with a writable dependency installation, replace the
    package's MP3 module with the rebuilt file. Build LabSound with Node 24 and serve
    dist/ locally. The encoder worker loads the substituted module from /_assets/.
+   For this local build, update the mp3.wasm SHA-256 above to match your rebuilt
+   module. The production build checks the emitted modules against these digests.
 
      cp /path/to/wasm-media-encoders-0.7.0/wasm/mp3.wasm node_modules/wasm-media-encoders/wasm/mp3.wasm
+     sha256sum /path/to/wasm-media-encoders-0.7.0/wasm/mp3.wasm
      npm run build
      npm run preview
 

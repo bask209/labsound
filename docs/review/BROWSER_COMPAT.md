@@ -28,3 +28,23 @@ Actions: Sol — fix Firefox MP3 trimming in `src/lib/audio/decode.ts` with Fire
 | Vorbis q3 | 0 samples | 0 samples | 0 samples |
 
 Conclusion: decode-delay handling is correct in Chromium and WebKit; Firefox MP3 needs the `trimPlan` fix (S-10, Sol). WebKit status upgraded from BLOCKED (local) to verified in CI for these checks; real Safari/iOS hardware remains untested.
+
+## Astra 6.3 test coverage (2026-12-15)
+
+The blocking `firefox-site` and `webkit-site` projects include the accessibility,
+Lab workspace, encoder and CPU-only GPU diagnostic fixtures. The separate
+`firefox` and `webkit` projects check route smoke tests and alignment against
+the FLAC master. The test runner prints skip counts by project and reason.
+
+- Chromium CDP supplies the native two-finger gesture for the Lab pinch test.
+  Firefox and WebKit still exercise the Lab's wheel, keyboard and viewport controls.
+- Playwright can crash a renderer with Chromium CDP or Firefox's
+  `about:crashcontent`. For WebKit, the recovery test closes the page while the
+  final IndexedDB open is held, then restores the saved run in a new page.
+- Native AAC and Opus availability depends on the engine and OS. The tests
+  encode a short PCM buffer with the browser's own codec API and check for the
+  decoder description required by the container writer. Some WebKit builds
+  advertise Opus support before the actual encode fails.
+- GPU numerical tests use an independent WebGPU capability check. Run
+  `gpu.spec.ts` with `LABSOUND_GPU_HARDWARE=1` on a hardware runner to make missing
+  support fail the suite.

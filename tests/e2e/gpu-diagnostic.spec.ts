@@ -1,7 +1,18 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 
-test.use({ launchOptions: { args: ['--disable-gpu', '--disable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] } });
+const test = base.extend({
+  launchOptions: [async ({ browserName, launchOptions }, use) => {
+    if (browserName === 'chromium') {
+      await use({
+        ...launchOptions,
+        args: ['--disable-gpu', '--disable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+      });
+    } else {
+      await use(launchOptions);
+    }
+  }, { scope: 'worker' }],
+});
 
 const locales = [
   {
@@ -59,12 +70,11 @@ for (const copy of locales) {
       load: { cpuTransforms: expect.any(Number), gpuTransforms: 0 },
       memory: null,
       deviceLoss: null,
-      playback: { status: 'measured', underruns: expect.any(Number) },
+      playback: { status: 'measured', underruns: 0 },
     });
     expect(['unavailable', 'software']).toContain(report.selection.reason);
     expect(['unknown', 'software']).toContain(report.selection.adapter.kind);
     expect(report.load.cpuTransforms).toBeGreaterThan(0);
-    expect(report.playback.underruns).toBeGreaterThanOrEqual(0);
     expect(report.fft).toEqual([1024, 2048, 4096, 8192, 16384, 32768, 65536].map((size) => ({
       size, cpuMedianMs: expect.any(Number), gpuMedianMs: null, parityError: null,
       gpuMethod: size <= 16384 ? 'direct' : 'batched-cpu-merge', status: 'unavailable',

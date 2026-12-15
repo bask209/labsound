@@ -76,6 +76,7 @@ export function emittedInventory({
 
   const packages = new Map();
   const codecs = new Set();
+  let publishedCodecHashes;
   const scripts = new Set();
   const pages = [];
   let chunks = 0;
@@ -131,7 +132,19 @@ export function emittedInventory({
       addPackage(modulePackage(source, rootDirectory));
       if (file.endsWith('.wasm')) {
         const codec = posix(source).match(/\/wasm-media-encoders\/wasm\/([^/]+\.wasm)$/);
-        if (codec) codecs.add(codec[1]);
+        if (codec) {
+          const binary = codec[1];
+          // Verify against the published manifest independently of the build trace.
+          publishedCodecHashes ??= new Map(Array.from(
+            readFileSync(join(rootDirectory, 'public/sources/README.txt'), 'utf8')
+              .matchAll(/^ +([\w-]+\.wasm) +[^\r\n]+\r?\n +sha256 ([a-f0-9]{64})\r?$/gm),
+            ([, name, digest]) => [name, digest],
+          ));
+          const expected = publishedCodecHashes.get(binary);
+          if (!expected) throw new Error(`Missing published SHA-256 for ${binary}`);
+          if (hash !== expected) throw new Error(`${file} differs from its published SHA-256 for ${binary}`);
+          codecs.add(binary);
+        }
       }
     }
   }

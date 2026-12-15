@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
+import type { AnalysisRequest } from '../../src/lib/worker-client/protocol';
 import AxeBuilder from '@axe-core/playwright';
 import { wavPair } from './audio-harness/wav-pair';
 import { LIVE_ROUTES, pathFor, type SiteRouteId } from '../../src/lib/i18n/routes';
@@ -21,7 +22,8 @@ const PAIRS: [string, string][] = [
 const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
 const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
 /** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
-const NAME_MARKERS = ['private-recording-name', 'zq-private', 'queued-',
+const METADATA_MARKER = 'sol-a63-private-wav-title';
+const NAME_MARKERS = [METADATA_MARKER, 'private-recording-name', 'zq-private', 'queued-',
   ...['another', 'mine-a', 'mine-b', 'my-dsd', 'my-master', 'phone', 'secret-take', 'source', 'x', 'y'].map((n) => `/${n}.`),
   ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
 /** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
@@ -116,6 +118,19 @@ test('no audio context or sound is created by navigation alone (no autoplay)', a
 
 test('Audio Lab: analyzing a local file sends nothing over the network (privacy audit)', async ({ page }) => {
   const bad = auditNetwork(page);
+  const inspected: Promise<void>[] = [];
+  page.context().on('request', (request) => {
+    inspected.push((async () => {
+      const headers = await request.allHeaders();
+      const parts = [request.url(), JSON.stringify(headers), request.postDataBuffer()?.toString('latin1') ?? ''];
+      for (const part of parts) {
+        const decoded = part.replace(/%([\da-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).toLowerCase();
+        for (const marker of [METADATA_MARKER, 'private-recording-name']) {
+          if (decoded.includes(marker)) bad.push(`private marker in request to ${new URL(request.url()).origin}`);
+        }
+      }
+    })());
+  });
   await page.goto('/en/lab');
   // 1 s, 48 kHz, 16-bit stereo WAV generated in the test
   const sr = 48000, n = sr, ch = 2;
@@ -124,18 +139,52 @@ test('Audio Lab: analyzing a local file sends nothing over the network (privacy 
   buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(ch, 22); buf.writeUInt32LE(sr, 24);
   buf.writeUInt32LE(sr * ch * 2, 28); buf.writeUInt16LE(ch * 2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * ch * 2, 40);
   for (let i = 0; i < n; i++) { const v = Math.round(Math.sin((2 * Math.PI * 1000 * i) / sr) * 0.25 * 32767); buf.writeInt16LE(v, 44 + i * 4); buf.writeInt16LE(v, 46 + i * 4); }
-  await page.locator('input[type=file]').setInputFiles({ name: 'private-recording-name.wav', mimeType: 'audio/wav', buffer: buf });
+  const title = Buffer.from(METADATA_MARKER + '\0', 'ascii');
+  const list = Buffer.alloc(20 + title.length + (title.length % 2));
+  list.write('LIST', 0);
+  list.writeUInt32LE(list.length - 8, 4);
+  list.write('INFOINAM', 8);
+  list.writeUInt32LE(title.length, 16);
+  title.copy(list, 20);
+  buf.writeUInt32LE(buf.length + list.length - 8, 4);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'private-recording-name.wav', mimeType: 'audio/wav', buffer: Buffer.concat([buf, list]),
+  });
   await expect(page.getByText('48 kHz').first()).toBeVisible();
   // True peak of a 0.25-amplitude 1 kHz sine at 48 kHz ≈ 20·log10(0.25) = −12.04 dBTP (closed form)
   await expect(page.locator('.lab .readouts')).toContainText('−12.0 dBTP');
   // file name hidden by default and never in the URL
   await expect(page.locator('body')).not.toContainText('private-recording-name');
   expect(page.url()).not.toContain('private');
+  await Promise.all(inspected);
   expect(bad).toEqual([]);
 });
 
 test('ABX: trial UI never reveals the answer, results reveal after N trials', async ({ page }) => {
   const bad = auditNetwork(page);
+  await page.addInitScript(() => {
+    let draws = 0;
+    const getRandomValues = Crypto.prototype.getRandomValues;
+    Crypto.prototype.getRandomValues = function (array) {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = draws++ % 2 ? 0xc0000000 : 0x40000000;
+        return array;
+      }
+      return getRandomValues.call(this, array);
+    };
+    const Original = AudioWorkletNode;
+    window.AudioWorkletNode = class extends Original {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        if (name !== 'labsound-transport') return;
+        this.port.addEventListener('message', ({ data }) => {
+          if (data.type !== 'state' || !data.rendered) return;
+          document.documentElement.dataset.xFrames = String((data.rendered.XA ?? 0) + (data.rendered.XB ?? 0));
+          document.documentElement.dataset.audioRate = String(context.sampleRate);
+        });
+      }
+    };
+  });
   await page.goto('/en/challenges/abx');
   await page.selectOption('#abx-n', '10');
   await page.getByRole('button', { name: 'Load and check' }).click();
@@ -144,13 +193,27 @@ test('ABX: trial UI never reveals the answer, results reveal after N trials', as
   await page.getByRole('button', { name: 'Begin test' }).click();
   for (let i = 0; i < 10; i++) {
     await expect(page.getByRole('heading', { name: `Trial ${i + 1} of 10` })).toBeVisible();
+    const answer = page.getByRole('button', { name: i % 2 ? 'X is A' : 'X is B' });
+    await expect(answer).toBeDisabled();
+    const readX = () => page.locator('html').evaluate((html) => Number(html.dataset.xFrames ?? 0));
+    const before = await readX();
+    await page.getByRole('button', { name: 'Play A' }).click();
+    await expect(answer).toBeDisabled();
+    expect(await readX()).toBe(before);
+    await page.getByRole('button', { name: 'Play X' }).click();
+    await expect(answer).toBeEnabled();
+    const rate = Number(await page.locator('html').getAttribute('data-audio-rate'));
+    expect(await readX() - before).toBeGreaterThanOrEqual(rate * 0.5);
     const html = await page.locator('.abx').innerHTML();
     for (const leak of ['MP3', 'FLAC', 'kbps', 'XA', 'XB', 'xIs', 'correct']) expect(html).not.toContain(leak);
-    await page.getByRole('button', { name: 'Play X' }).click();
-    await page.getByRole('button', { name: i % 2 ? 'X is A' : 'X is B' }).click();
+    await page.getByRole('button', { name: 'Play B' }).click();
+    for (const leak of ['MP3', 'FLAC', 'kbps', 'XA', 'XB', 'xIs', 'correct']) {
+      expect(await page.locator('.abx').innerHTML()).not.toContain(leak);
+    }
+    await answer.click();
   }
   await expect(page.getByRole('heading', { name: 'Test complete' })).toBeVisible();
-  await expect(page.locator('.abx__score')).toContainText('of 10 correctly');
+  await expect(page.locator('.abx__score')).toContainText('0 of 10 correctly');
   await expect(page.locator('.abx')).toContainText('p-value');
   expect(bad).toEqual([]);
 });
@@ -2439,8 +2502,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await completeAbx(copy, ['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], 3);
   });
 
-  test('A13: a renderer crash at the final results database open leaves a recoverable run', async ({ page, context, browserName }) => {
-    test.skip(browserName === 'webkit', 'Playwright has no way to crash a WebKit renderer (no CDP Page.crash, no about:crashcontent)');
+  test('A13: page loss at the final results database open leaves a recoverable run', async ({ page, context, browserName }, info) => {
     await startFileAbx(page);
     for (let i = 0; i < 9; i++) await answerAbxX(page);
     await expect(page.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
@@ -2458,17 +2520,21 @@ test.describe('A7 release blockers (Opus)', () => {
     });
     await answerAbxX(page);
     await expect(page.locator('html')).toHaveAttribute('data-held-terminal-open', 'true');
-    const crash = page.waitForEvent('crash', { timeout: 10_000 });
-    if (browserName === 'chromium') {
-      const cdp = await context.newCDPSession(page);
-      void cdp.send('Page.crash').catch(() => {});
+    if (browserName === 'webkit') {
+      info.annotations.push({ type: 'engine limit', description: 'Playwright WebKit exposes no renderer-crash control. Closing the page exercises the held database open.' });
+      await page.close();
     } else {
-      void page.goto('about:crashcontent').catch(() => {});
+      const crash = page.waitForEvent('crash', { timeout: 10_000 });
+      if (browserName === 'chromium') {
+        const cdp = await context.newCDPSession(page);
+        void cdp.send('Page.crash').catch(() => {});
+      } else {
+        void page.goto('about:crashcontent').catch(() => {});
+      }
+      await crash;
     }
-    await crash;
 
-    // Firefox may share the crashed process across same-site tabs. Open a new
-    // renderer in the surviving profile and restore the standby tab's pointer.
+    // Firefox can share the crashed process across tabs. Restore the saved pointer in a fresh page.
     const survivor = await context.newPage();
     await survivor.addInitScript((raw) => sessionStorage.setItem('labsound.abx.resume', raw), pointer);
     await survivor.goto(url);
@@ -2565,8 +2631,32 @@ test.describe('A7 release blockers (Opus)', () => {
   });
 
   test('provenance: a late verdict for one file never appears under another', async ({ page }) => {
-    // Slow the analysis start so the selection can change while it is pending.
-    await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...r: any[]) => st(f, ms === 20 ? 1500 : ms, ...r); });
+    await page.addInitScript(() => {
+      const Original = Worker;
+      let holdFirstResult = true;
+      window.Worker = class extends Original {
+        private provenanceId?: number;
+
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          this.addEventListener('message', (event) => {
+            if (!holdFirstResult || event.data?.type !== 'result' || event.data.id !== this.provenanceId) return;
+            holdFirstResult = false;
+            event.stopImmediatePropagation();
+            document.documentElement.dataset.provenanceResult = 'held';
+            window.addEventListener('release-provenance', () => {
+              this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+              document.documentElement.dataset.provenanceResult = 'released';
+            }, { once: true });
+          });
+        }
+
+        postMessage(message: AnalysisRequest, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op === 'provenance') this.provenanceId = message.id;
+          Reflect.apply(Original.prototype.postMessage, this, transfer === undefined ? [message] : [message, transfer]);
+        }
+      };
+    });
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles([
       { name: 'long.wav', mimeType: 'audio/wav', buffer: noiseWav(5, 2, 3) },
@@ -2579,13 +2669,20 @@ test.describe('A7 release blockers (Opus)', () => {
     await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
     await run.click();
+    await expect(page.locator('html')).toHaveAttribute('data-provenance-result', 'held', { timeout: 30_000 });
     await picks.nth(1).click();
-    await page.waitForTimeout(2500);
+    await openInspector(page, 'Provenance');
+    await expect(page.locator('.prov')).toContainText('at least 4 s long');
+    await page.evaluate(async () => {
+      window.dispatchEvent(new Event('release-provenance'));
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-provenance-result', 'released');
     await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     // back on the eligible file: no stale verdict either; a fresh run works
     await picks.nth(0).click();
-    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     await openInspector(page, 'Provenance');
+    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     await run.click();
     await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });

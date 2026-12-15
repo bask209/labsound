@@ -205,6 +205,20 @@ describe('sample-clock transport', () => {
     for (let i = 1; i < progress.length; i++) expect(progress[i].clock - progress[i - 1].clock).toBeGreaterThanOrEqual(1600);
   });
 
+  it.each(['XA', 'XB'])('reports 500 ms of audible X only after 24000 rendered frames on %s', (slot) => {
+    const { core, load, command, render } = setup();
+    load('A', ones(100000));
+    load(slot, ones(100000));
+    command('play');
+    render(128);
+    expect(core.rendered[slot] ?? 0).toBe(0);
+    command('switch', { slot });
+    render(23999);
+    expect(core.rendered[slot]).toBe(23999);
+    render(1);
+    expect(core.rendered[slot]).toBe(24000);
+  });
+
   it('counts rendered frames per slot, unmoved by seeks and loop wraps (Astra UX review #2)', () => {
     const { core, load, command, render } = setup();
     load('XA', ones(100000));
