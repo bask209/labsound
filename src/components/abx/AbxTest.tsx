@@ -26,7 +26,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
 import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
-import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, stereoChannelsSwapped, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, preparationFingerprint, stereoChannelsSwapped, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
 import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -90,7 +90,6 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [dragOver, setDragOver] = useState<0 | 1 | null>(null);
   /** The frozen material of the current preparation (audit H6) and the id of the preparation job in flight. */
   const prepared = useRef<PreparedMaterial | null>(null);
-  const verifiedPlaybackRate = useRef(0);
   const prepJob = useRef(0);
   const restoredMeta = useRef<ResumeMeta | null>(null);
   const timelineRef = useRef<{ rate: number; total: number } | null>(null);
@@ -243,13 +242,15 @@ export default function AbxTest({ locale, files, preparePair }: {
         : stereoChannelsSwapped(c.ref, c.cand) ? 'E_ABX_CHANNEL_SWAP'
         : c.gain.status !== 'refused' ? null
         : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
-      if (refusal) { setErr(refusal); setPhase(resume ? 'resume' : 'configure'); return; }
-      cmp.current = { ...c, gain: verifyPlaybackGain(c, playbackRate) };
-      verifiedPlaybackRate.current = playbackRate;
+      if (refusal) { setErr(resume ? 'resumeMismatch' : refusal); setPhase(resume ? 'resume' : 'configure'); return; }
+      const gain = verifyPlaybackGain(c, playbackRate);
+      const fingerprint = await preparationFingerprint(c, [a, b], playbackRate);
+      if (stale()) return;
+      cmp.current = { ...c, gain };
       const gains = { ref: c.gain.gainsDb.ref ?? 0, cand: c.gain.gainsDb.cand ?? 0 };
       prepared.current = freezeMaterial({
         source: sel.source, clipId: sel.clipId, variantId: sel.variantId, n: sel.n,
-        hashes,
+        hashes, fingerprint, playbackRate,
         range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate },
         gains,
         // Null test = both slots would play exactly the same samples (Astra UX review #4), not "same file id or hash".
@@ -259,7 +260,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       // Disclose a known mono fold-down before consent, not only after an optional preview.
       monoShown.current = await readOutput();
       setPhase('setup');
-    } catch (e: any) { if (!stale()) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); } }
+    } catch (e: any) { if (!stale()) { setErr(resume ? 'resumeMismatch' : e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); } }
   }
 
   /** Output channels the browser reports (0 = unknown). Recorded with results; a known mono route is disclosed in setup. */
@@ -288,7 +289,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     const engine = await getEngine();
     await readOutput();
     if (!alive.current) throw { code: 'E_CANCELLED' };
-    if (engine.diagnostics().contextRate.value !== verifiedPlaybackRate.current) throw { code: 'E_CONDITIONS_CHANGED' };
+    if (engine.diagnostics().contextRate.value !== prepared.current?.playbackRate) throw { code: 'E_CONDITIONS_CHANGED' };
     claim('abx');
     engine.stop();
     engine.setLoop(null); // a loop left by another player must not block loading these slots
@@ -367,6 +368,9 @@ export default function AbxTest({ locale, files, preparePair }: {
       const current = await readAbxResume(run.id);
       if (owner.current !== run) return;
       if (current?.status !== 'ready') { discardAbxResume(run.id); restoreView(current); return; }
+      if (!prepared.current || !matchesRun(prepared.current, current.session.exportState().config, current.meta)) {
+        setErr('resumeMismatch'); setPhase('resume'); return;
+      }
       const engine = await loadEngine();
       const channels = await liveChannels();
       if (owner.current !== run) return;
@@ -418,7 +422,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks,
         fileHashes: mat.source === 'files' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         libraryHashes: mat.source === 'library' ? [mat.hashes[0], mat.hashes[1]] : undefined,
-        nullTest: mat.nullTest,
+        nullTest: mat.nullTest, preparationFingerprint: mat.fingerprint,
         volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await sealAbxRun(next, meta);
       const channels = await liveChannels();

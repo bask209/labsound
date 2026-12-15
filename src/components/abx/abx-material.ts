@@ -5,6 +5,7 @@
  * form state. Read-only with respect to the protocol: it only compares values the protocol already holds.
  */
 import { LabSoundError, type ExperimentConfig, type GainDecision, type TimeRange } from '../../contracts';
+import type { FileAudio } from '../../lib/audio/decode';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { resample } from '../../lib/dsp/resample';
 import { MATCH_TOLERANCE_LU, measureLoudness } from '../../lib/loudness/bs1770';
@@ -22,6 +23,8 @@ export interface PreparedMaterial {
   readonly hashes: readonly [string, string];
   /** True when the two slots would play exactly the same samples after alignment and gain (Astra UX review #4). */
   readonly nullTest: boolean;
+  readonly playbackRate: number;
+  readonly fingerprint: string;
   readonly sourceA: string;
   readonly sourceB: string;
   readonly range: Readonly<TimeRange>;
@@ -72,6 +75,41 @@ export function stereoChannelsSwapped(ref: Float32Array[], cand: Float32Array[])
   return norm > 0 && swapped / norm >= 0.9 && (swapped - direct) / norm >= 0.1;
 }
 
+/** Local identity of the preparation procedure and the exact overlap sent to playback. */
+export async function preparationFingerprint(
+  comparison: Pick<Comparison, 'method' | 'alignment' | 'overlap' | 'sampleRate' | 'ref' | 'cand'>,
+  inputs: readonly Pick<FileAudio, 'descriptor' | 'sampleRate' | 'channels' | 'channelMask' | 'frames'>[],
+  playbackRate: number,
+): Promise<string> {
+  const { method, alignment, overlap, sampleRate, ref, cand } = comparison;
+  const procedure = JSON.stringify({
+    version: 1, method, alignment: alignment.method, overlap, sampleRate, playbackRate,
+    inputs: inputs.map(({ descriptor, sampleRate, channels, channelMask, frames }) => ({
+      container: descriptor.container, codec: descriptor.codec, decoder: descriptor.decoder,
+      delayRemoved: descriptor.delayRemoved, sampleRate, channels, channelMask, frames,
+    })),
+  });
+  const channelDigests: string[][] = [];
+  const digest = async (bytes: Uint8Array<ArrayBuffer>) => {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+  };
+  // Hash bounded chunks so Web Crypto never needs a copy of the entire prepared pair.
+  const chunkBytes = 2 ** 20;
+  const scratch = new Uint8Array(chunkBytes);
+  for (const channel of [...ref, ...cand]) {
+    const bytes = new Uint8Array(channel.buffer, channel.byteOffset, channel.byteLength);
+    const chunks: string[] = [];
+    for (let start = 0; start < bytes.length; start += chunkBytes) {
+      const chunk = bytes.subarray(start, start + chunkBytes);
+      scratch.set(chunk);
+      chunks.push(await digest(scratch.subarray(0, chunk.length)));
+    }
+    channelDigests.push(chunks);
+  }
+  return digest(new TextEncoder().encode(JSON.stringify([procedure, channelDigests])));
+}
+
 /** Source identifiers exactly as Begin records them in the run's config. */
 export function sourcesFor(source: 'library' | 'files', clipId: string, variantId: string) {
   return source === 'files'
@@ -103,14 +141,9 @@ export function identicalPlayback(ref: readonly Float32Array[], cand: readonly F
   return true;
 }
 
-/**
- * True only when a saved run was made from exactly this preparation: same source and selection,
- * same recorded sources, range and gains, and the same input digests: personal-file hashes, or the library asset
- * digests sealed with the run (Astra UX review #6). Snapshots sealed before library digests were recorded carry no
- * `libraryHashes`; they stay resumable because preparation now refuses library bytes that differ from the manifest
- * digest, and they are still held to every other check. A sealed null-test flag must also agree.
- */
+/** Resume requires the same procedure, aligned PCM, input identities, range and gains. */
 export function matchesRun(p: PreparedMaterial, config: ExperimentConfig, meta: ResumeMeta): boolean {
+  if (!meta.preparationFingerprint || meta.preparationFingerprint !== p.fingerprint) return false;
   if (meta.source !== p.source || meta.n !== config.trials) return false;
   if (p.source === 'library' && (meta.clipId !== p.clipId || meta.variantId !== p.variantId)) return false;
   if (p.source === 'files' && !(meta.fileHashes && meta.fileHashes[0] === p.hashes[0] && meta.fileHashes[1] === p.hashes[1])) return false;

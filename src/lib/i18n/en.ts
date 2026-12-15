@@ -541,7 +541,7 @@ const en = {
     resumeBody: 'You were on trial {n} of {total}. Your answers and the hidden assignment are kept; nothing will be re-randomized.',
     resumeBtn: 'Continue the test',
     resumeFiles: 'Your two files stay only in memory, so please select the same two files again. LabSound checks that they are identical (SHA-256) before continuing.',
-    resumeMismatch: 'These are not the same files as before. Select the original two files, or start a new test.',
+    resumeMismatch: 'The original playback preparation could not be verified. Select the original files and use the original playback setup, or start a new test.',
     discard: 'Start a new test instead',
     versionA: 'Version A',
     versionB: 'Version B',

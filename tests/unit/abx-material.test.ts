@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import type { ResumeMeta } from '../../src/lib/experiments/abx-resume';
-import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, sourcesFor } from '../../src/components/abx/abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, preparationFingerprint, sourcesFor } from '../../src/components/abx/abx-material';
 
 const lib = freezeMaterial({
-  source: 'library', clipId: 'castanets-transients', variantId: 'mp3-128', n: 16, hashes: ['h-flac', 'h-mp3'], nullTest: false,
+  source: 'library', clipId: 'castanets-transients', variantId: 'mp3-128', n: 16, hashes: ['h-flac', 'h-mp3'], nullTest: false, playbackRate: 48_000, fingerprint: 'a'.repeat(64),
   range: { start: 0, end: 480000, sampleRate: 48000 }, gains: { ref: 0, cand: -0.31 },
 });
 const files = freezeMaterial({
-  source: 'files', clipId: 'castanets-transients', variantId: 'mp3-128', n: 10, hashes: ['ha', 'hb'], nullTest: false,
+  source: 'files', clipId: 'castanets-transients', variantId: 'mp3-128', n: 10, hashes: ['ha', 'hb'], nullTest: false, playbackRate: 48_000, fingerprint: 'b'.repeat(64),
   range: { start: 0, end: 144000, sampleRate: 48000 }, gains: { ref: 0, cand: 2 },
 });
 const config = (p: typeof lib, over: Partial<ExperimentConfig> = {}): ExperimentConfig => ({
@@ -18,7 +18,7 @@ const config = (p: typeof lib, over: Partial<ExperimentConfig> = {}): Experiment
 const meta = (p: typeof lib, over: Partial<ResumeMeta> = {}): ResumeMeta => ({
   source: p.source, clipId: p.clipId, variantId: p.variantId, n: p.n, checks: [true, true, true],
   fileHashes: p.source === 'files' ? [p.hashes[0], p.hashes[1]] : undefined,
-  libraryHashes: p.source === 'library' ? [p.hashes[0], p.hashes[1]] : undefined, nullTest: p.nullTest, volumeDb: -18, outChannels: 2, ...over,
+  libraryHashes: p.source === 'library' ? [p.hashes[0], p.hashes[1]] : undefined, nullTest: p.nullTest, preparationFingerprint: p.fingerprint, volumeDb: -18, outChannels: 2, ...over,
 });
 
 describe('prepared ABX material (audit H6)', () => {
@@ -52,8 +52,11 @@ describe('library digests on resume (Astra UX review #6)', () => {
     expect(matchesRun(lib, config(lib), meta(lib, { libraryHashes: ['h-flac', 'h-other'] }))).toBe(false);
     expect(matchesRun(lib, config(lib), meta(lib, { libraryHashes: ['h-other', 'h-mp3'] }))).toBe(false);
   });
-  it('keeps older snapshots without library digests resumable when everything else matches', () => {
-    expect(matchesRun(lib, config(lib), meta(lib, { libraryHashes: undefined, nullTest: undefined }))).toBe(true);
+  it('refuses snapshots that cannot establish the original preparation', () => {
+    expect(matchesRun(lib, config(lib), meta(lib, { preparationFingerprint: undefined }))).toBe(false);
+  });
+  it('refuses a changed procedure with identical input hashes, config range and gains', () => {
+    expect(matchesRun(files, config(files), meta(files, { preparationFingerprint: 'c'.repeat(64) }))).toBe(false);
   });
   it('rejects a resume whose sealed null-test flag disagrees with the prepared material', () => {
     expect(matchesRun(lib, config(lib), meta(lib, { nullTest: true }))).toBe(false);
@@ -84,4 +87,20 @@ describe('null runs (audit N5, Astra UX review #4)', () => {
     expect(identicalPlayback(a, [a[0]], 0, 0)).toBe(false);
     expect(identicalPlayback(a, [a[0], a[1].subarray(0, 2)], 0, 0)).toBe(false);
   });
+});
+
+it('binds the preparation identity to the aligned samples, offsets, method and playback rate', async () => {
+  const reference = Float32Array.of(0.25, -0.5, 0.75);
+  const cand = [reference.slice(1)];
+  const comparison = {
+    method: 'compare@1', alignment: { method: 'align@1' } as import('../../src/contracts').AlignmentResult,
+    overlap: { refStart: 1, candStart: 0, frames: 2 }, sampleRate: 48_000,
+    ref: [reference.subarray(1)], cand,
+  };
+  const original = await preparationFingerprint(comparison, [], 48_000);
+  expect(await preparationFingerprint({ ...comparison, ref: [reference.slice(1)] }, [], 48_000)).toBe(original);
+  expect(await preparationFingerprint(comparison, [], 44_100)).not.toBe(original);
+  expect(await preparationFingerprint({ ...comparison, method: 'compare@2' }, [], 48_000)).not.toBe(original);
+  expect(await preparationFingerprint({ ...comparison, overlap: { ...comparison.overlap, refStart: 0 } }, [], 48_000)).not.toBe(original);
+  expect(await preparationFingerprint({ ...comparison, cand: [reference.subarray(0, 2)] }, [], 48_000)).not.toBe(original);
 });

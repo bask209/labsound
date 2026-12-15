@@ -542,7 +542,7 @@ const es: Dict = {
     resumeBody: 'Ibas en el ensayo {n} de {total}. Tus respuestas y la asignación oculta se conservan; no se vuelve a sortear nada.',
     resumeBtn: 'Continuar la prueba',
     resumeFiles: 'Tus dos archivos solo se guardan en memoria, así que vuelve a elegir los mismos dos archivos. LabSound comprueba que sean idénticos (SHA-256) antes de continuar.',
-    resumeMismatch: 'No son los mismos archivos que antes. Elige los dos archivos originales o empieza una prueba nueva.',
+    resumeMismatch: 'No se pudo verificar la preparación original de la reproducción. Selecciona los archivos originales y usa la configuración de reproducción original, o empieza una prueba nueva.',
     discard: 'Empezar una prueba nueva',
     versionA: 'Versión A',
     versionB: 'Versión B',
