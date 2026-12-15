@@ -1177,6 +1177,8 @@ const en = {
     exportAll: 'Export all (JSON)',
     importLabel: 'Import results (JSON)',
     imported: { one: 'Imported {count} result.', other: 'Imported {count} results.' },
+    importedProfiles: { one: 'Imported {count} setup.', other: 'Imported {count} setups.' },
+    importSkippedProfiles: { one: 'Kept {count} existing setup.', other: 'Kept {count} existing setups.' },
     importedUnverified: 'Imported · unverified',
     importSkipped: { one: 'Skipped {count} conflict.', other: 'Skipped {count} conflicts.' },
     readStorageError: 'The results could not be read from this device.',

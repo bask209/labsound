@@ -45,9 +45,11 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     const parsed = parseImport(text), ps = parseImportProfiles(text);
     if (!parsed || !ps) { setMsg({ text: t('results.importError'), error: true }); return; }
     try {
-      for (const p of ps) await saveProfile(p);
-      const { written, skipped } = await importResults(parsed);
-      setMsg({ text: [t('results.imported', { count: written }), t('results.importSkipped', { count: skipped })].join(' ') });
+      const { written, skipped, profilesWritten, profilesSkipped } = await importResults(parsed, ps);
+      setMsg({ text: [
+        t('results.imported', { count: written }), t('results.importSkipped', { count: skipped }),
+        t('results.importedProfiles', { count: profilesWritten }), t('results.importSkippedProfiles', { count: profilesSkipped }),
+      ].join(' ') });
     } catch (error) {
       showStorageError(error, 'results.importStorageError');
       return;

@@ -10,7 +10,7 @@ import type { AbxRun, AbxAnswer } from '../experiments/abx-resume';
 export const RESULTS_SCHEMA = 1;          // record/export format version
 export const DB_VERSION = 3;              // v1: results · v2: + profiles · v3: + abxRuns
 const DB = 'labsound', STORE = 'results', PROFILES = 'profiles', RUNS = 'abxRuns';
-type ResultRow = { config: { id: string }; status?: string; profile?: unknown };
+type ResultRow = { config: { id: string }; status?: string; profile?: unknown; imported?: true };
 
 export type ProfileKind = 'laptop' | 'wired' | 'usb-dac' | 'bluetooth' | 'monitors' | 'other';
 export interface Profile { id: string; name: string; kind: ProfileKind; notes: string; createdAt: string }
@@ -431,29 +431,44 @@ export function parseImport(text: string) {
   return rows.every(row => row !== null) ? rows : null;
 }
 
-export async function importResults(rs: ResultRow[]): Promise<{ written: number; skipped: number }> {
-  const written = await write<number>([RUNS, STORE], (tx, done) => {
-    const runs = tx.objectStore(RUNS), results = tx.objectStore(STORE);
-    let count = 0;
+export function importResults(rs: ResultRow[], profiles: Profile[] = []) {
+  return write<{ written: number; skipped: number; profilesWritten: number; profilesSkipped: number }>([RUNS, STORE, PROFILES], (tx, done) => {
+    const runs = tx.objectStore(RUNS), results = tx.objectStore(STORE), setups = tx.objectStore(PROFILES);
+    let written = 0;
+    let profilesWritten = 0;
     function next(i: number) {
-      if (i === rs.length) { done(count); return; }
+      if (i === rs.length) {
+        done({ written, skipped: rs.length - written, profilesWritten, profilesSkipped: profiles.length - profilesWritten });
+        return;
+      }
       const r = rs[i];
       const run = runs.get(r.config.id);
       run.onsuccess = () => {
         if (run.result?.state === 'active' || run.result?.state === 'starting') { next(i + 1); return; }
         const existing = results.get(r.config.id);
         existing.onsuccess = () => {
-          if (existing.result?.status !== 'completed' && (existing.result?.status !== 'invalid' || r.status === 'completed')) {
+          if (existing.result?.status !== 'completed' && (existing.result?.status !== 'invalid' || (r.status === 'completed' && !r.imported))) {
             putResult(results, { ...r, profile: r.profile ?? null });
-            count++;
+            written++;
           }
           next(i + 1);
         };
       };
     }
-    next(0);
+    function nextProfile(i: number) {
+      if (i === profiles.length) { next(0); return; }
+      const profile = profiles[i];
+      const existing = setups.getKey(profile.id);
+      existing.onsuccess = () => {
+        if (existing.result === undefined) {
+          setups.add(profile);
+          profilesWritten++;
+        }
+        nextProfile(i + 1);
+      };
+    }
+    nextProfile(0);
   });
-  return { written, skipped: rs.length - written };
 }
 
 export function exportPayload(rs: any[], profiles: Profile[] = []) {

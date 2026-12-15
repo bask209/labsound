@@ -1,6 +1,6 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { displayResults, parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
+import { displayResults, parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase, saveProfile, type Profile } from '../../src/lib/state/results';
 
 const good = { id: 'abc', config: { id: 'abc' }, status: 'completed', n: 16, correct: 12, pValue: 0.0384 };
 describe('results import validation', () => {
@@ -73,10 +73,48 @@ it('keeps v2 history and profiles on upgrade, and counts persisted imports and c
     expect(await listProfiles()).toMatchObject([{ id: 'p' }]);
     expect(await listResults()).toHaveLength(2);
     const pending = { ...good, id: 'pending', config: { id: 'pending' } };
-    expect(await importResults([good, pending, { ...good, correct: 0, status: 'invalid' }])).toEqual({ written: 2, skipped: 1 });
-    expect(await importResults([good, { ...pending, correct: 10 }])).toEqual({ written: 0, skipped: 2 });
+    expect(await importResults([good, pending, { ...good, correct: 0, status: 'invalid' }])).toMatchObject({ written: 2, skipped: 1 });
+    expect(await importResults([good, { ...pending, correct: 10 }])).toMatchObject({ written: 0, skipped: 2 });
     expect(await listResults()).toEqual(expect.arrayContaining([expect.objectContaining(good), expect.objectContaining(pending)]));
   } finally { vi.unstubAllGlobals(); }
+});
+
+const backupProfile: Profile = { id: 'desk', name: 'Desk', kind: 'wired', notes: 'From backup', createdAt: '2026-01-01T00:00:00Z' };
+
+it('imports profiles without overwriting local notes and counts profile conflicts', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  try {
+    await saveProfile({ ...backupProfile, notes: 'Local edit' });
+    expect(await importResults([good], [backupProfile, { ...backupProfile, id: 'new-desk' }])).toMatchObject({
+      written: 1, skipped: 0, profilesWritten: 1, profilesSkipped: 1,
+    });
+    expect(await listProfiles()).toEqual([
+      { ...backupProfile, notes: 'Local edit' }, { ...backupProfile, id: 'new-desk' },
+    ]);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('rolls back new profiles and results if a result write aborts', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  const put = IDBObjectStore.prototype.put;
+  let profileWasWritten = false;
+  const add = IDBObjectStore.prototype.add;
+  const hook = vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (this: IDBObjectStore, ...args) {
+    const request = add.apply(this, args);
+    if (this.name === 'profiles') request.addEventListener('success', () => { profileWasWritten = true; });
+    return request;
+  });
+  const abort = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+    const request = put.apply(this, args);
+    if (this.name === 'results') request.addEventListener('success', () => this.transaction.abort());
+    return request;
+  });
+  try {
+    await expect(importResults([good], [backupProfile])).rejects.toThrow();
+    expect(profileWasWritten).toBe(true);
+    expect(await listProfiles()).toEqual([]);
+    expect(await listResults()).toEqual([]);
+  } finally { abort.mockRestore(); hook.mockRestore(); vi.unstubAllGlobals(); }
 });
 
 it('exports rows committed after a history snapshot was read', async () => {
