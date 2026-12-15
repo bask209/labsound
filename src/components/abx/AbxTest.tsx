@@ -437,6 +437,10 @@ export default function AbxTest({ locale, files, preparePair }: {
     }
   }
 
+  // Read through a ref: the keyboard listener is re-registered only after Preact's effects run, so a fast second
+  // key press would otherwise see the previous render's playing/pad state (Space replaying instead of pausing).
+  const transportNow = useRef({ playing, activePad });
+  transportNow.current = { playing, activePad };
   async function play(slot: 'A' | 'B' | 'X') {
     const sess = session.current, run = owner.current;
     if (!run || run.writing || answering.current || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
@@ -445,7 +449,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     if (owner.current !== run) return;
     engine.switchTo(sess.route(slot));
     setActivePad(slot);
-    if (!playing) await engine.play();
+    if (!transportNow.current.playing) await engine.play();
   }
   async function pause() { (await getEngine()).pause(); }
 
@@ -616,10 +620,12 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   /* ---------- transport for the trial screen (presentation only; play/answer stay the protocol entry points) ---------- */
   function tapPad(slot: 'A' | 'B' | 'X') {
-    if (playing && activePad === slot) void pause(); else void play(slot);
+    const now = transportNow.current;
+    if (now.playing && now.activePad === slot) void pause(); else void play(slot);
   }
   function togglePlay() {
-    if (playing) void pause(); else void play(activePad ?? 'A');
+    const now = transportNow.current;
+    if (now.playing) void pause(); else void play(now.activePad ?? 'A');
   }
   async function transport(): Promise<PlaybackEngine | null> {
     const run = owner.current, sess = session.current;
