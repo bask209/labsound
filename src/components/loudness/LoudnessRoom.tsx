@@ -1,11 +1,11 @@
 /** @jsxImportSource preact */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
-import { measureLoudness } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor, measureLoudness } from '../../lib/loudness/bs1770';
 import { binomialTail } from '../../lib/experiments/stats';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { useDepth, atLeast } from '../../lib/state/depth';
@@ -50,13 +50,20 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const player = useRef<Awaited<ReturnType<typeof getEngine>> | null>(null);
   const heard = useRef(new Set<string>());
+  const source = useRef<AbortController | null>(null);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
   const clip = clips.find((c) => c.id === clipId);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!clip) return;
-    setAudio(null); setReport(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!).then((a) => { setAudio(a); setReport(measureLoudness(a.float, a.sampleRate)); }).catch((e) => setErr(e?.code ?? 'E_DECODE_FAILED'));
+    const request = new AbortController();
+    source.current = request;
+    if (currentOwner() === OWNER) player.current?.stop();
+    setAudio(null); setReport(null); setErr(null);
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
+      if (!request.signal.aborted) { setAudio(a); setReport(measureLoudness(a.float, a.sampleRate)); }
+    }).catch((e) => { if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED'); });
+    return () => request.abort();
   }, [clip?.id]);
 
   useEffect(() => {
@@ -73,14 +80,17 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   }, [depth, locale]);
 
   async function begin() {
-    if (!audio) return;
+    const signal = source.current?.signal;
+    if (!audio || !signal || signal.aborted) return;
     try {
       const engine = await getEngine();
+      if (signal.aborted) return;
       claim(OWNER);
       engine.stop();
       engine.setLoop(null);
       for (const [i, gain] of [LOUD_DB, QUIET_DB, MATCH_DB, MATCH_DB].entries()) {
         await engine.load(SLOTS[i], audio, gain);
+        if (signal.aborted || currentOwner() !== OWNER) return;
       }
       player.current = engine;
       unsub.current?.();
@@ -101,7 +111,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
       setR1(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
       setR2(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
       setIdx(0); setPhase('r1');
-    } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+    } catch (e: any) { if (!signal.aborted) setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
   }
   async function play(v: 1 | 2) {
     const engine = player.current!;
@@ -190,7 +200,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
       <div class="explain">
         <p>{t('loudness.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('loudness.understand')}</p>}
-        {atLeast(depth, 'investigate') && <p>{t('loudness.investigate')}</p>}
+        {atLeast(depth, 'investigate') && <p>{t('loudness.investigate')}{audio && ` ${t('loudness.peakOversampling', { factor: truePeakOversamplingFactor(audio.sampleRate) })}`}</p>}
       </div>
       {atLeast(depth, 'understand') && (
         <figure class="panel">

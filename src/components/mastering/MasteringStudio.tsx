@@ -6,13 +6,13 @@
  * envelopes and long-term spectra are measured on the rendered audio. Listening is EXPERIMENTAL playback of
  * processed audio, loudness-matched by default and verified by re-measurement; it never feeds pure playback.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { measureLoudness, decideGain } from '../../lib/loudness/bs1770';
-import { getEngine, claim } from '../../lib/state/session';
+import { truePeakOversamplingFactor, measureLoudness, decideGain } from '../../lib/loudness/bs1770';
+import { useComparisonPlayback } from '../useComparisonPlayback';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
 import type { MasteringStage, GainStagingMeasurement } from '../../lib/mastering';
 
@@ -61,68 +61,86 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(true);
   const [match, setMatch] = useState(true);
   const [play, setPlay] = useState<{ O: number; P: number; residual: number | null; key: string } | null>(null);
-  const [now, setNow] = useState<'O' | 'P' | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const worker = useRef<Worker | null>(null), job = useRef(0), unsub = useRef<(() => void) | null>(null);
+  const [prepared, setPrepared] = useState<Record<'O' | 'P', { audio: DecodedAudio; gain: number }> | null>(null);
+  const { now, hear, stop, reset } = useComparisonPlayback('mastering', prepared, setErr);
+
   const envO = useRef<HTMLCanvasElement>(null), envP = useRef<HTMLCanvasElement>(null), spec = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(p) + clipId;
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
-    return () => { worker.current?.terminate(); unsub.current?.(); getEngine().then((e) => { e.stop(); }).catch(() => {}); };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const clip = clips.find((c) => c.id === clipId); if (!clip) return;
-    setBusy(true); setSrc(null); setR(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!).then((a) => {
+    const request = new AbortController();
+    reset();
+    setBusy(true); setSrc(null); setR(null); setPlay(null); setPrepared(null); setErr(null);
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
+      if (request.signal.aborted) return;
       const ch = a.float.length === 1 ? [a.float[0], a.float[0]] : a.float;
       setSrc({ ch: [ch[0], ch[1]], rate: a.sampleRate });
-    }).catch((e) => { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); });
+    }).catch((e) => {
+      if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); }
+    });
+    return () => request.abort();
   }, [clips, clipId]);
 
-  // render in the worker (debounced; stale results are discarded by job id)
-  useEffect(() => {
+  // Debounce parameter changes and terminate superseded renders, including work already in progress.
+  useLayoutEffect(() => {
     if (!src) return;
-    const id = ++job.current; setBusy(true);
+    let worker: Worker | undefined;
+    let live = true;
+    setBusy(true);
+    const finish = (code?: string) => {
+      if (!live) return;
+      live = false;
+      worker?.terminate();
+      if (code) { setErr(code); setBusy(false); }
+    };
     const timer = setTimeout(() => {
-      if (!worker.current) worker.current = new Worker(new URL('../../lib/mastering/render.worker.ts', import.meta.url), { type: 'module' });
-      worker.current.onmessage = (e) => {
-        const d = e.data; if (d.id !== job.current) return;
-        if (!d.ok) { setErr(d.code); setBusy(false); return; }
-        setR({ key, out: [d.left, d.right], records: d.records, staging: d.staging, ltas: d.ltas, ms: d.ms });
-      };
-      worker.current.postMessage({ id, chain: buildChain(p), left: src.ch[0], right: src.ch[1], rate: src.rate });
+      try {
+        worker = new Worker(new URL('../../lib/mastering/render.worker.ts', import.meta.url), { type: 'module' });
+        worker.onerror = () => finish('E_INTERNAL');
+        worker.onmessageerror = () => finish('E_INTERNAL');
+        worker.onmessage = (e) => {
+          if (!live) return;
+          const d = e.data;
+          if (!d.ok) { finish(d.code ?? 'E_INTERNAL'); return; }
+          setR({ key, out: [d.left, d.right], records: d.records, staging: d.staging, ltas: d.ltas, ms: d.ms });
+          finish();
+        };
+        const left = src.ch[0].slice(), right = src.ch[1].slice();
+        worker.postMessage({ chain: buildChain(p), left, right, rate: src.rate }, [left.buffer, right.buffer]);
+      } catch { finish('E_INTERNAL'); }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); finish(); };
   }, [src, key]);
 
   // playback gains: loudness-matched (verified by re-measurement) or both turned down together to −1 dBTP
   useEffect(() => {
     if (!src || !r || r.key !== key) return;
-    let cancelled = false;
-    (async () => {
-      const a = r.staging.input as LoudnessReport, b = r.staging.output as LoudnessReport;
-      let g = { O: 0, P: 0 };
-      if (match) {
-        const d = decideGain({ O: a, P: b }, 'O', { maxTruePeakDbtp: -1 });
-        if (d.status === 'refused' || !Number.isFinite(d.gainsDb.O) || !Number.isFinite(d.gainsDb.P)) { setPlay({ O: 0, P: 0, residual: null, key: key + match }); setBusy(false); return; }
-        g = { O: d.gainsDb.O, P: d.gainsDb.P };
-      } else { const att = Math.max(0, Math.max(a.truePeakDbtp, b.truePeakDbtp) + 1); g = { O: -att, P: -att }; }
-      const lo = measureLoudness(scaled(src.ch, g.O), src.rate).integratedLufs, lp = measureLoudness(scaled(r.out, g.P), src.rate).integratedLufs;
-      if (cancelled) return;
-      try {
-        const engine = await getEngine(); const was = now; claim('mastering'); engine.stop();
-        const mk = (ch: readonly Float32Array[]): DecodedAudio => ({ sourceId: 'mastering', sampleRate: src.rate, channels: 2, frames: ch[0].length, float: [ch[0], ch[1]], bitsPerSample: null });
-        await engine.load('MO', mk(src.ch), PLAY_DB + g.O);
-        await engine.load('MP', mk(r.out), PLAY_DB + g.P);
-        unsub.current?.(); unsub.current = engine.onState((s) => { if (s.status !== 'playing') setNow(null); });
-        if (was) { engine.switchTo(was === 'O' ? 'MO' : 'MP'); await engine.play(); setNow(was); }
-      } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
-      if (cancelled) return;
-      setPlay({ ...g, residual: lo !== null && lp !== null ? Math.abs(lo - lp) : null, key: key + match }); setBusy(false);
-    })();
-    return () => { cancelled = true; };
-  }, [r, match]);
+    const a = r.staging.input as LoudnessReport, b = r.staging.output as LoudnessReport;
+    let g = { O: 0, P: 0 };
+    if (match) {
+      const d = decideGain({ O: a, P: b }, 'O', { maxTruePeakDbtp: -1 });
+      if (d.status === 'refused' || !Number.isFinite(d.gainsDb.O) || !Number.isFinite(d.gainsDb.P)) {
+        setPrepared(null);
+        setPlay({ O: 0, P: 0, residual: null, key: key + match });
+        setBusy(false);
+        return;
+      }
+      g = { O: d.gainsDb.O, P: d.gainsDb.P };
+    } else { const att = Math.max(0, Math.max(a.truePeakDbtp, b.truePeakDbtp) + 1); g = { O: -att, P: -att }; }
+    const lo = measureLoudness(scaled(src.ch, g.O), src.rate).integratedLufs, lp = measureLoudness(scaled(r.out, g.P), src.rate).integratedLufs;
+    const side = (float: Float32Array[], gain: number) => ({
+      audio: { sourceId: 'mastering', sampleRate: src.rate, channels: 2, frames: float[0].length, float, bitsPerSample: null },
+      gain: PLAY_DB + gain,
+    });
+    setPrepared({ O: side(src.ch, g.O), P: side(r.out, g.P) });
+    setPlay({ ...g, residual: lo !== null && lp !== null ? Math.abs(lo - lp) : null, key: key + match });
+    setBusy(false);
+  }, [src, r, key, match]);
 
   // drawing
   useEffect(() => {
@@ -152,8 +170,6 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     draw(); const ro = new ResizeObserver(draw); if (spec.current) ro.observe(spec.current); return () => ro.disconnect();
   }, [r, src, locale]);
 
-  async function hear(v: 'O' | 'P') { const e = await getEngine(); claim('mastering'); e.switchTo(v === 'O' ? 'MO' : 'MP'); if (!now) await e.play(); setNow(v); }
-  async function stop() { (await getEngine()).pause(); setNow(null); }
   const set = (patch: Partial<Params>) => setP((q) => ({ ...q, ...patch }));
   const ready = !busy && r?.key === key && play?.key === key + match;
   const matched = ready && match && play!.residual !== null && play!.residual <= 0.1;
@@ -219,8 +235,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         <p class="small note"><span class="evidence" data-e="inferred">{t('mastering.expBadge')}</span> {t('mastering.expNote')}</p>
         {sw(t('mastering.match'), match, setMatch)}
         <div class="cluster">
-          <button type="button" class="btn btn--solid" aria-pressed={now === 'O'} disabled={!ready} onClick={() => (now === 'O' ? stop() : hear('O'))}>{now === 'O' ? t('loudness.warStop') : t('mastering.hearO')}</button>
-          <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!ready} onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
+          <button type="button" class="btn btn--solid" aria-pressed={now === 'O'} disabled={!ready || !prepared} onClick={() => (now === 'O' ? stop() : hear('O'))}>{now === 'O' ? t('loudness.warStop') : t('mastering.hearO')}</button>
+          <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!ready || !prepared} onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
         </div>
         <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? t('loudness.warMeasuring')
           : match ? (matched ? t('mastering.matched', { r: fmt(play!.residual!, 2) }) : t('mastering.noMatch'))
@@ -231,7 +247,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         <ol>{r?.records.map((rec) => <li><code>{rec.kind}</code> {Object.entries(rec.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(', ')} <span class="small">({rec.method}, {rec.mode})</span></li>)}</ol>
         {r && <p class="small">{t('mastering.renderTime', { s: fmt(r.ms / 1000, 2) })}</p>}
       </details>
-      <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method')}</p>
+      {src && r?.key === key && <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

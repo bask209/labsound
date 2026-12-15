@@ -21,6 +21,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const [zoom, setZoom] = useState(0.35); // 0 = widest (2000 samples), 1 = closest (10 samples)
   const [bits, setBits] = useState(16);
   const [dither, setDither] = useState<'none' | 'tpdf'>('none');
+  const [quadrature, setQuadrature] = useState(false);
   const [stair, setStair] = useState(false);
   const [tick, setTick] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -28,23 +29,33 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const loop = useRef<LoopHandle | null>(null);
 
   const span = Math.round(10 * Math.pow(200, 1 - zoom)); // samples in view: 2000 → 10
-  const fa = aliasFrequency(f, fs), ny = fs / 2;
+  const ny = fs / 2;
+  const atNyquist = f === ny;
+  const oscillator = quadrature ? Math.cos : Math.sin;
+  const apparent = `${formatNumber(Math.round(aliasFrequency(f, fs)), locale)} Hz`;
+  const nyquist = `${formatNumber(ny, locale)} Hz`;
+  const aliasReadout = atNyquist
+    ? t(quadrature ? 'microscope.nyquistCosine' : 'microscope.nyquistSine', { ny: nyquist, amp: formatNumber(AMP, locale) })
+    : f > ny ? t('microscope.aliasWarn', { ny: nyquist, f: apparent }) : t('microscope.alias', { f: apparent });
   useEffect(() => { const on = () => setTick((x) => x + 1); addEventListener('labsound:theme', on); addEventListener('resize', on); return () => { removeEventListener('labsound:theme', on); removeEventListener('resize', on); }; }, []);
 
   const view = useMemo(() => {
     const n = span + 2 * HW;
-    const x = sampleAnalytic((tt) => AMP * Math.sin(2 * Math.PI * f * tt), fs, 0, n);
+    // At exactly Nyquist the phase determines the sampled amplitude.
+    const x = atNyquist
+      ? Float64Array.from({ length: n }, (_, i) => quadrature ? (i % 2 === 0 ? AMP : -AMP) : 0)
+      : sampleAnalytic((tt) => AMP * oscillator(2 * Math.PI * f * tt), fs, 0, n);
     const q = quantizationStats(x, bits, { dither, seed: 7 });
     const t0 = HW / fs, t1 = (HW + span) / fs;
     const P = 900, tp = new Float64Array(P);
     for (let i = 0; i < P; i++) tp[i] = t0 + ((t1 - t0) * i) / (P - 1);
-    const analog = new Float64Array(P); for (let i = 0; i < P; i++) analog[i] = AMP * Math.sin(2 * Math.PI * f * tp[i]);
+    const analog = new Float64Array(P); for (let i = 0; i < P; i++) analog[i] = AMP * oscillator(2 * Math.PI * f * tp[i]);
     const recon = reconstructSinc(q.y, fs, tp, { kernel: 'kaiser', halfWidth: HW }).values;
     const zoh = stair ? zeroOrderHold(q.y, fs, tp) : null;
     const sx: number[] = [], sy: number[] = [];
     for (let i = HW; i < HW + span; i++) { sx.push((i / fs) * 1000); sy.push(q.y[i]); }
     return { tp, analog, recon, zoh, sx, sy, t0, t1 };
-  }, [f, fs, span, bits, dither, stair]);
+  }, [f, fs, span, bits, dither, stair, atNyquist, quadrature, oscillator]);
 
   // Quantization error statistics on a longer full-scale tone (independent of zoom).
   const qstats = useMemo(() => {
@@ -81,10 +92,10 @@ export default function Microscope({ locale }: { locale: Locale }) {
   }, [qstats, tick, locale]);
 
   const tone = () => {
-    const n = 48000, x = sampleAnalytic((tt) => 0.5 * Math.sin(2 * Math.PI * Math.min(f, 20000) * tt), 48000, 0, n);
+    const n = 48000, x = sampleAnalytic((tt) => 0.5 * oscillator(2 * Math.PI * Math.min(f, 20000) * tt), 48000, 0, n);
     return Float32Array.from(quantizationStats(x, bits, { dither, seed: 3 }).y);
   };
-  useEffect(() => { if (loop.current) loop.current.update(tone()); }, [bits, dither, f]);
+  useEffect(() => { if (loop.current) loop.current.update(tone()); }, [bits, dither, f, oscillator]);
   useEffect(() => () => loop.current?.stop(), []);
   const toggle = async () => {
     if (loop.current) { loop.current.stop(); return; }
@@ -97,7 +108,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
       <div class="mic__scope panel">
         <div class="mic__lens" aria-hidden="true"><span>×{formatNumber(Math.round(2000 / span), locale)}</span></div>
         <canvas ref={main} class="ff__plot ff__plot--tall" role="img"
-          aria-label={`${t('microscope.analog')}, ${t('microscope.recon')}, ${span} ${t('microscope.samples').toLowerCase()}. ${t('microscope.alias', { f: `${formatNumber(Math.round(fa), locale)} Hz` })}`} />
+          aria-label={`${t('microscope.analog')}, ${t('microscope.recon')}, ${span} ${t('microscope.samples').toLowerCase()}. ${aliasReadout}`} />
         <label class="field mic__zoom"><span class="label">{t('microscope.zoom')}: <output>{t('microscope.zoomOut', { n: formatNumber(span, locale), ms: formatFixed((span / fs) * 1000, 2, locale) })}</output></span>
           <input type="range" min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></label>
         <div class="wr__legend"><span class="k k--muted">{t('microscope.analog')}</span><span class="k k--s">{t('microscope.recon')}</span>{span <= 240 && <span class="k k--a">{t('microscope.samples')}</span>}{stair && <span class="k k--b">{t('microscope.stair')}</span>}</div>
@@ -108,8 +119,9 @@ export default function Microscope({ locale }: { locale: Locale }) {
         <div class="seg" role="group" aria-label={t('microscope.sampleRate')}>
           {RATES.map((r) => <button type="button" aria-pressed={fs === r} onClick={() => setFs(r)}>{formatNumber(r / 1000, locale)} kHz</button>)}
         </div>
-        <p class={`mic__alias ${f > ny ? 'mic__alias--warn' : ''}`} role="status">
-          {f > ny ? t('microscope.aliasWarn', { ny: `${formatNumber(ny, locale)} Hz`, f: `${formatNumber(Math.round(fa), locale)} Hz` }) : t('microscope.alias', { f: `${formatNumber(Math.round(fa), locale)} Hz` })}
+        <label class="if__check"><input type="checkbox" checked={quadrature} onChange={(e) => setQuadrature((e.target as HTMLInputElement).checked)} /> {t('microscope.phase')}</label>
+        <p class={`mic__alias ${f >= ny ? 'mic__alias--warn' : ''}`} role="status">
+          {aliasReadout} {atNyquist && t('microscope.nyquistLimit')}
         </p>
         <label class="if__check"><input type="checkbox" checked={stair} onChange={(e) => setStair((e.target as HTMLInputElement).checked)} /> {t('microscope.showStair')}</label>
         {stair && <p class="small">{t('microscope.stairNote')}</p>}

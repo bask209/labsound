@@ -48,6 +48,8 @@ type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | nul
 type ComparisonState = { key: string; attemptedBytes: number } & ({ result: PairReadout } | { error: string });
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
 const DISPLAY_COLUMNS = 1024;
+const DISPLAY_MAX_HOP = DEFAULT_SPECTRO.fftSize / 2;
+const DISPLAY_MAX_FRAMES = (DISPLAY_COLUMNS - 1) * DISPLAY_MAX_HOP;
 // One grid on screen, room for a replacement, and scratch for the viewport raster.
 const DISPLAY_GRID_BYTES = 5 * 2 ** 20;
 const DISPLAY_BYTES = 2 * DISPLAY_GRID_BYTES + 8 * 2 ** 20;
@@ -152,7 +154,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const channels = audio.float.map((channel) => channel.subarray(start, end));
     requireBudget(workspaceBytes() + channels.reduce((sum, channel) => sum + channel.byteLength, 0) +
       Math.ceil((end - start) / audio.sampleRate * 10) * 64);
-    return client.loudness(channels, audio.sampleRate, { signal });
+    return client.loudness(channels, audio.sampleRate, { signal, channelMask: audio.channelMask });
   }
 
   function loadItem(name: string, selected: boolean, decode: (client: AnalysisClient, signal: AbortSignal) => Promise<FileAudio>, clip?: Clip) {
@@ -203,10 +205,31 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     });
   }
 
+  function discardItems(keys: Set<string>, clearWorkspace = false) {
+    const discarded = (key: string) => clearWorkspace || keys.has(key);
+    for (const [key, controller] of files.current) {
+      if (discarded(key)) controller.abort();
+    }
+    changeWorkspace(({ items, selected }) => {
+      const remaining = items.filter((item) => !discarded(item.key));
+      return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
+    });
+    setPicked((value) => value && discarded(value.key) ? null : value);
+    setViewport((value) => value && discarded(value.key) ? null : value);
+    setIntervalResult((value) => value && discarded(value.key.split('/', 1)[0]) ? null : value);
+    setDisplay((value) => value && discarded(value.key) ? null : value);
+    setProvenance((value) => value && discarded(value.key) ? null : value);
+    if (clearWorkspace) {
+      setComparison(null);
+      setAbxPair(null);
+      setRetryCount(0);
+      setLoop(false);
+      setShowNames(false);
+    }
+  }
+
   function clear() {
-    for (const ac of files.current.values()) ac.abort();
-    changeWorkspace(() => ({ items: [], selected: null }));
-    setPicked(null);
+    discardItems(new Set(), true);
   }
 
   function loadExamples() {
@@ -225,13 +248,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     }
   }
   const remove = (key: string) => {
-    for (const item of liveWorkspace.current.items) {
-      if (item.key === key || item.from === key) files.current.get(item.key)?.abort();
-    }
-    changeWorkspace(({ items: previous, selected }) => {
-      const remaining = previous.filter((item) => item.key !== key && item.from !== key);
-      return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
-    });
+    const keys = liveWorkspace.current.items
+      .filter((item) => item.key === key || item.from === key)
+      .map((item) => item.key);
+    discardItems(new Set(keys));
   };
 
   const ready = items.filter((x) => x.status === 'ready');
@@ -261,7 +281,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onMade(v: MadeVersion) {
     const key = `f${++counter}`;
     const added = changeWorkspace((ws) => addLabVersion(ws, v.sourceId, { key, name: v.format, status: 'ready', audio: v.audio, made: v.format }));
-    if (!added) return false;
+    if (!added) return null;
     const ac = new AbortController();
     files.current.set(key, ac);
     void runJob(ac.signal, async (client) => {
@@ -270,7 +290,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     }).catch((error) => {
       if (!ac.signal.aborted) update(key, { loudError: errorCode(error) });
     }).finally(() => files.current.delete(key));
-    return true;
+    return key;
   }
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
@@ -322,30 +342,32 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     return () => ac.abort();
   }, [intervalKey]);
 
+  const displayFrames = Math.min(audio?.frames ?? 0, DISPLAY_MAX_FRAMES);
+  const displayLimited = !!audio && displayFrames < audio.frames;
   const readDisplaySamples = useMemo(() => audio
-    ? (start: number, end: number) => midSignal(audio, start, Math.min(audio.frames, end))
-    : undefined, [audio]);
+    ? (start: number, end: number) => midSignal(audio, start, Math.min(displayFrames, end))
+    : undefined, [audio, displayFrames]);
 
   useLayoutEffect(() => {
     if (!audio || !current) return;
     const ac = new AbortController(), key = current.key;
     void runJob(ac.signal, async (client) => {
       const config: AnalysisConfig = {
-        fftSize: DEFAULT_SPECTRO.fftSize, hopSize: Math.max(DEFAULT_SPECTRO.hop, Math.ceil(audio.frames / (DISPLAY_COLUMNS - 1))),
+        fftSize: DEFAULT_SPECTRO.fftSize, hopSize: Math.max(DEFAULT_SPECTRO.hop, Math.ceil(displayFrames / (DISPLAY_COLUMNS - 1))),
         window: DEFAULT_SPECTRO.window, scaling: 'amplitude', center: true, dbFloor: -200,
       };
       // The display reserve covers both grids. Admit the mixed channel and worker copy here.
-      const estimate = estimateStftBytes(audio.frames, config);
+      const estimate = estimateStftBytes(displayFrames, config);
       const retained = workspaceBytes() - DISPLAY_GRID_BYTES;
       requireBudget(retained + estimate);
-      const result = await client.displayStft(midSignal(audio, 0, audio.frames), sr, config, displayPreference,
+      const result = await client.displayStft(midSignal(audio, 0, displayFrames), sr, config, displayPreference,
         { signal: ac.signal, workspaceBytes: retained });
       if (!ac.signal.aborted) setDisplay({ key, preference: displayPreference, result });
     }).catch((error) => {
       if (!ac.signal.aborted) setDisplay({ key, preference: displayPreference, error: errorCode(error) });
     });
     return () => ac.abort();
-  }, [current?.key, audio, displayPreference]);
+  }, [current?.key, audio, displayFrames, displayPreference]);
 
   const currentDisplay = display?.key === current?.key && display?.preference === displayPreference ? display : null;
 
@@ -548,14 +570,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 </div>
               </div>
               {workflow === 'make' && makeSrc?.audio && <div id="lab-encoder" hidden={bench && !encoderOpen}>
-                <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
+                <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} items={items} onMade={onMade}
                   runJob={runJob} workspaceBytes={workspaceBytes}
                   onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />
               </div>}
               <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)}
-                lanes={overviewLanes} viewport={bench && currentDisplay?.result && !abxOpen ? { view, onView: changeView } : undefined} />
-              {!(bench && abxOpen) && currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
-                sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
+                lanes={overviewLanes} viewport={bench && !displayLimited && currentDisplay?.result && !abxOpen ? { view, onView: changeView } : undefined} />
+              {!(bench && abxOpen) && currentDisplay?.result && <SpectroView key={current.key} locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
+                sourceDuration={displayFrames / sr} fullSourceDuration={displayLimited ? current.audio.frames / sr : undefined} sampleRate={sr} title={label(current)} linkTransport
                 displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
                 viewport={bench ? { view, onView: changeView, selection, onSelect: setSelection } : undefined}
                 settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}
@@ -564,14 +586,11 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           )}
           {abxOpen && pair && cmp?.measurement?.eligible && (
             <div class="lab__inline-abx">
-              <AbxTest locale={locale}
+              <AbxTest key={pairKey} locale={locale}
                 files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]}
-                preparePair={(a, b) => {
-                  const signal = new AbortController().signal;
-                  return runJob(signal, client => client.compare(a, b, {
-                    signal, workspaceBytes: workspaceBytes(), prealigned: cmp.match.alignment,
-                  }));
-                }} />
+                preparePair={(a, b, signal) => runJob(signal, client => client.compare(a, b, {
+                  signal, workspaceBytes: workspaceBytes(), prealigned: cmp.match.alignment,
+                }))} />
             </div>
           )}
         </div>
@@ -618,6 +637,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                       <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
                     </dl>
                   )}
+                  {loud?.notes.includes('loudness.note.undeclaredLayout') && <p class="small">{t('lab.loudnessLayoutEstimate')}</p>}
                   {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
                 </div>
                 <div {...inspectorPanel('spectrum')}>

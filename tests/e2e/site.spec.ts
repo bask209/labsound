@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
+import type { AnalysisRequest } from '../../src/lib/worker-client/protocol';
 import AxeBuilder from '@axe-core/playwright';
 import { wavPair } from './audio-harness/wav-pair';
 import { LIVE_ROUTES, pathFor, type SiteRouteId } from '../../src/lib/i18n/routes';
@@ -21,7 +22,8 @@ const PAIRS: [string, string][] = [
 const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
 const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
 /** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
-const NAME_MARKERS = ['private-recording-name', 'zq-private', 'queued-',
+const METADATA_MARKER = 'sol-a63-private-wav-title';
+const NAME_MARKERS = [METADATA_MARKER, 'private-recording-name', 'zq-private', 'queued-',
   ...['another', 'mine-a', 'mine-b', 'my-dsd', 'my-master', 'phone', 'secret-take', 'source', 'x', 'y'].map((n) => `/${n}.`),
   ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
 /** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
@@ -116,6 +118,19 @@ test('no audio context or sound is created by navigation alone (no autoplay)', a
 
 test('Audio Lab: analyzing a local file sends nothing over the network (privacy audit)', async ({ page }) => {
   const bad = auditNetwork(page);
+  const inspected: Promise<void>[] = [];
+  page.context().on('request', (request) => {
+    inspected.push((async () => {
+      const headers = await request.allHeaders();
+      const parts = [request.url(), JSON.stringify(headers), request.postDataBuffer()?.toString('latin1') ?? ''];
+      for (const part of parts) {
+        const decoded = part.replace(/%([\da-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).toLowerCase();
+        for (const marker of [METADATA_MARKER, 'private-recording-name']) {
+          if (decoded.includes(marker)) bad.push(`private marker in request to ${new URL(request.url()).origin}`);
+        }
+      }
+    })());
+  });
   await page.goto('/en/lab');
   // 1 s, 48 kHz, 16-bit stereo WAV generated in the test
   const sr = 48000, n = sr, ch = 2;
@@ -124,18 +139,52 @@ test('Audio Lab: analyzing a local file sends nothing over the network (privacy 
   buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(ch, 22); buf.writeUInt32LE(sr, 24);
   buf.writeUInt32LE(sr * ch * 2, 28); buf.writeUInt16LE(ch * 2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(n * ch * 2, 40);
   for (let i = 0; i < n; i++) { const v = Math.round(Math.sin((2 * Math.PI * 1000 * i) / sr) * 0.25 * 32767); buf.writeInt16LE(v, 44 + i * 4); buf.writeInt16LE(v, 46 + i * 4); }
-  await page.locator('input[type=file]').setInputFiles({ name: 'private-recording-name.wav', mimeType: 'audio/wav', buffer: buf });
+  const title = Buffer.from(METADATA_MARKER + '\0', 'ascii');
+  const list = Buffer.alloc(20 + title.length + (title.length % 2));
+  list.write('LIST', 0);
+  list.writeUInt32LE(list.length - 8, 4);
+  list.write('INFOINAM', 8);
+  list.writeUInt32LE(title.length, 16);
+  title.copy(list, 20);
+  buf.writeUInt32LE(buf.length + list.length - 8, 4);
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'private-recording-name.wav', mimeType: 'audio/wav', buffer: Buffer.concat([buf, list]),
+  });
   await expect(page.getByText('48 kHz').first()).toBeVisible();
   // True peak of a 0.25-amplitude 1 kHz sine at 48 kHz ≈ 20·log10(0.25) = −12.04 dBTP (closed form)
   await expect(page.locator('.lab .readouts')).toContainText('−12.0 dBTP');
   // file name hidden by default and never in the URL
   await expect(page.locator('body')).not.toContainText('private-recording-name');
   expect(page.url()).not.toContain('private');
+  await Promise.all(inspected);
   expect(bad).toEqual([]);
 });
 
 test('ABX: trial UI never reveals the answer, results reveal after N trials', async ({ page }) => {
   const bad = auditNetwork(page);
+  await page.addInitScript(() => {
+    let draws = 0;
+    const getRandomValues = Crypto.prototype.getRandomValues;
+    Crypto.prototype.getRandomValues = function (array) {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = draws++ % 2 ? 0xc0000000 : 0x40000000;
+        return array;
+      }
+      return getRandomValues.call(this, array);
+    };
+    const Original = AudioWorkletNode;
+    window.AudioWorkletNode = class extends Original {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        if (name !== 'labsound-transport') return;
+        this.port.addEventListener('message', ({ data }) => {
+          if (data.type !== 'state' || !data.rendered) return;
+          document.documentElement.dataset.xFrames = String((data.rendered.XA ?? 0) + (data.rendered.XB ?? 0));
+          document.documentElement.dataset.audioRate = String(context.sampleRate);
+        });
+      }
+    };
+  });
   await page.goto('/en/challenges/abx');
   await page.selectOption('#abx-n', '10');
   await page.getByRole('button', { name: 'Load and check' }).click();
@@ -144,13 +193,27 @@ test('ABX: trial UI never reveals the answer, results reveal after N trials', as
   await page.getByRole('button', { name: 'Begin test' }).click();
   for (let i = 0; i < 10; i++) {
     await expect(page.getByRole('heading', { name: `Trial ${i + 1} of 10` })).toBeVisible();
+    const answer = page.getByRole('button', { name: i % 2 ? 'X is A' : 'X is B' });
+    await expect(answer).toBeDisabled();
+    const readX = () => page.locator('html').evaluate((html) => Number(html.dataset.xFrames ?? 0));
+    const before = await readX();
+    await page.getByRole('button', { name: 'Play A' }).click();
+    await expect(answer).toBeDisabled();
+    expect(await readX()).toBe(before);
+    await page.getByRole('button', { name: 'Play X' }).click();
+    await expect(answer).toBeEnabled();
+    const rate = Number(await page.locator('html').getAttribute('data-audio-rate'));
+    expect(await readX() - before).toBeGreaterThanOrEqual(rate * 0.5);
     const html = await page.locator('.abx').innerHTML();
     for (const leak of ['MP3', 'FLAC', 'kbps', 'XA', 'XB', 'xIs', 'correct']) expect(html).not.toContain(leak);
-    await page.getByRole('button', { name: 'Play X' }).click();
-    await page.getByRole('button', { name: i % 2 ? 'X is A' : 'X is B' }).click();
+    await page.getByRole('button', { name: 'Play B' }).click();
+    for (const leak of ['MP3', 'FLAC', 'kbps', 'XA', 'XB', 'xIs', 'correct']) {
+      expect(await page.locator('.abx').innerHTML()).not.toContain(leak);
+    }
+    await answer.click();
   }
   await expect(page.getByRole('heading', { name: 'Test complete' })).toBeVisible();
-  await expect(page.locator('.abx__score')).toContainText('of 10 correctly');
+  await expect(page.locator('.abx__score')).toContainText('0 of 10 correctly');
   await expect(page.locator('.abx')).toContainText('p-value');
   expect(bad).toEqual([]);
 });
@@ -341,6 +404,102 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(await page.evaluate(async (url) => fetch(url).then(() => true, () => false), oldUrl)).toBe(false);
   await expect(page.locator('body')).not.toContainText('secret-take');
   expect(bad).toEqual([]);
+});
+
+test('Audio Lab revokes a removed version download and hides names after clearing', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 850 });
+  const [audio] = wavPair();
+  await page.goto('/en/lab');
+  const input = page.locator('.lab input[type=file]').first();
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await input.setInputFiles({ name: 'first.wav', mimeType: 'audio/wav', buffer: audio });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  const link = make.getByRole('link', { name: 'Download this version' });
+  const url = (await link.getAttribute('href'))!;
+  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await expect(make).toBeVisible();
+  await expect(link).toHaveCount(0);
+  expect(await page.evaluate((url) => fetch(url).then(() => true, () => false), url)).toBe(false);
+
+  const showNames = page.getByRole('checkbox', { name: 'Show file names' });
+  await showNames.check();
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await input.setInputFiles({ name: 'second.wav', mimeType: 'audio/wav', buffer: audio });
+  await expect(showNames).not.toBeChecked();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),
+  ]);
+  const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  expect(report.source.name).toBe('(hidden)');
+  expect(report.comparison).toBeNull();
+  expect(report.provenance).toBeNull();
+});
+
+test('Audio Lab Clear cancels a pending inline ABX comparison', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gate = { armed: false, held: 0, cancelled: false };
+    Object.assign(window, { inlineComparisonGate: gate });
+    window.Worker = class extends Worker {
+      postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+        if (gate.armed && message.op === 'compare') {
+          gate.held = message.id;
+          return;
+        }
+        if (message.op === 'cancel' && message.id === gate.held) {
+          gate.cancelled = true;
+          this.dispatchEvent(new MessageEvent('message', {
+            data: { v: message.v, type: 'error', id: message.id, code: 'E_CANCELLED' },
+          }));
+          return;
+        }
+        super.postMessage(message, transfer as Transferable[]);
+      }
+    };
+  });
+  const [a, b] = wavPair();
+  await page.goto('/en/lab');
+  await page.locator('.lab input[type=file]').first().setInputFiles([
+    { name: 'x.wav', mimeType: 'audio/wav', buffer: a },
+    { name: 'y.wav', mimeType: 'audio/wav', buffer: b },
+  ]);
+  await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+  await page.evaluate(() => { (window as any).inlineComparisonGate.armed = true; });
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).inlineComparisonGate.held)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).inlineComparisonGate.cancelled)).toBe(true);
+  await expect(page.locator('.abx')).toHaveCount(0);
+});
+
+test('Audio Lab reports samples rounded and clipped by 16-bit FLAC export', async ({ page }) => {
+  const rate = 48_000, frames = 4096;
+  const wav = Buffer.alloc(44 + frames * 4);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(3, 20); // IEEE float
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 4, 28);
+  wav.writeUInt16LE(4, 32);
+  wav.writeUInt16LE(32, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(frames * 4, 40);
+  wav.writeFloatLE(0.4 / 32768, 44);
+  wav.writeFloatLE(1.25, 48);
+  wav.writeFloatLE(-1.25, 52);
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'float.wav', mimeType: 'audio/wav', buffer: wav });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await expect(make.getByText(/rounds samples to 16 bits without dither/)).toBeVisible();
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('Samples rounded: 1. Samples clipped: 2.');
 });
 
 test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
@@ -706,6 +865,20 @@ test('Digital Microscope: aliasing readout and measured SNR match theory', async
   expect(Math.abs(Number(meas) - 98.08)).toBeLessThan(0.5);
 });
 
+test('Digital Microscope explains the phase-dependent samples at Nyquist', async ({ page }) => {
+  await page.goto('/en/museum/digital-microscope');
+  await page.getByRole('button', { name: '8 kHz', exact: true }).click();
+  await page.locator('.mic__controls input[type=range]').fill('4000');
+  const boundary = page.locator('.mic__alias');
+  await expect(boundary).toContainText('At Nyquist (4,000 Hz)');
+  await expect(boundary).toContainText('every sample falls on a zero crossing');
+  await expect(page.locator('.mic__scope canvas')).toHaveAccessibleName(/zero crossing/);
+  await page.getByLabel('Shift the tone phase by 90°').check();
+  await expect(boundary).toContainText('samples alternate between +0.8 and −0.8');
+  await page.locator('.mic__controls input[type=range]').fill('4010');
+  await expect(boundary).toContainText('appears at 3,990 Hz');
+});
+
 test('Stereo Space: flipping one channel shows negative correlation and mono cancellation', async ({ page }) => {
   await page.goto('/en/museum/stereo');
   await expect(page.getByRole('button', { name: 'Play in stereo' })).toBeEnabled({ timeout: 30_000 });
@@ -838,6 +1011,44 @@ test('Audio Quality Center: library-rate row is labelled inferred and OS rate as
   const row = page.locator('.qc__table tr', { hasText: 'LabSound sample recordings' });
   await expect(row).toContainText('Inferred');
   await expect(page.locator('.qc__table tr', { hasText: 'Operating-system / device output rate' })).toContainText('Not available');
+});
+
+test('the microscope describes the error statistics of unclipped TPDF dither in both languages', async ({ page }) => {
+  for (const [path, explanation] of [
+    ['/en/museum/digital-microscope', /without clipping.*variance.*constant/i],
+    ['/es/museo/microscopio-digital', /sin recorte.*varianza.*constante/i],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('.mic__qctl')).toContainText(explanation);
+  }
+});
+
+test('true-peak method labels follow the audio sample rate', async ({ page }) => {
+  const [wav] = wavPair(2);
+  let rate = 48_000;
+  await page.route('https://**/*', (route) => route.abort());
+  await page.route(/\/audio\/.+\.flac$/, async (route) => {
+    const body = Buffer.from(wav);
+    body.writeUInt32LE(rate, 24);
+    body.writeUInt32LE(rate * 4, 28);
+    await route.fulfill({ contentType: 'audio/wav', body });
+  });
+  for (const [prefix, loudness, mastering, peak] of [
+    ['/en/museum', 'loudness-illusion', 'mastering', 'true peak'],
+    ['/es/museo', 'ilusion-de-sonoridad', 'masterizacion', 'pico verdadero'],
+  ] as const) {
+    rate = 48_000;
+    await page.goto(`${prefix}/${loudness}`);
+    await page.locator('.lw').scrollIntoViewIfNeeded();
+    await expect(page.locator('.lw__verdict')).toContainText(`${peak} (8×)`);
+    await page.goto(`${prefix}/${mastering}`);
+    await page.locator('.ms').scrollIntoViewIfNeeded();
+    await expect(page.locator('.ms')).toContainText(`${peak} (8×)`);
+    rate = 96_000;
+    await page.reload();
+    await page.locator('.ms').scrollIntoViewIfNeeded();
+    await expect(page.locator('.ms')).toContainText(`${peak} (4×)`);
+  }
 });
 
 test('Loudness war: limiter raises measured loudness; normalisation matches both within 0.1 LU', async ({ page }) => {
@@ -997,6 +1208,55 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   await listen.getByRole('button', { name: 'Play the original PCM' }).click();
   await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
   await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const [room, panel] of [['hardware', '.dv'], ['loudness-illusion', '.lw'], ['mastering', '.ms']]) {
+  test(`${room}: playback works when Play is the first gesture`, async ({ page }) => {
+    // Headless Chromium reports navigator.userActivation as active after navigation, so count AudioContext
+    // creations instead: preparation must not need a context before the visitor presses Play (audit N11).
+    await page.addInitScript(() => {
+      const Native = window.AudioContext;
+      (window as any).contextsMade = 0;
+      window.AudioContext = class extends Native { constructor(...a: any[]) { super(...a); (window as any).contextsMade++; } } as any;
+    });
+    await page.goto(`/en/museum/${room}`);
+    const exhibit = page.locator(panel);
+    const play = exhibit.locator('button[aria-pressed].btn--solid').first();
+    await exhibit.scrollIntoViewIfNeeded(); // client:visible islands hydrate on scroll, which is not a user activation
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    expect(await page.evaluate(() => (window as any).contextsMade)).toBe(0);
+    await expect(exhibit.getByRole('alert')).toHaveCount(0);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(exhibit.getByRole('alert')).toHaveCount(0);
+  });
+}
+
+test('Mastering ignores a late failure from the previously selected recording', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
+      return new Promise((_, reject) => {
+        Object.assign(window, {
+          oldMasterRequest: {
+            fail: () => reject(new Error('late failure')),
+            aborted: () => init?.signal?.aborted ?? false,
+          },
+        });
+      });
+    };
+  });
+  await page.goto('/en/museum/mastering');
+  await expect.poll(() => page.evaluate(() => !!(window as any).oldMasterRequest)).toBe(true);
+  await page.locator('#ms-clip').selectOption('piano-nocturne');
+  const play = page.locator('.ms__listen button[aria-pressed]').first();
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).oldMasterRequest.aborted())).toBe(true);
+  await page.evaluate(() => (window as any).oldMasterRequest.fail());
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ms').getByRole('alert')).toHaveCount(0);
 });
 
 test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
@@ -1159,6 +1419,15 @@ test.describe('A6 regressions (Opus)', () => {
   });
 
   test('a Lab player gives up its dock and transport when the in-page ABX test takes the engine', async ({ page }) => {
+    await page.addInitScript(() => {
+      const loops: unknown[] = [];
+      Object.assign(window, { labLoopCommands: loops });
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (message, ...args: any[]) {
+        if (message?.type === 'loop') loops.push(message.range);
+        Reflect.apply(post, this, [message, ...args]);
+      };
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     const [a, b] = wavPair();
     await page.goto('/en/lab');
@@ -1166,6 +1435,10 @@ test.describe('A6 regressions (Opus)', () => {
     await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
     const play = page.locator('.lab .clip-player__play').first();
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.wov__canvas').first().press('Shift+ArrowLeft');
+    await page.getByRole('button', { name: 'Loop the selection' }).click();
+    const loop = () => page.evaluate(() => (window as any).labLoopCommands.at(-1));
+    await expect.poll(loop).toMatchObject({ start: 0, end: expect.any(Number) });
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
     await page.getByRole('button', { name: 'Load and check' }).click();
@@ -1173,6 +1446,7 @@ test.describe('A6 regressions (Opus)', () => {
     const vol = page.getByRole('button', { name: 'Play a volume check' }).or(page.locator('.abx--setup .cluster .btn').first());
     await vol.click();
     await expect(vol).toHaveAttribute('aria-pressed', 'true');
+    expect(await loop()).toBeNull();
     // scroll the Lab player well out of view (where a dock would appear for its own playback)
     await page.evaluate(() => { const r = document.querySelector('.lab .clip-player')!.getBoundingClientRect(); scrollBy(0, r.bottom + 200); });
     await page.waitForTimeout(400);
@@ -1182,6 +1456,31 @@ test.describe('A6 regressions (Opus)', () => {
     expect(await page.locator('.clip-dock').count()).toBe(0); // the ABX test's playback is not the Lab clip's
     expect(await play.getAttribute('aria-pressed')).toBe('false');
     await page.locator('[data-stop-all]').click();
+  });
+
+  test('shortening a Lab selection below the loop minimum clears the previous loop', async ({ page }) => {
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'loop.wav', mimeType: 'audio/wav', buffer: noiseWav(2, 1) });
+    const play = page.locator('.lab .clip-player__play').first();
+    const wave = page.locator('.wov__canvas').first();
+    await wave.scrollIntoViewIfNeeded();
+    const box = (await wave.boundingBox())!;
+    const select = async (end: number) => {
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * end, box.y + box.height / 2);
+      await page.mouse.up();
+    };
+    // Use the keyboard to shorten the existing range after the play button scrolls into view.
+    await select(0.45);
+    await page.getByRole('button', { name: 'Loop the selection' }).click();
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await wave.scrollIntoViewIfNeeded();
+    const start = Number(await page.locator('.lab__wave-selection').first().getAttribute('data-start'));
+    const end = Number(await page.locator('.lab__wave-selection').first().getAttribute('data-end'));
+    for (let n = 0; n < Math.ceil((end - start) / 0.02); n++) await wave.press('Shift+ArrowLeft');
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('docked player: focus is never hidden behind it and survives the end of playback', async ({ page }) => {
@@ -1612,7 +1911,7 @@ test.describe('A15 (Opus)', () => {
     };
     await page.goto('/en/my-results');
     await upload(page, 'first');
-    const table = page.getByRole('cell', { name: 'Invalid', exact: true });
+    const table = page.getByRole('cell', { name: 'Invalid · Imported · unverified', exact: true });
     await expect(table).toHaveCount(1);
     const other = await context.newPage();
     await other.goto('/en/my-results');
@@ -2211,8 +2510,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await completeAbx(copy, ['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], 3);
   });
 
-  test('A13: a renderer crash at the final results database open leaves a recoverable run', async ({ page, context, browserName }) => {
-    test.skip(browserName === 'webkit', 'Playwright has no way to crash a WebKit renderer (no CDP Page.crash, no about:crashcontent)');
+  test('A13: page loss at the final results database open leaves a recoverable run', async ({ page, context, browserName }, info) => {
     await startFileAbx(page);
     for (let i = 0; i < 9; i++) await answerAbxX(page);
     await expect(page.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
@@ -2230,17 +2528,21 @@ test.describe('A7 release blockers (Opus)', () => {
     });
     await answerAbxX(page);
     await expect(page.locator('html')).toHaveAttribute('data-held-terminal-open', 'true');
-    const crash = page.waitForEvent('crash', { timeout: 10_000 });
-    if (browserName === 'chromium') {
-      const cdp = await context.newCDPSession(page);
-      void cdp.send('Page.crash').catch(() => {});
+    if (browserName === 'webkit') {
+      info.annotations.push({ type: 'engine limit', description: 'Playwright WebKit exposes no renderer-crash control. Closing the page exercises the held database open.' });
+      await page.close();
     } else {
-      void page.goto('about:crashcontent').catch(() => {});
+      const crash = page.waitForEvent('crash', { timeout: 10_000 });
+      if (browserName === 'chromium') {
+        const cdp = await context.newCDPSession(page);
+        void cdp.send('Page.crash').catch(() => {});
+      } else {
+        void page.goto('about:crashcontent').catch(() => {});
+      }
+      await crash;
     }
-    await crash;
 
-    // Firefox may share the crashed process across same-site tabs. Open a new
-    // renderer in the surviving profile and restore the standby tab's pointer.
+    // Firefox can share the crashed process across tabs. Restore the saved pointer in a fresh page.
     const survivor = await context.newPage();
     await survivor.addInitScript((raw) => sessionStorage.setItem('labsound.abx.resume', raw), pointer);
     await survivor.goto(url);
@@ -2337,8 +2639,32 @@ test.describe('A7 release blockers (Opus)', () => {
   });
 
   test('provenance: a late verdict for one file never appears under another', async ({ page }) => {
-    // Slow the analysis start so the selection can change while it is pending.
-    await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...r: any[]) => st(f, ms === 20 ? 1500 : ms, ...r); });
+    await page.addInitScript(() => {
+      const Original = Worker;
+      let holdFirstResult = true;
+      window.Worker = class extends Original {
+        private provenanceId?: number;
+
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          this.addEventListener('message', (event) => {
+            if (!holdFirstResult || event.data?.type !== 'result' || event.data.id !== this.provenanceId) return;
+            holdFirstResult = false;
+            event.stopImmediatePropagation();
+            document.documentElement.dataset.provenanceResult = 'held';
+            window.addEventListener('release-provenance', () => {
+              this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+              document.documentElement.dataset.provenanceResult = 'released';
+            }, { once: true });
+          });
+        }
+
+        postMessage(message: AnalysisRequest, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op === 'provenance') this.provenanceId = message.id;
+          Reflect.apply(Original.prototype.postMessage, this, transfer === undefined ? [message] : [message, transfer]);
+        }
+      };
+    });
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles([
       { name: 'long.wav', mimeType: 'audio/wav', buffer: noiseWav(5, 2, 3) },
@@ -2351,13 +2677,20 @@ test.describe('A7 release blockers (Opus)', () => {
     await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
     await run.click();
+    await expect(page.locator('html')).toHaveAttribute('data-provenance-result', 'held', { timeout: 30_000 });
     await picks.nth(1).click();
-    await page.waitForTimeout(2500);
+    await openInspector(page, 'Provenance');
+    await expect(page.locator('.prov')).toContainText('at least 4 s long');
+    await page.evaluate(async () => {
+      window.dispatchEvent(new Event('release-provenance'));
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-provenance-result', 'released');
     await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     // back on the eligible file: no stale verdict either; a fresh run works
     await picks.nth(0).click();
-    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     await openInspector(page, 'Provenance');
+    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     await run.click();
     await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });

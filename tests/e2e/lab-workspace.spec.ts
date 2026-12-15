@@ -5,8 +5,8 @@ import { wavPair } from './audio-harness/wav-pair';
 const sampleRate = 48_000, fftSize = 2048, hop = 512, duration = 4;
 const toneHz = 1500, toneAmplitude = 0.5;
 
-function tone(name = 'tone.wav', amplitude = toneAmplitude) {
-  const frames = duration * sampleRate;
+function tone(name = 'tone.wav', amplitude = toneAmplitude, seconds = duration) {
+  const frames = seconds * sampleRate;
   const buffer = Buffer.alloc(44 + frames * 2);
   buffer.write('RIFF', 0);
   buffer.writeUInt32LE(buffer.length - 8, 4);
@@ -39,6 +39,42 @@ async function visit(page: Page, route: string, width = 1440) {
 }
 
 const upload = (page: Page, file = tone()) => page.locator('.lab input[type=file]').setInputFiles(file);
+
+test('desktop spectrogram measures the original PCM even when GPU pixels disagree', async ({ page }) => {
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message?.op !== 'displayStft') return Reflect.apply(post, this, [message, ...args]);
+      const { config, sampleRate } = message.payload;
+      const frames = 1 + Math.floor(message.payload.input.length / config.hopSize);
+      const bins = config.fftSize / 2 + 1;
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: {
+        v: message.v, id: message.id, type: 'result',
+        result: {
+          evidence: { backend: 'gpu' },
+          spectrogram: {
+            config, sampleRate, frames, bins, db: new Float32Array(frames * bins).fill(-38),
+            frameCentres: Float64Array.from({ length: frames }, (_, frame) => frame * config.hopSize),
+          },
+        },
+      } })));
+    };
+  });
+  await visit(page, '/en/lab');
+  await upload(page, tone('silence.wav', 0));
+  await expect(page.locator('.lab__spectro-overlay')).toBeVisible();
+  await expect(page.locator('.spectro__readout')).toContainText('−200.0 dBFS');
+});
+
+test('a long recording identifies the opening interval analyzed by the spectrogram', async ({ page }) => {
+  await visit(page, '/en/lab');
+  await upload(page, tone('long.wav', 0, 60));
+  // Analysing 60 s of audio takes about 5 s in Firefox on a CI runner; this waits longer, it does not relax the check.
+  await expect(page.locator('.lab__spectro-overlay')).toBeVisible({ timeout: 30_000 });
+  // 1,023 hops of 1,024 samples at 48 kHz cover 21.824 seconds.
+  await expect(page.locator('.spectro')).toContainText('0–21.824 s of 60.000 s');
+  await expect(page.locator('.spectro__readout')).toContainText('At 7.637 s');
+});
 
 for (const locale of locales) {
   test.describe(locale.route, () => {
@@ -127,6 +163,21 @@ for (const locale of locales) {
       await expect(page.locator('.lab__stage .spectro')).toBeVisible();
     });
 
+    test('keyboard moves, announces and seeks the desktop spectrogram probe', async ({ page }) => {
+      await visit(page, locale.route);
+      await upload(page);
+      const canvas = page.locator('.spectro__canvas');
+      const readout = page.locator('.spectro__readout');
+      const spanish = locale.route.startsWith('/es');
+      await expect(readout).toContainText(spanish ? '1,397 s' : '1.397 s');
+      await canvas.press('ArrowRight');
+      await expect(readout).toContainText(spanish ? '1,440 s' : '1.440 s');
+      await expect(canvas).toHaveAccessibleName(spanish ? /Sonda del espectrograma/ : /Spectrogram probe/);
+      await expect(page.locator('.spectro [aria-live="polite"]')).toHaveText(await readout.innerText());
+      await canvas.press('Enter');
+      await expect(page.locator('.clip-player__seek')).toHaveValue('360');
+    });
+
     test('wheel and keyboard preserve the grid probe and both views share the panned interval', async ({ page }) => {
       await visit(page, locale.route);
       await upload(page);
@@ -167,7 +218,7 @@ for (const locale of locales) {
       await assertProbe();
       await page.mouse.click(probeX, probeY);
       await expect.poll(async () => Math.abs(Number(await page.locator('.clip-player__seek').inputValue()) - 1000 * probeFraction)).toBeLessThanOrEqual(2);
-      await canvas.press('ArrowRight');
+      await canvas.press('Shift+ArrowRight');
       const before = +(await window.getAttribute('aria-valuenow'))!;
       await window.scrollIntoViewIfNeeded();
       const bracket = (await window.boundingBox())!;
@@ -194,7 +245,10 @@ for (const locale of locales) {
     });
 
     for (const theme of ['light', 'dark'] as const) {
-      test(`axe WCAG 2.2 AA on the ${theme} bench`, async ({ page }) => {
+      test(`axe WCAG 2.2 AA on the ${theme} bench`, async ({ page }, info) => {
+        // Firefox's content process crashes while axe walks the whole active bench (CI and locally); the
+        // comparison-panel scan in a11y.spec.ts still covers Firefox. See docs/review/BROWSER_COMPAT.md.
+        test.skip(info.project.name.startsWith('firefox'), 'Firefox crashes under a full-bench axe scan');
         await page.emulateMedia({ colorScheme: theme, contrast: 'more', reducedMotion: 'reduce' });
         await visit(page, locale.route);
         await upload(page);
@@ -207,7 +261,8 @@ for (const locale of locales) {
   });
 }
 
-test('two touch points pinch the time window around their center', async ({ page }) => {
+test('two touch points pinch the time window around their center', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Native multi-touch gesture injection requires Chromium CDP');
   await visit(page, '/en/lab');
   await upload(page);
   const plot = page.locator('.lab__spectro-overlay');

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
-import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, displayResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
@@ -10,7 +10,7 @@ const KINDS: ProfileKind[] = ['wired', 'usb-dac', 'bluetooth', 'laptop', 'monito
 
 export default function ResultsView({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [rows, setRows] = useState<any[] | null>(null);
+  const [rows, setRows] = useState<ReturnType<typeof displayResults> | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [form, setForm] = useState<{ name: string; kind: ProfileKind; notes: string }>({ name: '', kind: 'wired', notes: '' });
@@ -25,7 +25,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const refresh = async () => {
     try {
       const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
-      setRows(currentRows); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
+      setRows(displayResults(currentRows)); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
       setReadFailed(false);
     } catch (error) {
       setReadFailed(true);
@@ -35,19 +35,21 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   useEffect(() => {
     const unsubscribe = onResultsVersionChange(() => setReload(true));
     void refresh();
-    return unsubscribe;
+    const unsubscribeProfiles = onProfileChange(() => { void refresh(); });
+    return () => { unsubscribe(); unsubscribeProfiles(); };
   }, []);
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 20 * 1024 * 1024) { setMsg({ text: t('results.importError'), error: true }); return; }
-    const text = await f.text();
-    const parsed = parseImport(text), ps = parseImportProfiles(text);
-    if (!parsed || !ps) { setMsg({ text: t('results.importError'), error: true }); return; }
+    const backup = await readBackup(f);
+    if (!backup) { setMsg({ text: t('results.importError'), error: true }); return; }
     try {
-      for (const p of ps) await saveProfile(p);
-      const { written, skipped } = await importResults(parsed);
-      setMsg({ text: [t('results.imported', { count: written }), t('results.importSkipped', { count: skipped })].join(' ') });
+      const { written, skipped, profilesWritten, profilesSkipped } = await importResults(backup.results, backup.profiles);
+      setMsg({ text: [
+        t('results.imported', { count: written }), t('results.importSkipped', { count: skipped }),
+        // Setups are mentioned only when the backup contains some.
+        ...(backup.profiles.length ? [t('results.importedProfiles', { count: profilesWritten }), t('results.importSkippedProfiles', { count: profilesSkipped })] : []),
+      ].join(' ') });
     } catch (error) {
       showStorageError(error, 'results.importStorageError');
       return;
@@ -76,16 +78,16 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     if (!form.name.trim()) return;
     try {
       const p = await saveProfile({ name: form.name.trim(), kind: form.kind, notes: form.notes });
-      setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' }); void refresh();
+      setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' });
     } catch (error) {
       showStorageError(error, 'results.importStorageError');
     }
   };
   const date = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s));
-  const completed = rows?.filter((r) => r.status === 'completed' && r.pValue !== null && r.pValue !== undefined).length ?? 0;
+  const completed = rows?.filter((r) => !r.imported && r.status === 'completed' && r.pValue !== null && r.pValue !== undefined).length ?? 0;
   const perSetup = profiles.map((p) => {
-    const rs = (rows ?? []).filter((r) => r.profile?.id === p.id && r.status === 'completed' && typeof r.pValue === 'number');
-    return { p, runs: rs.length, sig: rs.filter((r) => r.pValue < 0.05).length };
+    const rs = (rows ?? []).filter((r) => !r.imported && r.profile?.id === p.id && r.status === 'completed' && typeof r.pValue === 'number');
+    return { p, runs: rs.length, sig: rs.filter((r) => r.pValue !== null && r.pValue < 0.05).length };
   });
 
   return (
@@ -103,9 +105,9 @@ export default function ResultsView({ locale }: { locale: Locale }) {
               <li class={active === p.id ? 'is-active' : ''}>
                 <span class="setups__name"><strong>{p.name}</strong><span class="small">{t(`results.kinds.${p.kind}`)}{p.notes ? ` · ${p.notes}` : ''}</span></span>
                 {active === p.id ? <span class="badge">{t('results.inUse')}</span>
-                  : <button type="button" class="btn btn--small" onClick={() => { setActiveProfile(p); setActive(p.id); }}>{t('results.useSetup')}</button>}
+                  : <button type="button" class="btn btn--small" onClick={() => setActiveProfile(p)}>{t('results.useSetup')}</button>}
                 <button type="button" class="btn btn--small" onClick={async () => {
-                  try { await deleteProfile(p.id); void refresh(); }
+                  try { await deleteProfile(p.id); }
                   catch (error) { showStorageError(error, 'results.deleteStorageError'); }
                 }} aria-label={`${t('results.deleteSetup')} ${p.name}`}>{t('results.deleteSetup')}</button>
               </li>
@@ -131,11 +133,11 @@ export default function ResultsView({ locale }: { locale: Locale }) {
             <tbody>{rows.map((r) => (
               <tr>
                 <td>{r.savedAt ? date(r.savedAt) : '—'}</td>
-                <td>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(r.config?.sourceB ?? '—')}</td>
+                <td>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
                 <td>{r.profile?.name ?? '—'}</td>
-                <td>{r.status === 'completed' && r.n ? `${r.correct}/${r.n}` : '—'}</td>
+                <td>{r.status === 'completed' && r.n && (r.pValue !== null || (!r.imported && r.kind)) ? `${r.correct}/${r.n}` : '—'}</td>
                 <td>{r.pValue !== null && r.pValue !== undefined ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 3 }) : '—'}</td>
-                <td>{t(`results.status.${r.status}`)}</td>
+                <td>{t(`results.status.${r.status}`)}{r.imported && ` · ${t('results.importedUnverified')}`}</td>
               </tr>
             ))}</tbody>
           </table></div>

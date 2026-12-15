@@ -48,6 +48,7 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
   }
 
   element.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const view = input.get();
     const width = input.plot()?.w;
     if (!width) return;
@@ -55,8 +56,8 @@ export function bindViewportInput(element: HTMLCanvasElement, input: Input): () 
     if (event.key === '+' || event.key === '=') next = zoomAround(view, view.zoom * 1.25, anchor);
     else if (event.key === '-') next = zoomAround(view, view.zoom * 0.8, anchor);
     else if (event.key === '0') next = homeView;
-    else if (event.key === 'ArrowLeft') next = boundedView({ ...view, x: view.x + 24 / width });
-    else if (event.key === 'ArrowRight') next = boundedView({ ...view, x: view.x - 24 / width });
+    else if (event.shiftKey && event.key === 'ArrowLeft') next = boundedView({ ...view, x: view.x + 24 / width });
+    else if (event.shiftKey && event.key === 'ArrowRight') next = boundedView({ ...view, x: view.x - 24 / width });
     else return;
     event.preventDefault();
     input.set(next);

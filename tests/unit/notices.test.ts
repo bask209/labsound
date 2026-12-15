@@ -115,6 +115,26 @@ describe('shipped notice provenance', () => {
     expect(() => emittedInventory(options())).toThrow(`Unaccounted public script ${file}`);
   });
 
+  it.each(['mp3.wasm', 'ogg.wasm'])('checks the published binary digest even when the trace matches %s', (binary) => {
+    const source = `node_modules/wasm-media-encoders/wasm/${binary}`;
+    const emitted = `_assets/${binary.replace('.wasm', '-hashed.wasm')}`;
+    write('node_modules/wasm-media-encoders/package.json',
+      JSON.stringify({ name: 'wasm-media-encoders', version: '0.7.0', license: 'MIT' }));
+    write('public/sources/README.txt', [
+      `  ${binary}  test fixture`,
+      '    sha256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    ].join('\n'));
+    write(source, 'abc');
+    write(`dist/${emitted}`, 'abc');
+    record(emitted, 'abc', false, [source]);
+    expect(emittedInventory(options()).codecs).toEqual(new Set([binary]));
+
+    write(source, 'abd');
+    write(`dist/${emitted}`, 'abd');
+    record(emitted, 'abd', false, [source]);
+    expect(() => emittedInventory(options())).toThrow(`${emitted} differs from its published SHA-256`);
+  });
+
   it('hashes the deployed source archives against the published README', () => {
     const lame = 'lame-3.100-wme-98db548.tar.gz';
     const wrapper = 'wasm-media-encoders-0.7.0-src.tar.gz';

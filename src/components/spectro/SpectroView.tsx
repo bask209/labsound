@@ -4,7 +4,7 @@
  * spectrum slice at the cursor, shared settings. All pixels come from the real
  * STFT of the decoded samples (src/lib/dsp/stft) — no synthetic textures.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale, Spectrogram, WindowName } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { stft } from '../../lib/dsp/stft';
@@ -14,7 +14,7 @@ import type { AnalysisClient } from '../../lib/worker-client';
 import { setupPlot, drawSeries, colormap, formatHz, themeColors, type PlotFrame } from '../../lib/viz/plot2d';
 import { onPosition, requestSeek } from '../../lib/state/transport';
 import { differenceReadout, poolSpectroPixel, type DifferenceSpectrogram } from './difference';
-import { frameAtTime, framesInPixel, frequencyAtRow, homeView, measure, plotExtent, project, visibleBin, visibleTime, type View } from './coordinates';
+import { boundedView, frameAtTime, framesInPixel, frequencyAtRow, homeView, measure, plotExtent, project, visibleBin, visibleTime, type View } from './coordinates';
 import { bindViewportInput } from '../lab/viewport-input';
 import { createViewportHeatmap } from '../lab/viewport-heatmap';
 
@@ -30,6 +30,8 @@ interface Props {
   spectrogram?: Spectrogram | DifferenceSpectrogram | null;
   /** Duration in seconds of the source for a precomputed spectrogram. */
   sourceDuration?: number;
+  /** Full recording duration when the grid covers only its opening segment. */
+  fullSourceDuration?: number;
   /** GPU grids supply pixels. The cursor reads the matching original PCM frame on CPU. */
   workspaceBytes?: number;
   displayBackend?: 'cpu' | 'gpu';
@@ -66,6 +68,9 @@ export default function SpectroView(p: Props) {
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const [backend, setBackend] = useState<string | null>(null);
   const [no3d, setNo3d] = useState(false);
+  const [keyboardProbe, setKeyboardProbe] = useState(false);
+  const readoutId = useId();
+  const keysId = useId();
   const [localCursor, setLocalCursor] = useState<[number, number] | null>(null);
   const cursorRaw = p.cursor !== undefined ? p.cursor : localCursor;
   const setCursor = p.onCursor ?? setLocalCursor;
@@ -119,7 +124,7 @@ export default function SpectroView(p: Props) {
   const cursor: [number, number] | null = cursorRaw ?? (spec ? [duration * 0.35, 1000] : null);
   const interactive = Boolean(p.viewport && !difference);
   const cursorOnCanvas = interactive ? null : cursor;
-  const cpuProbe = gpuPixels && !interactive;
+  const cpuProbe = gpuPixels;
   const [startTime, endTime] = visibleTime(view, extent);
 
   function paintPlayhead(f: PlotFrame, sec: number) {
@@ -297,6 +302,7 @@ export default function SpectroView(p: Props) {
       },
       seconds: (point) => measure(point, liveView.current, extentHz).seconds,
       probe: (point, seek) => {
+        setKeyboardProbe(false);
         const { seconds, hz } = measure(point, liveView.current, extentHz);
         setCursor([seconds, hz]);
         if (seek && p.linkTransport) requestSeek(Math.min(seconds, duration));
@@ -319,16 +325,25 @@ export default function SpectroView(p: Props) {
     if (e.type === 'pointerdown' && p.linkTransport) requestSeek(Math.min(time, duration));
   };
   const onKey = (e: KeyboardEvent) => {
-    if (!spec || e.defaultPrevented) return;
-    if (interactive && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return;
+    if (!spec || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (interactive && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) return;
     const cur = cursor ?? [duration / 2, 1000];
-    const dt = duration / 100, mul = e.shiftKey ? 10 : 1;
+    const dt = interactive ? Math.max((endTime - startTime) / 100, spec.config.hopSize / sr) : duration / 100;
+    const mul = e.shiftKey ? 10 : 1;
     let next: [number, number] | null = null;
     if (e.key === 'ArrowRight') next = [Math.min(duration, cur[0] + dt * mul), cur[1]];
     if (e.key === 'ArrowLeft') next = [Math.max(0, cur[0] - dt * mul), cur[1]];
     if (e.key === 'ArrowUp') next = [cur[0], Math.min(nyq, cur[1] * Math.pow(2, mul / 12))];
     if (e.key === 'ArrowDown') next = [cur[0], Math.max(fMin || 1, cur[1] / Math.pow(2, mul / 12))];
-    if (next) { e.preventDefault(); setCursor(next); }
+    if (next) {
+      e.preventDefault();
+      setKeyboardProbe(true);
+      setCursor(next);
+      if (p.viewport && interactive && (next[0] < startTime || next[0] > endTime)) {
+        const edge = next[0] < startTime ? 0 : 1;
+        p.viewport.onView(boundedView({ ...view, x: edge - next[0] / extent * view.zoom }));
+      }
+    }
     if (e.key === 'Enter' && p.linkTransport) { e.preventDefault(); requestSeek(Math.max(0, Math.min(duration, cur[0]))); }
   };
 
@@ -358,7 +373,9 @@ export default function SpectroView(p: Props) {
         <div class="spectro__stage">
         <div ref={playhead} class="spectro__playhead" hidden aria-hidden="true" />
         <canvas ref={canvas} class="spectro__canvas" style={undefined} tabIndex={0}
-          role="img" aria-label={`${p.title ?? ''} ${readout}`} aria-describedby={interactive ? 'lab-viewport-hint' : undefined}
+          role={interactive ? 'application' : 'img'}
+          aria-label={interactive ? [t('spectro.probeLabel'), p.title].filter(Boolean).join(' · ') : `${p.title ?? ''} ${readout}`}
+          aria-describedby={interactive ? `${readoutId} ${keysId}` : undefined}
           onPointerMove={onMove as any} onPointerDown={onMove as any} onKeyDown={onKey as any} />
         {interactive && plotBox && <div class="lab__spectro-overlay" aria-hidden="true"
           style={{ left: `${plotBox.x}px`, top: `${plotBox.y}px`, width: `${plotBox.w}px`, height: `${plotBox.h}px` }}>
@@ -377,15 +394,19 @@ export default function SpectroView(p: Props) {
       )}
       <figcaption class="spectro__caption">
         {displayed?.error && <span role="alert">{t(`errors.${displayed.error}`)}</span>}
-        <span class="spectro__readout" aria-live="polite">{readout}</span>
+        <span class="spectro__readout" id={readoutId} aria-live={interactive ? undefined : 'polite'}>{readout}</span>
+        {interactive && <span class="visually-hidden" aria-live="polite" aria-atomic="true">{keyboardProbe ? readout : ''}</span>}
         {interactive && mode === '2d' && (
           <details class="spectro__keys">
             <summary>{t('lab.viewportKeys')}</summary>
-            <span id="lab-viewport-hint">{t('lab.viewportHint')}</span>
+            <span id={keysId}>{t('lab.viewportHint')}</span>
           </details>
         )}
         {p.linkTransport && !interactive && <span>{t('spectro.seekHint')}</span>}
         <span>{difference ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
+        {p.fullSourceDuration !== undefined && <span>{t('spectro.sourceRange', {
+          end: formatFixed(duration, 3, p.locale), total: formatFixed(p.fullSourceDuration, 3, p.locale),
+        })}</span>}
         {p.settings.log && <span>{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}

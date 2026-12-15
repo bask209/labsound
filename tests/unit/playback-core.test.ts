@@ -97,6 +97,34 @@ describe('sample-clock transport', () => {
     expect(core.position).toBe(310);
   });
 
+  it('reduces loop boundary clicks without moving the exact wrap frame', () => {
+    const { core, load, command, render } = setup();
+    const data = ones();
+    data.fill(-1, 1360, 1600);
+    load('A', data);
+    command('volume', { gain: 1 });
+    command('play');
+    render(300);
+    command('loop', { range: { start: 800, end: 1600 }, smooth: true });
+    const output = render(802);
+    expect([output[0], output[239], output[560], output[799], output[800]])
+      .toEqual([0, 1, -1, 0, 0]);
+    expect(core.position).toBe(802);
+  });
+
+  it('finishes a switch at shared EOF without reporting missing frames', () => {
+    const { core, reports, load, command, render } = setup();
+    load('A', ones(500));
+    load('B', ones(500).fill(0.5));
+    command('volume', { gain: 1 });
+    command('play');
+    render(497);
+    command('switch', { slot: 'B' });
+    expect([...render(6)]).toEqual([1, 0.75, 0.5, 0, 0, 0]);
+    expect(core.position).toBe(500);
+    expect(reports.some(({ message }) => message.type === 'underrun')).toBe(false);
+  });
+
   it('ramps play, pause and seek, and stops immediately at frame zero', () => {
     const { core, load, command, render } = setup();
     load('A', ones());
@@ -175,6 +203,20 @@ describe('sample-clock transport', () => {
     const progress = reports.filter(({ message }) => message.type === 'state');
     expect(progress.length).toBeGreaterThan(25);
     for (let i = 1; i < progress.length; i++) expect(progress[i].clock - progress[i - 1].clock).toBeGreaterThanOrEqual(1600);
+  });
+
+  it.each(['XA', 'XB'])('reports 500 ms of audible X only after 24000 rendered frames on %s', (slot) => {
+    const { core, load, command, render } = setup();
+    load('A', ones(100000));
+    load(slot, ones(100000));
+    command('play');
+    render(128);
+    expect(core.rendered[slot] ?? 0).toBe(0);
+    command('switch', { slot });
+    render(23999);
+    expect(core.rendered[slot]).toBe(23999);
+    render(1);
+    expect(core.rendered[slot]).toBe(24000);
   });
 
   it('counts rendered frames per slot, unmoved by seeks and loop wraps (Astra UX review #2)', () => {

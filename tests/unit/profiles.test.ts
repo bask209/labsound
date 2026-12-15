@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it, vi } from 'vitest';
 
 describe('local store v1 → v2 migration and equipment profiles', () => {
   it('keeps v1 results, adds profiles, tags new results with the active profile', async () => {
@@ -49,4 +50,45 @@ describe('saving results when storage is refused (Astra 6.3 audit M5)', () => {
       await expect(saveResult({ config: { id: 'refused' }, status: 'completed', n: 1 })).rejects.toThrow();
     } finally { (indexedDB as any).open = open; }
   });
+});
+
+it('observes another tab selecting and deleting equipment with a previously populated cache', async () => {
+  const storage = new Map<string, string>();
+  const local = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  };
+  const window = new EventTarget();
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('localStorage', local);
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  const { getActiveProfile, setActiveProfile, saveProfile, deleteProfile, onProfileChange } = await import('../../src/lib/state/results');
+  const key = 'labsound.profile.active';
+  const listener = vi.fn(() => getActiveProfile()?.id ?? null);
+  const otherTabChanged = (key: string) => window.dispatchEvent(Object.assign(new Event('storage'), { key, storageArea: local }));
+  let stop = () => {};
+  try {
+    const p = await saveProfile({ name: 'A', kind: 'wired', notes: '' });
+    const q = await saveProfile({ name: 'B', kind: 'monitors', notes: '' });
+    setActiveProfile(p);
+    expect(getActiveProfile()?.id).toBe(p.id);
+    stop = onProfileChange(listener);
+    local.setItem(key, JSON.stringify({ id: q.id, kind: q.kind, name: q.name }));
+    otherTabChanged(key);
+    expect(listener).toHaveLastReturnedWith(q.id);
+    await deleteProfile(q.id);
+    expect(local.getItem(key)).toBeNull();
+    expect(listener).toHaveLastReturnedWith(null);
+
+    local.setItem(key, JSON.stringify({ id: p.id, kind: p.kind, name: p.name }));
+    setActiveProfile(p);
+    local.removeItem(key);
+    otherTabChanged(key);
+    expect(listener).toHaveLastReturnedWith(null);
+    stop();
+    listener.mockClear();
+    otherTabChanged(key);
+    expect(listener).not.toHaveBeenCalled();
+  } finally { stop(); setActiveProfile(null); vi.unstubAllGlobals(); }
 });

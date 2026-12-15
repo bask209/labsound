@@ -2,6 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { parseWav } from '../../src/lib/audio/wav';
+import { compare } from '../../src/lib/compare/pipeline';
+import { compareInChunks } from '../../src/lib/worker-client/compare';
 import { decideGain, measureLoudness } from '../../src/lib/loudness/index.ts';
 
 function sine(rate: number, hz: number, dbPeak: number, seconds: number, phase = 0, fade = false) {
@@ -26,23 +29,31 @@ function kGainAt48k(hz: number): number {
   return stages.reduce((sum, [b, a]) => sum + 20 * Math.log10(response(b) / response(a)), 0);
 }
 
-function wav(channels: Float32Array[], rate: number): Buffer {
+function wav(channels: Float32Array[], rate: number, channelMask?: number): Buffer {
   const blockAlign = channels.length * 4;
   const size = channels[0].length * blockAlign;
-  const buffer = Buffer.alloc(44 + size);
+  const extensible = channelMask !== undefined;
+  const header = extensible ? 68 : 44;
+  const buffer = Buffer.alloc(header + size);
   buffer.write('RIFF');
-  buffer.writeUInt32LE(size + 36, 4);
+  buffer.writeUInt32LE(size + header - 8, 4);
   buffer.write('WAVEfmt ', 8);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(3, 20); // IEEE float
+  buffer.writeUInt32LE(extensible ? 40 : 16, 16);
+  buffer.writeUInt16LE(extensible ? 0xfffe : 3, 20); // IEEE float
   buffer.writeUInt16LE(channels.length, 22);
   buffer.writeUInt32LE(rate, 24);
   buffer.writeUInt32LE(rate * blockAlign, 28);
   buffer.writeUInt16LE(blockAlign, 32);
   buffer.writeUInt16LE(32, 34);
-  buffer.write('data', 36);
-  buffer.writeUInt32LE(size, 40);
-  for (let i = 0, offset = 44; i < channels[0].length; i++) {
+  if (extensible) {
+    buffer.writeUInt16LE(22, 36);
+    buffer.writeUInt16LE(32, 38);
+    buffer.writeUInt32LE(channelMask, 40);
+    Buffer.from('0300000000001000800000aa00389b71', 'hex').copy(buffer, 44);
+  }
+  buffer.write('data', header - 8);
+  buffer.writeUInt32LE(size, header - 4);
+  for (let i = 0, offset = header; i < channels[0].length; i++) {
     for (const channel of channels) {
       buffer.writeFloatLE(channel[i], offset);
       offset += 4;
@@ -182,4 +193,23 @@ it('uses common attenuation to keep a matched pair under the true-peak ceiling',
   expect(decideGain(reports, 'b')).toMatchObject({ status: 'matched', commonAttenuationDb: 0 });
   expect(decideGain(reports, 'missing').status).toBe('refused');
   expect(decideGain({ a: measureLoudness([new Float32Array(rate)], rate) }, 'a').status).toBe('refused');
+});
+
+it('preserves declared 5.1 weighting through WAV decoding and comparison gain', async () => {
+  const rate = 48_000;
+  const tone = sine(rate, 997, -20, 1);
+  const lfe = sine(rate, 90, -5, 1);
+  const channels = [tone, tone, tone, new Float32Array(rate), tone, tone];
+  const reference = parseWav(wav(channels, rate, 0x3f));
+  channels[3] = lfe;
+  const candidate = parseWav(wav(channels, rate, 0x3f));
+  const comparison = compare(reference, candidate);
+  const expected = -20 + 10 * Math.log10((3 + 2 * 1.41) / 2) + kGainAt48k(997) - 0.691;
+  const worker = await compareInChunks(reference, candidate, async () => {}, undefined, comparison.alignment);
+  for (const result of [comparison, worker]) {
+    expect(result.loudness.ref.integratedLufs).toBeCloseTo(expected, 2);
+    expect(result.loudness.cand.integratedLufs).toBeCloseTo(expected, 2);
+    expect(result.gain.gainsDb.cand).toBeCloseTo(0, 6);
+    expect(result.loudness.cand.truePeakDbtp).toBeCloseTo(-5, 2);
+  }
 });
