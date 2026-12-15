@@ -244,7 +244,10 @@ for (const locale of locales) {
     });
 
     for (const theme of ['light', 'dark'] as const) {
-      test(`axe WCAG 2.2 AA on the ${theme} bench`, async ({ page }) => {
+      test(`axe WCAG 2.2 AA on the ${theme} bench`, async ({ page }, info) => {
+        // Firefox's content process crashes while axe walks the whole active bench (CI and locally); the
+        // comparison-panel scan in a11y.spec.ts still covers Firefox. See docs/review/BROWSER_COMPAT.md.
+        test.skip(info.project.name.startsWith('firefox'), 'Firefox crashes under a full-bench axe scan');
         await page.emulateMedia({ colorScheme: theme, contrast: 'more', reducedMotion: 'reduce' });
         await visit(page, locale.route);
         await upload(page);

@@ -25,6 +25,9 @@ for (const scheme of ['light', 'dark'] as const) {
 async function checkAxe(page: Page, region?: string) {
   const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
   if (region) axe.include(region);
+  // Let colour transitions finish (theme switch, hydration of pressed buttons) so contrast is judged on final colours.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation instanceof CSSTransition).map((animation) => animation.finished.catch(() => undefined))));
   const { violations } = await axe.analyze();
   expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target }) => target) }))).toEqual([]);
 }

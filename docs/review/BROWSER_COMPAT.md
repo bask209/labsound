@@ -48,3 +48,9 @@ the FLAC master. The test runner prints skip counts by project and reason.
 - GPU numerical tests use an independent WebGPU capability check. Run
   `gpu.spec.ts` with `LABSOUND_GPU_HARDWARE=1` on a hardware runner to make missing
   support fail the suite.
+
+### Engine limits found by the wider coverage (PR #7 CI, 2026-12-15)
+
+- **Firefox:** the content process crashes while axe scans the whole active Lab bench (spectrogram overlay open). The full-bench scan is skipped in Firefox; the comparison-panel scan still runs there, and Chromium and WebKit run the full-bench scan.
+- **Linux WebKit (Playwright build):** the Opus capability probe passes, but the real Opus encode fails with `E_UNSUPPORTED_CODEC`, which the Lab shows to the visitor as "not available in this browser". The round-trip test is marked `fixme` for WebKit until it can be reproduced on Safari for macOS.
+- **Linux WebKit:** the Ogg Vorbis decoder returns one extra frame at the end (144,001 for 144,000) because it ignores the final granule trim. The round-trip allows a one-frame difference in WebKit only; alignment lag must still be below half a sample.
