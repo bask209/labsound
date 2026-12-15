@@ -1558,7 +1558,7 @@ test.describe('A15 (Opus)', () => {
     expect(await abxHistory(updater)).toEqual([]);
   });
 
-  test('a forward clock step preserves an answered run and its key', async ({ page, context }) => {
+  test('an answered run idle past 48 hours is removed on the second later visit, even from the tab that answered it (M1)', async ({ page, context }) => {
     const start = Date.UTC(2026, 0, 1), later = start + 49 * 3600 * 1000;
     await context.addInitScript(() => {
       const now = Date.now;
@@ -1578,8 +1578,9 @@ test.describe('A15 (Opus)', () => {
 
     await page.evaluate((ms) => sessionStorage.setItem('__a12Now', String(ms)), later);
     await page.reload();
-    await continueFileAbx(page);
-    await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+    // The visitor's sweep was the first visit beyond the cutoff; this one is the second, so the run and key go.
+    await expect.poll(() => abxRunRecord(page, id)).toBeNull();
+    await expect.poll(() => abxKey(page, id)).toBe(false);
     expect(await abxHistory(page)).toEqual([]);
   });
 
