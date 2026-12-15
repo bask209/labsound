@@ -1177,6 +1177,7 @@ const en = {
     exportAll: 'Export all (JSON)',
     importLabel: 'Import results (JSON)',
     imported: { one: 'Imported {count} result.', other: 'Imported {count} results.' },
+    importedUnverified: 'Imported · unverified',
     importSkipped: { one: 'Skipped {count} conflict.', other: 'Skipped {count} conflicts.' },
     readStorageError: 'The results could not be read from this device.',
     importStorageError: 'The results could not be saved on this device.',

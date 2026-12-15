@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
-import { listResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, displayResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
@@ -10,7 +10,7 @@ const KINDS: ProfileKind[] = ['wired', 'usb-dac', 'bluetooth', 'laptop', 'monito
 
 export default function ResultsView({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [rows, setRows] = useState<any[] | null>(null);
+  const [rows, setRows] = useState<ReturnType<typeof displayResults> | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [form, setForm] = useState<{ name: string; kind: ProfileKind; notes: string }>({ name: '', kind: 'wired', notes: '' });
@@ -25,7 +25,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const refresh = async () => {
     try {
       const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
-      setRows(currentRows); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
+      setRows(displayResults(currentRows)); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
       setReadFailed(false);
     } catch (error) {
       setReadFailed(true);
@@ -82,10 +82,10 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     }
   };
   const date = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s));
-  const completed = rows?.filter((r) => r.status === 'completed' && r.pValue !== null && r.pValue !== undefined).length ?? 0;
+  const completed = rows?.filter((r) => !r.imported && r.status === 'completed' && r.pValue !== null && r.pValue !== undefined).length ?? 0;
   const perSetup = profiles.map((p) => {
-    const rs = (rows ?? []).filter((r) => r.profile?.id === p.id && r.status === 'completed' && typeof r.pValue === 'number');
-    return { p, runs: rs.length, sig: rs.filter((r) => r.pValue < 0.05).length };
+    const rs = (rows ?? []).filter((r) => !r.imported && r.profile?.id === p.id && r.status === 'completed' && typeof r.pValue === 'number');
+    return { p, runs: rs.length, sig: rs.filter((r) => r.pValue !== null && r.pValue < 0.05).length };
   });
 
   return (
@@ -131,11 +131,11 @@ export default function ResultsView({ locale }: { locale: Locale }) {
             <tbody>{rows.map((r) => (
               <tr>
                 <td>{r.savedAt ? date(r.savedAt) : '—'}</td>
-                <td>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(r.config?.sourceB ?? '—')}</td>
+                <td>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
                 <td>{r.profile?.name ?? '—'}</td>
-                <td>{r.status === 'completed' && r.n ? `${r.correct}/${r.n}` : '—'}</td>
+                <td>{r.status === 'completed' && r.n && (r.pValue !== null || (!r.imported && r.kind)) ? `${r.correct}/${r.n}` : '—'}</td>
                 <td>{r.pValue !== null && r.pValue !== undefined ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 3 }) : '—'}</td>
-                <td>{t(`results.status.${r.status}`)}</td>
+                <td>{t(`results.status.${r.status}`)}{r.imported && ` · ${t('results.importedUnverified')}`}</td>
               </tr>
             ))}</tbody>
           </table></div>

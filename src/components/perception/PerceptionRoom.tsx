@@ -37,7 +37,7 @@ interface Result { threshold: number | null; trials: number; reversals: number; 
 async function bestStored(kind: Kind): Promise<number | null> {
   try {
     const rows = await listResults();
-    const ths = rows.filter((r) => r?.kind === `perception.${kind}` && r.status === 'completed' && Number.isFinite(r.threshold) && r.threshold > 0).map((r) => r.threshold as number);
+    const ths = rows.filter((r) => !r.imported && r?.kind === `perception.${kind}` && r.status === 'completed' && Number.isFinite(r.threshold) && r.threshold > 0).map((r) => r.threshold as number);
     return ths.length ? Math.min(...ths) : null;
   } catch { return null; }
 }

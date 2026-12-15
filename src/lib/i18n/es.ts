@@ -1178,6 +1178,7 @@ const es: Dict = {
     exportAll: 'Exportar todo (JSON)',
     importLabel: 'Importar resultados (JSON)',
     imported: { one: 'Se importó {count} resultado.', other: 'Se importaron {count} resultados.' },
+    importedUnverified: 'Importado · sin verificar',
     importSkipped: { one: 'Se omitió {count} conflicto.', other: 'Se omitieron {count} conflictos.' },
     readStorageError: 'No se pudieron leer los resultados de este dispositivo.',
     importStorageError: 'No se pudieron guardar los resultados en este dispositivo.',

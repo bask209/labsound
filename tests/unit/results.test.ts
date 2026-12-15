@@ -1,10 +1,46 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
+import { displayResults, parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
 
 const good = { id: 'abc', config: { id: 'abc' }, status: 'completed', n: 16, correct: 12, pValue: 0.0384 };
 describe('results import validation', () => {
-  it('round-trips an export', () => { expect(parseImport(exportPayload([good]))).toEqual([good]); });
+  it('keeps legacy summaries without trusting their scores', () => {
+    expect(parseImport(exportPayload([good]))).toEqual([{ ...good, correct: 0, pValue: null, imported: true }]);
+  });
+
+  const completed = {
+    ...good,
+    config: { id: good.id, kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 10, sourceA: 'user-file-A', sourceB: 'user-file-B',
+      range: { start: 0, end: 48000, sampleRate: 48000 }, gainDecision: null, alpha: 0.05, createdAt: '2026-01-01T00:00:00Z' },
+    material: { clip: 'user-files', a: 'A', b: 'B' },
+    status: 'completed', n: 10, correct: 10, pValue: 0, ci95: [1, 1], completedAt: '2026-01-01T00:01:00Z',
+    trials: Array.from({ length: 10 }, (_, index) => ({ index, xIs: 'A', answer: 'B', playsA: 1, playsB: 1, playsX: 1, durationMs: 500 })),
+  };
+
+  it('derives ABX scores and probabilities from the trials and drops unknown fields at every level', () => {
+    const [row] = parseImport(exportPayload([{ ...completed, extra: true, config: { ...completed.config, extra: true },
+      trials: completed.trials.map(trial => ({ ...trial, extra: true })) }]))!;
+    expect(row).toEqual({ ...completed, imported: true, correct: 0, pValue: 1, ci95: [0, expect.any(Number)] });
+    expect(row.ci95?.[1]).toBeCloseTo(1 - 0.025 ** (1 / 10), 12);
+  });
+
+  it('rejects malformed dates, mismatched IDs, unknown materials and inconsistent trials', () => {
+    for (const row of [
+      { ...completed, savedAt: 'yesterday' },
+      { ...completed, id: 'other' },
+      { ...completed, material: { ...completed.material, clip: 'unknown' } },
+      { ...completed, trials: completed.trials.slice(1) },
+      { ...completed, trials: completed.trials.map(trial => ({ ...trial, index: 0 })) },
+      { ...completed, trials: completed.trials.map(trial => ({ ...trial, answer: null })) },
+      { ...completed, profile: { id: 'old', name: 'Invalid kind', kind: 'unknown' } },
+    ]) expect(parseImport(exportPayload([row]))).toBeNull();
+  });
+  it('quarantines malformed historical rows from history while retaining valid rows', () => {
+    expect(displayResults([{ ...completed, savedAt: 'invalid' }, completed])).toMatchObject([
+      { id: good.id, correct: 0, pValue: 1 },
+    ]);
+  });
+
   it('rejects foreign, malformed or malicious payloads', () => {
     expect(parseImport('not json')).toBeNull();
     expect(parseImport(JSON.stringify({ results: [good] }))).toBeNull();
