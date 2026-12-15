@@ -84,4 +84,21 @@ describe('Stop All (H8)', () => {
     await second;
     expect(audio.activeCount()).toBe(0);
   });
+
+  it('playOnce reports a stopped sound as stopped, and a finished one as completed (N4)', async () => {
+    const { audio, synth } = await load();
+    releaseContext();
+    const first = synth.playOnce('stim', new Float32Array(16), 48000, -20);
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    sources[0].onended?.();
+    expect(await first).toBe('completed');
+    const second = synth.playOnce('stim', new Float32Array(16), 48000, -20);
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+    audio.stopAll();
+    sources[1].onended?.();
+    expect(await second).toBe('stopped');
+    const pending = synth.playOnce('stim', new Float32Array(16), 48000, -20);
+    audio.stopAll();
+    expect(await pending).toBe('stopped');
+  });
 });
