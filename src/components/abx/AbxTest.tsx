@@ -26,7 +26,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
 import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
-import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, type PreparedMaterial } from './abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
 import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -90,6 +90,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [dragOver, setDragOver] = useState<0 | 1 | null>(null);
   /** The frozen material of the current preparation (audit H6) and the id of the preparation job in flight. */
   const prepared = useRef<PreparedMaterial | null>(null);
+  const verifiedPlaybackRate = useRef(0);
   const prepJob = useRef(0);
   const restoredMeta = useRef<ResumeMeta | null>(null);
   const timelineRef = useRef<{ rate: number; total: number } | null>(null);
@@ -213,6 +214,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     resetTransport();
     setPhase('preparing'); setErr(null);
     try {
+      const playbackRate = (await getAudioContext().catch(() => { throw { code: 'E_NO_AUDIO_CONTEXT' }; })).sampleRate;
       let a: FileAudio, b: FileAudio, hashes: [string, string];
       if (sel.source === 'files') {
         a = sel.files[0]!.audio; b = sel.files[1]!.audio; if (a.channels !== b.channels) throw { code: 'E_UNSUPPORTED_LAYOUT' };
@@ -237,7 +239,8 @@ export default function AbxTest({ locale, files, preparePair }: {
         : c.gain.status !== 'refused' ? null
         : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
       if (refusal) { setErr(refusal); setPhase(resume ? 'resume' : 'configure'); return; }
-      cmp.current = c;
+      cmp.current = { ...c, gain: verifyPlaybackGain(c, playbackRate) };
+      verifiedPlaybackRate.current = playbackRate;
       const gains = { ref: c.gain.gainsDb.ref ?? 0, cand: c.gain.gainsDb.cand ?? 0 };
       prepared.current = freezeMaterial({
         source: sel.source, clipId: sel.clipId, variantId: sel.variantId, n: sel.n,
@@ -280,6 +283,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     const engine = await getEngine();
     await readOutput();
     if (!alive.current) throw { code: 'E_CANCELLED' };
+    if (engine.diagnostics().contextRate.value !== verifiedPlaybackRate.current) throw { code: 'E_CONDITIONS_CHANGED' };
     claim('abx');
     engine.stop();
     engine.setLoop(null); // a loop left by another player must not block loading these slots

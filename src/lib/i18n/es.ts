@@ -1949,6 +1949,7 @@ const es: Dict = {
     E_GPU_UNAVAILABLE: 'WebGPU no está disponible aquí. Las vistas 2D muestran los mismos datos.',
     E_ALIGNMENT_UNCERTAIN: 'No fue posible alinear los dos archivos con confianza, así que no pueden usarse en una prueba formal.',
     E_LOUDNESS_UNDEFINED: 'La sonoridad no está definida para esta selección (por ejemplo, casi silencio), así que no se igualaron los niveles.',
+    E_ABX_PLAYBACK_PEAK: 'La reproducción a la frecuencia de este dispositivo supera el límite de −1 dBTP. Estos archivos no pueden usarse en una prueba formal en este dispositivo.',
     E_LEVEL_MISMATCH: 'No fue posible dejar los dos archivos a menos de 0,1 LU entre sí, así que una diferencia de nivel podría delatar la respuesta. No pueden usarse en una prueba formal.',
     E_POLARITY_INVERTED: 'Un archivo es el otro con la polaridad invertida. Al cambiar entre ellos se oiría una caída que delata la respuesta, así que no pueden usarse en una prueba formal.',
     E_STORAGE: 'Tu navegador no permitió guardar datos de este sitio (puede que el almacenamiento esté lleno, bloqueado o que estés en una ventana privada). No se guardó nada; libera espacio o permite el almacenamiento del sitio y vuelve a intentarlo.',

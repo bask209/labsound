@@ -4,7 +4,10 @@
  * the stored record and any resume are all checked against this one object, never against live
  * form state. Read-only with respect to the protocol: it only compares values the protocol already holds.
  */
-import type { ExperimentConfig, TimeRange } from '../../contracts';
+import { LabSoundError, type ExperimentConfig, type GainDecision, type TimeRange } from '../../contracts';
+import type { Comparison } from '../../lib/compare/pipeline';
+import { resample } from '../../lib/dsp/resample';
+import { MATCH_TOLERANCE_LU, measureLoudness } from '../../lib/loudness/bs1770';
 import type { ResumeMeta } from '../../lib/experiments/abx-resume';
 
 export interface PreparedMaterial {
@@ -23,6 +26,32 @@ export interface PreparedMaterial {
   readonly sourceB: string;
   readonly range: Readonly<TimeRange>;
   readonly gains: Readonly<{ ref: number; cand: number }>;
+}
+
+/**
+ * Verify the same resampling and constant slot gain that PlaybackEngine uses.
+ * A gain determined at the comparison rate can be invalid at the output rate.
+ */
+export function verifyPlaybackGain(comparison: Comparison, playbackRate: number): GainDecision {
+  const { sampleRate, gain } = comparison;
+  if (sampleRate === playbackRate) return gain;
+  const measure = (channels: Float32Array[], gainDb: number) => {
+    const linear = 10 ** (gainDb / 20);
+    const gained = channels.map((channel) => {
+      const rendered = resample(channel, sampleRate, playbackRate);
+      for (let i = 0; i < rendered.length; i++) rendered[i] *= linear;
+      return rendered;
+    });
+    return measureLoudness(gained, playbackRate);
+  };
+  const ref = measure(comparison.ref, gain.gainsDb.ref ?? 0);
+  const cand = measure(comparison.cand, gain.gainsDb.cand ?? 0);
+  if (ref.integratedLufs === null || cand.integratedLufs === null) throw new LabSoundError('E_LOUDNESS_UNDEFINED');
+  const residualMismatchLu = Math.abs(ref.integratedLufs - cand.integratedLufs);
+  if (!(residualMismatchLu <= MATCH_TOLERANCE_LU)) throw new LabSoundError('E_LEVEL_MISMATCH');
+  const peak = Math.max(ref.truePeakDbtp, cand.truePeakDbtp);
+  if (!(peak <= -1)) throw new LabSoundError('E_ABX_PLAYBACK_PEAK');
+  return { ...gain, residualMismatchLu, headroomDbtp: -peak };
 }
 
 /** Source identifiers exactly as Begin records them in the run's config. */

@@ -1948,6 +1948,7 @@ const en = {
     E_GPU_UNAVAILABLE: 'WebGPU is not available here. The 2D views show the same data.',
     E_ALIGNMENT_UNCERTAIN: 'The two files could not be aligned with confidence, so they cannot be used for a formal test.',
     E_LOUDNESS_UNDEFINED: 'Loudness is undefined for this selection (for example, near silence), so levels were not matched.',
+    E_ABX_PLAYBACK_PEAK: 'Playback at this device’s sample rate exceeds the −1 dBTP ceiling. These files cannot be used for a formal test on this device.',
     E_LEVEL_MISMATCH: 'The two files could not be brought within 0.1 LU of each other, so a level difference could give the answer away. They cannot be used for a formal test.',
     E_POLARITY_INVERTED: 'One file is the other with its polarity inverted. Switching between them would make an audible dip that gives the answer away, so they cannot be used for a formal test.',
     E_STORAGE: 'Your browser refused to store data for this site (storage may be full, blocked, or in a private window). Nothing was saved; free some space or allow site storage, then try again.',
