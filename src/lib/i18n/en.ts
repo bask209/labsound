@@ -655,6 +655,7 @@ const en = {
     refusalNext: 'What to do:',
     refusalWhy: 'LabSound refuses rather than run a test that a level, timing or polarity cue could give away.',
     useLibrary: 'Use our recordings instead',
+    memoryLimit: 'These files exceed this device’s audio memory budget. Export shorter excerpts of both files and select them again.',
     fixLevel: 'Use two versions made from the same master. A version that clips or was limited harder cannot be matched; export both without extra processing and try again.',
     fixChannelSwap: 'Put both files in the same left and right channel order, export the corrected file and select it again.',
     fixPolarity: 'Invert the polarity of one file in your audio editor (often called “Invert” or “Phase flip”), export it and select it again.',

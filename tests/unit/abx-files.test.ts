@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { prepareStandaloneComparison } from '../../src/components/abx/abx-files';
+import { admitAbxPlayback, decodeStandaloneFile, prepareStandaloneComparison, retainedAbxPcmBytes } from '../../src/components/abx/abx-files';
 import { assessRecordingConfidence } from '../../src/lib/ml/recording-confidence';
 import { alignRecording } from '../../src/lib/alignment/recording';
 import { compare } from '../../src/lib/compare/pipeline';
@@ -33,4 +33,30 @@ it('uses the Lab alignment result for formal preparation of a stable pair', asyn
   const client = { matching: vi.fn(async () => assessRecordingConfidence(match)), compare: vi.fn(async () => result) };
   await expect(prepareStandaloneComparison(client, a, b, 1024)).resolves.toBe(result);
   expect(client.compare).toHaveBeenCalledWith(a, b, { workspaceBytes: 1024, prealigned: match.alignment });
+});
+
+it('refuses an oversized standalone file before it reads or dispatches the input', async () => {
+  const file = { size: 128 * 2 ** 20, arrayBuffer: vi.fn() };
+  const client = { decode: vi.fn() };
+  await expect(decodeStandaloneFile(client, file, () => 1)).rejects.toThrow('E_TOO_LARGE');
+  expect(file.arrayBuffer).not.toHaveBeenCalled();
+  expect(client.decode).not.toHaveBeenCalled();
+});
+
+it('passes the retained workspace to the bounded decoder', async () => {
+  const file = { size: 4, arrayBuffer: async () => new ArrayBuffer(4) };
+  const decoded = audio(Float32Array.of(0));
+  const client = { decode: vi.fn(async () => decoded as import('../../src/lib/audio/decode').FileAudio) };
+  await expect(decodeStandaloneFile(client, file, () => 1024)).resolves.toBe(decoded);
+  expect(client.decode).toHaveBeenCalledWith(new Uint8Array(4), { workspaceBytes: 1024 });
+});
+
+it('counts underlying retained overlaps and all four resampled playback copies', () => {
+  const samples = new Float32Array(30);
+  expect(retainedAbxPcmBytes([samples.subarray(5, 8), samples.subarray(10, 12)])).toBe(120);
+  // 1,048,576 stereo frames doubled to the output rate, four slots, 4 bytes per sample.
+  const slotBytes = 2 ** 20 * 2 * 2 * 4;
+  const remaining = 256 * 2 ** 20 - 4 * slotBytes;
+  expect(admitAbxPlayback(2 ** 20, 2, 48_000, 96_000, remaining)).toBe(slotBytes);
+  expect(() => admitAbxPlayback(2 ** 20, 2, 48_000, 96_000, remaining + 4)).toThrow('E_TOO_LARGE');
 });

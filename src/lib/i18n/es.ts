@@ -656,6 +656,7 @@ const es: Dict = {
     refusalNext: 'Qué hacer:',
     refusalWhy: 'LabSound prefiere negarse antes que hacer una prueba que una pista de nivel, de tiempo o de polaridad podría delatar.',
     useLibrary: 'Usar nuestras grabaciones',
+    memoryLimit: 'Estos archivos superan el límite de memoria para audio de este dispositivo. Exporta fragmentos más cortos de ambos archivos y vuelve a seleccionarlos.',
     fixLevel: 'Usa dos versiones hechas a partir del mismo máster. Una versión que satura o se limitó con más fuerza no se puede igualar; exporta ambas sin procesado extra e inténtalo de nuevo.',
     fixChannelSwap: 'Coloca los canales izquierdo y derecho en el mismo orden en ambos archivos, exporta el archivo corregido y vuelve a seleccionarlo.',
     fixPolarity: 'Invierte la polaridad de uno de los archivos en tu editor de audio (suele llamarse «Invertir» o «Inversión de fase»), expórtalo y vuelve a seleccionarlo.',
