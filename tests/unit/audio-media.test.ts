@@ -131,12 +131,14 @@ describe('malformed inputs', () => {
     const md5 = Buffer.from(flac);
     md5[26] ^= 1;
     expect(decodeFlac(flac).frames).toBe(128);
+    expect(decodeFlac(flac).descriptor.checksum).toBe('verified');
     for (const [name, bytes] of Object.entries({ crc8, crc16, md5 })) {
       expect(() => decodeFlac(bytes), name).toThrowError(new LabSoundError('E_CHECKSUM_MISMATCH'));
     }
     const unknownMd5 = Buffer.from(flac);
     unknownMd5.fill(0, 26, 42);
     expect(decodeFlac(unknownMd5).frames).toBe(128);
+    expect(decodeFlac(unknownMd5).descriptor.checksum).toBe('absent'); // N9: no stored MD5 is not a verified one
   });
 
   it('returns stable codes for reproducible random bytes and mutations with container signatures', async () => {

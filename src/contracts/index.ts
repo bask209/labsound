@@ -107,6 +107,8 @@ export interface SourceDescriptor {
   /** For lossless/PCM: SHA-256 of canonical interleaved little-endian integer samples. */
   pcmSha256?: string;
   valid: boolean;
+  /** FLAC only: whether a stored MD5 was checked against the decoded samples, or the file stores none (Astra 6.3 audit N9). */
+  checksum?: 'verified' | 'absent';
 }
 
 /**

@@ -644,7 +644,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                     const decodedSamples = decodedSamplesKey(current.audio!);
                     if (decodedSamples) rows.push([t('lab.decodedSamples'), t(decodedSamples), 'measured']);
                     if (d.codec === 'dsd') rows.push([t('lab.dsdConverted'), t('lab.dsdConvertedValue'), 'measured']);
-                    if (d.codec === 'flac') rows.push([t('lab.integrity'), d.valid ? t('lab.md5ok') : t('lab.md5none'), d.valid ? 'measured' : 'unverified']);
+                    if (d.codec === 'flac') rows.push([t('lab.integrity'), d.checksum === 'verified' ? t('lab.md5ok') : t('lab.md5none'), d.checksum === 'verified' ? 'measured' : 'unverified']);
                     return rows.map(([k, v, e]) => <tr><th scope="row">{k}</th><td>{v}</td><td><span class="evidence" data-e={e}>{t(`evidence.${e}`)}</span></td></tr>);
                   })()}
                 </tbody></table>
