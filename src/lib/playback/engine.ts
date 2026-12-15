@@ -35,7 +35,7 @@ export class PlaybackEngine {
   private static shared: PlaybackEngine | undefined;
   private static readonly pcmReleaseListeners = new Set<() => void>();
   private readonly listeners = new Set<StateListener>();
-  private readonly slots = new Map<string, { channels: number; frames: number; gainDb: number; records: ProcessingRecord[]; scope?: SourceScope }>();
+  private readonly slots = new Map<string, { channels: number; frames: number; gainDb: number; records: ProcessingRecord[]; scope?: SourceScope; peak: number }>();
   private pendingPcm: { node: AudioWorkletNode; revision: number; bytes: number }[] = [];
   private readonly state: PlaybackState;
   private readonly devices = globalThis.navigator?.mediaDevices;
@@ -164,6 +164,10 @@ export class PlaybackEngine {
     scope?.admit(channels * outputFrames * 4);
     const data = float.map((channel) => resample ? resample(channel, sampleRate, this.context.sampleRate) : channel.slice());
     if (data.some((channel) => channel.length !== outputFrames)) throw new LabSoundError('E_DECODE_FAILED');
+    // Float files can hold samples far above full scale; remember the loudest sample this slot will play.
+    let peak = 0;
+    for (const channel of data) for (let i = 0; i < channel.length; i++) { const v = Math.abs(channel[i]); if (v > peak) peak = v; }
+    peak *= gain;
     const records: ProcessingRecord[] = [];
     const mode = gainDb === 0 ? 'pure' : 'scientific';
     if (convert) records.push({
@@ -180,7 +184,8 @@ export class PlaybackEngine {
       data.map((channel) => channel.buffer),
     );
     this.retainPreviousPcm(slot);
-    this.slots.set(slot, { channels, frames: outputFrames, gainDb, records, scope });
+    this.slots.set(slot, { channels, frames: outputFrames, gainDb, records, scope, peak });
+    this.sendVolume();
     if (scope) scope.engine = this;
     this.state.mode = [...this.slots.values()].some((loaded) => loaded.gainDb !== 0) ? 'scientific' : 'pure';
     if (this.state.activeSlot === null) {
@@ -209,6 +214,7 @@ export class PlaybackEngine {
       this.retainPreviousPcm(slot);
       this.slots.delete(slot);
     }
+    this.sendVolume();
     this.state.mode = [...this.slots.values()].some((slot) => slot.gainDb !== 0) ? 'scientific' : 'pure';
     if (!this.slots.size) {
       // Retire the node after acknowledgement so a subsequent clip can use a new output layout.
@@ -291,6 +297,24 @@ export class PlaybackEngine {
     this.send('switch', { slot });
   }
 
+  /**
+   * Output gain = the user's volume, lowered further if any loaded slot would otherwise exceed full scale
+   * (Astra 6.3 audit N2). The protection applies to every slot equally, so comparisons keep their relative levels,
+   * and it is reported in the state so the interface can say so.
+   */
+  private sendVolume(force = false): void {
+    const volume = 10 ** (this.state.volumeDb / 20);
+    let loudest = 0;
+    for (const loaded of this.slots.values()) loudest = Math.max(loudest, loaded.peak);
+    const protection = loudest * volume > 1 ? 1 / (loudest * volume) : 1;
+    this.state.protectionDb = protection < 1 ? 20 * Math.log10(protection) : 0;
+    const gain = volume * protection;
+    if (!force && gain === this.sentGain) return;
+    this.sentGain = gain;
+    this.send('volume', { gain });
+  }
+  private sentGain: number | undefined;
+
   /** The digital output gain currently applied (dB). */
   get volumeDb(): number { return this.state.volumeDb; }
 
@@ -298,7 +322,7 @@ export class PlaybackEngine {
     this.ensureOpen();
     if (Number.isNaN(db)) throw new LabSoundError('E_DECODE_FAILED');
     this.state.volumeDb = Math.min(0, db);
-    this.send('volume', { gain: 10 ** (this.state.volumeDb / 20) });
+    this.sendVolume(true);
     this.emit();
   }
 
@@ -393,7 +417,7 @@ export class PlaybackEngine {
     };
     node.connect(context.destination);
     this.node = node;
-    this.send('volume', { gain: 10 ** (this.state.volumeDb / 20) });
+    this.sendVolume(true);
     if (this.state.loop) this.send('loop', { range: this.state.loop });
   }
 

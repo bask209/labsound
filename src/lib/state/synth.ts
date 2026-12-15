@@ -7,7 +7,7 @@
  *  - registers with the global stop bus;
  *  - content is hard-limited to |x| ≤ 1 before scaling (no clipping surprises).
  */
-import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration } from './audio';
+import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration, synthOutput } from './audio';
 
 export interface LoopHandle {
   stop(): void;
@@ -32,7 +32,7 @@ export async function playLoop(id: string, samples: Float32Array | Float64Array,
   if (stopAllGeneration() !== generation) return silentHandle();
   const out = ctx.createGain();
   out.gain.value = 0;
-  out.connect(ctx.destination);
+  out.connect(synthOutput(ctx));
   let current: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   let level = dbToGain(Math.min(gainDb, 0));
 
@@ -105,21 +105,29 @@ export function normalizePeak(x: Float64Array, peak = 1): Float64Array {
   return y;
 }
 
-/** Play a finite buffer once (trial stimuli). Hard-limited, fixed digital gain, registered with stop-all. */
-export async function playOnce(id: string, samples: Float32Array, sampleRate: number, gainDb: number): Promise<void> {
+/** How a one-shot sound ended: it played to the end, or Stop All / a newer start cut it off (Astra 6.3 audit N4). */
+export type PlayOutcome = 'completed' | 'stopped';
+
+/**
+ * Play a finite buffer once (trial stimuli). Hard-limited, fixed digital gain, registered with stop-all.
+ * Resolves 'stopped' when the sound was interrupted, so callers never treat a cut-off stimulus as heard
+ * and never chain the next sound after Stop All.
+ */
+export async function playOnce(id: string, samples: Float32Array, sampleRate: number, gainDb: number): Promise<PlayOutcome> {
   const generation = stopAllGeneration();
   const ctx = await getAudioContext();
-  if (stopAllGeneration() !== generation) return;
+  if (stopAllGeneration() !== generation) return 'stopped';
   const buf = ctx.createBuffer(1, samples.length, sampleRate);
   const ch = buf.getChannelData(0);
   for (let i = 0; i < samples.length; i++) ch[i] = Math.max(-1, Math.min(1, samples[i]));
   const src = ctx.createBufferSource();
   const g = ctx.createGain();
   g.gain.value = dbToGain(Math.min(gainDb, 0));
-  src.buffer = buf; src.connect(g).connect(ctx.destination);
+  src.buffer = buf; src.connect(g).connect(synthOutput(ctx));
   return new Promise((resolve) => {
-    const stop = () => { try { src.stop(); } catch { /* already stopped */ } };
-    src.onended = () => { unregisterSound(id, stop); g.disconnect(); resolve(); };
+    let interrupted = false;
+    const stop = () => { interrupted = true; try { src.stop(); } catch { /* already stopped */ } };
+    src.onended = () => { unregisterSound(id, stop); g.disconnect(); resolve(interrupted ? 'stopped' : 'completed'); };
     registerSound(id, stop);
     src.start();
   });

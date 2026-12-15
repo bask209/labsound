@@ -342,16 +342,23 @@ export function* alignmentBatches(ref: AlignmentSource, cand: AlignmentSource): 
   );
   const ordered = primary.map(p => p.lagSeconds).sort((x, y) => x - y);
   const spread = ordered[Math.floor(.85 * (ordered.length - 1))] - ordered[Math.floor(.15 * (ordered.length - 1))];
-  const stable = primary.length >= 2 && spread <= .00025;
-  result.condition = edit ? 'edited' : competing ? 'ambiguous' : model.fit ? 'drift' : stable ? 'stable' : 'insufficient';
-  result.agreement = primary.length / Math.max(primary.length, precise.reduce((sum, group) => sum + group.length, 0));
+  const fits = (p: Point) => Math.abs(p.lagSeconds - (model.fit ? model.intercept + model.slope * p.referenceSeconds : lag)) <= .00025;
+  result.segments = precise.flatMap((group, index) => group.map(p => ({ ...p, agrees: index === 0 && fits(p) })))
+    .sort((x, y) => x.referenceSeconds - y.referenceSeconds);
+  // The largest group can hold nearby but different offsets (it clusters within 25 ms), so its members must also fit
+  // the model to count; a run of misfits at either end of the recording is an edit (Astra 6.3 audit N1). Weaker
+  // alternative peaks in other groups (repetitive music) are judged by `competing`, not here.
+  const timeline = primary.slice().sort((x, y) => x.referenceSeconds - y.referenceSeconds).map(fits);
+  const primaryFit = timeline.filter(Boolean).length / Math.max(1, timeline.length);
+  const misfitRun = (list: boolean[]) => { let n = 0; for (const ok of list) { if (ok) break; n++; } return n; };
+  const endEdit = timeline.length >= 4 && Math.max(misfitRun(timeline), misfitRun(timeline.slice().reverse())) >= 2;
+  const stable = primary.length >= 2 && spread <= .00025 && primaryFit >= .9;
+  result.condition = edit ? 'edited' : competing ? 'ambiguous' : endEdit ? 'edited' : model.fit ? 'drift' : stable ? 'stable' : 'insufficient';
+  result.agreement = result.segments.filter(segment => segment.agrees).length / Math.max(1, result.segments.length);
   result.candidates = precise.map(group => ({
     lagSeconds: median(group.map(p => p.lagSeconds)), support: group.length,
     correlation: median(group.map(p => Math.abs(p.correlation))),
   }));
-  result.segments = precise.flatMap((group, index) => group.map(p => ({
-    ...p, agrees: index === 0 && Math.abs(p.lagSeconds - (model.fit ? model.intercept + model.slope * p.referenceSeconds : lag)) <= .00025,
-  }))).sort((x, y) => x.referenceSeconds - y.referenceSeconds);
   result.differentMaster = result.condition === 'stable' ?
     Math.abs(median(primary.map(p => p.levelDifferenceDb))) >= 1 ||
       Math.abs(median(primary.map(p => p.spectralDifferenceDb))) >= 1.2 : null;

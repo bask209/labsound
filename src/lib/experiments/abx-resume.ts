@@ -1,13 +1,13 @@
 import type { ExperimentConfig, ExperimentResult, Trial } from '../../contracts';
 import {
-  activateAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
+  activateAbxRun, deleteUnfinishedAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
 } from '../state/results';
 import { restoreAbx, type AbxSession } from './abx';
 
 const RESUME_KEY = 'labsound.abx.resume';
 const ANSWERED_PREFIX = 'labsound.abx.answered:';
 const owners = new Map<string, number>();
-const answeredWithoutStorage = new Set<string>();
+const answeredWithoutStorage = new Map<string, number>();
 let visit: string | undefined;
 const KEY_DB = 'labsound-abx-resume';
 const KEY_STORE = 'keys';
@@ -29,8 +29,9 @@ function trackOwner(id: string, release?: () => void): () => void {
 
 /** Keep a run answered in this tab eligible for handoff even after navigating away. */
 export function noteAbxAnswer(id: string): void {
-  try { sessionStorage.setItem(ANSWERED_PREFIX + id, '1'); }
-  catch { answeredWithoutStorage.add(id); }
+  const now = Date.now();
+  try { sessionStorage.setItem(ANSWERED_PREFIX + id, String(now)); }
+  catch { answeredWithoutStorage.set(id, now); }
 }
 
 function forgetAbxAnswer(id: string): void {
@@ -38,9 +39,25 @@ function forgetAbxAnswer(id: string): void {
   try { sessionStorage.removeItem(ANSWERED_PREFIX + id); } catch { /* storage unavailable */ }
 }
 
+/**
+ * A run open in this tab is never expired. A run this tab answered is protected only while that answer is recent:
+ * the 48-hour limit applies however long a tab stays open (Astra 6.3 audit M1). Markers from the previous release
+ * held '1', which reads as long expired.
+ */
 function protectedHere(id: string): boolean {
-  if (owners.has(id) || answeredWithoutStorage.has(id)) return true;
-  try { return sessionStorage.getItem(ANSWERED_PREFIX + id) !== null; } catch { return false; }
+  if (owners.has(id)) return true;
+  let at = answeredWithoutStorage.get(id);
+  if (at === undefined) {
+    try { const raw = sessionStorage.getItem(ANSWERED_PREFIX + id); if (raw !== null) at = Number(raw); } catch { /* storage unavailable */ }
+  }
+  return at !== undefined && Number.isFinite(at) && Date.now() - at < RUN_MAX_AGE_MS;
+}
+
+/** Discard an unfinished run on purpose: its record, fingerprints, answers and key go now, not after 48 hours. */
+export async function discardAbxRun(id: string): Promise<void> {
+  discardAbxResume(id);
+  await deleteUnfinishedAbxRun(id);
+  await deleteAbxKey(id);
 }
 
 /** Web Locks avoid confusing concurrent controls. IndexedDB arbitrates writes independently. */

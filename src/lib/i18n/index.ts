@@ -38,8 +38,32 @@ export function fill(template: string, params: Params, locale: Locale): string {
   });
 }
 
+/** Legacy numeric DOMException codes that reach `errors.${e.code}` from native storage and file APIs. */
+const NATIVE_ERROR_CODES: Record<string, string> = {
+  '22': 'E_STORAGE', // QuotaExceededError
+  '18': 'E_STORAGE', // SecurityError (storage blocked)
+  '11': 'E_STORAGE', // InvalidStateError (database closed)
+  '8': 'E_DECODE_FAILED', // NotFoundError (file gone)
+  '20': 'E_CANCELLED', // AbortError
+};
+
+/**
+ * Error codes come from our own LabSoundError codes but also from native exceptions, whose `.code` can be a number
+ * or a name we have no message for. Rendering an error must never throw (Astra 6.3 audit N15): unknown codes get a
+ * mapped or generic message.
+ */
+export function errorKey(locale: Locale, code: unknown): string {
+  const c = String(code ?? '');
+  const errors = (DICTS[locale] as unknown as { errors: Record<string, unknown> }).errors;
+  if (/^E_[A-Z0-9_]+$/.test(c) && Object.hasOwn(errors, c) && typeof errors[c] === 'string') return `errors.${c}`;
+  if (c === 'QuotaExceededError' || c === 'SecurityError') return 'errors.E_STORAGE';
+  if (c === 'AbortError') return 'errors.E_CANCELLED';
+  return `errors.${Object.hasOwn(NATIVE_ERROR_CODES, c) ? NATIVE_ERROR_CODES[c] : 'E_INTERNAL'}`;
+}
+
 /** Translate. For plural messages pass params.count. */
 export function translate(locale: Locale, key: string, params: Params = {}): string {
+  if (key.startsWith('errors.')) key = errorKey(locale, key.slice('errors.'.length));
   const msg = lookup(DICTS[locale], key);
   if (typeof msg === 'string') return fill(msg, params, locale);
   const count = Number(params.count ?? 0);

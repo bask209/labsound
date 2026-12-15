@@ -11,7 +11,7 @@ import { compare } from '../../lib/compare/pipeline';
 import { getEngine, claim } from '../../lib/state/session';
 import { toneSamples } from '../../lib/dsp/stimuli';
 import { playOnce, ramp } from '../../lib/state/synth';
-import { stopAll } from '../../lib/state/audio';
+import { registerSound, stopAll, stopAllGeneration, unregisterSound } from '../../lib/state/audio';
 
 const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const FS = 48000;
@@ -170,25 +170,49 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   const [lit, setLit] = useState<number | null>(null);
   const [best, setBest] = useState(0);
   const cancelled = useRef(false);
-  useEffect(() => () => { cancelled.current = true; }, []);
+  /** Length of the longest sequence the player reproduced in full. */
+  const remembered = useRef(0);
+  /** Bumped by Stop All and unmount: a sequence that was playing must not continue (Astra 6.3 audit N4). */
+  const run = useRef(0);
+  useEffect(() => () => { cancelled.current = true; run.current++; }, []);
   const note = (i: number) => playOnce(`memory-${i}`, ramp(toneSamples(NOTES[i], FS, 350), FS, 20), FS, -28);
   async function playSeq(s: number[]) {
+    const mine = ++run.current;
     setPhase('listen');
-    for (const i of s) { if (cancelled.current) return; setLit(i); await note(i); setLit(null); await new Promise((r) => setTimeout(r, 120)); }
-    setPos(0); setPhase('input');
+    // The silent gaps between notes belong to the sequence too, so Stop All ends the whole round.
+    const stopSequence = () => { if (run.current === mine) { run.current++; setLit(null); setPhase('idle'); } };
+    registerSound('memory-sequence', stopSequence);
+    try {
+      for (const i of s) {
+        if (cancelled.current || run.current !== mine) return;
+        setLit(i);
+        const outcome = await note(i);
+        setLit(null);
+        if (outcome !== 'completed' || run.current !== mine) return;
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      if (run.current !== mine) return;
+      setPos(0); setPhase('input');
+    } finally { unregisterSound('memory-sequence', stopSequence); }
   }
-  const start = () => { const s = [rnd(6), rnd(6), rnd(6)]; setSeq(s); playSeq(s); };
+  const start = () => { remembered.current = 0; const s = [rnd(6), rnd(6), rnd(6)]; setSeq(s); playSeq(s); };
   const tap = async (i: number) => {
     if (phase !== 'input') return;
     setLit(i); note(i).then(() => setLit(null));
-    if (i !== seq[pos]) { setBest((b) => Math.max(b, seq.length - 1)); setPhase('over'); return; }
-    if (pos + 1 === seq.length) { const s = [...seq, rnd(6)]; setSeq(s); setTimeout(() => playSeq(s), 700); } else setPos(pos + 1);
+    if (i !== seq[pos]) { setBest((b) => Math.max(b, remembered.current)); setPhase('over'); return; }
+    if (pos + 1 === seq.length) {
+      remembered.current = seq.length;
+      setPhase('listen'); // no extra taps while the next round is about to play
+      const s = [...seq, rnd(6)]; setSeq(s);
+      const generation = stopAllGeneration();
+      setTimeout(() => { if (stopAllGeneration() === generation && !cancelled.current) playSeq(s); else setPhase('idle'); }, 700);
+    } else setPos(pos + 1);
   };
   return (
     <section class="game" data-game="memory">
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
       {phase === 'idle' && <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button>}
-      {phase !== 'idle' && <p class="game__score" aria-live="polite">{phase === 'over' ? t('games.memoryOver', { n: seq.length - 1 }) : phase === 'input' ? t('games.memoryYourTurn') : t('games.memoryRound', { n: seq.length - 2 })}</p>}
+      {phase !== 'idle' && <p class="game__score" aria-live="polite">{phase === 'over' ? t('games.memoryOver', { n: remembered.current }) : phase === 'input' ? t('games.memoryYourTurn') : t('games.memoryRound', { n: seq.length - 2 })}</p>}
       <div class="memory__pads">
         {NOTES.map((_, i) => <button type="button" class={`memory__pad${lit === i ? ' is-lit' : ''}`} data-c={i} aria-label={t('games.note', { n: i + 1 })} disabled={phase !== 'input'} onClick={() => tap(i)}><span aria-hidden="true">{i + 1}</span></button>)}
       </div>

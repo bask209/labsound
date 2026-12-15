@@ -165,7 +165,7 @@ test('phase3 audio continuity during concurrent Lab and Frequency Universe work'
     expect(result.sliderEvents).toBeGreaterThan(0);
     expect(result.seekValues).toHaveLength(1);
     expect(result.seekValues[0]).toBeGreaterThan(380);
-    expect(result.seekJumps).toBeGreaterThan(0); // the one seek moved playback (either direction)
+    expect(result.seekLanded).toBe(true); // the one seek moved playback to where it was asked to go
     if (graphics !== 'unavailable') expect(result.renderedFrames).toBeGreaterThan(0);
     expect(result.encoded.mp3).toBeGreaterThan(0);
     if (result.encoded.opus === null && result.encoded.opusFailure) {

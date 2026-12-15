@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import { createAbx } from '../../src/lib/experiments/abx';
 import {
-  acquireAbxRun, deleteAbxKey, discardAbxResume, noteAbxAnswer, pointToAbxRun, readAbxResume, sealAbxRun,
+  acquireAbxRun, deleteAbxKey, discardAbxResume, discardAbxRun, noteAbxAnswer, pointToAbxRun, readAbxResume, sealAbxRun,
   startAbxRun, type AbxAnswer,
 } from '../../src/lib/experiments/abx-resume';
 import { clearResults, getAbxRun, listResults, registerAbxRun, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
@@ -237,10 +237,33 @@ describe('ABX run and tab resume', () => {
     release!();
     await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
     noteAbxAnswer(config.id);
-    clock.mockReturnValue(later + 49 * 3600 * 1000);
+    // Within 48 hours of its last answer, this tab's marker keeps the run even though another visit sees it as old.
+    clock.mockReturnValue(later + 47 * 3600 * 1000);
     await sweepAbxRuns(Date.now(), 'other', unprotected);
     expect((await readAbxResume())?.status).toBe('ready');
     expect(await keyEntry()).toHaveProperty('key');
+  });
+
+  it('an answer in this tab protects a run for 48 hours, not forever (Astra 6.3 audit M1)', async () => {
+    const first = Date.UTC(2026, 0, 1);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(first);
+    await start();
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    noteAbxAnswer(config.id);
+    const later = first + 72 * 3600 * 1000;
+    clock.mockReturnValue(later);
+    await sweepAbxRuns(later - 48 * 3600 * 1000, 'visit-a', () => false);
+    await sweepAbxRuns(later - 48 * 3600 * 1000, 'visit-b', () => false);
+    expect(await getAbxRun(config.id)).toBeUndefined();
+  });
+
+  it('discarding a run deletes its record and key at once (Astra 6.3 audit M1)', async () => {
+    await start();
+    await updateAbxRun(config.id, 0, false, () => ({ answer: answer(0) }));
+    await discardAbxRun(config.id);
+    expect(await getAbxRun(config.id)).toBeUndefined();
+    expect(await keyEntry()).toBeUndefined();
+    expect(storage.has(storageKey)).toBe(false);
   });
 
   it('retries orphan key cleanup after one aborted deletion', async () => {

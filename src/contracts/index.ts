@@ -107,6 +107,8 @@ export interface SourceDescriptor {
   /** For lossless/PCM: SHA-256 of canonical interleaved little-endian integer samples. */
   pcmSha256?: string;
   valid: boolean;
+  /** FLAC only: whether a stored MD5 was checked against the decoded samples, or the file stores none (Astra 6.3 audit N9). */
+  checksum?: 'verified' | 'absent';
 }
 
 /**
@@ -256,6 +258,8 @@ export interface PlaybackState {
   loop: TimeRange | null;
   underruns: number;
   volumeDb: number;            // user volume, digital, applied identically to all slots
+  /** Extra attenuation (dB, ≤ 0) applied because a loaded slot would otherwise play above full scale. */
+  protectionDb?: number;
 }
 
 export interface DeviceDiagnostic {

@@ -357,5 +357,7 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
     offset += chunk[0].length;
   }
   const audio = nativeAudio(bytes, 'flac', rate, bits, float, int);
+  // A mismatch already threw E_CHECKSUM_MISMATCH; an all-zero MD5 field means the encoder stored none.
+  audio.descriptor.checksum = md5 ? 'verified' : 'absent';
   return stats ? Object.assign(audio, { stats }) : audio;
 }
