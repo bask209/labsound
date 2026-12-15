@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { DecodedAudio } from '../contracts';
+import { PlaybackEngine } from '../lib/playback/engine';
+import { stopAllGeneration } from '../lib/state/audio';
+import { claim, currentOwner, getEngine, onOwnerChange } from '../lib/state/session';
+
+interface Side {
+  audio: DecodedAudio;
+  gain: number;
+}
+
+type Prepared<V extends string> = Readonly<Record<V, Side>>;
+
+/** Keep offline measurements independent of the shared, gesture-gated transport. */
+export function useComparisonPlayback<V extends string>(
+  owner: string,
+  prepared: Prepared<V> | null,
+  setError: (code: string | null) => void,
+) {
+  const [now, setNow] = useState<V | null>(null);
+  const latest = useRef(prepared);
+  latest.current = prepared;
+  const transport = useRef<{
+    engine?: PlaybackEngine;
+    loaded?: Prepared<V>;
+    playing: V | null;
+    request: number;
+    unsubscribe?: () => void;
+    releases: (() => boolean)[];
+  }>({ playing: null, request: 0, releases: [] });
+  const state = transport.current;
+
+  function release() {
+    state.unsubscribe?.();
+    state.unsubscribe = undefined;
+    state.loaded = undefined;
+    for (const releaseSlot of state.releases.splice(0)) releaseSlot();
+  }
+
+  function reset() {
+    state.request++;
+    if (currentOwner() === owner) state.engine?.stop();
+    release();
+    state.playing = null;
+    setNow(null);
+  }
+
+  function stop() {
+    state.request++;
+    if (!state.loaded) release();
+    if (currentOwner() === owner) state.engine?.pause();
+    state.playing = null;
+    setNow(null);
+  }
+
+  async function hear(side: V) {
+    const version = prepared;
+    if (!version) return;
+    const request = ++state.request;
+    const generation = stopAllGeneration();
+    const current = () => state.request === request && latest.current === version && stopAllGeneration() === generation;
+    const slot = (key: V) => `${owner}:${key}`;
+    setError(null);
+    try {
+      const engine = await getEngine();
+      if (!current()) return;
+      state.engine = engine;
+      if (claim(owner) || state.loaded !== version) {
+        state.unsubscribe?.();
+        engine.stop();
+        engine.setLoop(null);
+        release();
+        for (const key of Object.keys(version) as V[]) {
+          const { audio, gain } = version[key];
+          const scoped = PlaybackEngine.scopeSource(audio, () => {});
+          state.releases.push(scoped.release);
+          await engine.load(slot(key), scoped.audio, gain);
+          if (!current()) return;
+        }
+        state.loaded = version;
+      }
+      state.unsubscribe?.();
+      state.unsubscribe = engine.onState((s, event) => {
+        if (event?.type === 'error') setError(event.code);
+        state.playing = s.status === 'playing' ? side : null;
+        setNow(state.playing);
+      });
+      engine.switchTo(slot(side));
+      if (!state.playing) await engine.play();
+    } catch (error) {
+      if (!current()) return;
+      reset();
+      setError((error as { code?: string })?.code ?? 'E_NO_AUDIO_CONTEXT');
+    }
+  }
+
+  useEffect(() => {
+    const off = onOwnerChange((next) => { if (next !== owner) reset(); });
+    return () => { off(); reset(); };
+  }, []);
+
+  // Preserve live comparisons when an offline parameter change produces a new version.
+  useEffect(() => {
+    if (prepared && state.playing && currentOwner() === owner) void hear(state.playing);
+  }, [prepared]);
+
+  return { now, hear, stop, reset };
+}

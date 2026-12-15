@@ -999,6 +999,20 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+for (const [room, panel] of [['hardware', '.dv'], ['loudness-illusion', '.lw'], ['mastering', '.ms']]) {
+  test(`${room}: playback works when Play is the first gesture`, async ({ page }) => {
+    await page.goto(`/en/museum/${room}`);
+    const exhibit = page.locator(panel);
+    const play = exhibit.locator('button[aria-pressed].btn--solid').first();
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    expect(await page.evaluate(() => navigator.userActivation.hasBeenActive)).toBe(false);
+    await expect(exhibit.getByRole('alert')).toHaveCount(0);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(exhibit.getByRole('alert')).toHaveCount(0);
+  });
+}
+
 test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
   await page.goto('/en/museum/mastering');
   const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();
