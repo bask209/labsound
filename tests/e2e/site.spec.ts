@@ -343,6 +343,74 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(bad).toEqual([]);
 });
 
+test('Audio Lab revokes a removed version download and hides names after clearing', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 850 });
+  const [audio] = wavPair();
+  await page.goto('/en/lab');
+  const input = page.locator('.lab input[type=file]').first();
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await input.setInputFiles({ name: 'first.wav', mimeType: 'audio/wav', buffer: audio });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  const link = make.getByRole('link', { name: 'Download this version' });
+  const url = (await link.getAttribute('href'))!;
+  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await expect(make).toBeVisible();
+  await expect(link).toHaveCount(0);
+  expect(await page.evaluate((url) => fetch(url).then(() => true, () => false), url)).toBe(false);
+
+  const showNames = page.getByRole('checkbox', { name: 'Show file names' });
+  await showNames.check();
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await input.setInputFiles({ name: 'second.wav', mimeType: 'audio/wav', buffer: audio });
+  await expect(showNames).not.toBeChecked();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),
+  ]);
+  const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  expect(report.source.name).toBe('(hidden)');
+  expect(report.comparison).toBeNull();
+  expect(report.provenance).toBeNull();
+});
+
+test('Audio Lab Clear cancels a pending inline ABX comparison', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gate = { armed: false, held: 0, cancelled: false };
+    Object.assign(window, { inlineComparisonGate: gate });
+    window.Worker = class extends Worker {
+      postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+        if (gate.armed && message.op === 'compare') {
+          gate.held = message.id;
+          return;
+        }
+        if (message.op === 'cancel' && message.id === gate.held) {
+          gate.cancelled = true;
+          this.dispatchEvent(new MessageEvent('message', {
+            data: { v: message.v, type: 'error', id: message.id, code: 'E_CANCELLED' },
+          }));
+          return;
+        }
+        super.postMessage(message, transfer as Transferable[]);
+      }
+    };
+  });
+  const [a, b] = wavPair();
+  await page.goto('/en/lab');
+  await page.locator('.lab input[type=file]').first().setInputFiles([
+    { name: 'x.wav', mimeType: 'audio/wav', buffer: a },
+    { name: 'y.wav', mimeType: 'audio/wav', buffer: b },
+  ]);
+  await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+  await page.evaluate(() => { (window as any).inlineComparisonGate.armed = true; });
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).inlineComparisonGate.held)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).inlineComparisonGate.cancelled)).toBe(true);
+  await expect(page.locator('.abx')).toHaveCount(0);
+});
+
 test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
   await page.addInitScript(() => {
     const gate = { held: false, cancelled: false, release: () => {} };
