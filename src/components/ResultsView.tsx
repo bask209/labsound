@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
-import { listResults, displayResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, displayResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
@@ -41,12 +41,10 @@ export default function ResultsView({ locale }: { locale: Locale }) {
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 20 * 1024 * 1024) { setMsg({ text: t('results.importError'), error: true }); return; }
-    const text = await f.text();
-    const parsed = parseImport(text), ps = parseImportProfiles(text);
-    if (!parsed || !ps) { setMsg({ text: t('results.importError'), error: true }); return; }
+    const backup = await readBackup(f);
+    if (!backup) { setMsg({ text: t('results.importError'), error: true }); return; }
     try {
-      const { written, skipped, profilesWritten, profilesSkipped } = await importResults(parsed, ps);
+      const { written, skipped, profilesWritten, profilesSkipped } = await importResults(backup.results, backup.profiles);
       setMsg({ text: [
         t('results.imported', { count: written }), t('results.importSkipped', { count: skipped }),
         t('results.importedProfiles', { count: profilesWritten }), t('results.importSkippedProfiles', { count: profilesSkipped }),

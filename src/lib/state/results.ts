@@ -423,14 +423,26 @@ export function displayResults(rows: unknown[]) {
   });
 }
 
-/** Validate and reconstruct an export before any rows reach storage. */
-export function parseImport(text: string) {
+/** Validate and reconstruct the entire backup before starting a write transaction. */
+function parseBackup(text: string): { results: ValidatedResult[]; profiles: Profile[] } | null {
   let data: unknown;
   try { data = JSON.parse(text); } catch { return null; }
   if (!isRecord(data) || data.format !== 'labsound.results' || data.schema !== RESULTS_SCHEMA ||
-      (data.exportedAt !== undefined && !validDate(data.exportedAt)) || !Array.isArray(data.results) || data.results.length > 10000) return null;
-  const rows = data.results.map(row => readResult(row, true));
-  return rows.every(row => row !== null) ? rows : null;
+      (data.exportedAt !== undefined && !validDate(data.exportedAt)) || !Array.isArray(data.results)) return null;
+  const results = data.results.map(row => readResult(row, true));
+  const profiles = data.profiles === undefined ? [] : data.profiles;
+  if (!results.every(row => row !== null) || !Array.isArray(profiles) || !profiles.every(validProfile)) return null;
+  return {
+    results,
+    profiles: profiles.map(({ id, name, kind, notes, createdAt }) => ({ id, name, kind, notes, createdAt })),
+  };
+}
+
+export function parseImport(text: string) { return parseBackup(text)?.results ?? null; }
+export function parseImportProfiles(text: string) { return parseBackup(text)?.profiles ?? null; }
+
+export async function readBackup(file: Pick<File, 'text'>) {
+  try { return parseBackup(await file.text()); } catch { return null; }
 }
 
 export function importResults(rs: ResultRow[], profiles: Profile[] = []) {
@@ -478,12 +490,7 @@ export function exportPayload(rs: any[], profiles: Profile[] = []) {
 }
 export async function exportStoredResults(): Promise<string> {
   const [rows, profiles] = await Promise.all([listResults(), listProfiles()]);
-  return exportPayload(rows, profiles);
-}
-
-/** Profiles contained in an export (validated; invalid entries reject the whole file). */
-export function parseImportProfiles(text: string): Profile[] | null {
-  try { const d = JSON.parse(text); const ps = d.profiles ?? []; return Array.isArray(ps) && ps.length <= 100 && ps.every(validProfile) ? ps.map(({ id, name, kind, notes, createdAt }: Profile) => ({ id, name, kind, notes, createdAt })) : null; } catch { return null; }
+  return exportPayload(displayResults(rows), profiles.filter(validProfile));
 }
 
 /* ---------------- Equipment profiles ---------------- */

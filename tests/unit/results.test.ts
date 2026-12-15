@@ -1,6 +1,6 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { displayResults, parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase, saveProfile, type Profile } from '../../src/lib/state/results';
+import { displayResults, parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase, readBackup, parseImportProfiles, saveProfile, type Profile } from '../../src/lib/state/results';
 
 const good = { id: 'abc', config: { id: 'abc' }, status: 'completed', n: 16, correct: 12, pValue: 0.0384 };
 describe('results import validation', () => {
@@ -115,6 +115,26 @@ it('rolls back new profiles and results if a result write aborts', async () => {
     expect(await listProfiles()).toEqual([]);
     expect(await listResults()).toEqual([]);
   } finally { abort.mockRestore(); hook.mockRestore(); vi.unstubAllGlobals(); }
+});
+
+it.each([0, 1])('round-trips history and profiles at the old count boundaries + %i', (extra) => {
+  const results = Array.from({ length: 10_000 + extra }, (_, i) => {
+    const id = `result-${i}`;
+    return { ...good, id, config: { id } };
+  });
+  const profiles = Array.from({ length: 100 + extra }, (_, i) => ({ ...backupProfile, id: `setup-${i}` }));
+  const backup = exportPayload(results, profiles);
+  expect(parseImport(backup)?.map(row => row.id)).toEqual(results.map(row => row.id));
+  expect(parseImportProfiles(backup)).toEqual(profiles);
+});
+
+it('reads an exported backup larger than the previous 20 MiB file limit', async () => {
+  const profiles = Array.from({ length: 15_000 }, (_, i) => ({ ...backupProfile, id: `setup-${i}`, notes: '耳'.repeat(500) }));
+  const file = new File([exportPayload([], profiles)], 'labsound-results.json');
+  expect(file.size).toBeGreaterThan(20 * 1024 * 1024);
+  const backup = await readBackup(file);
+  expect(backup?.profiles).toEqual(profiles);
+  expect(backup?.results).toEqual([]);
 });
 
 it('exports rows committed after a history snapshot was read', async () => {
