@@ -1013,6 +1013,33 @@ for (const [room, panel] of [['hardware', '.dv'], ['loudness-illusion', '.lw'], 
   });
 }
 
+test('Mastering ignores a late failure from the previously selected recording', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
+      return new Promise((_, reject) => {
+        Object.assign(window, {
+          oldMasterRequest: {
+            fail: () => reject(new Error('late failure')),
+            aborted: () => init?.signal?.aborted ?? false,
+          },
+        });
+      });
+    };
+  });
+  await page.goto('/en/museum/mastering');
+  await expect.poll(() => page.evaluate(() => !!(window as any).oldMasterRequest)).toBe(true);
+  await page.locator('#ms-clip').selectOption('piano-nocturne');
+  const play = page.locator('.ms__listen button[aria-pressed]').first();
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).oldMasterRequest.aborted())).toBe(true);
+  await page.evaluate(() => (window as any).oldMasterRequest.fail());
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ms').getByRole('alert')).toHaveCount(0);
+});
+
 test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
   await page.goto('/en/museum/mastering');
   const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();

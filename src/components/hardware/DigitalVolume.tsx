@@ -6,7 +6,7 @@
  * would after a fixed-gain DAC. Both versions are played at the same level, so only the noise and
  * distortion added by the digital volume differ. The SNR shown is measured on the exact output samples.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
@@ -43,21 +43,27 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const job = useRef(0);
   const [prepared, setPrepared] = useState<Record<'D' | 'V', { audio: DecodedAudio; gain: number }> | null>(null);
-  const { now, hear, stop } = useComparisonPlayback('digital-volume', prepared, setErr);
+  const { now, hear, stop, reset } = useComparisonPlayback('digital-volume', prepared, setErr);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const clip = clips.find((c) => c.id === clipId); if (!clip) return;
-    setBusy(true); setSrc(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!).then((a) => setSrc({ ch: a.float, rate: a.sampleRate })).catch((e) => { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); });
+    const request = new AbortController();
+    job.current++;
+    reset();
+    setBusy(true); setSrc(null); setPrepared(null); setSnr(null); setErr(null);
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal)
+      .then((a) => { if (!request.signal.aborted) setSrc({ ch: a.float, rate: a.sampleRate }); })
+      .catch((e) => { if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); } });
+    return () => request.abort();
   }, [clips, clipId]);
   useEffect(() => {
     if (!src) return;
     const id = ++job.current; setBusy(true);
     (async () => {
       await new Promise((r) => setTimeout(r, 20));
-      const { out, snrDb } = digitalVolumePath(src.ch, att, bits, dither);
       if (id !== job.current) return;
+      const { out, snrDb } = digitalVolumePath(src.ch, att, bits, dither);
       const side = (float: Float32Array[]) => ({
         audio: { sourceId: 'digital-volume', sampleRate: src.rate, channels: float.length, frames: float[0].length, float, bitsPerSample: null },
         gain: PLAY_DB,
@@ -65,6 +71,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
       setPrepared({ D: side(src.ch), V: side(out) });
       setSnr({ db: snrDb, key: `${att}|${bits}|${dither}` }); setBusy(false);
     })();
+    return () => { if (id === job.current) job.current++; };
   }, [src, att, bits, dither]);
 
   const ready = !busy && snr?.key === `${att}|${bits}|${dither}`;

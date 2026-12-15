@@ -1,11 +1,12 @@
 /** @jsxImportSource preact */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
 import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
-import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { PlaybackEngine } from '../../lib/playback/engine';
+import { getEngine, claim, currentOwner, onOwnerChange } from '../../lib/state/session';
 import { stopAllGeneration } from '../../lib/state/audio';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
 import SpectroView, { computeSpectro, DEFAULT_SPECTRO, type SpectroSettings } from '../spectro/SpectroView';
@@ -67,38 +68,63 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const loaded = useRef<{ cmp: Comparison; rg: number } | null>(null);
   const unsub = useRef<(() => void) | null>(null);
+  const player = useRef<PlaybackEngine | null>(null);
+  const releases = useRef<(() => boolean)[]>([]);
+  const loadId = useRef(0);
   const me = useRef('lossy-compare');
   const lensTime = useRef<number | null>(null);
   /** Set when a new clip or codec replaces the one playing: resume the replacement at the same place (review #10). */
   const resume = useRef<{ frame: number; gen: number } | null>(null);
-  const stRef = useRef(st); stRef.current = st;
+  const stRef = useRef<PlaybackState | null>(null);
   const cmpRef = useRef(cmp); cmpRef.current = cmp;
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  function releasePlayback() {
+    loadId.current++;
+    loaded.current = null;
+    unsub.current?.();
+    unsub.current = null;
+    for (const release of releases.current.splice(0)) release();
+    stRef.current = null;
+    setSt(null);
+  }
+
+  useEffect(() => {
+    loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
+    const off = onOwnerChange((owner) => {
+      if (owner !== me.current) { resume.current = null; releasePlayback(); }
+    });
+    return () => { off(); releasePlayback(); };
+  }, []);
   const clip = clips.find((c) => c.id === s.clip);
   const master = clip?.variants.find((v) => v.id === 'flac');
   const variant = clip?.variants.find((v) => v.id === s.variant);
 
-  useEffect(() => {
-    if (!clip || !master || !variant) return;
-    let live = true;
-    // What is heard must match what is shown: the previous comparison stops before the next one loads, and if it was
-    // playing, the new one picks up at the same position once it is ready (unless Stop All or another island intervenes).
+  useLayoutEffect(() => {
+    const request = new AbortController();
+    // Resume the replacement at the previous position if playback was active.
     const x = stRef.current;
-    if (x?.status === 'playing' && loaded.current && loaded.current.cmp === cmpRef.current && currentOwner() === me.current) {
-      resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
-      void getEngine().then((e) => { if (currentOwner() === me.current) e.pause(); }).catch(() => {});
+    if (currentOwner() === me.current) {
+      if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
+        resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
+      }
+      player.current?.stop();
     }
-    setLoading(true); setErr(null); setCmp(null); setCursor(null);
+    releasePlayback();
+    cmpRef.current = null;
+    setCmp(null); setCursor(null); setErr(null);
+    if (!clip || !master || !variant) { setLoading(false); return; }
+    setLoading(true);
     (async () => {
       try {
-        const [a, b] = await Promise.all([loadVariant(clip, master), loadVariant(clip, variant)]);
-        await new Promise((r) => setTimeout(r, 0));
-        const c = compare(a, b);
-        if (live) setCmp(c);
-      } catch (e: any) { if (live) setErr(e?.code ?? 'E_DECODE_FAILED'); } finally { if (live) setLoading(false); }
+        const [a, b] = await Promise.all([loadVariant(clip, master, request.signal), loadVariant(clip, variant, request.signal)]);
+        if (!request.signal.aborted) setCmp(compare(a, b));
+      } catch (e: any) {
+        if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED');
+      } finally {
+        if (!request.signal.aborted) setLoading(false);
+      }
     })();
-    return () => { live = false; };
+    return () => request.abort();
   }, [clip?.id, variant?.id]);
 
   // Residual playback gain capped so the amplified difference never exceeds −1 dBFS sample peak.
@@ -107,20 +133,33 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const rg = Math.min(s.residualGainDb, maxResidualGain);
 
   const ensure = async () => {
+    if (!cmp || cmpRef.current !== cmp) throw { code: 'E_CANCELLED' };
+    const generation = stopAllGeneration();
     const engine = await getEngine();
+    if (cmpRef.current !== cmp || generation !== stopAllGeneration()) throw { code: 'E_CANCELLED' };
+    player.current = engine;
     if (claim(me.current) || loaded.current?.cmp !== cmp || loaded.current?.rg !== rg) {
       engine.stop();
-      const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'x', sampleRate: cmp!.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
-      await engine.load('A', mk(cmp!.ref), cmp!.gain.gainsDb.ref ?? 0);
-      await engine.load('B', mk(cmp!.cand), cmp!.gain.gainsDb.cand ?? 0);
-      if (cmp!.residual) await engine.load('R', mk(cmp!.residual), rg);
-      engine.switchTo(slot);
-      loaded.current = { cmp: cmp!, rg };
-      unsub.current?.();
-      unsub.current = engine.onState((x) => setSt({ ...x }));
+      releasePlayback();
+      engine.setLoop(null);
+      const id = loadId.current;
+      const load = async (slot: Slot, ch: Float32Array[], gain: number) => {
+        const audio: DecodedAudio = { sourceId: 'x', sampleRate: cmp.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null };
+        const scoped = PlaybackEngine.scopeSource(audio, () => {});
+        releases.current.push(scoped.release);
+        await engine.load(slot, scoped.audio, gain);
+        if (id !== loadId.current || cmpRef.current !== cmp || generation !== stopAllGeneration()) throw { code: 'E_CANCELLED' };
+      };
+      await load('A', cmp.ref, cmp.gain.gainsDb.ref ?? 0);
+      await load('B', cmp.cand, cmp.gain.gainsDb.cand ?? 0);
+      if (cmp.residual) await load('R', cmp.residual, rg);
+      engine.switchTo(slot === 'R' && !cmp.residual ? 'A' : slot);
+      loaded.current = { cmp, rg };
+      unsub.current = engine.onState((x) => { stRef.current = x; setSt({ ...x }); });
     }
     return engine;
   };
+
   useEffect(() => {
     const r = resume.current;
     if (!cmp || !r) return;
@@ -138,8 +177,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const playPause = async () => {
     try {
       const e = await ensure();
-      if (st?.status === 'playing') e.pause(); else await e.play();
-    } catch (x: any) { setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+      if (stRef.current?.status === 'playing') e.pause(); else await e.play();
+    } catch (x: any) { if (x?.code !== 'E_CANCELLED') setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT'); }
   };
   const choose = async (x: Slot) => {
     setSlot(x);

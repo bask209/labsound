@@ -6,7 +6,7 @@
  * envelopes and long-term spectra are measured on the rendered audio. Listening is EXPERIMENTAL playback of
  * processed audio, loudness-matched by default and verified by re-measurement; it never feeds pure playback.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
@@ -63,38 +63,58 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const [play, setPlay] = useState<{ O: number; P: number; residual: number | null; key: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [prepared, setPrepared] = useState<Record<'O' | 'P', { audio: DecodedAudio; gain: number }> | null>(null);
-  const { now, hear, stop } = useComparisonPlayback('mastering', prepared, setErr);
-  const worker = useRef<Worker | null>(null), job = useRef(0);
+  const { now, hear, stop, reset } = useComparisonPlayback('mastering', prepared, setErr);
+
   const envO = useRef<HTMLCanvasElement>(null), envP = useRef<HTMLCanvasElement>(null), spec = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(p) + clipId;
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
-    return () => worker.current?.terminate();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const clip = clips.find((c) => c.id === clipId); if (!clip) return;
-    setBusy(true); setSrc(null); setR(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!).then((a) => {
+    const request = new AbortController();
+    reset();
+    setBusy(true); setSrc(null); setR(null); setPlay(null); setPrepared(null); setErr(null);
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
+      if (request.signal.aborted) return;
       const ch = a.float.length === 1 ? [a.float[0], a.float[0]] : a.float;
       setSrc({ ch: [ch[0], ch[1]], rate: a.sampleRate });
-    }).catch((e) => { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); });
+    }).catch((e) => {
+      if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); }
+    });
+    return () => request.abort();
   }, [clips, clipId]);
 
-  // render in the worker (debounced; stale results are discarded by job id)
-  useEffect(() => {
+  // Debounce parameter changes and terminate superseded renders, including work already in progress.
+  useLayoutEffect(() => {
     if (!src) return;
-    const id = ++job.current; setBusy(true);
+    let worker: Worker | undefined;
+    let live = true;
+    setBusy(true);
+    const finish = (code?: string) => {
+      if (!live) return;
+      live = false;
+      worker?.terminate();
+      if (code) { setErr(code); setBusy(false); }
+    };
     const timer = setTimeout(() => {
-      if (!worker.current) worker.current = new Worker(new URL('../../lib/mastering/render.worker.ts', import.meta.url), { type: 'module' });
-      worker.current.onmessage = (e) => {
-        const d = e.data; if (d.id !== job.current) return;
-        if (!d.ok) { setErr(d.code); setBusy(false); return; }
-        setR({ key, out: [d.left, d.right], records: d.records, staging: d.staging, ltas: d.ltas, ms: d.ms });
-      };
-      worker.current.postMessage({ id, chain: buildChain(p), left: src.ch[0], right: src.ch[1], rate: src.rate });
+      try {
+        worker = new Worker(new URL('../../lib/mastering/render.worker.ts', import.meta.url), { type: 'module' });
+        worker.onerror = () => finish('E_INTERNAL');
+        worker.onmessageerror = () => finish('E_INTERNAL');
+        worker.onmessage = (e) => {
+          if (!live) return;
+          const d = e.data;
+          if (!d.ok) { finish(d.code ?? 'E_INTERNAL'); return; }
+          setR({ key, out: [d.left, d.right], records: d.records, staging: d.staging, ltas: d.ltas, ms: d.ms });
+          finish();
+        };
+        const left = src.ch[0].slice(), right = src.ch[1].slice();
+        worker.postMessage({ chain: buildChain(p), left, right, rate: src.rate }, [left.buffer, right.buffer]);
+      } catch { finish('E_INTERNAL'); }
     }, 250);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); finish(); };
   }, [src, key]);
 
   // playback gains: loudness-matched (verified by re-measurement) or both turned down together to −1 dBTP
@@ -120,7 +140,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     setPrepared({ O: side(src.ch, g.O), P: side(r.out, g.P) });
     setPlay({ ...g, residual: lo !== null && lp !== null ? Math.abs(lo - lp) : null, key: key + match });
     setBusy(false);
-  }, [r, match]);
+  }, [src, r, key, match]);
 
   // drawing
   useEffect(() => {
