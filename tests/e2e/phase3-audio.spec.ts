@@ -129,6 +129,11 @@ test('phase3 audio continuity during concurrent Lab and Frequency Universe work'
     const plot = await canvas.count() ? await canvas.boundingBox() : null;
     await page.locator('.clip-player__play').click();
     await expect(page.locator('.clip-player__play')).toHaveAttribute('aria-pressed', 'true');
+    // LABSOUND_THROTTLE=<n> slows the page's CPU n× to reproduce loaded CI runners locally (Chromium only).
+    if (process.env.LABSOUND_THROTTLE && info.project.name === 'chromium') {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LABSOUND_THROTTLE) });
+    }
     const volume = (await page.locator('#volume').boundingBox())!;
     const seekInput = page.locator('.clip-player__seek');
     const seek = (await seekInput.boundingBox())!;

@@ -84,7 +84,10 @@ export async function runLoad() {
   const positions: { at: number; frame: number }[] = [];
   let underruns = 0;
   let errorCode: string | undefined;
+  // Every reported position, playing or not: on a loaded runner the seek can be handled after the clip has ended.
+  const anyPositions: { at: number; frame: number }[] = [];
   const off = engine.onState((state, event) => {
+    anyPositions.push({ at: performance.now(), frame: state.positionFrames });
     if (state.status === 'playing') positions.push({ at: performance.now(), frame: state.positionFrames });
     underruns = state.underruns;
     if (event?.type === 'error') errorCode = event.code;
@@ -127,7 +130,7 @@ export async function runLoad() {
     // report that follows it, so the seek is judged on evidence rather than on timing.
     for (const waitStart = performance.now(); performance.now() - waitStart < 8000;) {
       const at = seekTimes.length > initialSeeks ? seekTimes.at(-1)! : undefined;
-      if (at === undefined || positions.some((item) => item.at > at + 100)) break;
+      if (at === undefined || anyPositions.some((item) => item.at >= at)) break;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     observer && longTasks.push(...observer.takeRecords().map((entry) => entry.duration));
@@ -151,7 +154,7 @@ export async function runLoad() {
         const rate = engine.diagnostics().contextRate.value;
         if (at === undefined || value === undefined || !rate) return false;
         const target = value / 1000 * audio.frames * (rate / audio.sampleRate);
-        return positions.some((item) => item.at >= at && item.frame >= target - rate * 0.25 && item.frame <= target + rate * 4);
+        return anyPositions.some((item) => item.at >= at && item.frame >= target - rate * 0.25 && item.frame <= target + rate * 4);
       })(),
       maxPositionReportGapMs: Math.max(0, ...positions.slice(1).map((item, n) => item.at - positions[n].at)),
       firstPosition: positions[0]?.frame, lastPosition: positions.at(-1)?.frame,
