@@ -259,3 +259,24 @@ describe('PlaybackEngine browser boundary', () => {
     await engine.dispose();
   });
 });
+
+describe('output peak protection (Astra 6.3 audit N2)', () => {
+  it('lowers the output for a float slot above full scale, equally for all slots, and restores it after release', async () => {
+    setupNavigator();
+    const engine = await PlaybackEngine.create();
+    const quiet = source();
+    const hot: DecodedAudio = { ...source(), float: [Float32Array.of(16, -16, 16, -16), Float32Array.of(16, -16, 16, -16)] };
+    await engine.load('A', quiet);
+    const worklet = Worklet.latest!;
+    const volumes = () => worklet.commands.filter(({ type }) => type === 'volume').map(({ gain }) => gain as number);
+    expect(volumes().at(-1)).toBeCloseTo(10 ** (-18 / 20));
+    await engine.load('B', hot, -3);
+    // 16 × −3 dB × −18 dB ≈ +3 dBFS: the output gain must bring the loudest slot to full scale.
+    expect(16 * 10 ** (-3 / 20) * volumes().at(-1)!).toBeCloseTo(1, 6);
+    expect((engine as any).state.protectionDb).toBeCloseTo(20 * Math.log10(1 / (16 * 10 ** (-3 / 20) * 10 ** (-18 / 20))), 6);
+    engine.setVolumeDb(-40);
+    expect(16 * 10 ** (-3 / 20) * volumes().at(-1)!).toBeLessThanOrEqual(1);
+    expect((engine as any).state.protectionDb).toBe(0);
+    await engine.dispose();
+  });
+});

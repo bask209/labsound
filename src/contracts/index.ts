@@ -258,6 +258,8 @@ export interface PlaybackState {
   loop: TimeRange | null;
   underruns: number;
   volumeDb: number;            // user volume, digital, applied identically to all slots
+  /** Extra attenuation (dB, ≤ 0) applied because a loaded slot would otherwise play above full scale. */
+  protectionDb?: number;
 }
 
 export interface DeviceDiagnostic {
