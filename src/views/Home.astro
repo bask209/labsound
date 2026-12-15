@@ -3,17 +3,15 @@ import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import HeroWave from '../components/HeroWave';
 import SoundPad from '../components/SoundPad';
-import RoomGrid from '../components/RoomGrid.astro';
 import RoomArt from '../components/RoomArt.astro';
-import { dict, pathFor } from '../lib/i18n';
+import { dict, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale);
-const questions = [
-  { q: d.home.q1, a: d.home.q1a, href: pathFor('challenge.abx', locale), room: 'lossy' },
-  { q: d.home.q2, a: d.home.q2a, href: pathFor('exhibit.frequency', locale), room: 'frequency' },
-  { q: d.home.q3, a: d.home.q3a, href: pathFor('exhibit.fourier', locale), room: 'waves' },
-];
+const w = d.wayfind;
+const tour = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id));
+const firstRoom = tour[0];
+const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.museum.rooms; return { id, key, ...d.museum.rooms[key] }; });
 ---
 <Base locale={locale} routeId={routeId} title={d.home.title} description={d.meta.description}>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'LabSound', url: new URL(pathFor('home', locale), Astro.site!).href, description: d.meta.description, inLanguage: locale, isAccessibleForFree: true, license: 'https://www.apache.org/licenses/LICENSE-2.0', publisher: { '@type': 'Organization', name: 'LabSound', url: 'https://labsound.org/' } })} />
@@ -41,42 +39,43 @@ const questions = [
     </div>
   </section>
 
-  <section class="wrap tools" aria-labelledby="tools-title">
-    <h2 id="tools-title">{d.home.toolsTitle}</h2>
-    <ul class="tools__list">
-      <li class="tools__item tools__item--abx"><a href={pathFor('challenge.abx', locale)}>
-        <span class="tools__icon" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
-        <strong>{d.home.toolAbx}</strong><span>{d.home.toolAbxBody}</span></a></li>
-      <li class="tools__item tools__item--lab"><a href={pathFor('lab', locale)}>
-        <span class="tools__icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M10 6h20l8 8v28H10z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M16 30v-6M21 34v-14M26 31v-8M31 28v-3" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
-        <strong>{d.home.toolLab}</strong><span>{d.home.toolLabBody}</span></a></li>
-      <li class="tools__item tools__item--quality"><a href={pathFor('quality', locale)}>
-        <span class="tools__icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M8 30v-8a16 16 0 0 1 32 0v8" fill="none" stroke="currentColor" stroke-width="3.5"/><rect x="6" y="28" width="9" height="13" rx="3" fill="currentColor"/><rect x="33" y="28" width="9" height="13" rx="3" fill="currentColor"/></svg></span>
-        <strong>{d.home.toolQuality}</strong><span>{d.home.toolQualityBody}</span></a></li>
+  <section class="wrap start" aria-labelledby="start-title">
+    <h2 id="start-title">{w.startTitle}</h2>
+    <ul class="start__doors">
+      <li class="door door--abx">
+        <span class="door__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
+        <h3>{d.home.toolAbx}</h3>
+        <p>{w.startAbxBody}</p>
+        <a class="btn btn--ink door__go" href={pathFor('challenge.abx', locale)}>{w.startAbxGo}</a>
+      </li>
+      <li class="door door--museum" data-room="waves">
+        <RoomArt room="waves" />
+        <h3>{w.startMuseumTitle}</h3>
+        <p>{w.startMuseumBody}</p>
+        <span class="door__actions">
+          <a class="btn door__go door__go--room" href={pathFor(firstRoom, locale)}>{w.startMuseumGo}</a>
+          <a class="door__alt" href={pathFor('museum', locale)}>{w.startMap}</a>
+        </span>
+      </li>
+      <li class="door door--lab">
+        <span class="door__icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M10 6h20l8 8v28H10z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M16 30v-6M21 34v-14M26 31v-8M31 28v-3" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></span>
+        <h3>{w.startLabTitle}</h3>
+        <p>{w.startLabBody}</p>
+        <a class="btn btn--ink door__go" href={pathFor('lab', locale)}>{w.startLabGo}</a>
+      </li>
     </ul>
   </section>
 
-  <section class="wrap qs" aria-labelledby="q-title">
-    <h2 id="q-title">{d.home.questionsTitle}</h2>
-    <ul class="qs__list">
-      {questions.map((x) => (
-        <li data-room={x.room}>
-          <a href={x.href}>
-            <RoomArt room={x.room} />
-            <span class="qs__q">{x.q}</span>
-            <span class="qs__a">{x.a}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  <section class="rooms" aria-labelledby="rooms-title">
-    <div class="wrap section-head">
-      <h2 id="rooms-title">{d.home.roomsTitle}</h2>
-      <a class="btn" href={pathFor('museum', locale)}>{d.home.allRooms}</a>
-    </div>
-    <RoomGrid locale={locale} liveOnly />
+  <section class="wrap roomstrip" aria-labelledby="rooms-title">
+    <h2 id="rooms-title">{w.roomsTitle}</h2>
+    <ol class="roomstrip__list">
+      {rooms.map((r) => <li data-room={r.key}><a href={pathFor(r.id, locale)} title={r.question}><RoomArt room={r.key} /><span>{r.title}</span></a></li>)}
+    </ol>
+    <p class="roomstrip__also"><span>{w.alsoTitle}:</span>
+      <a href={pathFor('hearing', locale)}>{d.nav.hearing}</a>
+      <a href={pathFor('quality', locale)}>{d.home.toolQuality}</a>
+      <a href={pathFor('guides', locale)}>{w.guides}</a>
+    </p>
   </section>
 
   <section class="promise" aria-labelledby="promise-title">
@@ -111,9 +110,11 @@ const questions = [
   .sticker--mint { background: var(--mint); transform: rotate(-2deg); }
   .hero__ctas { margin-top: var(--s-2); }
   .hero__room { color: #fff; font-weight: 600; justify-self: end; }
-  :global(.hero-inst__views) { justify-self: start; background: rgba(255,255,255,.14); }
-  :global(.hero-inst__views button) { color: #fff; }
-  :global(.hero-inst__views button[aria-pressed='true']) { background: var(--lemon); color: #1A0B47; }
+  :global(.hero-inst__views.seg) { justify-self: start; background: rgba(255,255,255,.14); }
+  :global(.hero-inst__views.seg button) { color: #fff; min-height: 44px; }
+  :global(.hero-inst__views.seg button[aria-pressed='true']) { background: var(--lemon); color: #1A0B47; }
+  :global(.hero-inst__top) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+  :global(.hero-inst__hint) { font-size: var(--step--1); font-weight: 600; color: #E9E3FF; }
   :global(.hero-inst) { margin: var(--s-4) 0 0; display: grid; gap: var(--s-3); background: rgba(16, 4, 70, .28); border-radius: var(--radius-panel); padding: clamp(14px, 2vw, 24px); }
   :global(.hero-inst__canvas) { width: 100%; height: clamp(260px, 34vw, 420px); }
   :global(.hero-inst__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
@@ -122,31 +123,52 @@ const questions = [
   :global(.hero-inst__count) { font: 800 var(--step-3)/1 var(--font-display); min-width: 2ch; color: var(--lemon); }
   :global(.hero-inst figcaption) { font-size: var(--step--1); color: #E9E3FF; }
 
-  .tools { padding-top: var(--s-8); }
-  .tools h2 { font-size: var(--step-3); }
-  .tools__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
-  .tools__item a { display: grid; gap: var(--s-3); align-content: start; height: 100%; padding: clamp(20px, 2.2vw, 30px); border-radius: var(--radius-tile); text-decoration: none; color: #1A0B47; transition: transform .25s var(--ease); }
-  .tools__item a:hover { transform: translateY(-4px); }
-  .tools__item--abx a { background: var(--lemon); }
-  .tools__item--lab a { background: var(--mint); }
-  .tools__item--quality a { background: var(--sky); }
-  .tools__item strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.035em; }
-  .tools__item span:not(.tools__icon) { font-weight: 500; }
-  .tools__icon { display: flex; gap: 6px; height: 48px; align-items: center; }
-  .tools__icon b { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; border: 3px solid currentColor; font: 800 1.1rem var(--font-display); }
-  .tools__icon b:last-child { background: #1A0B47; color: var(--lemon); border-color: #1A0B47; }
-  @media (max-width: 900px) { .tools__list { grid-template-columns: 1fr; } }
-  .qs { padding-block: var(--s-8) var(--s-7); }
-  .qs h2 { font-size: var(--step-4); max-width: 14ch; }
-  .qs__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
-  .qs__list a { display: grid; grid-template-rows: auto 1fr auto; gap: var(--s-3); height: 100%; padding: clamp(20px, 2.2vw, 30px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; transition: transform .25s var(--ease); }
-  .qs__list a:hover { transform: translateY(-4px) rotate(.5deg); }
-  .qs__list :global(.room-art) { height: 150px; width: 100%; }
-  .qs__q { font: 750 var(--step-2)/1.12 var(--font-display); letter-spacing: -.035em; }
-  .qs__a { font-weight: 500; }
-  .rooms { padding-bottom: var(--s-8); }
-  .section-head { display: flex; justify-content: space-between; align-items: end; gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-5); }
-  .section-head h2 { margin: 0; font-size: var(--step-4); max-width: 16ch; }
+  /* ---- ux/nav lane: three doors, ABX first and largest (ADR-009) ---- */
+  .start { padding-top: var(--s-8); }
+  .start h2 { font-size: var(--step-4); max-width: 18ch; margin-bottom: var(--s-5); }
+  .start__doors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto; gap: clamp(10px, 1.4vw, 18px); }
+  .door { position: relative; display: grid; align-content: start; gap: var(--s-3); padding: clamp(22px, 2.6vw, 36px); border-radius: var(--radius-tile); color: #1A0B47; transition: transform .25s var(--ease); }
+  .door:has(.door__go:hover) { transform: translateY(-4px); }
+  .door h3 { font: 780 var(--step-3)/1.05 var(--font-display); letter-spacing: -.04em; margin: 0; }
+  .door p { margin: 0; font-weight: 500; max-width: 44ch; }
+  /* the main button stretches over the whole door: one big target, one accessible name */
+  .door__go::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+  .door__go { justify-self: start; margin-top: var(--s-2); }
+  .door .btn--ink { --btn-bg: #1A0B47; --btn-fg: #fff; --btn-bd: #1A0B47; }
+  .door__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); margin-top: var(--s-2); }
+  .door__actions .door__go { margin-top: 0; }
+  .door__alt { position: relative; z-index: 1; color: inherit; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
+  .door--abx { grid-row: span 2; background: var(--lemon); align-content: center; padding-block: clamp(32px, 5vw, 64px); }
+  .door--abx h3 { font-size: var(--step-5); }
+  .door--abx p { font-size: var(--step-1); }
+  .door__glyph { display: flex; gap: 10px; margin-bottom: var(--s-3); }
+  .door__glyph b { width: clamp(56px, 7vw, 92px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 20px; border: 4px solid #1A0B47; font: 800 var(--step-3) var(--font-display); }
+  .door__glyph b:last-child { background: #1A0B47; color: var(--lemon); }
+  .door--museum { background: var(--room); color: var(--room-fg); grid-template-columns: minmax(0, 1fr) 120px; }
+  .door--museum > :not(:global(.room-art)) { grid-column: 1; }
+  .door--museum :global(.room-art) { grid-column: 2; grid-row: 1 / span 3; width: 120px; height: 120px; align-self: start; }
+  .door__go--room { --btn-bg: var(--room-fg); --btn-fg: var(--room); --btn-bd: var(--room-fg); }
+  .door--lab { background: var(--mint); }
+  .door__icon { height: 48px; }
+  @media (prefers-reduced-motion: reduce) { .door:has(.door__go:hover) { transform: none; } }
+  @media (max-width: 900px) {
+    .start__doors { grid-template-columns: 1fr; }
+    .door--abx { grid-row: auto; }
+    .door--abx h3 { font-size: var(--step-4); }
+  }
+  @media (max-width: 480px) { .door--museum { grid-template-columns: 1fr; } .door--museum :global(.room-art) { display: none; } }
+
+  .roomstrip { padding-block: var(--s-8) var(--s-8); }
+  .roomstrip h2 { font-size: var(--step-3); margin-bottom: var(--s-4); }
+  .roomstrip__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .roomstrip__list a { display: grid; grid-template-rows: 64px auto; gap: 8px; align-content: start; height: 100%; padding: 12px 14px 14px; border-radius: 18px; background: var(--room); color: var(--room-fg); text-decoration: none; font: 720 .95rem/1.15 var(--font-display); letter-spacing: -.02em; transition: transform .2s var(--ease); }
+  .roomstrip__list a:hover { transform: translateY(-3px); }
+  .roomstrip__list :global(.room-art) { width: 100%; height: 64px; }
+  .roomstrip__also { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-4); margin: var(--s-5) 0 0; color: var(--ink-2); font-weight: 600; }
+  .roomstrip__also a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); }
+  @media (max-width: 1000px) { .roomstrip__list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .roomstrip__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .roomstrip__list a { grid-template-rows: 44px auto; } .roomstrip__list :global(.room-art) { height: 44px; } }
+  @media (prefers-reduced-motion: reduce) { .roomstrip__list a:hover { transform: none; } }
   .promise { background: var(--lemon); color: #1A0B47; border-radius: var(--radius-tile); margin-inline: clamp(8px, 1.5vw, 20px); padding-block: var(--s-8); }
   .promise h2 { font-size: var(--step-4); max-width: 14ch; }
   .promise dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin: var(--s-6) 0 0; }
@@ -156,7 +178,7 @@ const questions = [
     .hero__top { grid-template-columns: 1fr; }
     .stickers { justify-items: start; grid-auto-flow: row; padding: 0; }
     .sticker--pink { transform: rotate(2deg) translateX(10px); }
-    .qs__list, .promise dl { grid-template-columns: 1fr; }
+    .promise dl { grid-template-columns: 1fr; }
   }
   @media (max-width: 420px) { .sticker { white-space: normal; } }
 </style>

@@ -1,0 +1,20 @@
+---
+/**
+ * Server-rendered content that belongs to a detail level. It follows <html data-depth> through CSS
+ * (src/styles/depth.css), so it needs no island and works before hydration.
+ *   min="understand"   → shown at Understand and Investigate
+ *   max="explore"      → shown only at Explore (plain-language versions that deeper levels replace)
+ * With `tag`, a small level badge tells the reader which level added the block.
+ */
+import type { Locale } from '../../contracts';
+import { dict } from '../../lib/i18n';
+import '../../styles/depth.css';
+interface Props { locale: Locale; min?: 'understand' | 'investigate'; max?: 'explore' | 'understand'; tag?: boolean; as?: 'div' | 'section' | 'p' | 'aside'; class?: string }
+const { locale, min, max, tag = false, as: Tag = 'div', class: cls } = Astro.props;
+const level = min ? dict(locale).depth[min] : '';
+const bars = min === 'investigate' ? 2 : 1;
+---
+<Tag class:list={['depth-block', cls]} data-depth-min={min} data-depth-max={max}>
+  {tag && min && <span class="depth-tag"><svg class="depth-meter" viewBox="0 0 18 16" width="18" height="16" aria-hidden="true" focusable="false">{[0, 1, 2].map((i) => <rect x={i * 6 + 1} y={10 - i * 4} width="4" height={4 + i * 4} rx="1.5" class={i <= bars ? 'on' : ''} />)}</svg>{level}</span>}
+  <slot />
+</Tag>

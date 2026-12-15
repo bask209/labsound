@@ -20,6 +20,10 @@ export class TransportCore {
     this.nextQuantum = null;
     this.status = 'idle';
     this.revision = 0;
+    // Monotonic count of frames actually rendered (audible envelope) per slot. Seeks and loop wraps move
+    // the position, never this count, so a listener's real listening time can be measured from it.
+    /** @type {Record<string, number>} */
+    this.rendered = {};
   }
 
   command(message) {
@@ -136,6 +140,7 @@ export class TransportCore {
         b *= w;
       }
       const frame = this.position;
+      if (this.envelope > 0) this.rendered[this.active] = (this.rendered[this.active] ?? 0) + 1;
       const fadingIntoEnd = !this.loop && !fade && this.pendingSeek !== null;
       if ((!fadingIntoEnd && b !== 0 && frame >= active.frames) || (from && a !== 0 && frame >= from.frames)) {
         underrun = true;
@@ -177,7 +182,7 @@ export class TransportCore {
       this.nextReport = this.nextQuantum + this.reportInterval;
       this.post({
         type: 'state', status: this.status, activeSlot: this.active,
-        positionFrames: this.position, revision: this.revision,
+        positionFrames: this.position, revision: this.revision, rendered: { ...this.rendered },
       });
     }
   }

@@ -152,6 +152,14 @@ describe('PlaybackEngine browser boundary', () => {
     engine.onState((state) => observed.push(state.activeSlot));
     expect(observed).toEqual([null, 'X', 'X', 'X', 'X', 'A', 'X', 'B', 'X', 'X']);
     expect(engine.diagnostics().appProcessing.map(({ params }) => params.slot)).toEqual(['X', 'X']);
+    // Rendered-frame counters: both private X slots are published together as X, and stale revisions still count.
+    let rendered: Record<string, number> | undefined;
+    engine.onState((state) => { rendered = state.renderedFrames; });
+    worklet.port.onmessage!({ data: {
+      type: 'state', status: 'playing', activeSlot: 'XB', positionFrames: 1, revision: -1, rendered: { XA: 10, XB: 5, A: 3 },
+    } });
+    engine.setVolumeDb(-20);
+    expect(rendered).toEqual({ X: 15, A: 3 });
     await engine.dispose();
   });
 

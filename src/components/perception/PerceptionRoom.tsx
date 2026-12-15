@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
-import { createStaircase, PERCEPTION_STAIRCASES } from '../../lib/experiments/staircase';
+import { createStaircase, lastStep, PERCEPTION_STAIRCASES, provisionalEstimate, staircaseProgress } from '../../lib/experiments/staircase';
+import StaircaseTrack from './StaircaseTrack';
+import { perceptionShortcut } from './perception-keys';
 import { toneSamples, lowpassNoise, withGap, sequence } from '../../lib/dsp/stimuli';
 import { playOnce, playLoop, ramp, type LoopHandle } from '../../lib/state/synth';
-import { stopAll } from '../../lib/state/audio';
-import { saveResult } from '../../lib/state/results';
+import { stopAll, stopAllGeneration } from '../../lib/state/audio';
+import { saveResult, listResults } from '../../lib/state/results';
 import { useDepth, atLeast } from '../../lib/state/depth';
 
 const FS = 48000;
@@ -14,24 +16,74 @@ const TONE_DB = -30, NOISE_DB = -32;
 const coin = (): 0 | 1 => (crypto.getRandomValues(new Uint8Array(1))[0] & 1) as 0 | 1;
 
 type Kind = keyof typeof PERCEPTION_STAIRCASES;
+/** Sound lengths (ms): first sound, silence between, second sound. Must match `stimulus` below. */
+const TIMING: Record<Kind, [number, number, number]> = { pitch: [300, 400, 300], gap: [400, 400, 400] };
+/** How long the right/wrong mark stays before the next pair plays by itself. */
+const FEEDBACK_MS = 750;
+/** Only one experiment listens to the keyboard: the one started last. */
+let keyOwner: Kind | null = null;
+
+type Stage = 'sound1' | 'gap' | 'sound2' | 'answer' | 'feedback' | 'paused';
+/** `step`: what the answer actually did to the level (two-down-one-up), or null when the run just ended. */
+type Step = 'harder' | 'easier' | 'oneMore' | 'floor' | 'ceiling';
+interface Feedback { chosen: 0 | 1; target: 0 | 1; correct: boolean; step: Step | null }
+const STEP_KEY: Record<Step, string> = {
+  harder: 'perception.stepHarder', easier: 'perception.stepEasier', oneMore: 'perception.stepOneMore',
+  floor: 'perception.stepFloor', ceiling: 'perception.stepCeiling',
+};
+interface Result { threshold: number | null; trials: number; reversals: number; previousBest: number | null }
+
+/** The visitor's lowest completed estimate for this task, from results already stored in this browser. */
+async function bestStored(kind: Kind): Promise<number | null> {
+  try {
+    const rows = await listResults();
+    const ths = rows.filter((r) => r?.kind === `perception.${kind}` && r.status === 'completed' && Number.isFinite(r.threshold) && r.threshold > 0).map((r) => r.threshold as number);
+    return ths.length ? Math.min(...ths) : null;
+  } catch { return null; }
+}
 
 function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; equipment: string }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const cfg = PERCEPTION_STAIRCASES[kind];
+  const unit = kind === 'pitch' ? 'Hz' : 'ms';
   const sc = useRef<ReturnType<typeof createStaircase> | null>(null);
-  const [trialN, setTrialN] = useState(0);
-  const [target, setTarget] = useState<0 | 1>(0);
-  const [busy, setBusy] = useState(false);
-  const [heard, setHeard] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [, setVersion] = useState(0);
+  const redraw = () => setVersion((v) => v + 1);
+  const [stage, setStage] = useState<Stage>('sound1');
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [streak, setStreak] = useState(0);
+  const target = useRef<0 | 1>(0);
+  /** One answer per pair, even if two clicks or keys land before the next render. */
+  const answered = useRef(true);
+  /** True once the current pair has played to the end at least once (audit N4). */
+  const heard = useRef(false);
+  const run = useRef(0);
+  const timers = useRef<number[]>([]);
+  const playing = useRef<Promise<void>>(Promise.resolve());
+  const pads = useRef<HTMLDivElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const [best, setBest] = useState<number | null>(null);
   /** The finished row, kept while saving failed so the visitor can retry. */
   type Row = Parameters<typeof saveResult>[0] & Record<string, unknown>;
   const [unsaved, setUnsaved] = useState<Row | null>(null);
   const persist = (row: Row) => {
     setUnsaved(null);
-    saveResult(row).catch(() => setUnsaved(row));
+    saveResult(row).then(() => bestStored(kind).then(setBest)).catch(() => setUnsaved(row));
   };
-  const [result, setResult] = useState<{ threshold: number | null; trials: number; reversals: number } | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   const seed = useRef(1);
+
+  const clearTimers = () => { timers.current.forEach((id) => clearTimeout(id)); timers.current = []; };
+  const later = (ms: number, fn: () => void) => { timers.current.push(window.setTimeout(fn, ms)); };
+  useEffect(() => { bestStored(kind).then(setBest); return () => { run.current++; clearTimers(); if (keyOwner === kind) keyOwner = null; }; }, []);
+
+  // Keep keyboard focus with the task: on the answer pads while running, on "One more round" afterwards.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (running) { begun.current = true; pads.current?.focus({ preventScroll: true }); }
+    else if (begun.current) again.current?.focus({ preventScroll: true });
+  }, [running]);
 
   const stimulus = (which: 0 | 1, value: number) => {
     if (kind === 'pitch') {
@@ -41,54 +93,190 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     const n1 = ramp(lowpassNoise(FS, 400, 8000, seed.current++), FS, 5), n2 = ramp(lowpassNoise(FS, 400, 8000, seed.current++), FS, 5);
     return which === 0 ? sequence(FS, [withGap(n1, FS, value), n2], 400) : sequence(FS, [n1, withGap(n2, FS, value)], 400);
   };
-  const play = async () => {
-    if (!sc.current) return;
-    setBusy(true);
-    try { await playOnce(`perception-${kind}`, stimulus(target, sc.current.state.value), FS, kind === 'pitch' ? TONE_DB : NOISE_DB); setHeard(true); }
-    finally { setBusy(false); }
+
+  /** Play the current pair. The pads light up with each sound; answering opens once the pair has played to the end. */
+  const playPair = async () => {
+    const s = sc.current; if (!s || s.state.done) return;
+    const id = run.current;
+    await playing.current; // never overlap the tail of the previous pair
+    if (id !== run.current) return;
+    clearTimers();
+    const [d1, isi] = TIMING[kind];
+    answered.current = false;
+    setStage('sound1');
+    later(d1, () => setStage((st) => (st === 'sound1' ? 'gap' : st)));
+    later(d1 + isi, () => setStage((st) => (st === 'gap' ? 'sound2' : st)));
+    // playOnce resolves 'completed' only when the pair played to its end (audit N4).
+    const p = playOnce(`perception-${kind}`, stimulus(target.current, s.state.value), FS, kind === 'pitch' ? TONE_DB : NOISE_DB)
+      .catch(() => 'stopped' as const);
+    playing.current = p.then(() => undefined);
+    const outcome = await p;
+    if (id !== run.current) return;
+    clearTimers();
+    // Only a pair that played to the end counts as heard. Stopped (e.g. by the site-wide Stop button): pause, no auto-play.
+    if (outcome === 'completed') heard.current = true;
+    setStage(outcome === 'completed' ? 'answer' : 'paused');
   };
-  const start = () => { sc.current = createStaircase(cfg); setResult(null); setUnsaved(null); setTrialN(1); setTarget(coin()); setHeard(false); };
-  const answer = (a: 0 | 1) => {
-    const s = sc.current!; s.respond(a === target);
-    if (s.state.done) {
-      const th = s.threshold();
-      setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length });
-      persist({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit: kind === 'pitch' ? 'Hz' : 'ms', method: 'labsound.staircase.2down1up@1', equipment: equipment.slice(0, 200) });
-      setTrialN(0);
-    } else { setTrialN(s.state.trials + 1); setTarget(coin()); setHeard(false); }
+
+  const start = () => {
+    run.current++; clearTimers();
+    sc.current = createStaircase(cfg);
+    heard.current = false;
+    keyOwner = kind;
+    setResult(null); setUnsaved(null); setFeedback(null); setStreak(0);
+    target.current = coin();
+    setRunning(true); redraw();
+    playPair();
   };
-  const unit = kind === 'pitch' ? 'Hz' : 'ms';
+
+  const finish = (s: NonNullable<typeof sc.current>) => {
+    const th = s.threshold();
+    setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length, previousBest: best });
+    persist({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit, method: 'labsound.staircase.2down1up@2', equipment: equipment.slice(0, 200) });
+    setRunning(false);
+    if (keyOwner === kind) keyOwner = null;
+  };
+
+  /** Returns true only when the answer was taken (keyboard shortcuts prevent the default action only then). */
+  const answer = (a: 0 | 1): boolean => {
+    const s = sc.current;
+    if (!s || s.state.done || answered.current || !heard.current || !(stage === 'answer' || stage === 'paused')) return false;
+    answered.current = true;
+    const correct = a === target.current;
+    s.respond(correct);
+    clearTimers();
+    const moved = lastStep(s.state);
+    const step: Step | null = s.state.done ? null
+      : moved !== 'same' ? moved
+      : correct ? (s.state.value <= cfg.min ? 'floor' : 'oneMore')
+      : 'ceiling';
+    setFeedback({ chosen: a, target: target.current, correct, step });
+    setStreak((n) => (correct ? n + 1 : 0));
+    setStage('feedback');
+    redraw();
+    const id = run.current, generation = stopAllGeneration();
+    later(FEEDBACK_MS, () => {
+      if (id !== run.current) return;
+      if (s.state.done) { finish(s); return; }
+      setFeedback(null);
+      target.current = coin();
+      heard.current = false;
+      // Stop All during the feedback ends the auto-play chain: the next pair waits for Play again.
+      if (stopAllGeneration() !== generation) { answered.current = false; setStage('paused'); return; }
+      playPair();
+    });
+    return true;
+  };
+  const replay = (): boolean => {
+    if (!(stage === 'answer' || stage === 'paused')) return false;
+    playPair();
+    return true;
+  };
+
+  // Keyboard: ← / 1 first, → / 2 second, Space or R replays, scoped like the ABX trial (Astra UX review #7):
+  // never from dialogs, fields or controls outside this experiment, Space never steals a focused button's
+  // activation, and the default action is prevented only when the shortcut actually acted.
+  const scope = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!running) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (keyOwner !== kind) return;
+      const action = perceptionShortcut(e, scope.current);
+      if (!action) return;
+      const acted = action.kind === 'answer' ? answer(action.choice) : replay();
+      if (acted) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  const fmt = (v: number) => formatNumber(+v.toPrecision(v < 10 ? 2 : 3), locale);
+  const withUnit = (v: number) => `${fmt(v)} ${unit}`;
+  const cents = (hz: number) => 1200 * Math.log2((1000 + hz) / 1000);
+  const s = sc.current;
+  const level = (v: number) => Math.max(1, 1 + Math.round(2 * Math.log2(cfg.start / v)));
+  const canAnswer = heard.current && (stage === 'answer' || stage === 'paused');
+  const pad = (i: 0 | 1) => {
+    const lit = (i === 0 && stage === 'sound1') || (i === 1 && stage === 'sound2');
+    const fb = feedback && (feedback.chosen === i ? (feedback.correct ? ' is-right' : ' is-wrong') : (!feedback.correct && feedback.target === i ? ' is-missed' : ''));
+    return (
+      <button type="button" class={`pc__pad${lit ? ' is-lit' : ''}${fb || ''}`} aria-label={t(i === 0 ? 'perception.first' : 'perception.second')}
+        aria-keyshortcuts={i === 0 ? 'ArrowLeft 1' : 'ArrowRight 2'} aria-disabled={!canAnswer} onClick={() => answer(i)}>
+        <b aria-hidden="true">{i + 1}</b>
+        <span aria-hidden="true">{t(i === 0 ? 'perception.first' : 'perception.second')} <kbd>{i === 0 ? '←' : '→'}</kbd></span>
+      </button>
+    );
+  };
+
+  if (running && s) {
+    const est = provisionalEstimate(cfg, s.state);
+    const pct = Math.round(100 * staircaseProgress(cfg, s.state));
+    const shown = feedback ? s.state.history[s.state.history.length - 1].value : s.state.value;
+    return (
+      <div class="pc__exp pc__exp--run" ref={scope}>
+        <div class="pc__hud">
+          <span class="pc__level">{t('perception.level', { n: level(shown) })}</span>
+          <span class="pc__diff">{kind === 'pitch' ? t('perception.diffPitch', { value: fmt(shown), cents: formatFixed(cents(shown), 0, locale) }) : t('perception.diffGap', { value: fmt(shown) })}</span>
+          {streak >= 2 && <span class="pc__streak" key={streak}>{t('perception.streak', { n: streak })}</span>}
+        </div>
+        <div class="pc__progress" role="progressbar" aria-label={t('perception.progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <span class={`pc__bar pc__bar--${Math.min(20, Math.round(pct / 5))}`} />
+        </div>
+        <StaircaseTrack state={s.state} next={feedback ? (s.state.done ? null : s.state.value) : s.state.value} estimate={est} start={cfg.start} unit={unit} format={fmt}
+          label={t('perception.trackLabel', { n: s.state.trials, r: s.state.reversals.length, value: withUnit(s.state.value) })} estimateLabel={t('perception.trackEstimate')} />
+        <p class="pc__ask">{t(kind === 'pitch' ? 'perception.askPitch' : 'perception.askGap')}</p>
+        <div class="pc__pads" ref={pads} tabIndex={-1} role="group" aria-label={t(kind === 'pitch' ? 'perception.askPitch' : 'perception.askGap')}>
+          {pad(0)}
+          <button type="button" class="pc__again" aria-keyshortcuts="Space" disabled={!(stage === 'answer' || stage === 'paused')} onClick={replay} aria-label={t('perception.replay')}>
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span aria-hidden="true"><kbd>{t('perception.spaceKey')}</kbd></span>
+          </button>
+          {pad(1)}
+        </div>
+        <p class="pc__fb" role="status" aria-live="polite">{feedback
+          ? `${feedback.correct ? t('perception.right') : t(feedback.target === 0 ? 'perception.wasFirst' : 'perception.wasSecond')}${feedback.step ? ` ${t(STEP_KEY[feedback.step])}` : ''}`
+          : stage === 'paused' ? t('perception.paused') : ' '}</p>
+        <p class="small pc__keys">{t('perception.keysHint')}</p>
+      </div>
+    );
+  }
+
+  const th = result?.threshold ?? null;
+  const isBest = th !== null && result!.previousBest !== null && th < result!.previousBest;
   return (
     <div class="pc__exp">
-      {trialN === 0 ? (
-        <>
-          {result && (
-            <div class="pc__result" role="status">
-              {result.threshold === null ? <p>{t('perception.tooFew')}</p> : (
-                <p class="ld__big">{kind === 'pitch'
-                  ? t('perception.pitchResult', { value: formatFixed(result.threshold, 1, locale), cents: formatFixed(1200 * Math.log2((1000 + result.threshold) / 1000), 1, locale) })
-                  : t('perception.gapResult', { value: formatFixed(result.threshold, 1, locale) })}</p>
-              )}
-              <p class="small">{t('perception.resultCounts', { trials: result.trials, reversals: result.reversals })}</p>
-              <p class="small note">{t('perception.resultNote')}</p>
-              {unsaved && (
-                <p class="note" role="alert">{t('perception.saveFailed')}{' '}
-                  <button type="button" class="btn" onClick={() => persist(unsaved)}>{t('perception.saveRetry')}</button></p>
-              )}
-            </div>
+      {result ? (
+        <div class="pc__result" role="status">
+          {th === null ? <p>{t('perception.tooFew')}</p> : (
+            <>
+              <p class="ld__big">{kind === 'pitch'
+                ? t('perception.pitchResult', { value: formatFixed(th, 1, locale), cents: formatFixed(cents(th), 1, locale) })
+                : t('perception.gapResult', { value: formatFixed(th, 1, locale) })}</p>
+              {isBest && <p class="pc__best is-new">{t('perception.newBest')}</p>}
+              {kind === 'pitch' && <p>{cents(th) < 100
+                ? t('perception.pitchMeaning', { cents: formatFixed(cents(th), 1, locale), frac: formatNumber(Math.max(1, Math.round(100 / cents(th))), locale) })
+                : t('perception.pitchMeaningLarge', { cents: formatFixed(cents(th), 1, locale) })}</p>}
+              <p class="small">{t(kind === 'pitch' ? 'perception.pitchNorm' : 'perception.gapNorm')}</p>
+            </>
           )}
-          <button type="button" class="btn btn--solid" onClick={start}>{t('perception.start')}</button>
-        </>
+          {sc.current && <StaircaseTrack state={sc.current.state} next={null} estimate={null} final={th} start={cfg.start} unit={unit} format={fmt}
+            label={t('perception.trackDone', { n: result.trials, r: result.reversals })} estimateLabel={t('perception.trackFinal')} />}
+          <p class="small">{t('perception.resultCounts', { trials: result.trials, reversals: result.reversals })}</p>
+          <p class="small note">{t('perception.resultNote')}</p>
+          {unsaved && (
+            <p class="note" role="alert">{t('perception.saveFailed')}{' '}
+              <button type="button" class="btn" onClick={() => persist(unsaved)}>{t('perception.saveRetry')}</button></p>
+          )}
+        </div>
       ) : (
-        <>
-          <p class="small">{t('perception.trial', { n: trialN })} · {t('perception.current', { value: `${formatNumber(+sc.current!.state.value.toFixed(2), locale)} ${unit}` })}</p>
-          <button type="button" class="btn" onClick={play} disabled={busy}>{heard ? t('perception.replay') : t('perception.playPair')}</button>
-          <div class="ld__pair">
-            <button type="button" class="btn btn--solid abx__answer" disabled={!heard || busy} onClick={() => answer(0)}>{t('perception.first')}</button>
-            <button type="button" class="btn btn--solid abx__answer" disabled={!heard || busy} onClick={() => answer(1)}>{t('perception.second')}</button>
-          </div>
-        </>
+        <p class="small pc__length">{t('perception.sessionLength')}</p>
       )}
+      {!result && best !== null && <p class="pc__best">{t('perception.best', { value: withUnit(best) })}</p>}
+      <div class="pc__go">
+        <button type="button" ref={again} class="btn btn--solid" onClick={start}>{result ? t('perception.oneMore') : t('perception.start')}</button>
+        {result && best !== null && <span class="small">{t('perception.beat', { value: withUnit(best) })}</span>}
+      </div>
+      {!result && <p class="small pc__keys">{t('perception.keysHint')}</p>}
     </div>
   );
 }

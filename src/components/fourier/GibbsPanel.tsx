@@ -4,6 +4,10 @@ import type { Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
 import { seriesCoefficients } from '../../lib/dsp/fourier';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
+import { atLeast, useDepth } from '../../lib/state/depth';
+import { Formula } from '../math/Rich';
+
+export const GIBBS_TEX = '\\lim_{H\\to\\infty} \\frac{\\max S_H - 1}{2} = \\frac{\\operatorname{Si}(\\pi)}{\\pi} - \\frac{1}{2} \\approx 0.0895';
 
 /** Square wave ±1 (jump 2) partial sums near the discontinuity at t = 0. */
 function overshoot(count: number) {
@@ -23,6 +27,7 @@ function overshoot(count: number) {
 export default function GibbsPanel({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [count, setCount] = useState(5);
+  const [depth] = useDepth();
   const canvas = useRef<HTMLCanvasElement>(null);
   const limitId = useId();
   const data = useMemo(() => overshoot(count), [count]);
@@ -48,7 +53,10 @@ export default function GibbsPanel({ locale }: { locale: Locale }) {
         <div class="ff__row"><input id="gibbs-n" type="range" min={1} max={200} value={count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="gibbs-n">{count}</output></div>
       </div>
       <canvas ref={canvas} class="ff__plot" role="img" aria-describedby={limitId} aria-label={t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })} />
-      <p class="readout" aria-live="polite"><strong>{t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })}</strong><br /><span class="small" id={limitId}>{t('fourier.gibbsLimit')}</span></p>
+      {atLeast(depth, 'understand')
+        ? <p class="readout" aria-live="polite"><strong>{t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })}</strong><br /><span class="small" id={limitId}>{t('fourier.gibbsLimit')}</span></p>
+        : <p class="readout" id={limitId}>{t('fourier.ui.gibbsExplore')}</p>}
+      {atLeast(depth, 'investigate') && <Formula tex={GIBBS_TEX} caption={t('fourier.ui.gibbsFormulaCaption')} />}
     </div>
   );
 }

@@ -1,0 +1,86 @@
+/**
+ * A live additive voice for the homepage instruments: one sine oscillator per harmonic, all fed by a single
+ * fundamental-frequency source through ×n gains, so
+ *  - pitch glides are phase-continuous (oscillators integrate frequency; nothing restarts or is swapped),
+ *  - the harmonics stay locked in phase to the fundamental through any glide (same source, exact ×n),
+ *  - adding or removing a harmonic is a smoothed gain change, never a waveform step,
+ *  - start and stop use 30 ms fades, so there are no clicks.
+ * Same safety rules as playLoop: started from a user gesture, conservative level, hard level cap, registered
+ * with the global Stop All bus, and a start that loses a race with Stop All stays silent.
+ */
+import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration, synthOutput } from '../state/audio';
+
+export interface VoiceParams {
+  /** Fundamental, Hz. */
+  f: number;
+  /** Linear amplitude of harmonic n at index n − 1. Their sum must stay ≤ 1 for a clip-free signal. */
+  amps: readonly number[];
+}
+export interface AdditiveVoice {
+  /** Glide to new parameters (time constants in seconds; defaults suit dragging). */
+  set(p: VoiceParams, tauF?: number, tauA?: number): void;
+  stop(): void;
+  onstop?: () => void;
+}
+
+const FADE = 0.03;
+/** Harmonics above this are muted: inaudible to most adults and a source of aliasing near Nyquist. */
+const CEILING = 18000;
+
+export async function startAdditiveVoice(id: string, p: VoiceParams, gainDb = -24): Promise<AdditiveVoice> {
+  const generation = stopAllGeneration();
+  const ctx = await getAudioContext();
+  const handle: AdditiveVoice = { set: () => {}, stop: () => {} };
+  if (stopAllGeneration() !== generation) { setTimeout(() => handle.onstop?.(), 0); return handle; }
+
+  const t0 = ctx.currentTime;
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0, t0);
+  out.gain.linearRampToValueAtTime(dbToGain(Math.min(gainDb, 0)), t0 + FADE);
+  out.connect(synthOutput(ctx)); // follows the starting-volume preference like every synthesized sound
+  const fund = ctx.createConstantSource();
+  fund.offset.setValueAtTime(p.f, t0);
+  const nyq = Math.min(CEILING, ctx.sampleRate * 0.45);
+  const voices = p.amps.map((a, i) => {
+    const n = i + 1;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(0, t0);
+    const mul = ctx.createGain(); mul.gain.value = n;
+    fund.connect(mul).connect(osc.frequency);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(n * p.f < nyq ? Math.max(0, a) : 0, t0);
+    osc.connect(g).connect(out);
+    osc.start(t0);
+    return { osc, g, n };
+  });
+  fund.start(t0);
+
+  let stopped = false;
+  handle.set = (q, tauF = 0.035, tauA = 0.03) => {
+    if (stopped) return;
+    const t = ctx.currentTime;
+    fund.offset.setTargetAtTime(q.f, t, tauF);
+    for (const v of voices) {
+      const a = q.amps[v.n - 1] ?? 0;
+      v.g.gain.setTargetAtTime(v.n * q.f < nyq ? Math.max(0, Math.min(1, a)) : 0, t, tauA);
+    }
+  };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    const t = ctx.currentTime;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(out.gain.value, t);
+    out.gain.linearRampToValueAtTime(0, t + FADE);
+    const end = t + FADE + 0.02;
+    fund.stop(end);
+    for (const v of voices) v.osc.stop(end);
+    setTimeout(() => { try { out.disconnect(); fund.disconnect(); } catch { /* already gone */ } }, (FADE + 0.08) * 1000);
+    unregisterSound(id, stop);
+    handle.onstop?.();
+  };
+  handle.stop = stop;
+  registerSound(id, stop);
+  return handle;
+}

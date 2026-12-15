@@ -13,7 +13,7 @@ import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/sta
 import { compare, type Comparison } from '../../lib/compare/pipeline';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
-  acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, noteAbxAnswer, pointToAbxRun, readAbxResume,
+  acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, discardAbxRun, noteAbxAnswer, pointToAbxRun, readAbxResume,
   sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
 } from '../../lib/experiments/abx-resume';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
@@ -23,6 +23,11 @@ import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
 import { updateAbxRun, getActiveProfile, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
+import { useDepth, atLeast } from '../../lib/state/depth';
+import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
+import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, type PreparedMaterial } from './abx-material';
+import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
@@ -52,7 +57,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [phase, setPhase] = useState<Phase>(files ? 'configure' : 'preparing');
   const [checks, setChecks] = useState([false, false, false]);
   const [err, setErr] = useState<string | null>(null);
-  const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | null>(null);
+  const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | 'discarded' | null>(null);
   const [beginning, setBeginning] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [trialPending, setTrialPending] = useState(false);
@@ -63,7 +68,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   // Confirmed listening: answers unlock only after the worklet has RENDERED at least X_MIN_S of X in this trial
   // (measured from its position reports, not from button presses). Nothing here reveals which slot X is.
   const [xHeard, setXHeard] = useState(false);
-  // frames of X credited only between two CONSECUTIVE reports with X active and no user action in between
+  // X credit = growth of the worklet's monotonic rendered-frame counter for X (Astra UX review #2). Seeks and loop
+  // wraps move the position, never that counter. `last` is the counter at the previous report (null = re-baseline).
   const xTrack = useRef<{ session: AbxSession | null; trial: number; frames: number; last: number | null }>({ session: null, trial: -1, frames: 0, last: null });
   const resetGate = () => { xTrack.current = { session: null, trial: -1, frames: 0, last: null }; answering.current = false; setXHeard(false); };
   const answering = useRef(false);
@@ -73,6 +79,35 @@ export default function AbxTest({ locale, files, preparePair }: {
   const unsub = useRef<(() => void) | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [resume, setResume] = useState<Extract<AbxResume, { status: 'ready' }> | null>(null);
+  // Presentation-only transport state: which pad the listener last pressed, the playhead and the optional loop.
+  const [activePad, setActivePad] = useState<'A' | 'B' | 'X' | null>(null);
+  const [timeline, setTimeline] = useState<{ rate: number; total: number } | null>(null);
+  const [loopOn, setLoopOn] = useState(false);
+  const [loopRegion, setLoopRegion] = useState<[number, number]>([0, 0]);
+  const pos = useRef<PosSample>({ frames: 0, at: 0, playing: false, rate: 48000 });
+  const root = useRef<HTMLElement>(null);
+  const [depth] = useDepth();
+  const [dragOver, setDragOver] = useState<0 | 1 | null>(null);
+  /** The frozen material of the current preparation (audit H6) and the id of the preparation job in flight. */
+  const prepared = useRef<PreparedMaterial | null>(null);
+  const prepJob = useRef(0);
+  const restoredMeta = useRef<ResumeMeta | null>(null);
+  const timelineRef = useRef<{ rate: number; total: number } | null>(null);
+  const loopRef = useRef<{ on: boolean; region: [number, number] }>({ on: false, region: [0, 0] });
+  /** The same loop applies to every slot; it is a listening aid and is not part of the stored record. */
+  /**
+   * Forget the playhead, timeline and loop of any earlier preparation (Astra UX review #5). Called whenever a new
+   * preparation starts or the current one is abandoned; a mid-trial slot reload of the same run keeps them.
+   */
+  function resetTransport() {
+    timelineRef.current = null; setTimeline(null);
+    loopRef.current = { on: false, region: [0, 0] }; setLoopRegion([0, 0]); setLoopOn(false);
+    setActivePad(null);
+    pos.current = { ...pos.current, frames: 0, at: performance.now(), playing: false };
+  }
+  function applyLoopTo(engine: PlaybackEngine, region: [number, number], rate: number) {
+    try { engine.setLoop(loopRef.current.on ? { start: region[0], end: region[1], sampleRate: rate } : null); } catch { /* another player's shorter slot: leave unlooped */ }
+  }
 
   const owner = useRef<RunOwner | null>(null);
   const page = useRef({ visible: true, generation: 0 });
@@ -99,6 +134,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       const { source, clipId, variantId, n, checks } = r.meta;
       setSource(source); setClipId(clipId); setVariantId(variantId); setN(n); setChecks(checks);
     }
+    restoredMeta.current = r.meta ?? null;
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
     else showResult(r.result);
   }
@@ -167,30 +203,55 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
 
   async function prepare() {
-    if (source === 'library' && !clip) return;
-    if (source === 'files' && !(userFiles[0] && userFiles[1])) return;
+    // One selection snapshot per job (audit H6): the form is disabled while preparing, and a superseded job is dropped.
+    const sel = { source, clipId, variantId, n, clip, files: userFiles };
+    if (sel.source === 'library' && !sel.clip) return;
+    if (sel.source === 'files' && !(sel.files[0] && sel.files[1])) return;
+    const job = ++prepJob.current;
+    const stale = () => job !== prepJob.current || !alive.current;
+    prepared.current = null; cmp.current = null;
+    resetTransport();
     setPhase('preparing'); setErr(null);
     try {
-      let a: FileAudio, b: FileAudio;
-      if (source === 'files') { a = userFiles[0]!.audio; b = userFiles[1]!.audio; if (a.channels !== b.channels) throw { code: 'E_UNSUPPORTED_LAYOUT' }; }
-      else {
-        const master = clip!.variants.find((v) => v.id === 'flac')!, cand = clip!.variants.find((v) => v.id === variantId)!;
-        [a, b] = await Promise.all([loadVariant(clip!, master), loadVariant(clip!, cand)]);
+      let a: FileAudio, b: FileAudio, hashes: [string, string];
+      if (sel.source === 'files') {
+        a = sel.files[0]!.audio; b = sel.files[1]!.audio; if (a.channels !== b.channels) throw { code: 'E_UNSUPPORTED_LAYOUT' };
+        const ha = a.descriptor.sha256, hb = b.descriptor.sha256;
+        if (!ha || !hb) throw { code: 'E_DECODE_FAILED' };
+        hashes = [ha, hb];
+      } else {
+        const master = sel.clip!.variants.find((v) => v.id === 'flac')!, cand = sel.clip!.variants.find((v) => v.id === sel.variantId)!;
+        [a, b] = await Promise.all([loadVariant(sel.clip!, master), loadVariant(sel.clip!, cand)]);
+        // The bytes actually fetched must be the assets the manifest describes (Astra UX review #6).
+        const ha = a.descriptor.sha256, hb = b.descriptor.sha256;
+        if (ha !== master.sha256 || hb !== cand.sha256) throw { code: 'E_CHECKSUM_MISMATCH' };
+        hashes = [ha, hb];
       }
-      const c = source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
+      if (stale()) return;
+      const c = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
         ? await preparePair(a, b) : compare(a, b);
+      if (stale()) return;
       // A formal test needs aligned, same-polarity material whose levels verifiably match after gain (Astra 6.3 audit H4, H5).
       const refusal = !c.eligible ? 'E_ALIGNMENT_UNCERTAIN'
         : c.alignment.polarityInverted ? 'E_POLARITY_INVERTED'
         : c.gain.status !== 'refused' ? null
         : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
-      if (refusal) { setErr(refusal); setPhase('configure'); return; }
+      if (refusal) { setErr(refusal); setPhase(resume ? 'resume' : 'configure'); return; }
       cmp.current = c;
+      const gains = { ref: c.gain.gainsDb.ref ?? 0, cand: c.gain.gainsDb.cand ?? 0 };
+      prepared.current = freezeMaterial({
+        source: sel.source, clipId: sel.clipId, variantId: sel.variantId, n: sel.n,
+        hashes,
+        range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate },
+        gains,
+        // Null test = both slots would play exactly the same samples (Astra UX review #4), not "same file id or hash".
+        nullTest: identicalPlayback(c.ref, c.cand, gains.ref, gains.cand),
+      });
       if (resume) { await continueResume(); return; }
       // Disclose a known mono fold-down before consent, not only after an optional preview.
       monoShown.current = await readOutput();
       setPhase('setup');
-    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase('configure'); }
+    } catch (e: any) { if (!stale()) { setErr(e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); } }
   }
 
   /** Output channels the browser reports (0 = unknown). Recorded with results; a known mono route is disclosed in setup. */
@@ -221,6 +282,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     if (!alive.current) throw { code: 'E_CANCELLED' };
     claim('abx');
     engine.stop();
+    engine.setLoop(null); // a loop left by another player must not block loading these slots
     releaseSlots();
     // Each slot is bound to this mount: unmounting releases it and cancels a load still in the queue.
     const mk = (ch: Float32Array[]): DecodedAudio => {
@@ -236,6 +298,15 @@ export default function AbxTest({ locale, files, preparePair }: {
     await engine.load('XB', mk(c.cand), gB);
     if (!alive.current) { releaseSlots(); throw { code: 'E_CANCELLED' }; }
     engine.switchTo('A');
+    const rate = engine.diagnostics().contextRate.value ?? c.sampleRate;
+    const total = Math.round(c.ref[0].length * rate / c.sampleRate);
+    const tl = timelineRef.current;
+    if (!tl || tl.total !== total || tl.rate !== rate) {
+      timelineRef.current = { rate, total }; setTimeline({ rate, total });
+      loopRef.current = { on: false, region: [0, total] }; setLoopRegion([0, total]); setLoopOn(false);
+    }
+    pos.current = { frames: 0, at: performance.now(), playing: false, rate };
+    if (loopRef.current.on) applyLoopTo(engine, loopRef.current.region, rate);
     unsub.current?.();
     unsub.current = engine.onState((s: PlaybackState, ev) => {
       const sess = session.current;
@@ -248,17 +319,17 @@ export default function AbxTest({ locale, files, preparePair }: {
       }
       if (running && ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
       if (currentOwner() !== 'abx') { setPlaying(false); xTrack.current.last = null; return; } // another player's transport
+      pos.current = { frames: s.positionFrames, at: performance.now(), playing: s.status === 'playing', rate: s.contextRate };
       setPlaying(s.status === 'playing');
       if (!running || answering.current || owner.current?.writing) return;
       if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
-      if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: null }; setXHeard(false); return; }
-      if (s.status === 'playing' && s.activeSlot === 'X') {
-        const d = x.last === null ? 0 : s.positionFrames - x.last;
-        if (d > 0 && d < s.contextRate) x.frames += d; // ignore seeks and loop wraps
-        x.last = s.positionFrames;
-        if (x.frames >= X_MIN_S * s.contextRate) setXHeard(true);
-      } else x.last = null;
+      if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: s.renderedFrames?.X ?? 0 }; setXHeard(false); return; }
+      const heard = s.renderedFrames?.X ?? 0;
+      // A smaller counter means a new output node: re-baseline without credit.
+      if (x.last !== null && heard > x.last) x.frames += heard - x.last;
+      x.last = heard;
+      if (x.frames >= X_MIN_S * s.contextRate) setXHeard(true);
     });
     return engine;
   }
@@ -273,10 +344,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   async function continueResume() {
     const r = resume!;
     const { meta } = r;
-    if (meta.source === 'files') {
-      const h = [userFiles[0]?.audio.descriptor.sha256, userFiles[1]?.audio.descriptor.sha256];
-      if (!meta.fileHashes || h[0] !== meta.fileHashes[0] || h[1] !== meta.fileHashes[1]) { setErr('resumeMismatch'); setPhase('resume'); return; }
-    }
+    // Resume only onto exactly the original preparation, for library and personal files alike (audit H6).
+    if (!prepared.current || !matchesRun(prepared.current, r.session.exportState().config, meta)) { setErr('resumeMismatch'); setPhase('resume'); return; }
     const generation = page.current.generation;
     const run = await ownRun(r.session.exportState().config.id, generation);
     if (!run) {
@@ -316,7 +385,8 @@ export default function AbxTest({ locale, files, preparePair }: {
     const onVolume = () => { volumeChanged = true; };
     window.addEventListener('labsound:volume', onVolume);
     try {
-      const c = cmp.current!;
+      const c = cmp.current!, mat = prepared.current;
+      if (!mat) throw { code: 'E_ABX_STORAGE' };
       const engine = await loadEngine();
       engine.pause(); engine.seek(0);
       if (routeChanged) { setErr('E_CONDITIONS_CHANGED'); return; }
@@ -325,9 +395,9 @@ export default function AbxTest({ locale, files, preparePair }: {
         monoShown.current = true; return;
       }
       const next = createAbx({
-        id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: n,
-        sourceA: source === 'files' ? 'user-file-A' : `${clipId}/flac`, sourceB: source === 'files' ? 'user-file-B' : `${clipId}/${variantId}`,
-        range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate }, gainDecision: c.gain, alpha: 0.05,
+        id: crypto.randomUUID(), kind: 'abx', protocolVersion: 'labsound.abx@1', trials: mat.n,
+        sourceA: mat.sourceA, sourceB: mat.sourceB,
+        range: { ...mat.range }, gainDecision: c.gain, alpha: 0.05,
         createdAt: new Date().toISOString(),
       });
       const id = next.exportState().config.id;
@@ -336,8 +406,10 @@ export default function AbxTest({ locale, files, preparePair }: {
         if (alive.current && generation === page.current.generation) setPhase('busy');
         return;
       }
-      const a = userFiles[0]?.audio.descriptor.sha256, b = userFiles[1]?.audio.descriptor.sha256;
-      const meta: ResumeMeta = { source, clipId, variantId, n, checks, fileHashes: source === 'files' && a && b ? [a, b] : undefined,
+      const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks,
+        fileHashes: mat.source === 'files' ? [mat.hashes[0], mat.hashes[1]] : undefined,
+        libraryHashes: mat.source === 'library' ? [mat.hashes[0], mat.hashes[1]] : undefined,
+        nullTest: mat.nullTest,
         volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await sealAbxRun(next, meta);
       const channels = await liveChannels();
@@ -371,11 +443,11 @@ export default function AbxTest({ locale, files, preparePair }: {
     // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
     const engine = currentOwner() === 'abx' ? await getEngine() : await loadEngine();
     if (owner.current !== run) return;
-    xTrack.current.last = null;
     engine.switchTo(sess.route(slot));
+    setActivePad(slot);
     if (!playing) await engine.play();
   }
-  async function pause() { xTrack.current.last = null; (await getEngine()).pause(); }
+  async function pause() { (await getEngine()).pause(); }
 
   async function answer(a: 'A' | 'B') {
     const sess = session.current, run = owner.current;
@@ -402,6 +474,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
 
   function pauseTrial() {
+    setActivePad(null);
     if (currentOwner() === 'abx') void getEngine().then((engine) => { engine.pause(); engine.seek(0); engine.switchTo('A'); });
   }
 
@@ -489,12 +562,15 @@ export default function AbxTest({ locale, files, preparePair }: {
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
   function resultRecord<R extends ExperimentResult>(r: R, meta?: ResumeMeta) {
-    const context = meta ?? { source, clipId, variantId, checks };
+    const p = prepared.current;
+    const context = meta ?? (p ? { source: p.source, clipId: p.clipId, variantId: p.variantId, checks } : { source, clipId, variantId, checks });
+    const nullTest = meta?.nullTest ?? p?.nullTest;
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
     return { ...r,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
+      ...(nullTest !== undefined && { nullTest }),
     };
   }
   function invalidate(key: string) {
@@ -504,13 +580,27 @@ export default function AbxTest({ locale, files, preparePair }: {
     pauseTrial();
     void writeTrial(run, sess, { reason: key });
   }
+  /** Pause: leave the run on this device, resumable from the continue screen (wording: abortConfirm). */
   function abort() {
     if (!confirm(t('abx.abortConfirm'))) return;
     pauseTrial();
     releaseRun();
-    restart();
+    session.current = null; conditions.current = null; resetGate();
+    void restorePage();
+  }
+  /** Discard: delete the unfinished run, its key and this tab's pointer now (audit M1). */
+  async function discardRun() {
+    const run = owner.current;
+    if (!run || run.writing || !confirm(t('abx.discardConfirm'))) return;
+    pauseTrial();
+    releaseRun(run);
+    try { await discardAbxRun(run.id); } catch (error) { storageError(error); return; }
+    resetSetup();
+    setNotice('discarded');
   }
   function resetSetup() {
+    prepJob.current++; prepared.current = null; restoredMeta.current = null;
+    resetTransport();
     resetGate(); setTrialPending(false); setErr(null); setNotice(null); setResume(null); session.current = null; conditions.current = null;
     setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure');
   }
@@ -524,22 +614,70 @@ export default function AbxTest({ locale, files, preparePair }: {
     return () => window.removeEventListener('labsound:volume', onVolume);
   }, []);
 
+  /* ---------- transport for the trial screen (presentation only; play/answer stay the protocol entry points) ---------- */
+  function tapPad(slot: 'A' | 'B' | 'X') {
+    if (playing && activePad === slot) void pause(); else void play(slot);
+  }
+  function togglePlay() {
+    if (playing) void pause(); else void play(activePad ?? 'A');
+  }
+  async function transport(): Promise<PlaybackEngine | null> {
+    const run = owner.current, sess = session.current;
+    if (!run || run.writing || answering.current || !sess || currentOwner() !== 'abx') return null;
+    return getEngine();
+  }
+  async function seekTo(frame: number) {
+    const engine = await transport();
+    if (!engine) return;
+    engine.seek(Math.max(0, Math.round(frame)));
+    pos.current = { ...pos.current, frames: frame, at: performance.now() };
+  }
+  async function changeLoop(region: [number, number], on = true) {
+    loopRef.current = { on, region }; setLoopRegion(region); setLoopOn(on);
+    const engine = await transport();
+    if (!engine || !timelineRef.current) return;
+    applyLoopTo(engine, region, timelineRef.current.rate);
+  }
+
+  // Shortcuts apply only to the trial and never to other controls, dialogs or consumed events (audit M10).
   useEffect(() => {
     if (phase !== 'trial') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-      const k = e.key.toLowerCase();
-      if (k === 'a') play('A'); else if (k === 'b') play('B'); else if (k === 'x') play('X');
-      else if (k === '1') answer('A'); else if (k === '2') answer('B');
-      else if (k === ' ') { e.preventDefault(); pause(); } else return;
+      const action = trialShortcut(e, root.current);
+      if (!action) return;
+      e.preventDefault();
+      if (action.kind === 'play') tapPad(action.slot);
+      else if (action.kind === 'answer') void answer(action.choice);
+      else togglePlay();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, playing, xHeard]);
+  }, [phase, playing, xHeard, activePad]);
 
   /* ---------------- render ---------------- */
+  const ACCEPT = 'audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg';
+  const busy = phase === 'preparing';
+  const filePicker = (i: 0 | 1, rate: boolean) => (
+    <div class={`field abx__file abx-drop${dragOver === i ? ' is-over' : ''}${userFiles[i] ? ' is-filled' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setDragOver(i); }} onDragLeave={() => setDragOver(null)}
+      onDrop={(e) => { e.preventDefault(); setDragOver(null); if (!busy) void pickFile(i, e.dataTransfer?.files?.[0]); }}>
+      <span class="abx-drop__slot" aria-hidden="true">{i === 0 ? 'A' : 'B'}</span>
+      <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
+      <label class="btn" aria-disabled={busy}>{fileBusy[i] ? t('common.loading') : userFiles[i] ? t('abx.changeFile') : t('abx.chooseFile')}
+        <input type="file" class="visually-hidden" accept={ACCEPT} disabled={busy} aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
+      </label>
+      {userFiles[i]
+        ? <span class="small abx__fname">{userFiles[i]!.name}{rate && ` · ${formatNumber(userFiles[i]!.audio.sampleRate / 1000, locale)} kHz`}</span>
+        : <span class="small abx-drop__hint">{t('abx.dropHint')}</span>}
+    </div>
+  );
+  const errorBlock = (onLibrary?: () => void) => err && (isRefusal(err)
+    ? <RefusalHelp t={t} code={err} onLibrary={onLibrary} />
+    : <p class="error" role="alert">{err === 'resumeMismatch' ? t('abx.resumeMismatch') : t(`errors.${err}`)}</p>);
+
   if (phase === 'busy') return (
-    <section class="abx abx--resume" aria-labelledby="abx-h">
+    <section class="abx abx--formal abx--resume" aria-labelledby="abx-h">
+      <Stepper t={t} current={2} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.resumeBusy')}</h2>
       <div class="cluster">
         <a class="btn" href={pathFor('challenges', locale)}>{t('abx.resumeBack')}</a>
@@ -550,27 +688,22 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   if (phase === 'resume' && resume) {
     const { meta } = resume;
+    const done = resume.session.current(), total = resume.session.publicView().n;
     return (
-    <section class="abx abx--resume" aria-labelledby="abx-h">
+    <section class="abx abx--formal abx--resume" aria-labelledby="abx-h">
+      <Stepper t={t} current={2} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.resumeTitle')}</h2>
-      <p>{t('abx.resumeBody', { n: resume.session.current() + 1, total: resume.session.publicView().n })}</p>
+      <p>{t('abx.resumeBody', { n: done + 1, total })}</p>
+      <div class="abx__progress abx-prog" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => <i class={i < done ? 'is-done' : i === done ? 'is-now' : ''} />)}
+      </div>
       {meta.source === 'files' && (
         <>
           <p class="small note">{t('abx.resumeFiles')}</p>
-          <div class="abx__grid">
-            {([0, 1] as const).map((i) => (
-              <div class="field abx__file">
-                <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
-                <label class="btn">{fileBusy[i] ? t('common.loading') : t('abx.chooseFile')}
-                  <input type="file" class="visually-hidden" accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
-                </label>
-                {userFiles[i] && <span class="small abx__fname">{userFiles[i]!.name}</span>}
-              </div>
-            ))}
-          </div>
+          <div class="abx-files">{filePicker(0, false)}{filePicker(1, false)}</div>
         </>
       )}
-      {err && <p class="error" role="alert">{err === 'resumeMismatch' ? t('abx.resumeMismatch') : t(`errors.${err}`)}</p>}
+      {errorBlock()}
       <div class="cluster">
         <button type="button" class="btn btn--solid" onClick={prepare} disabled={meta.source === 'files' && !(userFiles[0] && userFiles[1])}>{t('abx.resumeBtn')}</button>
         <button type="button" class="btn" onClick={restart}>{t('abx.discard')}</button>
@@ -579,122 +712,187 @@ export default function AbxTest({ locale, files, preparePair }: {
     );
   }
 
+  const trialsField = (
+    <div class="field abx-trials"><label for="abx-n">{t('abx.trials')}</label>
+      <select id="abx-n" value={n} disabled={busy} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select>
+      <span class="small abx-trials__hint">{t('abx.trialsHint', { c: criticalScore(n), n })}</span>
+    </div>
+  );
+
   if (phase === 'configure' || phase === 'preparing' || phase === 'resume') return (
-    <section class="abx abx--config" aria-labelledby="abx-h">
+    <section class="abx abx--formal abx--config" aria-labelledby="abx-h">
+      <Stepper t={t} current={0} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step1')}</h2>
       {notice && <p class="note" role="status">{t(`abx.${notice}`)}</p>}
+      <div class="abx-how" role="group" aria-label={t('abx.howTitle')}>
+        <div class="abx-how__tile abx-how__tile--a"><b aria-hidden="true">A</b><span>{t('abx.howA')}</span></div>
+        <div class="abx-how__tile abx-how__tile--b"><b aria-hidden="true">B</b><span>{t('abx.howB')}</span></div>
+        <div class="abx-how__tile abx-how__tile--x"><b aria-hidden="true">X</b><span>{t('abx.howX')}</span></div>
+        <p class="abx-how__goal">{t('abx.howGoal')}</p>
+      </div>
       <div class="field">
         <span class="label" id="abx-src">{t('abx.source')}</span>
-        <div class="seg" role="group" aria-labelledby="abx-src">
-          <button type="button" aria-pressed={source === 'library'} onClick={() => setSource('library')}>{t('abx.sourceLibrary')}</button>
-          <button type="button" aria-pressed={source === 'files'} onClick={() => setSource('files')}>{t('abx.sourceFiles')}</button>
+        <div class="abx-src" role="group" aria-labelledby="abx-src">
+          <button type="button" aria-pressed={source === 'library'} aria-describedby="abx-src-lib" disabled={busy} onClick={() => { setSource('library'); setErr(null); }}>
+            {t('abx.sourceLibrary')}<span id="abx-src-lib" class="abx-src__desc" aria-hidden="true">{t('abx.sourceLibraryDesc')}</span>
+          </button>
+          <button type="button" aria-pressed={source === 'files'} aria-describedby="abx-src-files" disabled={busy} onClick={() => { setSource('files'); setErr(null); }}>
+            {t('abx.sourceFiles')}<span id="abx-src-files" class="abx-src__desc" aria-hidden="true">{t('abx.sourceFilesDesc')}</span>
+          </button>
         </div>
       </div>
       {source === 'files' ? (
-        <div class="abx__grid">
-          {([0, 1] as const).map((i) => (
-            <div class="field abx__file">
-              <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
-              <label class="btn">
-                {fileBusy[i] ? t('common.loading') : t('abx.chooseFile')}
-                <input type="file" class="visually-hidden" accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg" aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
-              </label>
-              {userFiles[i] && <span class="small abx__fname">{userFiles[i]!.name} · {formatNumber(userFiles[i]!.audio.sampleRate / 1000, locale)} kHz</span>}
-            </div>
-          ))}
-          <div class="field"><label for="abx-n">{t('abx.trials')}</label>
-            <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
-        </div>
+        <>
+          <div class="abx-files">{filePicker(0, true)}{filePicker(1, true)}</div>
+          <p class="small note">{t('abx.filesHint')}</p>
+        </>
       ) : (
-      <div class="abx__grid">
-        <div class="field"><label for="abx-clip">{t('abx.material')}</label>
-          <select id="abx-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
-        <div class="field"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">{t('abx.fixedA')}</p></div>
-        <div class="field"><label for="abx-var">{t('abx.versionB')}</label>
-          <select id="abx-var" value={variantId} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{v === 'flac' ? t('abx.nullOption') : LABEL[v]}</option>)}</select></div>
-        <div class="field"><label for="abx-n">{t('abx.trials')}</label>
-          <select id="abx-n" value={n} onChange={(e) => setN(+(e.target as HTMLSelectElement).value)}>{[10, 16, 20, 25].map((x) => <option value={x}>{x}</option>)}</select></div>
-      </div>
+        <>
+          <div class="field"><label for="abx-clip">{t('abx.material')}</label>
+            <select id="abx-clip" value={clipId} disabled={busy} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
+          <div class="abx-pair">
+            <div class="field abx-pair__side abx-pair__side--a"><span class="label">{t('abx.versionA')}</span><p class="abx__fixed">{t('abx.fixedA')}</p></div>
+            <span class="abx-pair__vs" aria-hidden="true">{t('abx.versus')}</span>
+            <div class="field abx-pair__side abx-pair__side--b"><label for="abx-var">{t('abx.versionB')}</label>
+              <select id="abx-var" value={variantId} disabled={busy} onChange={(e) => setVariantId((e.target as HTMLSelectElement).value)}>{VARIANTS.map((v) => <option value={v}>{v === 'flac' ? t('abx.nullOption') : LABEL[v]}</option>)}</select></div>
+          </div>
+          <ClipCredit clip={clip} locale={locale} />
+          {variantId === 'flac' && <p class="small note">{t('abx.nullNote')}</p>}
+        </>
       )}
-      {source === 'library' && <ClipCredit clip={clip} locale={locale} />}
-      {source === 'files' && <p class="small note">{t('abx.filesHint')}</p>}
-      {source === 'library' && variantId === 'flac' && <p class="small note">{t('abx.nullNote')}</p>}
+      {trialsField}
       <p class="small">{t('abx.trialsNote')}</p>
-      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : !(userFiles[0] && userFiles[1]))}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
+      {errorBlock(source === 'files' ? () => { setSource('library'); setErr(null); } : undefined)}
+      <div class="abx-go">
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : !(userFiles[0] && userFiles[1]))}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
+        <span class="small">{t('abx.prepareHint')}</span>
+      </div>
     </section>
   );
 
-  if (phase === 'setup') return (
-    <section class="abx abx--setup" aria-labelledby="abx-h">
-      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step2')}</h2>
-      <p role="status">{t('abx.prepared')}</p>
+  if (phase === 'setup') {
+    const ready = checks.every(Boolean);
+    return (
+    <section class="abx abx--formal abx--setup" aria-labelledby="abx-h">
+      <Stepper t={t} current={1} />
+      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.stepCheck')}</h2>
+      <p role="status" class="abx-ready">{t('abx.prepared')}</p>
       <fieldset class="abx__checks" disabled={beginning}>
         <legend>{t('abx.checklistTitle')}</legend>
         {(['check1', 'check2', 'check3'] as const).map((k, i) => (
-          <label><input type="checkbox" checked={checks[i]} onChange={(e) => { const c = [...checks]; c[i] = (e.target as HTMLInputElement).checked; setChecks(c); }} /> {t(`abx.${k}`)}</label>
+          <label class={checks[i] ? 'is-on' : ''}><input type="checkbox" checked={checks[i]} onChange={(e) => { const c = [...checks]; c[i] = (e.target as HTMLInputElement).checked; setChecks(c); }} /> <span>{t(`abx.${k}`)}</span></label>
         ))}
       </fieldset>
       {monoRoute && <p class="note note--safety small" role="note">{t('abx.monoRoute')}</p>}
       <p class="small note">{t('abx.checkNote')}</p>
+      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      <div class="cluster abx-setup__go">
+        <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing} disabled={beginning}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>
+        <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || !ready} aria-describedby={ready ? undefined : 'abx-begin-why'}>{t('abx.begin')}</button>
+      </div>
+      {!ready && <p id="abx-begin-why" class="small abx-begin-why">{t('abx.checksHint', { k: checks.filter(Boolean).length })}</p>}
       <p class="small">{getActiveProfile() ? t('results.abxSetup', { name: getActiveProfile()!.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
       <p class="note note--safety small">{t('safety.short')}</p>
-      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      <div class="cluster">
-        <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing} disabled={beginning}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>
-        <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || !checks.every(Boolean)}>{t('abx.begin')}</button>
-      </div>
     </section>
-  );
+    );
+  }
 
   if (phase === 'trial') return (
-    <section class="abx abx--trial" aria-labelledby="abx-h">
-      <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.trialOf', { n: trialIndex + 1, total: n })}</h2>
-      {notice && <p class="note" role="status">{t(`abx.${notice}`)}</p>}
-      <div class="abx__progress" role="progressbar" aria-valuemin={0} aria-valuemax={n} aria-valuenow={trialIndex} aria-label={t('abx.trialOf', { n: trialIndex + 1, total: n })}>
+    <section class="abx abx--formal abx--trial" aria-labelledby="abx-h" ref={root}>
+      <Stepper t={t} current={2} />
+      <div class="abx-trial__head">
+        <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.trialOf', { n: trialIndex + 1, total: n })}</h2>
+        <span class="small abx-trial__count">{t('abx.answeredCount', { k: trialIndex, left: n - trialIndex })}</span>
+      </div>
+      <div class="abx__progress abx-prog" role="progressbar" aria-valuemin={0} aria-valuemax={n} aria-valuenow={trialIndex} aria-label={t('abx.trialOf', { n: trialIndex + 1, total: n })}>
         {Array.from({ length: n }, (_, i) => <i class={i < trialIndex ? 'is-done' : i === trialIndex ? 'is-now' : ''} />)}
       </div>
-      <div class="abx__pads">
-        <button type="button" class="abx__pad" disabled={trialPending} onClick={() => play('A')}><b>A</b><span>{t('abx.playA')}</span></button>
-        <button type="button" class="abx__pad" disabled={trialPending} onClick={() => play('B')}><b>B</b><span>{t('abx.playB')}</span></button>
-        <button type="button" class="abx__pad abx__pad--x" disabled={trialPending} onClick={() => play('X')}><b>X</b><span>{t('abx.playX')}</span></button>
+      <p class="small abx-why">{t('abx.whyNoHints')}</p>
+      {notice && <p class="note" role="status">{t(`abx.${notice}`)}</p>}
+      <div class="abx__pads abx-pads">
+        {(['A', 'B', 'X'] as const).map((slot) => {
+          const live = playing && activePad === slot;
+          return (
+            <button type="button" class={`abx__pad abx-pad abx-pad--${slot.toLowerCase()}${slot === 'X' ? ' abx__pad--x' : ''}${live ? ' is-live' : ''}`}
+              aria-pressed={live} aria-keyshortcuts={slot} disabled={trialPending} onClick={() => tapPad(slot)}>
+              <Key>{slot}</Key>
+              <b>{slot}</b><span>{t(`abx.play${slot}`)}</span>
+              <span class="abx-pad__eq" aria-hidden="true"><i /><i /><i /><i /></span>
+            </button>
+          );
+        })}
       </div>
-      <div class="cluster abx__transport">
-        <button type="button" class="btn" onClick={pause} disabled={!playing}>{t('common.pause')}</button>
+      <div class="abx-transport">
+        <button type="button" class="btn abx-transport__play" aria-keyshortcuts="Space" onClick={togglePlay} disabled={trialPending}>
+          {playing ? t('common.pause') : t('common.play')}<Key>{t('abx.keySpace')}</Key>
+        </button>
+        {timeline && (
+          <Timeline t={t} locale={locale} total={timeline.total} rate={timeline.rate} pos={pos} loop={loopRegion} loopOn={loopOn}
+            disabled={trialPending} onSeek={seekTo} onLoop={(r) => void changeLoop(r, true)} onLoopToggle={() => void changeLoop(loopRegion, !loopOn)} />
+        )}
       </div>
-      <p class="abx__prompt">{t('abx.answerPrompt')}</p>
-      <div class="abx__answers">
-        <button type="button" class="btn btn--solid abx__answer" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}</button>
-        <button type="button" class="btn btn--solid abx__answer" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}</button>
+      <div class={`abx-ask${xHeard ? ' is-open' : ''}`}>
+        <p class="abx__prompt">{t('abx.answerPrompt')}</p>
+        <div class="abx__answers">
+          <button type="button" class="btn btn--solid abx__answer" aria-keyshortcuts="1" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}<Key>1</Key></button>
+          <button type="button" class="btn btn--solid abx__answer" aria-keyshortcuts="2" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}<Key>2</Key></button>
+        </div>
+        <p id="abx-gate" class="small abx-gate" aria-live="polite">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
       </div>
       {trialPending && slowSave && <p class="note" role="status" data-abx-saving>{t('abx.saving')}</p>}
-      <p id="abx-gate" class="small" aria-live="polite">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
-      <p class="small">{t('abx.keys')}</p>
-      <p class="small">{t('abx.noFeedback')}</p>
-      <button type="button" class="btn btn--small abx__abort" onClick={abort}>{t('abx.abort')}</button>
+      <div class="abx-trial__foot">
+        <p class="small abx-keys">{t('abx.keys')}</p>
+        <div class="cluster abx-leave">
+          <button type="button" class="btn btn--small abx__abort" onClick={abort} disabled={trialPending}>{t('abx.abort')}</button>
+          <button type="button" class="btn btn--small abx__discard" onClick={() => void discardRun()} disabled={trialPending}>{t('abx.discardRun')}</button>
+        </div>
+      </div>
     </section>
   );
 
   // completed or invalid
   const r = result;
   const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, protocol: 'labsound.abx@1' }, null, 2)); };
+  // A null run (identical versions) never claims audible discrimination, whatever the score (audit N5).
+  const nullRun = !!r && isNullRun(r as ExperimentResult & { nullTest?: boolean }, conditions.current ?? restoredMeta.current);
+  const material = (r as (ExperimentResult & { material?: { clip: string; b: string } }) | null)?.material;
+  const revealLibrary = material && material.clip !== 'user-files' ? material : source === 'library' ? { clip: clipId, b: variantId } : null;
+  const tier = r?.pValue != null ? verdictFor(r.pValue) : 'none';
+  const headline = nullRun ? (tier === 'none' ? 'abx.headNullOk' : 'abx.headNullFlag')
+    : tier === 'strong' ? 'abx.headStrong' : tier === 'evidence' ? 'abx.headEvidence' : 'abx.headNone';
+  const pText = r?.pValue != null ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 4 }) : '';
   return (
-    <section class="abx abx--result" aria-labelledby="abx-h">
+    <section class="abx abx--formal abx--result" aria-labelledby="abx-h">
+      <Stepper t={t} current={3} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{phase === 'completed' ? t('abx.done') : t('abx.step4')}</h2>
       {phase === 'invalid' ? (
-        <p class="error" role="alert">{t('abx.invalidated', { reason: t(`abx.${invalidReason}`) })}</p>
+        <div class="abx-invalid">
+          <p class="error" role="alert">{t('abx.invalidated', { reason: t(`abx.${invalidReason}`) })}</p>
+          <p>{t('abx.invalidNext')}</p>
+        </div>
       ) : r && (
         <>
-          <p class="abx__score">{t('abx.scored', { k: r.correct, n: r.n })}</p>
-          <dl class="readouts">
-            <div><dt>p</dt><dd>{formatNumber(r.pValue!, locale, { maximumSignificantDigits: 4 })}</dd><dd class="small">{t('abx.pValue', { p: formatNumber(r.pValue!, locale, { maximumSignificantDigits: 4 }) })}</dd></div>
-            <div><dt>95 % CI</dt><dd>{formatFixed(r.ci95![0] * 100, 1, locale)}–{formatFixed(r.ci95![1] * 100, 1, locale)} %</dd><dd class="small">{t('abx.ci', { lo: `${formatFixed(r.ci95![0] * 100, 1, locale)} %`, hi: `${formatFixed(r.ci95![1] * 100, 1, locale)} %` })}</dd></div>
-          </dl>
-          <p>{t('abx.pExplain', { k: r.correct, n: r.n })}</p>
-          <p class="abx__verdict">{r.pValue! < 0.05 ? t('abx.verdictSig') : t('abx.verdictNot')}</p>
+          <div class={`abx-verdict is-${nullRun ? 'null' : tier}`}>
+            <p class="abx__score"><span class="abx-score__big" aria-hidden="true">{r.correct}<small>/{r.n}</small></span><span class="abx-score__line">{t('abx.scored', { k: r.correct, n: r.n })}</span></p>
+            <p class="abx-verdict__head">{t(headline)}</p>
+          </div>
+          <GuessChart t={t} locale={locale} n={r.n} k={r.correct} />
+          <p class="small abx-crit">{criticalScore(r.n) <= r.n ? t('abx.criticalNote', { n: r.n, c: criticalScore(r.n) }) : t('abx.criticalNone', { n: r.n })}</p>
+          <p class="abx-pline">{t('abx.pValue', { p: pText })}</p>
+          {nullRun
+            ? <p class={`abx__verdict${r.pValue! < 0.05 ? ' note note--safety' : ''}`} role={r.pValue! < 0.05 ? 'note' : undefined}>{r.pValue! < 0.05 ? t('abx.nullFlagBody') : t('abx.nullOkBody')}</p>
+            : <p class="abx__verdict">{r.pValue! < 0.05 ? t('abx.verdictSig') : t('abx.verdictNot')}</p>}
+          <details class="abx-stats" open={atLeast(depth, 'understand')}>
+            <summary>{t('abx.statsTitle')}</summary>
+            <dl class="readouts">
+              <div><dt>p</dt><dd>{pText}</dd><dd class="small">{t('abx.pValue', { p: pText })}</dd></div>
+              <div><dt>95 % CI</dt><dd>{formatFixed(r.ci95![0] * 100, 1, locale)}–{formatFixed(r.ci95![1] * 100, 1, locale)} %</dd><dd class="small">{t('abx.ci', { lo: `${formatFixed(r.ci95![0] * 100, 1, locale)} %`, hi: `${formatFixed(r.ci95![1] * 100, 1, locale)} %` })}</dd></div>
+            </dl>
+            <p>{t('abx.pExplain', { k: r.correct, n: r.n })}</p>
+          </details>
           <h3>{t('abx.reveal')}</h3>
-          <p>{source === 'files' ? `${t('abx.revealFiles')} (${userFiles[0]?.name} / ${userFiles[1]?.name})` : `A = FLAC · B = ${variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId]} · ${t(`samples.${clipId}`)}`}</p>
-          <details>
+          <p>{!revealLibrary ? `${t('abx.revealFiles')} (${userFiles[0]?.name} / ${userFiles[1]?.name})` : `A = FLAC · B = ${revealLibrary.b === 'flac' ? t('abx.nullOption') : LABEL[revealLibrary.b]} · ${t(`samples.${revealLibrary.clip}`)}`}</p>
+          <details open={atLeast(depth, 'investigate')}>
             <summary>{t('abx.trialTable')}</summary>
             <table class="data">
               <thead><tr><th scope="col">{t('abx.colTrial')}</th><th scope="col">{t('abx.colX')}</th><th scope="col">{t('abx.colAnswer')}</th><th scope="col">{t('abx.colCorrect')}</th><th scope="col">{t('abx.colPlays')}</th></tr></thead>
@@ -703,12 +901,12 @@ export default function AbxTest({ locale, files, preparePair }: {
           </details>
         </>
       )}
-      <p class="small note">{t('abx.allRuns')}</p>
-      <p class="small">{t('abx.protocol')}</p>
       <div class="cluster">
         <button type="button" class="btn btn--solid" onClick={restart}>{t('abx.again')}</button>
         {result && <button type="button" class="btn" onClick={exportIt}>{t('abx.export')}</button>}
       </div>
+      <p class="small note">{t('abx.allRuns')}</p>
+      <p class="small">{t('abx.protocol')}</p>
       {source === 'library' && variantId !== 'flac' && (
         <nav class="abx__next" aria-label={t('abx.nextTitle')}>
           <h3>{t('abx.nextTitle')}</h3>

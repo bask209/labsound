@@ -79,6 +79,10 @@ export interface ResumeMeta {
   n: number;
   checks: boolean[];
   fileHashes?: [string, string];
+  /** SHA-256 of the two library assets as fetched and verified against the manifest (Astra UX review #6). */
+  libraryHashes?: [string, string];
+  /** The two slots play exactly identical prepared material (Astra UX review #4). */
+  nullTest?: boolean;
   volumeDb?: number;
   outChannels?: number;
 }
@@ -211,6 +215,9 @@ function validMeta(meta: ResumeMeta | undefined, config: ExperimentConfig): meta
   return !!meta && (meta.source === 'library' || meta.source === 'files') &&
     typeof meta.clipId === 'string' && typeof meta.variantId === 'string' && meta.n === config.trials &&
     Array.isArray(meta.checks) && meta.checks.length === 3 && meta.checks.every((check) => typeof check === 'boolean') &&
+    (meta.libraryHashes === undefined || (Array.isArray(meta.libraryHashes) && meta.libraryHashes.length === 2 &&
+      meta.libraryHashes.every((h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)))) &&
+    (meta.nullTest === undefined || typeof meta.nullTest === 'boolean') &&
     (meta.volumeDb === undefined || Number.isFinite(meta.volumeDb)) &&
     (meta.outChannels === undefined || (Number.isSafeInteger(meta.outChannels) && meta.outChannels >= 0));
 }

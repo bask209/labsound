@@ -16,6 +16,7 @@ import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { getEngine, claim } from '../../lib/state/session';
 import NoiseLandscape from './NoiseLandscape';
+import DensityScope from './DensityScope';
 
 const SINE_URL = '/audio/dsd/sine-1khz.dsf';
 const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff' };
@@ -127,6 +128,7 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
   return (
     <div class="dsd">
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      <DensityScope locale={locale} />
       <section class="panel" aria-labelledby="dsd-micro">
         <h3 id="dsd-micro">{t('dsd.microTitle')}</h3>
         <p>{t('dsd.microIntro')}</p>

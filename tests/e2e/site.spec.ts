@@ -414,15 +414,22 @@ test('Audio Lab: clearing the workspace leaves queued files unread', async ({ pa
   await expect(page.locator('.lab__list li')).toHaveCount(1);
 });
 
-test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
+test('Frequency Universe: playback drives the explorer and the precise spectrogram; clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();
+  // Explorer: tour controls, axis-labelled stage, and a playhead position driven by the transport bus.
+  const stage = page.locator('.sx__stage');
+  await expect(stage).toHaveAttribute('aria-roledescription', 'interactive spectrogram');
+  await expect(page.getByRole('button', { name: /Take the tour|Pause tour|Resume tour/ })).toBeVisible();
+  // The precise 2D view is mounted on demand (formats lane change: it moved under "Measure precisely").
+  await page.getByText('Measure precisely: 2D heatmap with a spectrum slice').click();
   await page.locator('.spectro__canvas').waitFor();
   await page.waitForTimeout(1500);
   await page.locator('.clip-player__play').click();
   await page.waitForTimeout(1200);
   const x1 = await page.locator('.spectro__playhead').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
   expect(x1).toBeGreaterThan(0);
+  await expect.poll(() => stage.getAttribute('data-playhead').then(Number)).toBeGreaterThan(0);
   await page.locator('.spectro__canvas').scrollIntoViewIfNeeded(); // the canvas can sit below the fold (Firefox)
   const box = (await page.locator('.spectro__canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
@@ -430,6 +437,51 @@ test('Frequency Universe: playback drives the spectrogram playhead and clicking 
   const sec = () => page.locator('.clip-player__time').innerText().then((t) => parseFloat(t.split('/')[0]));
   await expect.poll(sec, { timeout: 5000 }).toBeGreaterThan(5);
   expect(await sec()).toBeLessThan(9.5);
+});
+
+test('format visuals respond to direct manipulation (PCM ladder, prediction lens, codec lens, DSD scope, size map)', async ({ page }) => {
+  await page.goto('/en/museum/lossless');
+  const pcm = page.locator('section[aria-labelledby="fmt-pcm"]');
+  await pcm.scrollIntoViewIfNeeded();
+  const snr = pcm.getByTestId('fmt-pcm-snr');
+  const before = await snr.innerText();
+  const canvas = pcm.locator('canvas');
+  const b = (await canvas.boundingBox())!;
+  // Drag the bit-depth ruler upwards: more bits, higher measured SNR.
+  await page.mouse.move(b.x + b.width - 46, b.y + b.height * 0.5);
+  await page.mouse.down(); await page.mouse.move(b.x + b.width - 46, b.y + b.height * 0.5 - 60, { steps: 5 }); await page.mouse.up();
+  await expect(pcm.getByLabel(/Bit depth/)).not.toHaveValue('3');
+  expect(parseFloat(await snr.innerText())).toBeGreaterThan(parseFloat(before));
+  // Keyboard on the ladder: ] adds a bit.
+  await canvas.focus(); const v = Number(await pcm.getByLabel(/Bit depth/).inputValue()); await page.keyboard.press(']');
+  await expect(pcm.getByLabel(/Bit depth/)).toHaveValue(String(Math.min(16, v + 1)));
+  // Prediction lens: arrow keys move the magnifier, the sample readout follows.
+  const lens = page.locator('.fz--lens');
+  await lens.scrollIntoViewIfNeeded();
+  const slider = lens.getByRole('slider');
+  const at = Number(await slider.getAttribute('aria-valuenow'));
+  await slider.focus(); await page.keyboard.press('Shift+ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', String(at + 32));
+  await expect(lens.locator('.fz__bits code')).toHaveText(/^[01×0-9 ]+$/);
+
+  await page.goto('/en/museum/dsd');
+  const scope = page.locator('section[aria-labelledby="fmt-dsd"]');
+  await scope.scrollIntoViewIfNeeded();
+  await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
+  await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
+
+  await page.goto('/en/museum/lossy');
+  const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
+  await expect(lossy).toBeVisible({ timeout: 45_000 });
+  await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
+  await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
+  await expect(lossy.getByRole('button', { name: '321' })).toBeVisible();
+
+  await page.goto('/en/audio-quality');
+  await page.locator('.fm').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /^FLAC/ }).click();
+  await expect(page.locator('#fm-explain')).toContainText('bit for bit');
+  await expect(page.locator('tr[data-on]')).toContainText('FLAC');
 });
 
 test('ABX survives a language switch mid-test without losing answers or re-randomizing', async ({ page }) => {
@@ -806,6 +858,31 @@ test('Loudness war: limiter raises measured loudness; normalisation matches both
   await expect(lw.locator('.lw__verdict')).toContainText('the limiter does nothing', { timeout: 60_000 });
 });
 
+test('Loudness level lab: dragging the wave moves loudness and peak together until the ceiling, then the gap closes', async ({ page }) => {
+  await page.goto('/en/museum/loudness-illusion');
+  const ll = page.locator('.ll'); await ll.scrollIntoViewIfNeeded();
+  const verdict = ll.locator('.ll__verdict');
+  await expect(verdict).toContainText('Nothing reaches the ceiling', { timeout: 30_000 });
+  const num = async (i: number) => Number((await ll.locator('.ll__nums dd').nth(i).innerText()).replace('−', '-').replace(/[^\d.-]/g, ''));
+  const [l0, p0, g0] = [await num(0), await num(1), await num(2)];
+  const wave = ll.getByRole('slider', { name: 'Turn it up or down' }).first();
+  await wave.focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown');
+  await expect(wave).toHaveAttribute('aria-valuenow', '-2');
+  expect(await num(0)).toBeCloseTo(l0 - 2, 1); expect(await num(1)).toBeCloseTo(p0 - 2, 1); expect(await num(2)).toBeCloseTo(g0, 1);
+  const box = (await wave.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.7); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2, box.y + box.height * (0.7 - i * 0.08));
+  await page.mouse.up();
+  expect(Number(await wave.getAttribute('aria-valuenow'))).toBeGreaterThan(8);
+  await expect(verdict).toContainText('The limiter holds the peaks at −1 dBFS');
+  expect(await num(1)).toBeLessThanOrEqual(-1);
+  expect(await num(2)).toBeLessThan(g0 - 2);
+  await ll.getByRole('button', { name: 'Clip them (0 dBFS)' }).click();
+  await expect(verdict).toContainText('cut off at full scale');
+  await ll.getByRole('button', { name: 'Listen at this setting' }).click();
+  await expect(ll.getByRole('button', { name: 'Stop' })).toBeVisible();
+});
+
 test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers it', async ({ page }) => {
   await page.goto('/en/museum/hardware');
   const dv = page.locator('.dv'); await dv.scrollIntoViewIfNeeded();
@@ -817,6 +894,72 @@ test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers i
   expect(await snr()).toBeGreaterThan(s16 + 40);
   await dv.getByRole('button', { name: 'Listen: volume in software' }).click();
   await expect(dv.getByRole('button', { name: 'Stop' })).toBeVisible();
+});
+
+test('Perception pitch run: keyboard answers, instant feedback, live track, save retry and one more round', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      const values = random(array);
+      if (values instanceof Uint8Array && values.length === 1) values[0] = 0; // the first tone is always the higher one
+      return values;
+    };
+    // Storage refused until the test allows it, to exercise the save-failure retry.
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args: Parameters<IDBFactory['open']>) {
+      if (!(window as Window & { allowIdb?: boolean }).allowIdb) throw new DOMException('refused', 'SecurityError');
+      return open.apply(this, args);
+    };
+  });
+  await page.goto('/en/museum/perception');
+  const task = page.locator('section[aria-labelledby="pt"]');
+  await task.getByRole('button', { name: 'Start', exact: true }).click();
+  const first = task.getByRole('button', { name: 'First', exact: true });
+  const progress = task.getByRole('progressbar');
+  for (let trial = 0; trial < 14; trial++) {
+    const right = trial % 3 !== 2;
+    await expect(first).toHaveAttribute('aria-disabled', 'false', { timeout: 10_000 });
+    await page.keyboard.press(right ? (trial % 2 ? '1' : 'ArrowLeft') : (trial % 2 ? '2' : 'ArrowRight'));
+    if (trial === 0) {
+      await expect(first).toHaveClass(/is-right/);
+      await expect(task.locator('.pc__fb')).toHaveText(/Right/);
+      expect(Number(await progress.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+    }
+    if (trial === 2) {
+      await expect(task.getByRole('button', { name: 'Second', exact: true })).toHaveClass(/is-wrong/);
+      await expect(first).toHaveClass(/is-missed/);
+    }
+    if (trial === 4) await expect(task.locator('.pc__streak')).toHaveText('2 in a row');
+  }
+  const result = task.getByRole('status');
+  await expect(result).toContainText('Trials used: 14. Usable reversals: 8.');
+  await expect(result).toContainText(/cents: about 1\/\d+ of a semitone/);
+  await expect(result.getByRole('img')).toHaveAttribute('aria-label', /14 answers, 8 reversals/);
+  await expect(task.getByRole('alert')).toContainText('could not be saved');
+  const again = task.getByRole('button', { name: 'One more round' });
+  await expect(again).toBeFocused();
+  await page.evaluate(() => { (window as Window & { allowIdb?: boolean }).allowIdb = true; });
+  await task.getByRole('button', { name: 'Try saving again' }).click();
+  await expect(task.getByRole('alert')).toHaveCount(0);
+  await expect(task.getByText(/Your best so far: [\d.]+ Hz/)).toBeVisible();
+  await again.click();
+  await expect(task.getByText(/^Level \d+$/)).toBeVisible();
+});
+
+test('Perception run: Stop all sound pauses the pair, keeps the answer locked and stops the auto-play chain (audit N4)', async ({ page }) => {
+  await page.goto('/en/museum/perception');
+  const task = page.locator('section[aria-labelledby="pt"]');
+  await task.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('[data-stop-all]').first().evaluate((b: HTMLButtonElement) => b.click());
+  await expect(task.locator('.pc__fb')).toHaveText(/Paused/);
+  const first = task.getByRole('button', { name: 'First', exact: true });
+  await expect(first).toHaveAttribute('aria-disabled', 'true');
+  await page.waitForTimeout(2000);
+  await expect(task.locator('.pc__fb')).toHaveText(/Paused/); // nothing played by itself
+  await expect(first).toHaveAttribute('aria-disabled', 'true');
+  await task.getByRole('button', { name: 'Play again' }).click();
+  await expect(first).toHaveAttribute('aria-disabled', 'false', { timeout: 10_000 });
 });
 
 test('Perception masking map: probe moves by pointer and keyboard, marks are drawn, nothing is stored', async ({ page }) => {
@@ -955,7 +1098,7 @@ test.describe('docked player on a phone', () => {
     await page.locator('.fu').scrollIntoViewIfNeeded(); // the exhibit hydrates when visible
     const play = page.locator('.clip-player__play').first();
     await play.scrollIntoViewIfNeeded();
-    await page.locator('.spectro__canvas').waitFor();
+    await page.locator('.sx__stage').waitFor(); // the explorer (the precise 2D view now mounts on demand)
     await play.click();
     await expect(page.locator('.clip-dock')).toHaveCount(0); // player in view: no dock
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -2336,16 +2479,19 @@ test.describe('A14 science blockers (Opus)', () => {
       ] as const) {
         const task = page.locator(`section[aria-labelledby="${id}"]`);
         await task.getByRole('button', { name: start, exact: true }).click();
-        // Two correct then one wrong reaches 10 actual reversals after six cycles, within both task bounds.
-        for (let trial = 0; trial < 17; trial++) {
-          await task.getByRole('button', { name: es ? 'Reproducir el par' : 'Play the pair', exact: true }).click();
+        // The next pair plays by itself after each answer; the answer pads open when the second sound starts.
+        // Two correct then one wrong: ×2 steps until reversal 2, then ×√2; the 8th reversal comes on trial 14.
+        for (let trial = 0; trial < 14; trial++) {
           const first = trial % 3 !== 2;
-          await task.getByRole('button', { name: es ? (first ? 'El primero' : 'El segundo') : (first ? 'First' : 'Second'), exact: true }).click();
+          const pad = task.getByRole('button', { name: es ? (first ? 'El primero' : 'El segundo') : (first ? 'First' : 'Second'), exact: true });
+          await expect(pad).toHaveAttribute('aria-disabled', 'false', { timeout: 10_000 });
+          await pad.click();
+          if (trial < 13) await expect(task.locator('.pc__fb')).toHaveText(first ? (es ? /Correcto/ : /Right/) : (es ? /Esta vez no/ : /Not this time/));
         }
         const result = task.getByRole('status');
         await expect(result).not.toContainText(/% of the time|% de las veces/);
         await expect(result).toContainText(estimate);
-        await expect(result).toContainText(es ? 'Ensayos usados: 17. Inversiones válidas: 10.' : 'Trials used: 17. Usable reversals: 10.');
+        await expect(result).toContainText(es ? 'Ensayos usados: 14. Inversiones válidas: 8.' : 'Trials used: 14. Usable reversals: 8.');
         await expect(result).toContainText(es ? /70,7 % de aciertos \(1\/√2\)/ : /70\.7% correct \(1\/√2\)/);
       }
     });

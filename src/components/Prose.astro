@@ -1,19 +1,22 @@
 ---
 import type { ProseDoc } from '../content/prose';
+import Rich from './math/Rich.astro';
+import '../styles/depth.css';
 interface Props { doc: ProseDoc }
 const { doc } = Astro.props;
 ---
 <article class="wrap prose">
   <header class="prose__head"><h1>{doc.title}</h1><p class="lede">{doc.lede}</p></header>
   {doc.sections.map((s) => (
-    <section>
+    <section data-depth-min={s.depth}>
       <h2>{s.h}</h2>
-      {s.p.map((x) => <p>{x}</p>)}
-      {s.list && <ul>{s.list.map((x) => <li>{x}</li>)}</ul>}
+      {s.p.map((x) => <Rich as="p" text={x} />)}
+      {s.list && <ul>{s.list.map((x) => <Rich as="li" text={x} />)}</ul>}
     </section>
   ))}
   <slot />
 </article>
+<script>import '../scripts/depth-doc';</script>
 <style>
   .prose { padding-block: var(--s-8); }
   .prose__head { margin-bottom: var(--s-7); }

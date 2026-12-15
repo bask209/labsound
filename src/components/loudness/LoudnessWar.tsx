@@ -55,6 +55,10 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
   const waveC = useRef<HTMLCanvasElement>(null);
   const unsub = useRef<(() => void) | null>(null);
   const job = useRef(0);
+  /** Direct manipulation: dragging the loud master's waveform previews the drive; releasing applies it. */
+  const grab = useRef<{ y: number; d: number } | null>(null);
+  const pendingRef = useRef(9);
+  pendingRef.current = pending;
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => { unsub.current?.(); }; }, []);
 
@@ -139,9 +143,13 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
         c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
         const ctx = c.getContext('2d')!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
         const colors = themeColors(c);
-        const env = envelope(side.ch, Math.max(1, Math.floor(w))), k = 10 ** (g / 20);
+        // While the visitor drags the loud master, preview the new drive (the original pushed into the −1 dBFS ceiling);
+        // the measured limiter output replaces it on release.
+        const preview = side === crushed && pending !== drive;
+        const env = envelope(preview ? master.ch : side.ch, Math.max(1, Math.floor(w))), k = 10 ** (g / 20);
+        const pre = preview ? 10 ** (pending / 20) : 1, ceil = preview ? 10 ** (-1 / 20) : Infinity;
         ctx.fillStyle = side === crushed ? colors.room : colors.ink2;
-        for (let x = 0; x < env.length; x++) { const a = Math.min(1, env[x] * k) * (h / 2 - 1); ctx.fillRect(x, h / 2 - a, 1, Math.max(1, 2 * a)); }
+        for (let x = 0; x < env.length; x++) { const a = Math.min(1, Math.min(env[x] * pre, ceil) * k) * (h / 2 - 1); ctx.fillRect(x, h / 2 - a, 1, Math.max(1, 2 * a)); }
         ctx.fillStyle = colors.axis; ctx.fillRect(0, 1, w, 1); ctx.fillRect(0, h - 2, w, 1); // full scale lines
       }
       const sm = master.series, sc = crushed.series;
@@ -155,7 +163,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
     draw();
     const ro = new ResizeObserver(draw); if (plot.current) ro.observe(plot.current);
     return () => ro.disconnect();
-  }, [master, crushed, gains, locale]);
+  }, [master, crushed, gains, locale, pending, drive]);
 
   const I = (v: Ver) => (played ? played[v] : null);
   const gap = played && played.M !== null && played.C !== null ? played.C - played.M : null;
@@ -167,7 +175,13 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
         <h4>{t(v === 'M' ? 'loudness.warOriginal' : 'loudness.warLoud')}</h4>
         <button type="button" class="btn btn--solid" aria-pressed={now === v} disabled={busy || !s} onClick={() => (now === v ? stop() : hear(v))}>{now === v ? t('loudness.warStop') : t('loudness.warHear')}</button>
       </div>
-      <canvas ref={wave} class="lw__wave" role="img" aria-label={t('loudness.warWaveLabel')} />
+      {v === 'C'
+        ? <canvas ref={wave} class="lw__wave lw__wave--drag" role="img" aria-label={`${t('loudness.warWaveLabel')} ${t('loudness.warDragHint')}`}
+            onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); grab.current = { y: e.clientY, d: pendingRef.current }; }}
+            onPointerMove={(e) => { if (!grab.current) return; const h = (e.currentTarget as HTMLElement).clientHeight; setPending(Math.max(0, Math.min(18, Math.round(grab.current.d + ((grab.current.y - e.clientY) / h) * 18)))); }}
+            onPointerUp={() => { if (grab.current) { grab.current = null; setDrive(pendingRef.current); } }}
+            onPointerCancel={() => { grab.current = null; setPending(drive); }} />
+        : <canvas ref={wave} class="lw__wave" role="img" aria-label={t('loudness.warWaveLabel')} />}
       <dl class="lw__nums">
         <div><dt>{t('loudness.integrated')}</dt><dd>{s && !busy ? formatDb(I(v), 'LUFS', locale) : '…'}</dd></div>
         <div><dt>{t('loudness.lra')}</dt><dd>{s ? formatDb(s.report.loudnessRangeLu, 'LU', locale, 1, false) : '…'}</dd></div>
@@ -187,8 +201,9 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
         <div class="field lw__drive"><label for="lw-drive">{t('loudness.warDrive', { db: formatFixed(pending, 0, locale) })}</label>
           <input id="lw-drive" type="range" min="0" max="18" step="1" value={pending} aria-valuetext={`${formatFixed(pending, 0, locale)} dB`}
             onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setDrive(+(e.target as HTMLInputElement).value)} /></div>
-        <label class="lw__switch"><input type="checkbox" checked={norm} onChange={(e) => setNorm((e.target as HTMLInputElement).checked)} /> <span>{t('loudness.warNorm')}</span></label>
+        <label class="lw__switch"><input type="checkbox" role="switch" aria-describedby="lw-norm-hint" checked={norm} onChange={(e) => setNorm((e.target as HTMLInputElement).checked)} /> <span>{t('loudness.warNorm')}</span></label>
       </div>
+      <p class="small lw__hint" id="lw-norm-hint">{t('loudness.warNormHint')} {t('loudness.warDragHint')}</p>
       <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
       <p class="small note note--safety">{t('safety.short')}</p>
       <div class="lw__pair">{card('M', master, gains.M, waveM)}{card('C', crushed, gains.C, waveC)}</div>

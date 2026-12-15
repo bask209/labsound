@@ -1,0 +1,28 @@
+/* Formulas (fourier lane, UX 2026-12). Native MathML Core + a self-hosted OpenType MATH font.
+   Noto Sans Math (SIL OFL 1.1) is bundled from @fontsource/noto-sans-math; the browser downloads it only
+   when a formula is actually on screen. No unicode-range: we need its Greek, operators and math italics. */
+@font-face {
+  font-family: 'LabSound Math';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2') format('woff2');
+}
+
+math {
+  font-family: 'LabSound Math', 'Noto Sans Math', 'STIX Two Math', 'Cambria Math', math;
+  font-size: 1.08em;
+  color: inherit;
+  math-style: normal;
+}
+math[display='block'] { math-style: normal; }
+.math-inline { white-space: nowrap; }
+.math-inline math { font-size: 1.05em; }
+.math-block { display: block; overflow-x: auto; overflow-y: hidden; padding-block: .35em; max-width: 100%; }
+.math-block math { font-size: 1.22em; }
+math mtext { font-family: var(--font-text); }
+
+/* The "key formula" card: one formula with its plain-language caption. */
+.formula { margin: var(--s-4) 0 0; padding: var(--s-3) var(--s-4); background: var(--wall); border-radius: var(--radius-field); border: 1px solid var(--line); max-width: var(--measure); }
+.formula figcaption { font-size: var(--step--1); color: var(--ink-2); margin-bottom: 2px; }
+.formula .math-block { color: var(--ink); }

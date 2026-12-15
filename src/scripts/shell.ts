@@ -37,8 +37,29 @@ function setMenu(open: boolean) {
   document.body.classList.toggle('menu-open', open);
 }
 menuBtn?.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menuBtn?.getAttribute('aria-expanded') === 'true') { setMenu(false); menuBtn.focus(); } });
+/* A native modal dialog (Settings) owns the keyboard while open: the menu's Escape and Tab handlers stand down. */
+function modalOpen(): boolean {
+  try { return document.querySelector('dialog:modal') !== null; } catch { return document.querySelector('dialog[open]') !== null; }
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modalOpen() && menuBtn?.getAttribute('aria-expanded') === 'true') { setMenu(false); menuBtn.focus(); } });
 nav?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('a')) setMenu(false); });
+/* N22: the menu panel comes BEFORE the toggle in the DOM (it is the inline nav on desktop), so plain Tab from the
+   open toggle would skip the menu and land in the page hidden behind it. While open, Tab moves toggle -> menu
+   links -> back to toggle (Shift+Tab reverses), matching the visual order and keeping focus inside the overlay. */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.defaultPrevented || !menuBtn || !nav || menuBtn.getAttribute('aria-expanded') !== 'true' || modalOpen()) return;
+  const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href]')].filter((a) => a.getClientRects().length > 0);
+  if (!links.length) return;
+  const [first, last] = [links[0], links[links.length - 1]];
+  const at = document.activeElement;
+  const go = (el: HTMLElement) => { e.preventDefault(); el.focus(); };
+  if (at === menuBtn) go(e.shiftKey ? last : first);
+  else if (!e.shiftKey && at === last) go(menuBtn);
+  else if (e.shiftKey && at === first) go(menuBtn);
+  else if (!nav.contains(at)) go(first);
+});
+// Growing the window past the menu breakpoint (shell.css, 1080 px) shows the inline nav: never leave the page scroll-locked.
+matchMedia('(min-width: 1081px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
 
 /* Global stop */
 const stopBtn = document.querySelector<HTMLButtonElement>('[data-stop-all]');
@@ -58,7 +79,8 @@ document.querySelector('[data-lang-switch]')?.addEventListener('click', () => {
 
 /* Settings dialog */
 const dlg = document.querySelector<HTMLDialogElement>('[data-settings]');
-document.querySelector('[data-settings-open]')?.addEventListener('click', () => { syncSettings(); dlg?.showModal(); });
+// Close the mobile menu first: its overlay and Tab handler must not compete with the modal for focus (review #8).
+document.querySelector('[data-settings-open]')?.addEventListener('click', () => { setMenu(false); syncSettings(); dlg?.showModal(); });
 function syncSettings() {
   const theme = currentTheme();
   dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-theme] button').forEach((b) => b.setAttribute('aria-pressed', String(b.value === theme)));

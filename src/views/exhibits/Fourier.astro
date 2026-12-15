@@ -2,6 +2,7 @@
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
 import MethodCard from '../../components/MethodCard.astro';
+import DepthBlock from '../../components/depth/DepthBlock.astro';
 import FourierFactory from '../../components/fourier/FourierFactory';
 import GibbsPanel from '../../components/fourier/GibbsPanel';
 import DftLab from '../../components/fourier/DftLab';
@@ -31,7 +32,8 @@ const refs = [
   </section>
   <section aria-labelledby="dft-title" class="room-section">
     <h2 id="dft-title">{f.dftTitle}</h2>
-    <p class="lede-sm">{f.dftBody}</p>
+    <DepthBlock locale={locale} max="explore" as="p" class="lede-sm">{f.ui.dftBodyExplore}</DepthBlock>
+    <DepthBlock locale={locale} min="understand" as="p" class="lede-sm">{f.dftBody}</DepthBlock>
     <DftLab client:visible locale={locale} />
   </section>
   <MethodCard locale={locale} room="fourier" />
