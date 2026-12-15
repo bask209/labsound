@@ -5,6 +5,9 @@ import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { amplitudeSpectrumDb } from '../../lib/dsp/spectrum';
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
+import { Formula, Rich } from '../math/Rich';
+
+export const DFT_TEX = 'X[k] = \\sum_{n=0}^{N-1} w[n]\\, x[n]\\, e^{-i 2\\pi k n / N}, \\qquad \\Delta f = \\frac{f_s}{N}';
 
 const FS = 48000;
 const WINDOWS: WindowName[] = ['rectangular', 'hann', 'hamming', 'blackman', 'blackman-harris', 'flattop'];
@@ -65,18 +68,18 @@ export default function DftLab({ locale }: { locale: Locale }) {
           <label for="dft-f">{t('fourier.dftFreq')}</label>
           <div class="ff__row"><input id="dft-f" type="range" min={100} max={4000} step={0.5} value={s.freq} onInput={(e) => setS({ ...s, freq: +(e.target as HTMLInputElement).value })} /><output for="dft-f">{formatFixed(s.freq, 2, locale)} Hz</output></div>
         </div>
-        <div class="field">
+        {atLeast(depth, 'understand') && <div class="field">
           <label for="dft-w">{t('fourier.dftWindow')}</label>
           <select id="dft-w" value={s.window} onChange={(e) => setS({ ...s, window: (e.target as HTMLSelectElement).value as WindowName })}>
             {WINDOWS.map((w) => <option value={w}>{t(`fourier.windows.${w}`)}</option>)}
           </select>
-        </div>
-        <div class="field">
+        </div>}
+        {atLeast(depth, 'understand') && <div class="field">
           <label for="dft-n">{t('fourier.dftSize')}</label>
           <select id="dft-n" value={s.n} onChange={(e) => setS({ ...s, n: +(e.target as HTMLSelectElement).value })}>
             {SIZES.map((n) => <option value={n}>{formatNumber(n, locale)}</option>)}
           </select>
-        </div>
+        </div>}
         <div class="cluster">
           <button type="button" class="btn btn--small" onClick={() => snap(false)}>{t('fourier.dftSnapBin')}</button>
           <button type="button" class="btn btn--small" onClick={() => snap(true)}>{t('fourier.dftSnapHalf')}</button>
@@ -84,17 +87,20 @@ export default function DftLab({ locale }: { locale: Locale }) {
       </div>
       <figure class="panel">
         <canvas ref={canvas} class="ff__plot ff__plot--tall" role="img" aria-label={`${t('fourier.dftPeak')}: ${formatFixed(result.peakDb, 2, locale)} dBFS`} />
-        <figcaption class="ff__caption">{t('fourier.dftCaption')} <span class="evidence" data-e="measured">{t('common.measured')}</span></figcaption>
+        {atLeast(depth, 'understand') && <figcaption class="ff__caption">{t('fourier.dftCaption')} <span class="evidence" data-e="measured">{t('common.measured')}</span></figcaption>}
       </figure>
-      <dl class="readouts" aria-live="polite">
+      {atLeast(depth, 'understand') && <dl class="readouts" aria-live="polite">
         <div><dt>{t('fourier.dftBinSpacing')}</dt><dd>{formatFixed(df, 3, locale)} Hz</dd></div>
         <div><dt>{t('fourier.dftDuration')}</dt><dd>{formatFixed((s.n / FS) * 1000, 2, locale)} ms</dd></div>
         <div><dt>{t('fourier.dftOffset')}</dt><dd>{formatFixed(result.offset, 3, locale)} bin</dd></div>
         <div><dt>{t('fourier.dftPeak')}</dt><dd>{formatFixed(result.peakDb, 2, locale)} dBFS</dd></div>
-      </dl>
+      </dl>}
       <div class="explain">
         <p>{t('fourier.dftExplore')}</p>
-        {atLeast(depth, 'investigate') && <p>{t('fourier.dftInvestigate')}</p>}
+        {atLeast(depth, 'investigate') && <div class="ff__depth">
+          <Formula tex={DFT_TEX} caption={t('fourier.ui.dftFormulaCaption')} />
+          <Rich as="p" text={t('fourier.dftInvestigate')} />
+        </div>}
       </div>
     </div>
   );

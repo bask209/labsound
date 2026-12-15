@@ -64,22 +64,7 @@
 
 /* ---------- Depth switch ---------- */
 .room-depth { margin-top: calc(-1 * var(--s-6)); position: relative; z-index: 2; }
-.depth-switch { background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); padding: var(--s-4); display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); align-items: center; }
-.depth-switch__label { font-weight: 700; font-size: var(--step--1); max-width: 14ch; }
-.depth-switch__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
-.depth-switch button { text-align: left; background: var(--wall); border: 0; border-radius: 16px; padding: var(--s-3) var(--s-4); cursor: pointer; color: var(--ink); display: grid; gap: 2px; min-height: 48px; font: inherit; transition: background-color .15s; }
-.depth-switch button strong { font: 700 var(--step-0)/1.2 var(--font-display); letter-spacing: -.02em; }
-.depth-switch button span { font-size: .82rem; color: var(--ink-2); line-height: 1.35; }
-.depth-switch button[aria-pressed='true'] { background: var(--room); color: var(--room-fg); }
-.depth-switch button[aria-pressed='true'] span { color: inherit; }
-@media (max-width: 760px) {
-  .depth-switch { grid-template-columns: 1fr; }
-  .depth-switch__label { max-width: none; }
-  .depth-switch button span { display: none; }
-  .depth-switch__options { gap: 4px; }
-  .depth-switch button { padding: 10px 4px; text-align: center; min-width: 0; }
-  .depth-switch button strong { font: 650 .8rem/1.15 var(--font-text); letter-spacing: 0; overflow-wrap: anywhere; }
-}
+/* The switch itself is styled in src/styles/depth.css (imported by DepthSwitch.tsx). */
 
 /* ---------- Room body ---------- */
 .room-body { padding-top: var(--s-7); }
@@ -126,6 +111,29 @@
 .ff__coefficients { margin-top: var(--s-5); }
 .ff__coefficients .table-wrap { margin-top: 0; }
 @media (max-width: 980px) { .ff__stage, .ff__plots { grid-template-columns: minmax(0, 1fr); } }
+/* --- fourier lane (UX 2026-12): direct manipulation, shared clock, depth blocks --- */
+.ff__phasor-canvas { display: block; touch-action: pan-y; border-radius: var(--radius-field); }
+.ff__phasor-canvas:focus-visible, .ff__plot--handles:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ff__phasor-canvas[data-dragging='tip'] { cursor: grabbing !important; }
+.ff__plot--scrub { cursor: ew-resize; touch-action: pan-y; }
+.ff__plot--handles { cursor: ns-resize; touch-action: none; display: block; border-radius: 8px; }
+.ff__transport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); margin-top: var(--s-3); }
+.ff__play { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; padding-inline: 16px 20px; }
+.ff__play-icon { width: 12px; height: 14px; flex: none; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.ff__play-icon[data-state='pause'] { clip-path: none; background: none; box-sizing: border-box; border-inline: 4px solid currentColor; }
+.ff__speed { display: inline-flex; align-items: center; gap: var(--s-3); font-size: var(--step--1); font-weight: 650; flex: 1 1 220px; }
+.ff__speed input { flex: 1; min-width: 100px; accent-color: var(--room); }
+.ff__readout { margin: var(--s-3) 0 0; min-height: 2.8em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ff__readout[data-focus] { color: var(--ink); }
+.ff__stats { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ff__fader { border-radius: 10px; transition: background-color .15s; }
+.ff__fader--hot { background: color-mix(in srgb, var(--pink) 16%, transparent); }
+.ff__fader--hot input[type='range'] { accent-color: var(--pink); }
+.ff__row--hot td { background: color-mix(in srgb, var(--pink) 14%, transparent); }
+.ff__explain { max-width: 72ch; }
+.ff__depth { border-top: 1px dashed var(--line); padding-top: 1em; margin-top: 1em; }
+.ff__depth .formula { margin-top: 0; margin-bottom: var(--s-3); }
+@media (max-width: 560px) { .ff__phasor-canvas { height: 260px; } }
 
 .gibbs, .dft { display: grid; gap: var(--s-4); }
 .dft__controls { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; gap: var(--s-4); align-items: end; }

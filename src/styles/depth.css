@@ -1,0 +1,79 @@
+/* Detail levels (fourier lane, UX 2026-12).
+   1. CSS gating: any element can declare the lightest level that shows it (data-depth-min) or the deepest
+      (data-depth-max). <html data-depth> is set by src/scripts/depth-doc.ts and DepthSwitch; without it the
+      page behaves as Explore.
+   2. The switch: a level meter on every option, a sentence saying what the current level gives you, and a
+      live summary of what changed on this page.
+   3. Reveal: blocks that appear after a switch glow briefly and carry a "New in …" tag. */
+
+html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-min='understand'],
+html:not([data-depth='investigate']) [data-depth-min='investigate'],
+html[data-depth='understand'] [data-depth-max='explore'],
+html[data-depth='investigate'] [data-depth-max='explore'],
+html[data-depth='investigate'] [data-depth-max='understand'] { display: none !important; }
+
+/* Level tag used on depth-gated blocks: a small meter + the level name. */
+.depth-tag { display: inline-flex; align-items: center; gap: 6px; font: 650 .78rem/1 var(--font-text); color: var(--ink-2); background: var(--wall); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px 4px 8px; vertical-align: middle; }
+.depth-meter { flex: none; overflow: visible; }
+.depth-meter rect { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: .55; }
+.depth-meter rect.on { fill: currentColor; opacity: 1; }
+
+/* ---------- The switch ---------- */
+/* Desktop: label in a narrow left column (the hints already say what each level gives); the sentence
+   about the current level appears on small screens, where the hints are hidden. Kept compact on purpose:
+   the room's first instrument must stay above the fold. */
+.depth-switch { background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); padding: var(--s-4); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-4); align-items: center; }
+.depth-switch__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4); }
+.depth-switch__label { font: 700 var(--step--1)/1.2 var(--font-display); letter-spacing: -.01em; max-width: 14ch; display: block; }
+.depth-switch__lens { display: none !important; }
+.depth-switch__change { grid-column: 1 / -1; }
+.depth-switch__lens { margin: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: var(--step--1); max-width: 70ch; }
+.depth-switch__lens .depth-meter { color: var(--room); }
+.depth-switch__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+.depth-switch__options button { text-align: left; background: var(--wall); border: 2px solid transparent; border-radius: 16px; padding: 10px var(--s-4); cursor: pointer; color: var(--ink); display: grid; gap: 4px; align-content: start; min-height: 48px; font: inherit; transition: background-color .18s var(--ease), border-color .18s var(--ease), transform .18s var(--ease); }
+.depth-switch__options button:hover { border-color: var(--line-strong); }
+.depth-switch__name { display: inline-flex; align-items: center; gap: 8px; }
+.depth-switch__name .depth-meter { color: var(--room); }
+.depth-switch__options strong { font: 700 var(--step-0)/1.2 var(--font-display); letter-spacing: -.02em; }
+.depth-switch__hint { font-size: .8rem; color: var(--ink-2); line-height: 1.3; }
+.depth-switch__options button[aria-pressed='true'] { background: var(--room); color: var(--room-fg); border-color: var(--room); box-shadow: 0 10px 24px -14px var(--room); }
+.depth-switch__options button[aria-pressed='true'] .depth-meter,
+.depth-switch__options button[aria-pressed='true'] .depth-switch__hint { color: inherit; }
+.depth-switch__change { margin: 0; min-height: 1.4em; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); font-size: var(--step--1); font-weight: 600; }
+.depth-switch__change:empty { display: none; }
+.depth-switch__change .btn { min-height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .depth-switch__lens { animation: depth-lens .32s var(--ease); }
+  .depth-switch__options button:active { transform: scale(.98); }
+}
+@keyframes depth-lens { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 760px) {
+  .depth-switch { padding: var(--s-3); grid-template-columns: minmax(0, 1fr); }
+  .depth-switch__label { max-width: none; }
+  .depth-switch__lens { display: inline-flex !important; }
+  .depth-switch__hint { display: none; }
+  .depth-switch__options { gap: 4px; }
+  .depth-switch__options button { padding: 10px 4px; text-align: center; justify-items: center; min-width: 0; }
+  .depth-switch__name { flex-direction: column; gap: 4px; }
+  .depth-switch__options strong { font: 650 .8rem/1.15 var(--font-text); letter-spacing: 0; overflow-wrap: anywhere; }
+}
+
+/* ---------- Reveal of newly shown blocks ---------- */
+.depth-new { outline: 2px solid var(--room); outline-offset: 4px; border-radius: 6px; scroll-margin-block: 120px; }
+[data-depth-new] { position: relative; }
+[data-depth-new]::before { content: attr(data-depth-new); position: absolute; z-index: 2; top: -14px; right: 6px; font: 650 .72rem/1 var(--font-text); background: var(--room); color: var(--room-fg); padding: 4px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .depth-new { animation: depth-reveal 3.1s var(--ease) both; }
+  [data-depth-new]::before { animation: depth-tag 3.1s var(--ease) both; }
+}
+@keyframes depth-reveal {
+  0% { outline-color: transparent; background-color: transparent; }
+  12% { outline-color: var(--room); background-color: color-mix(in srgb, var(--room) 10%, transparent); }
+  70% { outline-color: var(--room); background-color: color-mix(in srgb, var(--room) 6%, transparent); }
+  100% { outline-color: transparent; background-color: transparent; }
+}
+@keyframes depth-tag { 0% { opacity: 0; transform: translateY(4px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Exhibit-wide pattern (every room picks it up through ExhibitShell): the method card holds the
+   Investigate-level equations and parameters, so Explore hides it and Understand keeps it collapsed. */
+html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-scope] .method { display: none; }

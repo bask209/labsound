@@ -1,0 +1,10 @@
+---
+/** Server-rendered prose with `$…$` / `$$…$$` formulas converted to MathML at build time. */
+import { splitMath, texToMathML } from '../../lib/math/tex';
+import '../../styles/math.css';
+interface Props { text: string; as?: 'span' | 'p' | 'div' | 'li'; class?: string }
+const { text, as: Tag = 'span', class: cls } = Astro.props;
+const parts = splitMath(text);
+---
+<Tag class={cls}>{parts.map((p) => p.kind === 'text' ? p.text
+  : <span class={p.display ? 'math-block' : 'math-inline'} set:html={texToMathML(p.tex, { display: p.display })} />)}</Tag>
