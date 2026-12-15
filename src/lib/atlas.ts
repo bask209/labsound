@@ -1,4 +1,5 @@
 import type { RouteId } from '../contracts';
+import { EXHIBIT_ORDER, type ExhibitId } from './i18n/routes';
 
 /** Museum atlas: rooms as stations, guided journeys as lines through them (spec/15 §5). Pure data + geometry. */
 export type Zone = 'physics' | 'digital' | 'listening' | 'studio';
@@ -72,3 +73,15 @@ export const portraitSide: Record<Side, Side> = { n: 'w', s: 'e', e: 's', w: 'n'
 
 /** The journey a visitor chose in the atlas lives only in this tab (sessionStorage); it is not personal data. */
 export const JOURNEY_KEY = 'labsound.journey';
+
+/**
+ * Room-to-room wayfinding (ADR-009): every room knows its place in the museum's tour order
+ * and its neighbours, so a visitor always sees "room n of 12" plus a previous and a next door.
+ * After the last room the next door is the blind ABX test.
+ */
+export interface RoomPlace { index: number; total: number; prev: ExhibitId | null; next: ExhibitId | null }
+export function roomPlace(route: string, order: readonly ExhibitId[] = EXHIBIT_ORDER): RoomPlace | null {
+  const index = order.indexOf(route as ExhibitId);
+  if (index < 0) return null;
+  return { index, total: order.length, prev: order[index - 1] ?? null, next: order[index + 1] ?? null };
+}

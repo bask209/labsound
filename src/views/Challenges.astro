@@ -26,6 +26,9 @@ const games = [
       <span class="formal__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
       <span class="formal__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--ink">{d.challenges.start}</span></span>
     </a>
+    <a class="hearing-link" href={pathFor('hearing', locale)} data-room="perception">
+      <strong>{d.nav.hearing}</strong><span>{d.hearingHub.lede}</span>
+    </a>
     <h2 class="games-title">{d.challenges.casualTitle}</h2>
     <ul class="games">
       {games.map((x) => (
@@ -43,6 +46,10 @@ const games = [
   .formal__glyph b { width: clamp(60px, 9vw, 104px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 22px; border: 4px solid #1A0B47; font: 800 var(--step-3) var(--font-display); }
   .formal__glyph b:last-child { background: #1A0B47; color: var(--lemon); }
   .formal h2 { font-size: var(--step-4); margin-bottom: var(--s-2); }
+  .hearing-link { display: grid; grid-template-columns: minmax(0, 14ch) 1fr; gap: var(--s-2) var(--s-5); align-items: center; margin-top: clamp(10px, 1.4vw, 18px); padding: clamp(18px, 2vw, 26px) clamp(24px, 4vw, 48px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; }
+  .hearing-link strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
+  .hearing-link span { font-weight: 500; }
+  .formal .btn--ink { --btn-bg: #1A0B47; --btn-fg: #fff; --btn-bd: #1A0B47; }
   .games-title { margin-top: var(--s-8); font-size: var(--step-3); }
   .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
   .games a { display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 240px; }
@@ -54,5 +61,5 @@ const games = [
   .games span:last-child { font-weight: 500; }
   .games-note { margin-top: var(--s-4); }
   @media (max-width: 1000px) { .games { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 640px) { .games { grid-template-columns: 1fr; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
+  @media (max-width: 640px) { .hearing-link { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
 </style>

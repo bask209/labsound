@@ -3,8 +3,9 @@ import '../styles/global.css';
 import '../styles/shell.css';
 import '../styles/components.css';
 import type { Locale, RouteId } from '../contracts';
-import { dict, pathFor, LIVE_ROUTES } from '../lib/i18n';
-import type { SiteRouteId } from '../lib/i18n/routes';
+import { dict, pathFor, LIVE_ROUTES, EXHIBIT_ORDER, ROOM_KEY } from '../lib/i18n';
+import type { SiteRouteId, ExhibitId } from '../lib/i18n/routes';
+import { roomPlace } from '../lib/atlas';
 import Logo from '../components/Logo.astro';
 import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
 
@@ -26,17 +27,38 @@ const site = Astro.site!;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
 
-const navItems: { id: RouteId; label: string; desc: string }[] = [
-  { id: 'home', label: d.nav.discover, desc: d.nav.desc.home },
+// ADR-009: four destinations plus one always-visible ABX door; everything else lives under "More" and in the footer.
+type Section = 'museum' | 'challenges' | 'lab' | 'results';
+const w = d.wayfind;
+const navItems: { id: Section; label: string; desc: string }[] = [
   { id: 'museum', label: d.nav.museum, desc: d.nav.desc.museum },
-  { id: 'challenges', label: d.nav.challenges, desc: d.nav.desc.challenges },
+  { id: 'challenges', label: w.testEars, desc: w.testEarsDesc },
   { id: 'lab', label: d.nav.lab, desc: d.nav.desc.lab },
-  { id: 'hearing', label: d.nav.hearing, desc: d.nav.desc.hearing },
   { id: 'results', label: d.nav.results, desc: d.nav.desc.results },
-  { id: 'quality', label: d.nav.quality, desc: d.nav.desc.quality },
-  { id: 'science', label: d.nav.science, desc: d.nav.desc.science },
 ];
-const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeId === 'quality.gpuDiagnostic') || (id === 'museum' && routeId.startsWith('exhibit.')) || (id === 'challenges' && routeId.startsWith('challenge.'));
+const sectionOf = (r: SiteRouteId): Section | null =>
+  r === 'museum' || r.startsWith('exhibit.') ? 'museum'
+  : r === 'challenges' || r === 'hearing' || r.startsWith('challenge.') ? 'challenges'
+  : r === 'lab' || r === 'quality' || r === 'quality.gpuDiagnostic' ? 'lab'
+  : r === 'results' ? 'results' : null;
+const here = sectionOf(routeId);
+// The exact page gets aria-current="page"; a page inside the section marks its parent with "true".
+const current = (id: Section) => (id === routeId ? 'page' : id === here ? 'true' : undefined);
+const moreItems: { id: SiteRouteId; label: string }[] = [
+  { id: 'home', label: w.home },
+  { id: 'hearing', label: d.nav.hearing },
+  { id: 'quality', label: d.nav.quality },
+  { id: 'guides', label: w.guides },
+  { id: 'science', label: d.nav.science },
+  { id: 'glossary', label: d.nav.glossary },
+];
+const onAbx = routeId === 'challenge.abx';
+
+// Room-to-room wayfinding inside the museum: n of 12, previous and next doors, a strip of room colours.
+const tour = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id));
+const place = roomPlace(routeId, tour);
+const roomName = (id: ExhibitId) => d.museum.rooms[ROOM_KEY[id] as keyof typeof d.museum.rooms];
+const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? ''));
 ---
 <!doctype html>
 <html lang={locale} data-room={room}>
@@ -75,14 +97,27 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
           <Logo size={30} /><span>LabSound</span>
         </a>
         <nav class="primary-nav" aria-label={d.nav.primary} id="primary-nav">
-          <ul>
-            {navItems.map((n) => LIVE_ROUTES.has(n.id) ? (
-              <li><a href={pathFor(n.id, locale)} aria-current={isCurrent(n.id) ? 'page' : undefined} title={n.desc}><span class="nav-label">{n.label}</span><span class="nav-desc">{n.desc}</span></a></li>
-            ) : (
-              <li><span class="nav-soon" title={d.nav.soon}>{n.label}<span class="visually-hidden"> ({d.nav.soon})</span></span></li>
+          <a class="nav-abx-card" href={pathFor('challenge.abx', locale)} aria-current={onAbx ? 'page' : undefined}>
+            <span class="abx-glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
+            <span><strong>{w.abxLabel}</strong><span class="nav-desc">{w.abxDesc}</span></span>
+          </a>
+          <ul class="nav-main">
+            {navItems.map((n) => (
+              <li><a href={pathFor(n.id, locale)} aria-current={current(n.id)} title={n.desc}><span class="nav-label">{n.label}</span><span class="nav-desc">{n.desc}</span></a></li>
             ))}
           </ul>
+          <div class="nav-more">
+            <p class="nav-more__title" id="nav-more-title">{w.more}</p>
+            <ul aria-labelledby="nav-more-title">
+              {moreItems.filter((m) => LIVE_ROUTES.has(m.id)).map((m) => (
+                <li><a href={pathFor(m.id, locale)} aria-current={m.id === routeId ? 'page' : undefined}>{m.label}</a></li>
+              ))}
+            </ul>
+          </div>
         </nav>
+        <a class="nav-abx" href={pathFor('challenge.abx', locale)} aria-current={onAbx ? 'page' : undefined} title={w.abxDesc}>
+          <span class="abx-glyph abx-glyph--small" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span><span class="visually-hidden">{w.abxLabel}</span><span aria-hidden="true" class="nav-abx__text">{w.abx}</span>
+        </a>
         <div class="utility">
           <button class="stop-all btn btn--stop btn--small" type="button" data-stop-all
             aria-label={d.safety.stopAll} title={d.safety.stopAll}>
@@ -91,11 +126,8 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
           <a class="lang" href={pathFor(routeId, other)} hreflang={other} lang={other} data-lang-switch>
             <span aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>
           </a>
-          <button class="settings-toggle" type="button" data-settings-open aria-haspopup="dialog" aria-label={d.nav.settings} title={d.nav.settings}>
+          <button class="settings-toggle" type="button" data-settings-open aria-haspopup="dialog" aria-label={`${d.nav.settings}: ${d.nav.theme}, ${d.nav.language}`} title={d.nav.settings}>
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-          </button>
-          <button class="theme-toggle" type="button" data-theme-toggle aria-label={d.nav.theme} data-l-light={d.nav.themeLight} data-l-dark={d.nav.themeDark} data-l-system={d.nav.themeSystem}>
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>
           </button>
           <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" data-menu-toggle data-l-open={d.nav.menu} data-l-close={d.nav.close}>
             <span class="menu-toggle__bars" aria-hidden="true"></span><span class="menu-toggle__label">{d.nav.menu}</span>
@@ -103,10 +135,28 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
         </div>
       </div>
     </header>
-    {crumbs.length > 0 && (
-      <nav class="crumbs wrap" aria-label={d.nav.breadcrumb}>
-        <ol>{crumbs.map((c, i) => <li>{c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</li>)}</ol>
-      </nav>
+    {(crumbs.length > 0 || place) && (
+      <div class="crumbbar wrap">
+        {crumbs.length > 0 && (
+          <nav class="crumbs" aria-label={d.nav.breadcrumb}>
+            <ol>{crumbs.map((c, i) => <li>{c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span aria-current="page">{c.label}</span>}</li>)}</ol>
+          </nav>
+        )}
+        {place && (
+          <nav class="roomnav" aria-label={w.rooms}>
+            {place.prev
+              ? <a class="roomnav__door" href={pathFor(place.prev, locale)} rel="prev" aria-label={fill(w.prev, { name: roomName(place.prev).title })} title={roomName(place.prev).title}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M14 9H4M8 4L3 9l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              : <span class="roomnav__door is-off" aria-hidden="true"></span>}
+            <a class="roomnav__where" href={pathFor('museum', locale)} title={w.backToMap}>
+              <span class="roomnav__dots" aria-hidden="true">{tour.map((id, i) => <i data-room={ROOM_KEY[id]} class:list={{ 'is-here': i === place.index, 'is-past': i < place.index }} />)}</span>
+              <span class="roomnav__count">{fill(w.roomOf, { n: place.index + 1, total: place.total })}</span>
+            </a>
+            {place.next
+              ? <a class="roomnav__door" href={pathFor(place.next, locale)} rel="next" aria-label={fill(w.next, { name: roomName(place.next).title })} title={roomName(place.next).title}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              : <a class="roomnav__door roomnav__door--abx" href={pathFor('challenge.abx', locale)} rel="next" aria-label={w.abxLabel} title={w.abxLabel}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>}
+          </nav>
+        )}
+      </div>
     )}
     <dialog class="settings" data-settings aria-labelledby="settings-title">
       <form method="dialog" class="settings__form">
@@ -126,6 +176,29 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
     </dialog>
     <main id="main" tabindex="-1">
       <slot />
+      {place && (
+        <nav class="wrap nextroom" aria-label={w.continueLabel}>
+          {place.next ? (
+            <a class="nextroom__door" data-room={ROOM_KEY[place.next]} href={pathFor(place.next, locale)} rel="next">
+              <span class="nextroom__kicker">{w.nextKicker}</span>
+              <strong>{roomName(place.next).title}</strong>
+              <span class="nextroom__q">{roomName(place.next).question}</span>
+              <span class="nextroom__go" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </a>
+          ) : (
+            <a class="nextroom__door nextroom__door--abx" href={pathFor('challenge.abx', locale)}>
+              <span class="nextroom__kicker">{w.lastKicker}</span>
+              <strong>{w.abxLabel}</strong>
+              <span class="nextroom__q">{w.lastBody}</span>
+              <span class="nextroom__go" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </a>
+          )}
+          <p class="nextroom__links">
+            {place.prev && <a href={pathFor(place.prev, locale)} rel="prev">{fill(w.prev, { name: roomName(place.prev).title })}</a>}
+            <a href={pathFor('museum', locale)}>{w.backToMap}</a>
+          </p>
+        </nav>
+      )}
     </main>
     <footer class="site-footer">
       <div class="wrap site-footer__inner">
@@ -133,6 +206,12 @@ const isCurrent = (id: RouteId) => id === routeId || (id === 'quality' && routeI
         <p>{d.footer.made}</p>
         <p class="small">{d.footer.license}</p>
         <ul class="cluster small">
+          <li><a href={pathFor('museum', locale)}>{d.nav.museum}</a></li>
+          <li><a href={pathFor('challenges', locale)}>{w.testEars}</a></li>
+          <li><a href={pathFor('challenge.abx', locale)}>{w.abx}</a></li>
+          <li><a href={pathFor('lab', locale)}>{d.nav.lab}</a></li>
+          <li><a href={pathFor('results', locale)}>{d.nav.results}</a></li>
+          <li><a href={pathFor('hearing', locale)}>{d.nav.hearing}</a></li>
           <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
           <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>
