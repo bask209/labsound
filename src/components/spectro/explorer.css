@@ -1,0 +1,79 @@
+/* Frequency Universe explorer (formats lane). The stage is a fixed "night sky" in both themes so the
+   viridis landscape and the lemon playhead keep their contrast; text on it is light. */
+.sx { margin: 0; display: grid; gap: var(--s-3); background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); padding: var(--s-4); min-width: 0; }
+.sx__bar { display: flex; flex-wrap: wrap; gap: var(--s-3); justify-content: space-between; align-items: center; }
+.sx__tourctl { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.sx__tourctl .btn--small { min-height: 44px; }
+.sx__stage {
+  --sx-ink: #CFC6F5;
+  position: relative; overflow: hidden; width: 100%; height: clamp(360px, 50vw, 580px);
+  border-radius: 18px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 30% 10%, #2D1A7A 0%, #1C1145 45%, #120A2E 100%);
+  color: #F4F1FF;
+}
+.sx__stage:active { cursor: grabbing; }
+.sx[data-mode='2d'] .sx__stage { cursor: crosshair; }
+.sx__stage:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.sx__gl { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.sx__status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s-3); z-index: 5; margin: 0; max-width: none; color: #CFC6F5; padding: var(--s-5); text-align: center; }
+.sx__labels { position: absolute; inset: 0; pointer-events: none; }
+.sx__tick {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; line-height: 1; color: #CFC6F5;
+  font-variant-numeric: tabular-nums; translate: -50% -50%; will-change: transform; transition: opacity .3s;
+}
+.sx__tick--freq { translate: -100% -50%; }
+.sx__tick--level { translate: -100% -50%; color: #FFE14D; }
+.sx__tick--title { font: 700 12.5px/1.1 var(--font-display); letter-spacing: -.01em; color: #F4F1FF; }
+.sx__tick--title.sx__tick--freq { translate: -50% -50%; rotate: -90deg; }
+.sx__tick--title.sx__tick--level { translate: -60% -50%; color: #FFE14D; }
+.sx__leader { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.sx__leader line { stroke: #FFE14D; stroke-width: 2; stroke-dasharray: 4 4; opacity: 0; }
+.sx__leader circle { fill: none; stroke: #FF3D8B; stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sx-pin 1.6s var(--ease) infinite; }
+@keyframes sx-pin { 0% { stroke-width: 3; r: 6px; } 70% { stroke-width: 1; r: 14px; } 100% { stroke-width: 3; r: 6px; } }
+.sx__card {
+  position: absolute; left: 12px; top: 12px; z-index: 3; width: min(340px, calc(100% - 24px));
+  background: #FFE14D; color: #1A0B47; border-radius: 16px; padding: 12px 14px 8px; box-shadow: 0 16px 30px -18px rgba(0,0,0,.8);
+  overflow: hidden; animation: sx-card .45s var(--ease);
+}
+@keyframes sx-card { from { opacity: 0; translate: 0 -8px; } }
+.sx__cardtext { margin: 0 0 6px; font-size: 15px; line-height: 1.4; font-weight: 520; max-width: none; }
+.sx__cardnav { display: flex; align-items: center; gap: 6px; }
+.sx__nav { min-width: 44px; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: #1A0B47; font: 700 22px/1 var(--font-display); cursor: pointer; }
+.sx__nav:hover:not([disabled]) { background: rgba(26,11,71,.1); }
+.sx__nav[disabled] { opacity: .3; cursor: default; }
+.sx__nav--done { font: 700 14px/1 var(--font-text); padding: 0 14px; background: #1A0B47; color: #FFE14D; }
+.sx__nav--done:hover:not([disabled]) { background: #2D1A7A; }
+.sx__nav:focus-visible, .sx__dots button:focus-visible { outline: 3px solid #1A0B47; outline-offset: 1px; }
+.sx__dots { display: flex; gap: 0; list-style: none; margin: 0 auto; padding: 0; }
+.sx__dots button { width: 26px; height: 44px; border: 0; background: transparent; cursor: pointer; position: relative; padding: 0; }
+.sx__dots button::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; translate: -50% -50%; border-radius: 99px; background: rgba(26,11,71,.3); transition: width .3s var(--ease), background .3s; }
+.sx__dots li[data-done] button::after { background: rgba(26,11,71,.6); }
+.sx__dots li[data-on] button::after { width: 20px; background: #1A0B47; }
+.sx__progress { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #1A0B47; transform-origin: left; animation: sx-progress 6.5s linear forwards; }
+.sx[data-step='flat'] .sx__progress { animation-duration: 3.8s; }
+@keyframes sx-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.sx__tip {
+  position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; max-width: 260px;
+  background: #F4F1FF; color: #1A0B47; border-radius: 10px; padding: 6px 10px; font-size: 13px; line-height: 1.35; font-weight: 560;
+  box-shadow: 0 10px 22px -12px rgba(0,0,0,.8); font-variant-numeric: tabular-nums;
+}
+.sx__caption { display: grid; gap: 2px; font-size: var(--step--1); color: var(--ink-2); }
+.sx__readout { color: var(--ink); font-weight: 700; min-height: 1.5em; }
+.fu__precise { color: var(--ink); background: var(--paper); border-radius: var(--radius-panel); padding: var(--s-2) var(--s-4); }
+.fu__precise > summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.fu__precise[open] > summary { margin-bottom: var(--s-3); }
+.fu__precise .spectro { box-shadow: none; padding: 0; }
+@media (max-width: 560px) {
+  .sx { padding: var(--s-3); }
+  .sx__stage { height: 540px; }
+  .sx__card { top: auto; bottom: 12px; }
+  .sx__tick--title.sx__tick--freq { display: none; }
+  .sx__tick { font-size: 11px; }
+  .sx__cardtext { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sx__card, .sx__leader circle { animation: none; }
+  .sx__progress { display: none; }
+  .sx__tick { transition: none; }
+}
+.sx:not([data-ready]) .sx__labels, .sx:not([data-ready]) .sx__leader { display: none; }

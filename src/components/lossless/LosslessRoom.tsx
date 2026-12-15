@@ -13,6 +13,8 @@ import { loadManifest, type Clip } from '../../lib/state/library';
 import { decodeFlac, type FlacFrameStats } from '../../lib/audio/flac';
 import { analyze, encode, decode } from '../../lib/lossless/toy';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
+import PcmStaircase from './PcmStaircase';
+import PredictionLens from './PredictionLens';
 
 const SPAN = 4096, BLOCK = 1024;
 type Src = 'clip' | 'noise' | 'silence';
@@ -127,6 +129,9 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
 
   return (
     <div class="ll">
+      <PcmStaircase locale={locale} />
+      <h3 class="ll__step">{t('fmt.lens.flacTitle')}</h3>
+      <p class="ll__lede">{t('fmt.lens.flacIntro')}</p>
       <div class="ll__pick cluster">
         <div class="seg" role="group" aria-label={t('lossless.source')}>
           <button type="button" aria-pressed={src === 'clip'} onClick={() => { setSrc('clip'); setCheck(null); }}>{t('lossless.srcClip')}</button>
@@ -146,6 +151,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
             <figure class="panel"><figcaption>{t('lossless.residual')} · {t('lossless.orderN', { n: order })}</figcaption>
               <canvas ref={cvE} class="ff__plot" role="img" aria-label={`${t('lossless.residual')}, ${t('lossless.orderN', { n: order })}`} /></figure>
           </div>
+          {x && <PredictionLens locale={locale} x={x} order={order} bits={pcm.bits} />}
           <div class="ll__orders" role="group" aria-label={t('lossless.predictor')}>
             {[0, 1, 2, 3, 4].map((o) => {
               const v = perOrder?.[o];

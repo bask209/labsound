@@ -10,6 +10,7 @@ import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/d
 import SpectroView, { computeSpectro, DEFAULT_SPECTRO, type SpectroSettings } from '../spectro/SpectroView';
 import { differenceSpectrogram } from '../spectro/difference';
 import { setPreset, takePreset } from '../../lib/state/journey';
+import CodecLens, { type Rung } from './CodecLens';
 
 const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const VARIANT_LABEL: Record<string, string> = {
@@ -66,6 +67,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const loaded = useRef<{ cmp: Comparison; rg: number } | null>(null);
   const unsub = useRef<(() => void) | null>(null);
   const me = useRef('lossy-compare');
+  const lensTime = useRef<number | null>(null);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
   const clip = clips.find((c) => c.id === s.clip);
@@ -136,6 +138,9 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const specDiff = useMemo(() => specA && specB ? differenceSpectrogram(specA, specB, settings.dbMin) : null, [specA, specB, settings.dbMin]);
 
   const playing = st?.status === 'playing' && loaded.current?.cmp === cmp;
+  const rungs: Rung[] = useMemo(() => (clip?.variants ?? []).filter((v) => VARIANT_ORDER.includes(v.id))
+    .map((v) => ({ id: v.id, label: VARIANT_LABEL[v.id], kbps: Math.round(v.effectiveFileBitrateBps / 1000) })).sort((a, b) => a.kbps - b.kbps), [clip]);
+  const lensSignals = useMemo(() => cmp && cmp.eligible ? { a: mid(cmp.ref, cmp.gain.gainsDb.ref ?? 0), b: mid(cmp.cand, cmp.gain.gainsDb.cand ?? 0) } : null, [cmp]);
   const ratio = master && variant ? (variant.byteLength / master.byteLength) * 100 : 0;
   const exportJson = () => cmp && downloadText(`labsound-comparison-${s.clip}-${s.variant}.json`, JSON.stringify(comparisonReport(cmp, {
     clip: s.clip, master: master && { sha256: master.sha256, bytes: master.byteLength }, variant: variant && { id: variant.id, sha256: variant.sha256, bytes: variant.byteLength, encoder: variant.encoderVersion, args: variant.encoderArgs },
@@ -193,6 +198,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRmsDb !== null ? formatDb(cmp.residualRmsDb, 'dBFS', locale) : '—'}</dd><dd class="small">{cmp.residualRelDb !== null ? t('lossy.residualRel', { value: formatDb(cmp.residualRelDb, 'dB', locale) }) : t('lossy.noAlign')}</dd></div>
           </dl>
 
+          {lensSignals && <CodecLens locale={locale} refSig={lensSignals.a} candSig={lensSignals.b} sampleRate={cmp.sampleRate}
+            rungs={rungs} current={s.variant} onRung={(id) => setS({ ...s, variant: id })} time={lensTime.current ?? undefined} onTime={(v) => { lensTime.current = v; }} />}
           {cmp.residualRelDb !== null && cmp.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
           {cmp.eligible ? (
             <div class="lc__spectra">
