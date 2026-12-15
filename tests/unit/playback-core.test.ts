@@ -166,7 +166,7 @@ describe('sample-clock transport', () => {
     command('switch', { slot: 'B' });
     render(128);
     expect(reports.map(({ message }) => message)).toEqual([
-      { type: 'state', status: 'playing', activeSlot: 'A', positionFrames: 128, revision: 0 },
+      { type: 'state', status: 'playing', activeSlot: 'A', positionFrames: 128, revision: 0, rendered: { A: 127 } },
       { type: 'late', frame: 128, underruns: 1, missedFrames: 128 },
       { type: 'underrun', frame: 384, underruns: 2 },
     ]);
@@ -175,5 +175,29 @@ describe('sample-clock transport', () => {
     const progress = reports.filter(({ message }) => message.type === 'state');
     expect(progress.length).toBeGreaterThan(25);
     for (let i = 1; i < progress.length; i++) expect(progress[i].clock - progress[i - 1].clock).toBeGreaterThanOrEqual(1600);
+  });
+
+  it('counts rendered frames per slot, unmoved by seeks and loop wraps (Astra UX review #2)', () => {
+    const { core, load, command, render } = setup();
+    load('XA', ones(100000));
+    load('A', ones(100000));
+    command('switch', { slot: 'XA' });
+    command('play');
+    render(1000);
+    const first = core.rendered.XA;
+    expect(first).toBeGreaterThan(990);
+    command('seek', { frame: 40000 }); // a forward jump while playing
+    render(1000);
+    expect(core.position).toBeGreaterThan(40000);
+    expect(core.rendered.XA - first).toBeLessThanOrEqual(1000);
+    command('loop', { range: { start: 40000, end: 40100 } });
+    render(1000);
+    expect(core.rendered.XA - first).toBeLessThanOrEqual(2000);
+    command('pause');
+    render(1000);
+    const paused = core.rendered.XA;
+    render(1000);
+    expect(core.rendered.XA).toBe(paused);
+    expect(core.rendered.A ?? 0).toBe(0);
   });
 });

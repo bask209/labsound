@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ExperimentConfig } from '../../src/contracts';
 import type { ResumeMeta } from '../../src/lib/experiments/abx-resume';
-import { freezeMaterial, isNullRun, matchesRun, sourcesFor } from '../../src/components/abx/abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, sourcesFor } from '../../src/components/abx/abx-material';
 
 const lib = freezeMaterial({
-  source: 'library', clipId: 'castanets-transients', variantId: 'mp3-128', n: 16, hashes: ['h-flac', 'h-mp3'],
+  source: 'library', clipId: 'castanets-transients', variantId: 'mp3-128', n: 16, hashes: ['h-flac', 'h-mp3'], nullTest: false,
   range: { start: 0, end: 480000, sampleRate: 48000 }, gains: { ref: 0, cand: -0.31 },
 });
 const files = freezeMaterial({
-  source: 'files', clipId: 'castanets-transients', variantId: 'mp3-128', n: 10, hashes: ['ha', 'hb'],
+  source: 'files', clipId: 'castanets-transients', variantId: 'mp3-128', n: 10, hashes: ['ha', 'hb'], nullTest: false,
   range: { start: 0, end: 144000, sampleRate: 48000 }, gains: { ref: 0, cand: 2 },
 });
 const config = (p: typeof lib, over: Partial<ExperimentConfig> = {}): ExperimentConfig => ({
@@ -17,7 +17,8 @@ const config = (p: typeof lib, over: Partial<ExperimentConfig> = {}): Experiment
 });
 const meta = (p: typeof lib, over: Partial<ResumeMeta> = {}): ResumeMeta => ({
   source: p.source, clipId: p.clipId, variantId: p.variantId, n: p.n, checks: [true, true, true],
-  fileHashes: p.source === 'files' ? [p.hashes[0], p.hashes[1]] : undefined, volumeDb: -18, outChannels: 2, ...over,
+  fileHashes: p.source === 'files' ? [p.hashes[0], p.hashes[1]] : undefined,
+  libraryHashes: p.source === 'library' ? [p.hashes[0], p.hashes[1]] : undefined, nullTest: p.nullTest, volumeDb: -18, outChannels: 2, ...over,
 });
 
 describe('prepared ABX material (audit H6)', () => {
@@ -46,12 +47,41 @@ describe('prepared ABX material (audit H6)', () => {
   });
 });
 
-describe('null runs (audit N5)', () => {
-  it('detects identical sources and identical file hashes', () => {
-    expect(isNullRun(sourcesFor('library', 'c', 'flac'))).toBe(true);
-    expect(isNullRun(sourcesFor('library', 'c', 'mp3-128'))).toBe(false);
-    expect(isNullRun(sourcesFor('files', 'c', 'x'), ['h', 'h'])).toBe(true);
-    expect(isNullRun(sourcesFor('files', 'c', 'x'), ['h', 'i'])).toBe(false);
-    expect(isNullRun(sourcesFor('files', 'c', 'x'))).toBe(false);
+describe('library digests on resume (Astra UX review #6)', () => {
+  it('rejects a resume whose sealed library digests differ from the assets prepared now', () => {
+    expect(matchesRun(lib, config(lib), meta(lib, { libraryHashes: ['h-flac', 'h-other'] }))).toBe(false);
+    expect(matchesRun(lib, config(lib), meta(lib, { libraryHashes: ['h-other', 'h-mp3'] }))).toBe(false);
+  });
+  it('keeps older snapshots without library digests resumable when everything else matches', () => {
+    expect(matchesRun(lib, config(lib), meta(lib, { libraryHashes: undefined, nullTest: undefined }))).toBe(true);
+  });
+  it('rejects a resume whose sealed null-test flag disagrees with the prepared material', () => {
+    expect(matchesRun(lib, config(lib), meta(lib, { nullTest: true }))).toBe(false);
+  });
+});
+
+describe('null runs (audit N5, Astra UX review #4)', () => {
+  const r = (src: ReturnType<typeof sourcesFor>, nullTest?: boolean) => ({ config: src, ...(nullTest !== undefined && { nullTest }) });
+  it('uses the flag measured on the prepared material, whatever the source ids or file hashes say', () => {
+    expect(isNullRun(r(sourcesFor('files', 'c', 'x'), true), { fileHashes: ['h', 'i'] })).toBe(true);
+    expect(isNullRun(r(sourcesFor('files', 'c', 'x'), false), { fileHashes: ['h', 'h'] })).toBe(false);
+    expect(isNullRun(r(sourcesFor('files', 'c', 'x')), { nullTest: true, fileHashes: ['h', 'i'] })).toBe(true);
+  });
+  it('falls back to identical sources or file hashes for records made before the flag', () => {
+    expect(isNullRun(r(sourcesFor('library', 'c', 'flac')))).toBe(true);
+    expect(isNullRun(r(sourcesFor('library', 'c', 'mp3-128')))).toBe(false);
+    expect(isNullRun(r(sourcesFor('files', 'c', 'x')), { fileHashes: ['h', 'h'] })).toBe(true);
+    expect(isNullRun(r(sourcesFor('files', 'c', 'x')), { fileHashes: ['h', 'i'] })).toBe(false);
+    expect(isNullRun(r(sourcesFor('files', 'c', 'x')))).toBe(false);
+  });
+  it('compares the aligned, gain-adjusted playback samples exactly', () => {
+    const a = [Float32Array.from([0.1, -0.2, 0.3]), Float32Array.from([0, 0.5, -0.5])];
+    const copy = a.map((ch) => ch.slice());
+    expect(identicalPlayback(a, copy, -1.5, -1.5)).toBe(true); // e.g. a WAV and its FLAC conversion, or a metadata-only change
+    expect(identicalPlayback(a, copy, 0, -0.01)).toBe(false); // a level difference is audible material
+    const off = copy.map((ch) => ch.slice()); off[1][2] = Math.fround(-0.5 + 2 ** -20);
+    expect(identicalPlayback(a, off, 0, 0)).toBe(false);
+    expect(identicalPlayback(a, [a[0]], 0, 0)).toBe(false);
+    expect(identicalPlayback(a, [a[0], a[1].subarray(0, 2)], 0, 0)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 /**
  * Live picture of an adaptive staircase: one dot per trial (filled = correct, ring = wrong),
- * reversals circled, and a dashed line at the running estimate. Log-scaled vertical axis,
+ * every recorded reversal circled, and a dashed line at the running estimate. Log-scaled vertical axis,
  * because the staircase steps multiplicatively. Pure SVG, sized to its container.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -41,16 +41,8 @@ export default function StaircaseTrack({ state, next, estimate, final = null, st
   const x = (i: number) => pad.l + ((w - pad.l - pad.r) * (i + 0.5)) / n;
   const y = (v: number) => pad.t + ((h - pad.t - pad.b) * (Math.log(hi) - Math.log(v))) / (Math.log(hi) - Math.log(lo));
   const ticks = NICE.filter((v) => v >= lo && v <= hi);
-  const reversalAt = new Set<number>();
-  {
-    // a reversal is the level of the trial whose answer turned the track around: find it by walking the history
-    let dir = 0;
-    for (let i = 1; i < pts.length; i++) {
-      const d = Math.sign(pts[i].value - pts[i - 1].value);
-      if (d !== 0) { if (dir !== 0 && d !== dir) reversalAt.add(i - 1); dir = d; }
-    }
-    if (next !== null && pts.length) { const d = Math.sign(next - pts[pts.length - 1].value); if (d !== 0 && dir !== 0 && d !== dir) reversalAt.add(pts.length - 1); }
-  }
+  // Every reversal is circled at the trial the staircase recorded for it (Astra UX review #12), including the last one.
+  const reversalAt = new Set<number>(state.reversalTrials);
   const path = [...pts.map((p, i) => [x(i), y(p.value)]), ...(next !== null ? [[x(pts.length), y(next)]] : [])]
     .map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join(' ');
   const line = final ?? estimate;

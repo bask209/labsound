@@ -59,6 +59,59 @@ test('ABX trial: timeline seeks, loops a region by keyboard, and nothing reveals
   await expect(page.locator('.abx-prog i.is-done')).toHaveCount(1);
 });
 
+test('seeking forward while X plays never counts as listening (Astra UX review #2)', async ({ page }) => {
+  await toTrial(page);
+  const answerA = page.getByRole('button', { name: 'X is A' });
+  // Everything runs inside the page so the real listening time stays well under the 0.5 s gate:
+  // start X, then jump the playhead forward six times by 0.1 s (0.6 s of timeline) and pause.
+  const listenedMs = await page.evaluate(async () => {
+    const pad = [...document.querySelectorAll<HTMLButtonElement>('.abx-pad')].find((b) => b.textContent?.includes('Play X'))!;
+    const head = document.querySelector<HTMLElement>('.abx-tl__head')!;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    pad.click();
+    const t0 = performance.now();
+    while (pad.getAttribute('aria-pressed') !== 'true' && performance.now() - t0 < 2000) await wait(5);
+    const started = performance.now();
+    await wait(60);
+    for (let i = 0; i < 6; i++) {
+      head.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      await wait(40);
+    }
+    pad.click(); // pause
+    return performance.now() - started;
+  });
+  test.skip(listenedMs > 400, `the page was too slow to stay under the gate (${Math.round(listenedMs)} ms)`);
+  await expect(page.getByRole('button', { name: 'Play X' })).toHaveAttribute('aria-pressed', 'false');
+  expect(Number(await page.getByRole('slider', { name: 'Position' }).getAttribute('aria-valuenow'))).toBeGreaterThan(0.5 * 44100);
+  await page.waitForTimeout(800);
+  await expect(answerA).toBeDisabled();
+  await expect(page.locator('#abx-gate')).toContainText('0.5');
+  // Real listening still opens the answers.
+  await page.getByRole('button', { name: 'Play X' }).click();
+  await expect(answerA).toBeEnabled();
+});
+
+test('a new run never inherits the previous run\'s loop (Astra UX review #5)', async ({ page }) => {
+  await toTrial(page);
+  await page.getByRole('button', { name: 'Loop a section' }).click();
+  const start = page.getByRole('slider', { name: 'Loop start' });
+  await start.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.locator('.abx-tl__loop')).toContainText(/Looping 1[.,]0/);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Discard this test' }).click();
+  await expect(page.getByRole('button', { name: 'Load and check' })).toBeVisible();
+  // same clip, same rate and duration: the old loop must not come back
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 45_000 });
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+  await page.getByRole('button', { name: 'Begin test' }).click();
+  await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+  await expect(page.locator('.abx-tl__loop')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('slider', { name: 'Loop start' })).toHaveAttribute('aria-valuetext', /^0[.,]0 s$/);
+  await expect(page.getByRole('slider', { name: 'Position' })).toHaveAttribute('aria-valuetext', /^0[.,]0 s$/);
+});
+
 test('ABX shortcuts ignore other controls and open dialogs (audit M10)', async ({ page }) => {
   await toTrial(page);
   await page.getByRole('button', { name: 'Play X' }).click();
@@ -156,6 +209,42 @@ test('a null test with a high score shows a setup warning, never audible discrim
   await expect(page.locator('.abx-result, .abx--result')).toContainText('does not show audible discrimination');
   await expect(page.locator('.abx--result')).not.toContainText('You probably could tell');
   await expect(page.locator('.abx--result')).not.toContainText('evidence you can hear');
+});
+
+test('two files with different bytes but identical PCM are a null test (Astra UX review #4)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = ((arr: any) => (arr instanceof Uint32Array && arr.length === 1 ? (arr[0] = 0, arr) : real(arr))) as any;
+  });
+  const [a] = wavPair();
+  // The same samples with an extra metadata chunk: a different file hash, identical playback material.
+  const info = Buffer.from('LIST\x04\x00\x00\x00INFO', 'latin1');
+  const tagged = Buffer.concat([a, info]);
+  tagged.writeUInt32LE(a.readUInt32LE(4) + info.length, 4);
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  await page.getByLabel('File for A').setInputFiles({ name: 'plain.wav', mimeType: 'audio/wav', buffer: a });
+  await page.getByLabel('File for B').setInputFiles({ name: 'tagged.wav', mimeType: 'audio/wav', buffer: tagged });
+  await expect(page.getByText('tagged.wav')).toBeVisible();
+  await page.selectOption('#abx-n', '10');
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 30_000 });
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+  await page.getByRole('button', { name: 'Begin test' }).click();
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole('button', { name: 'Play X' }).click();
+    await page.getByRole('button', { name: 'X is A' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Test complete' })).toBeVisible();
+  await expect(page.locator('.abx-verdict__head')).toHaveText(/Setup warning/);
+  await expect(page.locator('.abx--result')).not.toContainText('evidence you can hear');
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export result (JSON)' }).click();
+  const text = (await import('node:fs')).readFileSync((await (await dl).path())!, 'utf8');
+  const json = JSON.parse(text);
+  expect(json.nullTest).toBe(true);
+  expect(json.config.sourceA).not.toBe(json.config.sourceB);
+  expect(text).not.toMatch(/[0-9a-f]{64}/); // file fingerprints stay out of the exported result
 });
 
 test('configuration is locked while preparing, and the run records the prepared material (audit H6)', async ({ page }) => {
