@@ -759,6 +759,7 @@ const en = {
     loudness: 'Integrated loudness',
     truePeak: 'True peak',
     samplePeak: 'Sample peak',
+    loudnessLayoutEstimate: 'Loudness is an equal-channel estimate because the speaker layout could not be established.',
     lra: 'Loudness range',
     crest: 'Crest factor',
     remove: 'Remove',

@@ -230,6 +230,10 @@ export default function AbxTest({ locale, files, preparePair }: {
         hashes = [ha, hb];
       }
       if (stale()) return;
+      if ([a, b].some(audio => audio.channels > 2 ||
+        (audio.channelMask && audio.channelMask !== (audio.channels === 1 ? 0x4 : 0x3)))) {
+        throw { code: 'E_UNSUPPORTED_LAYOUT' };
+      }
       const c = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
         ? await preparePair(a, b) : compare(a, b);
       if (stale()) return;

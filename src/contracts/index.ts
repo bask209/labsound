@@ -60,6 +60,8 @@ export type ErrorCode =
   | 'E_GPU_UNAVAILABLE'
   | 'E_ALIGNMENT_UNCERTAIN'
   | 'E_LOUDNESS_UNDEFINED'
+  | 'E_LEVEL_MISMATCH'
+  | 'E_ABX_PLAYBACK_PEAK'
   | 'E_INTERNAL';
 
 /** Errors are codes + structured params; UI localizes `errors.<code>`. */
@@ -124,6 +126,8 @@ export interface DecodedAudio {
   channels: number;
   frames: number;
   float: Float32Array[];
+  /** WAVE speaker mask, with planar channels in ascending mask-bit order. */
+  channelMask?: number;
   int?: Int32Array[];
   bitsPerSample: number | null;
 }

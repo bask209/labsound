@@ -760,6 +760,7 @@ const es: Dict = {
     loudness: 'Sonoridad integrada',
     truePeak: 'Pico verdadero',
     samplePeak: 'Pico de muestra',
+    loudnessLayoutEstimate: 'La sonoridad se estima con el mismo peso para todos los canales porque no se pudo establecer la disposición de altavoces.',
     lra: 'Rango de sonoridad',
     crest: 'Factor de cresta',
     remove: 'Quitar',
