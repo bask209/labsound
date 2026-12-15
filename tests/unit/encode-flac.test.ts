@@ -45,6 +45,7 @@ it.each([
   const digest = createHash('md5').update(expected).digest('hex');
   expect(Buffer.from(result.bytes.subarray(26, 42)).toString('hex')).toBe(digest);
   expect(result.encoder.settings.clippedSamples).toBe(1);
+  expect(result.encoder.settings.roundedSamples).toBe(2);
   expect(result.encoder.settings.bitDepth).toBe(depth);
   expect(result.expectedDelay).toBe(0);
   expect(result.padding).toBe(0);

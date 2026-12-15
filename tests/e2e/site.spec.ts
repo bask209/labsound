@@ -343,6 +343,34 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(bad).toEqual([]);
 });
 
+test('Audio Lab reports samples rounded and clipped by 16-bit FLAC export', async ({ page }) => {
+  const rate = 48_000, frames = 4096;
+  const wav = Buffer.alloc(44 + frames * 4);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(3, 20); // IEEE float
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 4, 28);
+  wav.writeUInt16LE(4, 32);
+  wav.writeUInt16LE(32, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(frames * 4, 40);
+  wav.writeFloatLE(0.4 / 32768, 44);
+  wav.writeFloatLE(1.25, 48);
+  wav.writeFloatLE(-1.25, 52);
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'float.wav', mimeType: 'audio/wav', buffer: wav });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await expect(make.getByText(/rounds samples to 16 bits without dither/)).toBeVisible();
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('Samples rounded: 1. Samples clipped: 2.');
+});
+
 test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
   await page.addInitScript(() => {
     const gate = { held: false, cancelled: false, release: () => {} };
