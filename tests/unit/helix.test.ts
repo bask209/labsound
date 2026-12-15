@@ -18,3 +18,48 @@ it('returns to the same complex point after one harmonic period', () => {
   expect(angle).toBeCloseTo(3 * Math.PI / 2, 13);
   expect(n.amp * Math.sin(angle)).toBeCloseTo(-0.25, 13);
 });
+
+import { editFromDrag, phasorChain, sumAt, wrapPhase } from '../../src/components/fourier/helixMath';
+import { createClock } from '../../src/components/fourier/clock';
+
+it('chains phasors tip to tail and the imaginary part of the tip is the signal', () => {
+  const partials = [{ n: 1, amp: 1, phase: 0.3 }, { n: 3, amp: 0.4, phase: -1 }];
+  for (const t of [0, 0.13, 0.5, 1.7]) {
+    const chain = phasorChain(partials, t);
+    expect(chain).toHaveLength(3);
+    expect(chain.at(-1)!.y).toBeCloseTo(sumAt(partials, t), 12);
+  }
+});
+
+it('dragging a tip back to where it is drawn reproduces its amplitude and phase', () => {
+  const p = { n: 5, amp: 0.7, phase: 1.1 };
+  const t = 0.37;
+  const [, tip] = phasorChain([p], t);
+  const edit = editFromDrag(5, tip.x, tip.y, t, 1.3);
+  expect(edit.amp).toBeCloseTo(0.7, 12);
+  expect(edit.phase).toBeCloseTo(1.1, 12);
+  expect(editFromDrag(1, 3, 0, 0, 1.3).amp).toBe(1.3);
+  expect(wrapPhase(3 * Math.PI)).toBeCloseTo(Math.PI, 12);
+  expect(wrapPhase(-Math.PI)).toBeCloseTo(Math.PI, 12);
+});
+
+it('the visual clock advances in slow motion, clamps gaps and stops when paused', () => {
+  let now = 0;
+  const frames: FrameRequestCallback[] = [];
+  const clock = createClock({ speed: 0.25, now: () => now, raf: (cb) => frames.push(cb), caf: () => {} });
+  const seen: number[] = [];
+  clock.subscribe(() => seen.push(clock.t));
+  expect(clock.running).toBe(false);
+  expect(frames).toHaveLength(0);
+  clock.play();
+  now = 40; frames.shift()!(now);
+  expect(clock.t).toBeCloseTo(0.01, 12);
+  now = 10_040; frames.shift()!(now); // a hidden tab: at most 50 ms of motion
+  expect(clock.t).toBeCloseTo(0.01 + 0.05 * 0.25, 12);
+  clock.pause();
+  expect(frames).toHaveLength(1);
+  frames.shift()!(now + 16);
+  expect(clock.t).toBeCloseTo(0.0225, 12);
+  clock.set(1.5);
+  expect(seen.at(-1)).toBe(1.5);
+});

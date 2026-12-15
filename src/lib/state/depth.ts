@@ -2,8 +2,16 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export type Depth = 'explore' | 'understand' | 'investigate';
+/** Lightest to deepest. Explore = play + plain words; Understand = concepts, measurements, the key formula;
+ *  Investigate = full equations, parameters, raw data and limitations. */
+export const DEPTHS: readonly Depth[] = ['explore', 'understand', 'investigate'];
 const KEY = 'labsound.depth';
 const EVT = 'labsound:depth';
+
+/** Mirror the level on <html data-depth> so server-rendered, CSS-gated blocks follow it too. */
+export function applyDepthToDocument(d: Depth = getDepth()) {
+  if (typeof document !== 'undefined') document.documentElement.dataset.depth = d;
+}
 
 export function getDepth(): Depth {
   try {
@@ -14,6 +22,7 @@ export function getDepth(): Depth {
 }
 export function setDepth(d: Depth) {
   try { localStorage.setItem(KEY, d); } catch { /* ignore */ }
+  applyDepthToDocument(d);
   window.dispatchEvent(new CustomEvent(EVT, { detail: d }));
 }
 export function useDepth(): [Depth, (d: Depth) => void] {
@@ -26,7 +35,10 @@ export function useDepth(): [Depth, (d: Depth) => void] {
   }, []);
   return [d, setDepth];
 }
-export const atLeast = (d: Depth, min: Depth) => ['explore', 'understand', 'investigate'].indexOf(d) >= ['explore', 'understand', 'investigate'].indexOf(min);
+export const depthIndex = (d: Depth) => DEPTHS.indexOf(d);
+export const atLeast = (d: Depth, min: Depth) => depthIndex(d) >= depthIndex(min);
+/** True only at exactly this level or lighter (e.g. plain-language notes that deeper levels replace). */
+export const atMost = (d: Depth, max: Depth) => depthIndex(d) <= depthIndex(max);
 
 /**
  * Session-scoped state that survives a language switch (same tab), keyed by a

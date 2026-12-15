@@ -4,6 +4,8 @@ import Base from '../layouts/Base.astro';
 import DepthSwitch from './DepthSwitch';
 import RoomArt from './RoomArt.astro';
 import JourneyBar from './atlas/JourneyBar';
+import '../styles/depth.css';
+import '../styles/math.css';
 import { dict, pathFor, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
 import type { ExhibitId } from '../lib/i18n/routes';
 
@@ -46,7 +48,7 @@ const related = p.related.map((id) => {
     </div>
   </header>
   <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>
-  <div class="wrap room-body">
+  <div class="wrap room-body" data-depth-scope>
     <slot />
   </div>
   <section class="wrap room-close" aria-label={d.common.limitations}>
@@ -66,5 +68,5 @@ const related = p.related.map((id) => {
       ))}
     </ul>
   </nav>
-  <script>import '../scripts/glossary-terms';</script>
+  <script>import '../scripts/glossary-terms'; import '../scripts/depth-doc';</script>
 </Base>
