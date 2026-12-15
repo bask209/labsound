@@ -1567,6 +1567,7 @@ const en = {
     E_LOUDNESS_UNDEFINED: 'Loudness is undefined for this selection (for example, near silence), so levels were not matched.',
     E_LEVEL_MISMATCH: 'The two files could not be brought within 0.1 LU of each other, so a level difference could give the answer away. They cannot be used for a formal test.',
     E_POLARITY_INVERTED: 'One file is the other with its polarity inverted. Switching between them would make an audible dip that gives the answer away, so they cannot be used for a formal test.',
+    E_STORAGE: 'Your browser refused to store data for this site (storage may be full, blocked, or in a private window). Nothing was saved; free some space or allow site storage, then try again.',
     E_INTERNAL: 'Something went wrong inside LabSound. Reloading the page usually helps.',
     E_CONDITIONS_CHANGED: 'The volume or the audio output changed while the test was starting. Nothing was recorded. Check your setup and select Begin test again.',
   },
