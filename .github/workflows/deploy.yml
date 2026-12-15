@@ -31,10 +31,22 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
-      - name: Confirm the commit is on main
+      - name: Confirm the commit is the tested tip of main
+        # Astra 6.3 audit N18: never publish a superseded commit (an older run finishing late), and never publish a
+        # commit through a manual run unless CI passed on it as a push to main. Rollback is `wrangler rollback`.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags --depth=200 origin main
-          git merge-base --is-ancestor HEAD FETCH_HEAD
+          git fetch --no-tags --depth=1 origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "::error::$(git rev-parse --short HEAD) is not the current tip of main; refusing to deploy a superseded commit."
+            exit 1
+          fi
+          ok=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$(git rev-parse HEAD)&event=push&status=success" --jq '.total_count')
+          if [ "${ok:-0}" -lt 1 ]; then
+            echo "::error::CI has not passed on this commit as a push to main; refusing to deploy."
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
