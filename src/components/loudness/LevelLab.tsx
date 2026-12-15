@@ -10,7 +10,8 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { getEngine, claim, currentOwner, onOwnerChange } from '../../lib/state/session';
+import { stopAllGeneration } from '../../lib/state/audio';
 import { themeColors } from '../../lib/viz/plot2d';
 import { CEILING_DB, GAIN_MAX, GAIN_MIN, envelope, measureFast, measureSetting, render, type FastReport, type LevelPoint, type OverMode } from './levelModel';
 
@@ -39,10 +40,21 @@ export default function LevelLab({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const slot = useRef(0);
   const job = useRef(0);
+  /** Playback request generation: bumped by every load, stop, source change and unmount, so a start still awaiting
+   *  the engine or its slot load can tell that it has been superseded and must not sound (review #9). */
+  const req = useRef(0);
+  const alive = useRef(true);
+  const srcRef = useRef<Source | null>(null);
+  srcRef.current = src;
 
   useEffect(() => {
+    alive.current = true;
     loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
-    return () => { unsub.current?.(); if (currentOwner() === OWNER) getEngine().then((e) => e.stop()).catch(() => {}); };
+    const offOwner = onOwnerChange((o) => { if (o !== OWNER) setPlaying(false); });
+    return () => {
+      alive.current = false; req.current++; offOwner(); unsub.current?.(); unsub.current = null;
+      if (currentOwner() === OWNER) getEngine().then((e) => e.stop()).catch(() => {});
+    };
   }, []);
 
   // Load an excerpt of the chosen recording (the 8 s that follow the first second, or less if shorter).
@@ -111,24 +123,31 @@ export default function LevelLab({ locale }: { locale: Locale }) {
   // Playback follows the setting: each change is rendered and swapped in seamlessly while it plays.
   async function load(play: boolean) {
     if (!src) return;
-    const r = render(src.ch, src.rate, gain, mode);
-    const audio: DecodedAudio = { sourceId: 'loudness-lab', sampleRate: src.rate, channels: r.ch.length, frames: r.ch[0].length, float: r.ch, bitsPerSample: null };
+    const source = src, my = ++req.current, gen = stopAllGeneration();
+    // Superseded by a newer request, Stop All, a different recording or unmount: never start or claim afterwards.
+    const stale = () => !alive.current || my !== req.current || gen !== stopAllGeneration() || srcRef.current !== source;
+    const r = render(source.ch, source.rate, gain, mode);
+    const audio: DecodedAudio = { sourceId: 'loudness-lab', sampleRate: source.rate, channels: r.ch.length, frames: r.ch[0].length, float: r.ch, bitsPerSample: null };
     try {
       const e = await getEngine();
+      if (stale()) return;
       const name = `LL${(slot.current = 1 - slot.current)}`;
       await e.load(name, audio, 0);
+      if (stale()) return;
       if (!play && currentOwner() !== OWNER) return;
       if (claim(OWNER)) { e.stop(); e.setLoop(null); }
       e.switchTo(name);
       if (play) {
+        // The Listen/Stop button mirrors the engine: playing only while it plays and this lab owns it.
         unsub.current?.();
-        unsub.current = e.onState((s) => { if (s.status !== 'playing' || currentOwner() !== OWNER) setPlaying(false); });
-        await e.play(); setPlaying(true);
+        unsub.current = e.onState((s) => setPlaying(s.status === 'playing' && currentOwner() === OWNER));
+        await e.play();
+        if (stale() && currentOwner() === OWNER) e.pause();
       }
-    } catch (x: any) { setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+    } catch (x: any) { if (!stale()) setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT'); }
   }
   useEffect(() => { if (!playing) return; const id = setTimeout(() => load(false), 120); return () => clearTimeout(id); }, [gain, mode]);
-  async function stop() { if (currentOwner() === OWNER) (await getEngine()).pause(); setPlaying(false); }
+  async function stop() { req.current++; setPlaying(false); if (currentOwner() === OWNER) (await getEngine()).pause(); }
 
   const clamp = (g: number) => Math.max(GAIN_MIN, Math.min(GAIN_MAX, Math.round(g)));
   const onDown = (e: PointerEvent) => {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Spectrogram } from '../../src/contracts';
 import { stft } from '../../src/lib/dsp/stft';
 import { findLandmarks, heightGrid, hzAt, nearestNote, uAt, frameSlice } from '../../src/components/spectro/landmarks';
-import { regionPeak, tourSteps } from '../../src/components/spectro/SpectroExplorer';
-import { measuredSnr } from '../../src/components/lossless/PcmStaircase';
+import { noteLabel, regionPeak, tourSteps } from '../../src/components/spectro/SpectroExplorer';
+import { clampSel, measuredSnr } from '../../src/components/lossless/PcmStaircase';
 import { bestK, predictAt, riceCode, zigzag } from '../../src/components/lossless/PredictionLens';
 import { bark, lensStats, maskingCurve, spread } from '../../src/components/lossy/CodecLens';
 import { densityRun } from '../../src/components/dsd/DensityScope';
@@ -25,12 +25,28 @@ function synth(): Float32Array {
 }
 const spec: Spectrogram = stft(synth(), FS, { fftSize: 4096, hopSize: 512, window: 'hann', scaling: 'amplitude', center: true, dbFloor: -200 });
 
+describe('PCM staircase selection (review #15)', () => {
+  it('keeps the selected sample inside the samples on screen when the density drops', () => {
+    expect(clampSel(60, 3 * 2 + 1)).toBe(6); // 32 → 3 samples per cycle over two cycles: 7 samples
+    expect(clampSel(3, 7)).toBe(3);
+    expect(clampSel(-2, 7)).toBe(0);
+  });
+});
+
 describe('Frequency Universe explorer helpers', () => {
   it('names notes with cents', () => {
     expect(nearestNote(440)).toMatchObject({ name: 'A4', cents: 0 });
     expect(nearestNote(261.63)?.name).toBe('C4');
     expect(nearestNote(445)?.cents).toBe(20);
     expect(nearestNote(0)).toBeNull();
+  });
+  it('uses the shared localized note names (Spanish solfège), the same as the rest of the site (review #14)', () => {
+    expect(nearestNote(440, 'es')).toMatchObject({ name: 'La4', cents: 0 });
+    expect(nearestNote(277.18, 'es')?.name).toBe('Do♯4');
+    expect(nearestNote(392, 'es')?.name).toBe('Sol4');
+    expect(noteLabel(440, 'es')).toBe('La4');
+    expect(noteLabel(445, 'es')).toBe('La4 +20 cents');
+    expect(noteLabel(440, 'en')).toBe('A4');
   });
   it('maps frequency to the log axis and back', () => {
     const axis = { log: true, fMin: 20, nyq: 24_000 };

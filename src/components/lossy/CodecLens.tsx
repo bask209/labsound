@@ -140,8 +140,9 @@ export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, 
 
   const scrub = (ev: PointerEvent) => { const r = strip.current!.getBoundingClientRect(); setTime(clamp(((ev.clientX - r.left) / r.width) * dur, 0, dur)); };
   const drag = useRef(false);
-  const at = probe != null ? Math.max(1, Math.round((probe / (sampleRate / 2)) * (A.freqs.length - 1))) : -1;
-  const note = probe != null ? nearestNote(probe) : null;
+  const at = probe != null ? Math.max(1, Math.min(A.freqs.length - 1, Math.round((probe / (sampleRate / 2)) * (A.freqs.length - 1)))) : -1;
+  // The note names the same FFT bin frequency the readout shows (not the raw pointer frequency).
+  const note = at > 0 ? nearestNote(A.freqs[at], locale) : null;
   const ix = rungs.findIndex((r) => r.id === current);
 
   return (

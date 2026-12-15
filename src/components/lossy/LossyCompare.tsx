@@ -5,7 +5,8 @@ import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
 import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
-import { getEngine, claim } from '../../lib/state/session';
+import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { stopAllGeneration } from '../../lib/state/audio';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
 import SpectroView, { computeSpectro, DEFAULT_SPECTRO, type SpectroSettings } from '../spectro/SpectroView';
 import { differenceSpectrogram } from '../spectro/difference';
@@ -68,6 +69,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const unsub = useRef<(() => void) | null>(null);
   const me = useRef('lossy-compare');
   const lensTime = useRef<number | null>(null);
+  /** Set when a new clip or codec replaces the one playing: resume the replacement at the same place (review #10). */
+  const resume = useRef<{ frame: number; gen: number } | null>(null);
+  const stRef = useRef(st); stRef.current = st;
+  const cmpRef = useRef(cmp); cmpRef.current = cmp;
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
   const clip = clips.find((c) => c.id === s.clip);
@@ -77,6 +82,13 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (!clip || !master || !variant) return;
     let live = true;
+    // What is heard must match what is shown: the previous comparison stops before the next one loads, and if it was
+    // playing, the new one picks up at the same position once it is ready (unless Stop All or another island intervenes).
+    const x = stRef.current;
+    if (x?.status === 'playing' && loaded.current && loaded.current.cmp === cmpRef.current && currentOwner() === me.current) {
+      resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
+      void getEngine().then((e) => { if (currentOwner() === me.current) e.pause(); }).catch(() => {});
+    }
     setLoading(true); setErr(null); setCmp(null); setCursor(null);
     (async () => {
       try {
@@ -109,6 +121,20 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     }
     return engine;
   };
+  useEffect(() => {
+    const r = resume.current;
+    if (!cmp || !r) return;
+    resume.current = null;
+    if (r.gen !== stopAllGeneration() || currentOwner() !== me.current) return;
+    void (async () => {
+      try {
+        const e = await ensure();
+        if (r.gen !== stopAllGeneration() || currentOwner() !== me.current || cmpRef.current !== cmp) return;
+        e.seek(Math.max(0, Math.min(Math.round(r.frame), cmp.overlap.frames - 1)));
+        await e.play();
+      } catch { /* the visitor can press Play */ }
+    })();
+  }, [cmp]);
   const playPause = async () => {
     try {
       const e = await ensure();

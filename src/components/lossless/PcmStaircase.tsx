@@ -28,6 +28,9 @@ export function measuredSnr(bits: number, dither: boolean): { snr: number; error
   return { snr: 10 * Math.log10(ps / Math.max(pe, 1e-30)), error, y };
 }
 
+/** The selected sample index kept inside the n samples on screen (review #15: fewer samples per cycle must not leave it outside). */
+export const clampSel = (sel: number, n: number) => Math.max(0, Math.min(n - 1, Math.round(sel)));
+
 export default function PcmStaircase({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [bits, setBits] = useState(3);
@@ -43,6 +46,8 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
   const geom = useRef<{ x0: number; x1: number; yMid: number; yAmp: number; ruler: number; n: number; top: number; bottom: number } | null>(null);
 
   const n = spc * CYCLES + 1;
+  const cur = clampSel(sel, n); // render, edit and describe the clamped index, even before the effect below runs
+  useEffect(() => { setSel((s) => clampSel(s, n)); }, [n]);
   const scale = 2 ** (bits - 1);
   const analog = (s: number) => AMP * Math.sin(2 * Math.PI * s * CYCLES); // s: 0…1 across the window
   const codes = useMemo(() => {
@@ -106,8 +111,8 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
       ctx.strokeStyle = P.b; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]);
       ctx.beginPath(); ctx.moveTo(x, ya); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = edits[i] != null ? P.pink : P.b;
-      ctx.beginPath(); ctx.arc(x, y, i === sel ? 7 : 5, 0, Math.PI * 2); ctx.fill();
-      if (i === sel) { ctx.strokeStyle = P.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x, y, i === cur ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+      if (i === cur) { ctx.strokeStyle = P.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.stroke(); }
     }
     // error strip: analog − stored at each sample, in LSBs
     const ey = bottom + 34, eh = errH / 2 - 4;
@@ -121,7 +126,7 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
       ctx.fillStyle = Math.abs(e) > 0.5001 ? P.pink : P.d;
       ctx.fillRect(X(i / (n - 1)) - bw / 2, hh > 0 ? ey - hh : ey, bw, Math.abs(hh));
     }
-  }, [codes, n, bits, sel, tick, locale]);
+  }, [codes, n, bits, cur, tick, locale]);
 
   /* ---- pointer: drag dots, drag ruler ---- */
   const drag = useRef<null | { kind: 'dot'; i: number } | { kind: 'ruler'; y0: number; b0: number }>(null);
@@ -153,11 +158,11 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
   const onUp = () => { drag.current = null; };
   const onKey = (ev: KeyboardEvent) => {
     let handled = true;
-    if (ev.key === 'ArrowLeft') setSel((s) => Math.max(0, s - 1));
-    else if (ev.key === 'ArrowRight') setSel((s) => Math.min(n - 1, s + 1));
+    if (ev.key === 'ArrowLeft') setSel((s) => Math.max(0, clampSel(s, n) - 1));
+    else if (ev.key === 'ArrowRight') setSel((s) => clampSel(s + 1, n));
     else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
       const d = ev.key === 'ArrowUp' ? 1 : -1;
-      setEdits((e) => ({ ...e, [sel]: clamp(codes[sel] + d, -scale, scale - 1) }));
+      setEdits((e) => ({ ...e, [cur]: clamp(codes[cur] + d, -scale, scale - 1) }));
     } else if (ev.key === ']' || ev.key === '+') setBits((b) => Math.min(16, b + 1));
     else if (ev.key === '[' || ev.key === '-') setBits((b) => Math.max(1, b - 1));
     else handled = false;
@@ -183,7 +188,7 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
   }
 
   const levels = 2 ** bits;
-  const label = t('fmt.pcm.chart', { bits, levels: formatNumber(levels, locale), spc, code: codes[sel], i: sel + 1 });
+  const label = t('fmt.pcm.chart', { bits, levels: formatNumber(levels, locale), spc, code: codes[cur], i: cur + 1 });
   return (
     <section class="panel fz" aria-labelledby="fmt-pcm">
       <h3 id="fmt-pcm">{t('fmt.pcm.title')}</h3>

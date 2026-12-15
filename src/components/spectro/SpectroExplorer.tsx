@@ -34,7 +34,7 @@ type StepId = 'flat' | 'rise' | 'onset' | 'bass' | 'note' | 'noise' | 'yours';
 interface Step { id: StepId; pose: Partial<Pose> | 'p2' | 'p3'; region?: Region; pin?: { s: number; u: number }; params?: Record<string, string | number> }
 
 export function noteLabel(hz: number, locale: Locale): string {
-  const n = nearestNote(hz);
+  const n = nearestNote(hz, locale);
   if (!n) return '';
   const c = n.cents === 0 ? '' : ` ${n.cents > 0 ? '+' : '−'}${Math.abs(n.cents)} ${translate(locale, 'sx.cents')}`;
   return `${n.name}${c}`;
@@ -157,7 +157,7 @@ export default function SpectroExplorer(p: Props) {
         else startIntroWhenVisible();
       } catch { setFailed('noWebgl'); }
     }).catch(() => setFailed('noWebgl'));
-    return () => { cancelled = true; ex.current?.dispose(); ex.current = null; };
+    return () => { cancelled = true; cancelTour(); ex.current?.dispose(); ex.current = null; };
   }, [grid, restart]);
 
   /* ---- playhead: extrapolate between engine position reports for smooth 60 fps motion ---- */
@@ -181,6 +181,11 @@ export default function SpectroExplorer(p: Props) {
 
   /* ---- tour ---- */
   const timer = useRef(0);
+  /** The rise step's delayed camera drift (review #11): tracked so a pause, takeover, step change, scene replacement
+   *  or unmount cancels it, and checked against `tourGen` so a stale callback never moves the camera. */
+  const driftTimer = useRef(0);
+  const tourGen = useRef(0);
+  function cancelTour() { clearTimeout(timer.current); clearTimeout(driftTimer.current); tourGen.current++; }
   const visibleOnce = useRef(false);
   function startIntroWhenVisible() {
     const host = stage.current;
@@ -197,27 +202,33 @@ export default function SpectroExplorer(p: Props) {
     io.observe(host);
   }
   function goStep(i: number | null, auto: boolean) {
-    clearTimeout(timer.current);
+    cancelTour();
+    const gen = tourGen.current;
     setStep(i); setPlaying(auto && i != null);
     const e = ex.current;
     if (!e) return;
+    e.setDrift(null);
     if (i == null) { e.setHighlight(null); return; }
     const st = stepsRef.current[i];
     if (!st) return;
     import('./explorerScene').then((m) => {
+      if (gen !== tourGen.current || ex.current !== e) return; // superseded while the module loaded
       const target = st.pose === 'p2' ? m.pose2d(e.aspect) : st.pose === 'p3' ? m.pose3d(e.aspect) : (e.aspect < 0.9 ? { ...st.pose, tx: 0, tz: 0, dist: (st.pose.dist ?? 3.3) * m.narrowScale(e.aspect) } : st.pose);
       e.go(target, st.id === 'rise' ? 2600 : 1700);
       setMode((target.morph ?? 1) > 0.5 ? '3d' : '2d');
       e.setHighlight(st.region && grid ? { ...st.region, h: regionPeak(grid, nx, NZ, st.region) } : null);
-      if (st.id === 'rise' && !reduce) setTimeout(() => ex.current?.setDrift(0.05), 2700);
+      if (st.id === 'rise' && !reduce) driftTimer.current = window.setTimeout(() => { if (gen === tourGen.current && ex.current === e) e.setDrift(0.05); }, 2700);
     });
     if (auto && i < stepsRef.current.length - 1) timer.current = window.setTimeout(() => goStep(i + 1, true), st.id === 'flat' ? 3800 : STEP_MS);
   }
   const userTookOver = () => {
-    if (playing) { clearTimeout(timer.current); setPlaying(false); }
+    // Pause or manual control: no further step and no delayed drift. The camera move already under way is allowed
+    // to finish (stopping it would freeze the view half-way between the flat map and the landscape).
+    cancelTour();
+    if (playing) setPlaying(false);
     ex.current?.setDrift(null);
   };
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => cancelTour(), []);
 
   /* ---- overlay placement (runs once per rendered frame, direct DOM writes) ---- */
   const stepRef = useRef(step); stepRef.current = step;

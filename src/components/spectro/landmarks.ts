@@ -4,17 +4,15 @@
  * bass ridge, the loudest note and where the music gives way to the noise floor).
  * Everything is derived from the real STFT; nothing here is synthetic.
  */
-import type { Spectrogram } from '../../contracts';
+import type { Locale, Spectrogram } from '../../contracts';
+import { frequencyToNote, noteLabel } from '../../lib/music/notes';
 
-/* ---------- note names (tiny local helper; a shared src/lib/music/notes.ts may replace it) ---------- */
-const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-/** Nearest equal-tempered note (A4 = 440 Hz) and the offset from it in cents. */
-export function nearestNote(hz: number): { name: string; cents: number; midi: number } | null {
-  if (!(hz > 0) || !Number.isFinite(hz)) return null;
-  const m = 69 + 12 * Math.log2(hz / 440);
-  const midi = Math.round(m);
-  if (midi < 0 || midi > 135) return null;
-  return { name: `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`, cents: Math.round((m - midi) * 100), midi };
+/* ---------- note names: the site-wide localized helper (A4 / La4), never a local table ---------- */
+/** Nearest equal-tempered note (A4 = 440 Hz), localized name with octave, and the offset from it in whole cents. */
+export function nearestNote(hz: number, locale: Locale = 'en'): { name: string; cents: number; midi: number } | null {
+  const n = frequencyToNote(hz, locale);
+  if (!n || n.midi < 0 || n.midi > 135) return null;
+  return { name: noteLabel(n), cents: Math.round(n.cents) || 0, midi: n.midi };
 }
 
 /* ---------- axis mapping shared by grid, picking and labels ---------- */

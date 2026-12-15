@@ -66,6 +66,25 @@ test.describe('phone menu', () => {
       await expect(toggle).toBeFocused();
     });
   }
+  test('opening Settings from the open menu closes the menu and Tab stays inside the dialog (review #8)', async ({ page }) => {
+    await page.goto(pathFor('home', 'en'));
+    const toggle = page.locator('[data-menu-toggle]');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('[data-settings-open]').click();
+    const dlg = page.locator('dialog[data-settings]');
+    await expect(dlg).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#primary-nav')).toBeHidden();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => !!document.activeElement?.closest('dialog[data-settings]')), `Tab ${i + 1} stays in the dialog`).toBe(true);
+    }
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('dialog[data-settings]'))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dlg).toBeHidden();
+  });
 });
 
 test.describe('room-to-room wayfinding', () => {
