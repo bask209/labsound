@@ -101,4 +101,21 @@ describe('Stop All (H8)', () => {
     audio.stopAll();
     expect(await pending).toBe('stopped');
   });
+
+  it('synthesized sounds follow a lowered starting-volume preference, never boosted above calibration (N3)', async () => {
+    const store = new Map<string, string>([['labsound.volumeDb', '-38']]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null });
+    const { audio } = await load();
+    releaseContext();
+    const ctx = await audio.getAudioContext();
+    const bus = audio.synthOutput(ctx) as unknown as FakeNode;
+    expect(bus.gain.value).toBeCloseTo(0.1, 6); // −38 vs the −18 default: 20 dB lower
+    expect(audio.synthOutput(ctx)).toBe(bus);
+    vi.resetModules();
+    store.set('labsound.volumeDb', '-6');
+    const again = await load();
+    releaseContext();
+    const c2 = await again.audio.getAudioContext();
+    expect((again.audio.synthOutput(c2) as unknown as FakeNode).gain.value).toBe(1);
+  });
 });

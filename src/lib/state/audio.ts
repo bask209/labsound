@@ -39,6 +39,28 @@ export async function getAudioContext(): Promise<AudioContext> {
 
 export function peekAudioContext(): AudioContext | null { return ctx; }
 
+/** The engine's default starting volume; synthesized exhibits were calibrated at this setting. */
+const DEFAULT_START_DB = -18;
+let bus: { context: AudioContext; node: GainNode } | null = null;
+let lastPref: number | null = null;
+function busGain(): number {
+  let pref = lastPref ?? DEFAULT_START_DB;
+  if (lastPref === null) try { const v = localStorage.getItem('labsound.volumeDb'); if (v !== null && Number.isFinite(Number(v))) pref = Number(v); } catch { /* storage unavailable */ }
+  // Lowering the preference lowers synthesized sounds by the same amount; raising it never boosts them past
+  // their calibrated level (Astra 6.3 audit N3).
+  return Math.min(1, 10 ** ((pref - DEFAULT_START_DB) / 20));
+}
+/** Shared output for synthesized sounds, so the starting-volume preference governs them like the playback engine. */
+export function synthOutput(context: AudioContext): AudioNode {
+  if (!bus || bus.context !== context) {
+    const node = context.createGain();
+    node.gain.value = busGain();
+    node.connect(context.destination);
+    bus = { context, node };
+  }
+  return bus.node;
+}
+
 /** Read before awaiting the AudioContext; if it changed afterwards, Stop All happened meanwhile and the start must not sound. */
 export function stopAllGeneration(): number { return stopGeneration; }
 
@@ -84,6 +106,11 @@ if (typeof window !== 'undefined') {
   // Stop on page hide (navigation, tab close) — never keep sounding in background unexpectedly.
   window.addEventListener('pagehide', stopAll);
   window.addEventListener('labsound:stop-all', stopAll);
+  window.addEventListener('labsound:volume', (e) => {
+    const v = Number((e as CustomEvent<number>).detail);
+    if (Number.isFinite(v)) lastPref = v;
+    if (bus) bus.node.gain.setTargetAtTime(busGain(), bus.context.currentTime, 0.02);
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && stoppers.size > 0) stopAll();
   });

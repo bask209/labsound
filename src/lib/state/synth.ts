@@ -7,7 +7,7 @@
  *  - registers with the global stop bus;
  *  - content is hard-limited to |x| ≤ 1 before scaling (no clipping surprises).
  */
-import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration } from './audio';
+import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration, synthOutput } from './audio';
 
 export interface LoopHandle {
   stop(): void;
@@ -32,7 +32,7 @@ export async function playLoop(id: string, samples: Float32Array | Float64Array,
   if (stopAllGeneration() !== generation) return silentHandle();
   const out = ctx.createGain();
   out.gain.value = 0;
-  out.connect(ctx.destination);
+  out.connect(synthOutput(ctx));
   let current: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   let level = dbToGain(Math.min(gainDb, 0));
 
@@ -123,7 +123,7 @@ export async function playOnce(id: string, samples: Float32Array, sampleRate: nu
   const src = ctx.createBufferSource();
   const g = ctx.createGain();
   g.gain.value = dbToGain(Math.min(gainDb, 0));
-  src.buffer = buf; src.connect(g).connect(ctx.destination);
+  src.buffer = buf; src.connect(g).connect(synthOutput(ctx));
   return new Promise((resolve) => {
     let interrupted = false;
     const stop = () => { interrupted = true; try { src.stop(); } catch { /* already stopped */ } };
