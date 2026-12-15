@@ -1,6 +1,6 @@
 import { DB_FLOOR } from '../../contracts/index.ts';
 import { kaiserSinc, sincDot } from '../dsp/sinc.ts';
-import { measureLoudness } from '../loudness/bs1770.ts';
+import { measureLoudness, truePeakOversamplingFactor } from '../loudness/bs1770.ts';
 import { onePoleWeight, validateStereo, type StereoAudio } from './audio.ts';
 
 export const DEFAULT_LOOK_AHEAD_MS = 5;
@@ -24,8 +24,9 @@ export interface TruePeakLimiterResult {
 // Keep the look-ahead detector aligned with the estimator in bs1770.ts.
 // The public meter exposes the file maximum, rather than peaks by frame.
 const radius = 32;
-const peakFilters = [4, 8].map(factor =>
-  Array.from({ length: factor - 1 }, (_, i) => kaiserSinc(radius, 0.5, 8.6, (i + 1) / factor)));
+const createPeakFilters = (factor: number) =>
+  Array.from({ length: factor - 1 }, (_, i) => kaiserSinc(radius, 0.5, 8.6, (i + 1) / factor));
+const peakFilters = { 4: createPeakFilters(4), 8: createPeakFilters(8) };
 
 function framePeak(
   left: Float32Array, right: Float32Array, frame: number, filters: Float64Array[],
@@ -52,7 +53,7 @@ export function limitTruePeak(audio: StereoAudio, options: TruePeakLimiterOption
   const width = lookAheadFrames + 1;
   const ceiling = 10 ** (ceilingDbtp / 20);
   const release = onePoleWeight(releaseMs, sampleRate);
-  const filters = peakFilters[sampleRate < 96_000 ? 1 : 0];
+  const filters = peakFilters[truePeakOversamplingFactor(sampleRate)];
   const output = [new Float32Array(length), new Float32Array(length)] as const;
 
   // A monotone queue supplies the maximum of each forward-looking window.

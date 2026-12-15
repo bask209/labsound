@@ -7,7 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
-import { translate, formatFixed, formatBytes } from '../../lib/i18n';
+import { translate, formatFixed, formatBytes, formatNumber } from '../../lib/i18n';
 import type { FileAudio } from '../../lib/audio/decode';
 import type { CodecCapability, EncodeSpec } from '../../lib/encode';
 import { estimateDecodeBytes, requireBudget } from '../../lib/memory/budget';
@@ -45,7 +45,7 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
   const [preset, setPreset] = useState('mp3-128');
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [last, setLast] = useState<{ key: string; format: string; url: string; name: string; bytes: number; encoder: string } | null>(null);
+  const [last, setLast] = useState<{ key: string; format: string; url: string; name: string; bytes: number; encoder: string; flacChanges?: { rounded: number; clipped: number } } | null>(null);
   const ctl = useRef<AbortController | null>(null);
   const download = useRef<string | null>(null);
 
@@ -106,8 +106,11 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
         if (download.current) URL.revokeObjectURL(download.current);
         download.current = url;
         onDownloadSize(encoded.bytes.byteLength);
+        const { roundedSamples, clippedSamples } = encoded.encoder.settings;
+        const flacChanges = flac && typeof roundedSamples === 'number' && typeof clippedSamples === 'number'
+          && (roundedSamples > 0 || clippedSamples > 0) ? { rounded: roundedSamples, clipped: clippedSamples } : undefined;
         setLast({ key, format: p.label, url, name: `labsound-version-${p.id}.${p.ext}`,
-          bytes: encoded.bytes.byteLength, encoder: `${encoded.encoder.name} ${encoded.encoder.version}` });
+          bytes: encoded.bytes.byteLength, encoder: `${encoded.encoder.name} ${encoded.encoder.version}`, flacChanges });
       });
     } catch (e: any) {
       const code = e?.code ?? 'E_INTERNAL';
@@ -131,6 +134,7 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
           ? <button type="button" class="btn" onClick={() => ctl.current?.abort()}>{t('lab.makeCancel')}</button>
           : <button type="button" class="btn btn--solid" disabled={caps === null || !supported(p.spec.codec)} onClick={run}>{t('lab.makeRun', { format: p.label })}</button>}
       </div>
+      {p.spec.codec === 'flac' && <p class="note">{t('lab.makeFlacNotice')}</p>}
       {p.spec.codec === 'mp3' && <p class="note">
         <strong>{t('lab.makeLameNotice')}</strong>{' '}
         <a href="/third-party-licenses.txt">{t('lab.makeLameLicense')}</a>{' · '}
@@ -139,7 +143,11 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
       {busy && <div class="lab__make-progress"><progress max={1} value={progress ?? 0} aria-label={t('lab.makeProgressLabel')} /><span class="small" aria-live="polite">{t('lab.makeProgress', { pct: formatFixed((progress ?? 0) * 100, 0, locale) })}</span></div>}
       {err && <p class="error" role="alert">{err === 'E_UNSUPPORTED_CODEC' || err === 'E_UNSUPPORTED_LAYOUT' ? t('lab.makeUnsupported', { format: p.label }) : err === 'E_TOO_LARGE' ? t('lab.makeTooLarge') : t('lab.makeFailed')}</p>}
       {last && canDownload && !busy && (
-        <p class="small" role="status">{t('lab.makeDone', { label: labVersionLabel(sourceLabel, last.format), size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}</p>
+        <p class="small" role="status">{t('lab.makeDone', { label: labVersionLabel(sourceLabel, last.format), size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}
+          {last.flacChanges && <><br />{t('lab.makeFlacChanges', {
+            rounded: formatNumber(last.flacChanges.rounded, locale), clipped: formatNumber(last.flacChanges.clipped, locale),
+          })}</>}
+        </p>
       )}
       <p class="small note">{t('lab.makeNote')}</p>
     </section>

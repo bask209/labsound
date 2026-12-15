@@ -208,6 +208,7 @@ export function flacSession(format: EncodeFormat, spec: EncodeSpec): EncodeSessi
   let pending = 0;
   let frameIndex = 0;
   let clippedSamples = 0;
+  let roundedSamples = 0;
   let minFrameBytes = Infinity;
   let maxFrameBytes = 0;
 
@@ -226,9 +227,11 @@ export function flacSession(format: EncodeFormat, spec: EncodeSpec): EncodeSessi
     push(input) {
       for (let i = 0; i < input[0].length; i++) {
         for (let c = 0; c < channels; c++) {
-          const rounded = Math.round(input[c][i] * scale);
+          const scaled = input[c][i] * scale;
+          const rounded = Math.round(scaled);
           const code = Math.max(-scale, Math.min(scale - 1, rounded));
           if (code !== rounded) clippedSamples++;
+          else if (rounded !== scaled) roundedSamples++;
           pcm[c][pending] = code;
           for (let bit = 0; bit < depth; bit += 8) md5.byte(code >> bit);
         }
@@ -254,7 +257,7 @@ export function flacSession(format: EncodeFormat, spec: EncodeSpec): EncodeSessi
         bytes: stream.finish(header), mime: 'audio/flac', container: 'flac',
         encoder: {
           name: 'LabSound FLAC', version: '1', settings: {
-            bitDepth: depth, blockSize: Math.max(16, blockSize), channels, sampleRate, dither: 'none', clippedSamples,
+            bitDepth: depth, blockSize: Math.max(16, blockSize), channels, sampleRate, dither: 'none', clippedSamples, roundedSamples,
           },
         },
         expectedDelay: 0, padding: 0,

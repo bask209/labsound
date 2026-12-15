@@ -48,6 +48,8 @@ type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | nul
 type ComparisonState = { key: string; attemptedBytes: number } & ({ result: PairReadout } | { error: string });
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
 const DISPLAY_COLUMNS = 1024;
+const DISPLAY_MAX_HOP = DEFAULT_SPECTRO.fftSize / 2;
+const DISPLAY_MAX_FRAMES = (DISPLAY_COLUMNS - 1) * DISPLAY_MAX_HOP;
 // One grid on screen, room for a replacement, and scratch for the viewport raster.
 const DISPLAY_GRID_BYTES = 5 * 2 ** 20;
 const DISPLAY_BYTES = 2 * DISPLAY_GRID_BYTES + 8 * 2 ** 20;
@@ -340,30 +342,32 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     return () => ac.abort();
   }, [intervalKey]);
 
+  const displayFrames = Math.min(audio?.frames ?? 0, DISPLAY_MAX_FRAMES);
+  const displayLimited = !!audio && displayFrames < audio.frames;
   const readDisplaySamples = useMemo(() => audio
-    ? (start: number, end: number) => midSignal(audio, start, Math.min(audio.frames, end))
-    : undefined, [audio]);
+    ? (start: number, end: number) => midSignal(audio, start, Math.min(displayFrames, end))
+    : undefined, [audio, displayFrames]);
 
   useLayoutEffect(() => {
     if (!audio || !current) return;
     const ac = new AbortController(), key = current.key;
     void runJob(ac.signal, async (client) => {
       const config: AnalysisConfig = {
-        fftSize: DEFAULT_SPECTRO.fftSize, hopSize: Math.max(DEFAULT_SPECTRO.hop, Math.ceil(audio.frames / (DISPLAY_COLUMNS - 1))),
+        fftSize: DEFAULT_SPECTRO.fftSize, hopSize: Math.max(DEFAULT_SPECTRO.hop, Math.ceil(displayFrames / (DISPLAY_COLUMNS - 1))),
         window: DEFAULT_SPECTRO.window, scaling: 'amplitude', center: true, dbFloor: -200,
       };
       // The display reserve covers both grids. Admit the mixed channel and worker copy here.
-      const estimate = estimateStftBytes(audio.frames, config);
+      const estimate = estimateStftBytes(displayFrames, config);
       const retained = workspaceBytes() - DISPLAY_GRID_BYTES;
       requireBudget(retained + estimate);
-      const result = await client.displayStft(midSignal(audio, 0, audio.frames), sr, config, displayPreference,
+      const result = await client.displayStft(midSignal(audio, 0, displayFrames), sr, config, displayPreference,
         { signal: ac.signal, workspaceBytes: retained });
       if (!ac.signal.aborted) setDisplay({ key, preference: displayPreference, result });
     }).catch((error) => {
       if (!ac.signal.aborted) setDisplay({ key, preference: displayPreference, error: errorCode(error) });
     });
     return () => ac.abort();
-  }, [current?.key, audio, displayPreference]);
+  }, [current?.key, audio, displayFrames, displayPreference]);
 
   const currentDisplay = display?.key === current?.key && display?.preference === displayPreference ? display : null;
 
@@ -571,9 +575,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />
               </div>}
               <WaveformOverview locale={locale} channels={current.audio.float} sampleRate={current.audio.sampleRate} selection={selection} onSelect={setSelection} label={label(current)}
-                lanes={overviewLanes} viewport={bench && currentDisplay?.result && !abxOpen ? { view, onView: changeView } : undefined} />
-              {!(bench && abxOpen) && currentDisplay?.result && <SpectroView locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
-                sourceDuration={current.audio.frames / sr} sampleRate={sr} title={label(current)} linkTransport
+                lanes={overviewLanes} viewport={bench && !displayLimited && currentDisplay?.result && !abxOpen ? { view, onView: changeView } : undefined} />
+              {!(bench && abxOpen) && currentDisplay?.result && <SpectroView key={current.key} locale={locale} signal={null} spectrogram={currentDisplay.result.spectrogram}
+                sourceDuration={displayFrames / sr} fullSourceDuration={displayLimited ? current.audio.frames / sr : undefined} sampleRate={sr} title={label(current)} linkTransport
                 displayBackend={currentDisplay.result.evidence.backend} readSamples={readDisplaySamples}
                 viewport={bench ? { view, onView: changeView, selection, onSelect: setSelection } : undefined}
                 settings={{ ...DEFAULT_SPECTRO, hop: currentDisplay.result.spectrogram.config.hopSize }} />}

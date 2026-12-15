@@ -411,6 +411,34 @@ test('Audio Lab Clear cancels a pending inline ABX comparison', async ({ page })
   await expect(page.locator('.abx')).toHaveCount(0);
 });
 
+test('Audio Lab reports samples rounded and clipped by 16-bit FLAC export', async ({ page }) => {
+  const rate = 48_000, frames = 4096;
+  const wav = Buffer.alloc(44 + frames * 4);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(3, 20); // IEEE float
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 4, 28);
+  wav.writeUInt16LE(4, 32);
+  wav.writeUInt16LE(32, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(frames * 4, 40);
+  wav.writeFloatLE(0.4 / 32768, 44);
+  wav.writeFloatLE(1.25, 48);
+  wav.writeFloatLE(-1.25, 52);
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'float.wav', mimeType: 'audio/wav', buffer: wav });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await expect(make.getByText(/rounds samples to 16 bits without dither/)).toBeVisible();
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  await expect(make.getByRole('status')).toContainText('Samples rounded: 1. Samples clipped: 2.');
+});
+
 test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
   await page.addInitScript(() => {
     const gate = { held: false, cancelled: false, release: () => {} };
@@ -774,6 +802,20 @@ test('Digital Microscope: aliasing readout and measured SNR match theory', async
   expect(Math.abs(Number(meas) - 98.08)).toBeLessThan(0.5);
 });
 
+test('Digital Microscope explains the phase-dependent samples at Nyquist', async ({ page }) => {
+  await page.goto('/en/museum/digital-microscope');
+  await page.getByRole('button', { name: '8 kHz', exact: true }).click();
+  await page.locator('.mic__controls input[type=range]').fill('4000');
+  const boundary = page.locator('.mic__alias');
+  await expect(boundary).toContainText('At Nyquist (4,000 Hz)');
+  await expect(boundary).toContainText('every sample falls on a zero crossing');
+  await expect(page.locator('.mic__scope canvas')).toHaveAccessibleName(/zero crossing/);
+  await page.getByLabel('Shift the tone phase by 90°').check();
+  await expect(boundary).toContainText('samples alternate between +0.8 and −0.8');
+  await page.locator('.mic__controls input[type=range]').fill('4010');
+  await expect(boundary).toContainText('appears at 3,990 Hz');
+});
+
 test('Stereo Space: flipping one channel shows negative correlation and mono cancellation', async ({ page }) => {
   await page.goto('/en/museum/stereo');
   await expect(page.getByRole('button', { name: 'Play in stereo' })).toBeEnabled({ timeout: 30_000 });
@@ -906,6 +948,44 @@ test('Audio Quality Center: library-rate row is labelled inferred and OS rate as
   const row = page.locator('.qc__table tr', { hasText: 'LabSound sample recordings' });
   await expect(row).toContainText('Inferred');
   await expect(page.locator('.qc__table tr', { hasText: 'Operating-system / device output rate' })).toContainText('Not available');
+});
+
+test('the microscope describes the error statistics of unclipped TPDF dither in both languages', async ({ page }) => {
+  for (const [path, explanation] of [
+    ['/en/museum/digital-microscope', /without clipping.*variance.*constant/i],
+    ['/es/museo/microscopio-digital', /sin recorte.*varianza.*constante/i],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('.mic__qctl')).toContainText(explanation);
+  }
+});
+
+test('true-peak method labels follow the audio sample rate', async ({ page }) => {
+  const [wav] = wavPair(2);
+  let rate = 48_000;
+  await page.route('https://**/*', (route) => route.abort());
+  await page.route(/\/audio\/.+\.flac$/, async (route) => {
+    const body = Buffer.from(wav);
+    body.writeUInt32LE(rate, 24);
+    body.writeUInt32LE(rate * 4, 28);
+    await route.fulfill({ contentType: 'audio/wav', body });
+  });
+  for (const [prefix, loudness, mastering, peak] of [
+    ['/en/museum', 'loudness-illusion', 'mastering', 'true peak'],
+    ['/es/museo', 'ilusion-de-sonoridad', 'masterizacion', 'pico verdadero'],
+  ] as const) {
+    rate = 48_000;
+    await page.goto(`${prefix}/${loudness}`);
+    await page.locator('.lw').scrollIntoViewIfNeeded();
+    await expect(page.locator('.lw__verdict')).toContainText(`${peak} (8×)`);
+    await page.goto(`${prefix}/${mastering}`);
+    await page.locator('.ms').scrollIntoViewIfNeeded();
+    await expect(page.locator('.ms')).toContainText(`${peak} (8×)`);
+    rate = 96_000;
+    await page.reload();
+    await page.locator('.ms').scrollIntoViewIfNeeded();
+    await expect(page.locator('.ms')).toContainText(`${peak} (4×)`);
+  }
 });
 
 test('Loudness war: limiter raises measured loudness; normalisation matches both within 0.1 LU', async ({ page }) => {

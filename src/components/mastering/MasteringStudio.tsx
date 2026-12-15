@@ -11,7 +11,7 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { measureLoudness, decideGain } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor, measureLoudness, decideGain } from '../../lib/loudness/bs1770';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
 import type { MasteringStage, GainStagingMeasurement } from '../../lib/mastering';
@@ -247,7 +247,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         <ol>{r?.records.map((rec) => <li><code>{rec.kind}</code> {Object.entries(rec.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(', ')} <span class="small">({rec.method}, {rec.mode})</span></li>)}</ol>
         {r && <p class="small">{t('mastering.renderTime', { s: fmt(r.ms / 1000, 2) })}</p>}
       </details>
-      <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method')}</p>
+      {src && r?.key === key && <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

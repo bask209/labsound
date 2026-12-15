@@ -12,7 +12,7 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { measureLoudness, decideGain } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor, measureLoudness, decideGain } from '../../lib/loudness/bs1770';
 import { shortTermSeries, limit } from '../../lib/loudness/series';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 import { setupPlot, drawSeries, themeColors } from '../../lib/viz/plot2d';
@@ -215,7 +215,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
             : <p class="lw__big">{t('loudness.warNoMatch')}</p>)
           : gap !== null && <p class="lw__big">{t('loudness.warGap', { gap: formatFixed(gap, 1, locale) })}</p>}
         {!busy && gains.att > 0.05 && <p class="small">{t('loudness.warCeiling', { db: formatFixed(gains.att, 1, locale) })}</p>}
-        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.warMethod')}</p>
+        {master && <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.warMethod', { factor: truePeakOversamplingFactor(rate) })}</p>}
       </div>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
