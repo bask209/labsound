@@ -162,6 +162,21 @@ for (const locale of locales) {
       await expect(page.locator('.lab__stage .spectro')).toBeVisible();
     });
 
+    test('keyboard moves, announces and seeks the desktop spectrogram probe', async ({ page }) => {
+      await visit(page, locale.route);
+      await upload(page);
+      const canvas = page.locator('.spectro__canvas');
+      const readout = page.locator('.spectro__readout');
+      const spanish = locale.route.startsWith('/es');
+      await expect(readout).toContainText(spanish ? '1,397 s' : '1.397 s');
+      await canvas.press('ArrowRight');
+      await expect(readout).toContainText(spanish ? '1,440 s' : '1.440 s');
+      await expect(canvas).toHaveAccessibleName(spanish ? /Sonda del espectrograma/ : /Spectrogram probe/);
+      await expect(page.locator('.spectro [aria-live="polite"]')).toHaveText(await readout.innerText());
+      await canvas.press('Enter');
+      await expect(page.locator('.clip-player__seek')).toHaveValue('360');
+    });
+
     test('wheel and keyboard preserve the grid probe and both views share the panned interval', async ({ page }) => {
       await visit(page, locale.route);
       await upload(page);
@@ -202,7 +217,7 @@ for (const locale of locales) {
       await assertProbe();
       await page.mouse.click(probeX, probeY);
       await expect.poll(async () => Math.abs(Number(await page.locator('.clip-player__seek').inputValue()) - 1000 * probeFraction)).toBeLessThanOrEqual(2);
-      await canvas.press('ArrowRight');
+      await canvas.press('Shift+ArrowRight');
       const before = +(await window.getAttribute('aria-valuenow'))!;
       await window.scrollIntoViewIfNeeded();
       const bracket = (await window.boundingBox())!;
