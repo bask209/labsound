@@ -1,7 +1,18 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 
-test.use({ launchOptions: { args: ['--disable-gpu', '--disable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] } });
+const test = base.extend({
+  launchOptions: [async ({ browserName, launchOptions }, use) => {
+    if (browserName === 'chromium') {
+      await use({
+        ...launchOptions,
+        args: ['--disable-gpu', '--disable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
+      });
+    } else {
+      await use(launchOptions);
+    }
+  }, { scope: 'worker' }],
+});
 
 const locales = [
   {
