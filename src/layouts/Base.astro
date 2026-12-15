@@ -2,12 +2,14 @@
 import '../styles/global.css';
 import '../styles/shell.css';
 import '../styles/components.css';
+import '../styles/engage.css';
 import type { Locale, RouteId } from '../contracts';
 import { dict, pathFor, LIVE_ROUTES, EXHIBIT_ORDER, ROOM_KEY } from '../lib/i18n';
 import type { SiteRouteId, ExhibitId } from '../lib/i18n/routes';
 import { roomPlace } from '../lib/atlas';
 import Logo from '../components/Logo.astro';
 import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
+import { engageRoute } from '../lib/engagement/routes';
 
 interface Crumb { href?: string; label: string }
 interface Props {
@@ -59,6 +61,12 @@ const tour = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id));
 const place = roomPlace(routeId, tour);
 const roomName = (id: ExhibitId) => d.museum.rooms[ROOM_KEY[id] as keyof typeof d.museum.rooms];
 const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(p[k] ?? ''));
+// ux/engage: on-device adaptive hints run only on the public museum pages listed in lib/engagement/routes.ts.
+const e = d.engage;
+const eng = engageRoute(routeId);
+const engWords = JSON.stringify({ states: e.debug.states, reasons: e.debug.reasons, yes: e.debug.yes, no: e.debug.no, none: e.debug.none,
+  seconds: e.debug.seconds, speedUnit: e.debug.speedUnit, turnedOff: e.turnedOff, hints: e.debug.hints });
+const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale) : pathFor('challenge.pitch', locale);
 ---
 <!doctype html>
 <html lang={locale} data-room={room}>
@@ -170,6 +178,11 @@ const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w
         <label class="field"><span class="label">{d.nav.startVolume}: <output data-settings-vol-out>−18 dB</output></span>
           <input type="range" min="-40" max="-6" step="1" value="-18" data-settings-vol /></label>
         <p class="small">{d.nav.startVolumeNote}</p>
+        <fieldset class="settings__engage"><legend>{e.setting}</legend>
+          <div class="seg" data-settings-engage><button type="button" value="on">{e.on}</button><button type="button" value="off">{e.off}</button></div>
+          <p class="small">{e.settingNote}</p>
+          <label class="settings__check"><input type="checkbox" data-settings-engage-debug /><span>{e.debugToggle}</span></label>
+        </fieldset>
         <p class="small">{d.nav.settingsNote} <a href={pathFor('privacy', locale)}>{d.nav.privacy}</a></p>
         <button class="btn btn--solid" value="close">{d.nav.done}</button>
       </form>
@@ -200,6 +213,56 @@ const fill = (s: string, p: Record<string, string | number>) => s.replace(/\{(\w
         </nav>
       )}
     </main>
+    {eng && (
+      <div class="engage" data-engage data-main={eng.main ?? undefined} data-words={engWords}>
+        <div class="engage-dock" data-engage-dock role="status" aria-live="polite"></div>
+        {eng.tryKey && (
+          <template data-engage-hint="try">
+            <div class="engage-hint" role="group" aria-label={e.regionLabel} data-hint="try">
+              <span class="engage-hint__mark" aria-hidden="true"><svg viewBox="0 0 44 24" width="44" height="24"><path d="M2 12c5-12 9-12 13 0s8 12 13 0 9-12 14 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" pathLength="1"/></svg></span>
+              <p class="engage-hint__text">{e.try[eng.tryKey]}</p>
+              <div class="engage-hint__actions">
+                <button type="button" class="engage-hint__go" data-engage-go>{e.showMe}</button>
+                <button type="button" class="engage-hint__off" data-engage-off>{e.turnOff}</button>
+              </div>
+              <button type="button" class="engage-hint__close" data-engage-close aria-label={e.dismiss} title={e.dismiss}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            </div>
+          </template>
+        )}
+        {eng.challenge && (
+          <template data-engage-hint="challenge">
+            <div class="engage-hint" role="group" aria-label={e.regionLabel} data-hint="challenge">
+              <span class="engage-hint__mark" aria-hidden="true"><svg viewBox="0 0 44 24" width="44" height="24"><path d="M2 12c5-12 9-12 13 0s8 12 13 0 9-12 14 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" pathLength="1"/></svg></span>
+              <p class="engage-hint__text">{e.challenge[eng.challenge]}</p>
+              <div class="engage-hint__actions">
+                <a class="engage-hint__go" href={challengeHref} data-engage-go>{eng.challenge === 'abx' ? e.challenge.abxGo : e.challenge.pitchGo}</a>
+                <button type="button" class="engage-hint__off" data-engage-off>{e.turnOff}</button>
+              </div>
+              <button type="button" class="engage-hint__close" data-engage-close aria-label={e.dismiss} title={e.dismiss}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            </div>
+          </template>
+        )}
+        <template data-engage-debug>
+          <section class="engage-debug" aria-labelledby="engage-debug-title">
+            <h2 id="engage-debug-title">{e.debug.title}</h2>
+            <p>{e.debug.note}</p>
+            <dl>
+              <div><dt>{e.debug.state}</dt><dd data-k="state"></dd></div>
+              <div><dt>{e.debug.skim}</dt><dd data-k="skim"></dd></div>
+              <div><dt>{e.debug.speed}</dt><dd data-k="speed"></dd></div>
+              <div><dt>{e.debug.reversals}</dt><dd data-k="reversals"></dd></div>
+              <div><dt>{e.debug.inputs}</dt><dd data-k="inputs"></dd></div>
+              <div><dt>{e.debug.sinceInput}</dt><dd data-k="sinceInput"></dd></div>
+              <div><dt>{e.debug.textInView}</dt><dd data-k="textInView"></dd></div>
+              <div><dt>{e.debug.reading}</dt><dd data-k="reading"></dd></div>
+              <div><dt>{e.debug.engaged}</dt><dd data-k="engaged"></dd></div>
+              <div><dt>{e.debug.shown}</dt><dd data-k="shown"></dd></div>
+              <div><dt>{e.debug.next}</dt><dd data-k="reason"></dd></div>
+            </dl>
+          </section>
+        </template>
+      </div>
+    )}
     <footer class="site-footer">
       <div class="wrap site-footer__inner">
         <div class="brand brand--footer"><Logo size={26} /><span>LabSound</span></div>
