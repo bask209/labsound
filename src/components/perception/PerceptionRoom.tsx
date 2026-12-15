@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
-import { createStaircase, PERCEPTION_STAIRCASES, provisionalEstimate, staircaseProgress } from '../../lib/experiments/staircase';
+import { createStaircase, lastStep, PERCEPTION_STAIRCASES, provisionalEstimate, staircaseProgress } from '../../lib/experiments/staircase';
 import StaircaseTrack from './StaircaseTrack';
+import { perceptionShortcut } from './perception-keys';
 import { toneSamples, lowpassNoise, withGap, sequence } from '../../lib/dsp/stimuli';
 import { playOnce, playLoop, ramp, type LoopHandle } from '../../lib/state/synth';
 import { stopAll, stopAllGeneration } from '../../lib/state/audio';
@@ -23,7 +24,13 @@ const FEEDBACK_MS = 750;
 let keyOwner: Kind | null = null;
 
 type Stage = 'sound1' | 'gap' | 'sound2' | 'answer' | 'feedback' | 'paused';
-interface Feedback { chosen: 0 | 1; target: 0 | 1; correct: boolean }
+/** `step`: what the answer actually did to the level (two-down-one-up), or null when the run just ended. */
+type Step = 'harder' | 'easier' | 'oneMore' | 'floor' | 'ceiling';
+interface Feedback { chosen: 0 | 1; target: 0 | 1; correct: boolean; step: Step | null }
+const STEP_KEY: Record<Step, string> = {
+  harder: 'perception.stepHarder', easier: 'perception.stepEasier', oneMore: 'perception.stepOneMore',
+  floor: 'perception.stepFloor', ceiling: 'perception.stepCeiling',
+};
 interface Result { threshold: number | null; trials: number; reversals: number; previousBest: number | null }
 
 /** The visitor's lowest completed estimate for this task, from results already stored in this browser. */
@@ -130,14 +137,20 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     if (keyOwner === kind) keyOwner = null;
   };
 
-  const answer = (a: 0 | 1) => {
+  /** Returns true only when the answer was taken (keyboard shortcuts prevent the default action only then). */
+  const answer = (a: 0 | 1): boolean => {
     const s = sc.current;
-    if (!s || s.state.done || answered.current || !heard.current || !(stage === 'answer' || stage === 'paused')) return;
+    if (!s || s.state.done || answered.current || !heard.current || !(stage === 'answer' || stage === 'paused')) return false;
     answered.current = true;
     const correct = a === target.current;
     s.respond(correct);
     clearTimers();
-    setFeedback({ chosen: a, target: target.current, correct });
+    const moved = lastStep(s.state);
+    const step: Step | null = s.state.done ? null
+      : moved !== 'same' ? moved
+      : correct ? (s.state.value <= cfg.min ? 'floor' : 'oneMore')
+      : 'ceiling';
+    setFeedback({ chosen: a, target: target.current, correct, step });
     setStreak((n) => (correct ? n + 1 : 0));
     setStage('feedback');
     redraw();
@@ -152,20 +165,26 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
       if (stopAllGeneration() !== generation) { answered.current = false; setStage('paused'); return; }
       playPair();
     });
+    return true;
   };
-  const replay = () => { if (stage === 'answer' || stage === 'paused') playPair(); };
+  const replay = (): boolean => {
+    if (!(stage === 'answer' || stage === 'paused')) return false;
+    playPair();
+    return true;
+  };
 
-  // Keyboard: ← / 1 first, → / 2 second, Space or R replays. Hands stay on the keys for the whole run.
+  // Keyboard: ← / 1 first, → / 2 second, Space or R replays, scoped like the ABX trial (Astra UX review #7):
+  // never from dialogs, fields or controls outside this experiment, Space never steals a focused button's
+  // activation, and the default action is prevented only when the shortcut actually acted.
+  const scope = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!running) return;
     const onKey = (e: KeyboardEvent) => {
-      if (keyOwner !== kind || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.closest('input, select, textarea, [contenteditable="true"]'))) return;
-      const k = e.key;
-      if (k === 'ArrowLeft' || k === '1') { e.preventDefault(); answer(0); }
-      else if (k === 'ArrowRight' || k === '2') { e.preventDefault(); answer(1); }
-      else if (k === ' ' || k === 'r' || k === 'R') { e.preventDefault(); replay(); }
+      if (keyOwner !== kind) return;
+      const action = perceptionShortcut(e, scope.current);
+      if (!action) return;
+      const acted = action.kind === 'answer' ? answer(action.choice) : replay();
+      if (acted) e.preventDefault();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -194,7 +213,7 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     const pct = Math.round(100 * staircaseProgress(cfg, s.state));
     const shown = feedback ? s.state.history[s.state.history.length - 1].value : s.state.value;
     return (
-      <div class="pc__exp pc__exp--run">
+      <div class="pc__exp pc__exp--run" ref={scope}>
         <div class="pc__hud">
           <span class="pc__level">{t('perception.level', { n: level(shown) })}</span>
           <span class="pc__diff">{kind === 'pitch' ? t('perception.diffPitch', { value: fmt(shown), cents: formatFixed(cents(shown), 0, locale) }) : t('perception.diffGap', { value: fmt(shown) })}</span>
@@ -215,7 +234,7 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
           {pad(1)}
         </div>
         <p class="pc__fb" role="status" aria-live="polite">{feedback
-          ? (feedback.correct ? t('perception.right') : t(feedback.target === 0 ? 'perception.wasFirst' : 'perception.wasSecond'))
+          ? `${feedback.correct ? t('perception.right') : t(feedback.target === 0 ? 'perception.wasFirst' : 'perception.wasSecond')}${feedback.step ? ` ${t(STEP_KEY[feedback.step])}` : ''}`
           : stage === 'paused' ? t('perception.paused') : ' '}</p>
         <p class="small pc__keys">{t('perception.keysHint')}</p>
       </div>

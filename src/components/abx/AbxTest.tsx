@@ -26,7 +26,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
 import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
-import { freezeMaterial, isNullRun, matchesRun, type PreparedMaterial } from './abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, type PreparedMaterial } from './abx-material';
 import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -68,7 +68,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   // Confirmed listening: answers unlock only after the worklet has RENDERED at least X_MIN_S of X in this trial
   // (measured from its position reports, not from button presses). Nothing here reveals which slot X is.
   const [xHeard, setXHeard] = useState(false);
-  // frames of X credited only between two CONSECUTIVE reports with X active and no user action in between
+  // X credit = growth of the worklet's monotonic rendered-frame counter for X (Astra UX review #2). Seeks and loop
+  // wraps move the position, never that counter. `last` is the counter at the previous report (null = re-baseline).
   const xTrack = useRef<{ session: AbxSession | null; trial: number; frames: number; last: number | null }>({ session: null, trial: -1, frames: 0, last: null });
   const resetGate = () => { xTrack.current = { session: null, trial: -1, frames: 0, last: null }; answering.current = false; setXHeard(false); };
   const answering = useRef(false);
@@ -94,6 +95,16 @@ export default function AbxTest({ locale, files, preparePair }: {
   const timelineRef = useRef<{ rate: number; total: number } | null>(null);
   const loopRef = useRef<{ on: boolean; region: [number, number] }>({ on: false, region: [0, 0] });
   /** The same loop applies to every slot; it is a listening aid and is not part of the stored record. */
+  /**
+   * Forget the playhead, timeline and loop of any earlier preparation (Astra UX review #5). Called whenever a new
+   * preparation starts or the current one is abandoned; a mid-trial slot reload of the same run keeps them.
+   */
+  function resetTransport() {
+    timelineRef.current = null; setTimeline(null);
+    loopRef.current = { on: false, region: [0, 0] }; setLoopRegion([0, 0]); setLoopOn(false);
+    setActivePad(null);
+    pos.current = { ...pos.current, frames: 0, at: performance.now(), playing: false };
+  }
   function applyLoopTo(engine: PlaybackEngine, region: [number, number], rate: number) {
     try { engine.setLoop(loopRef.current.on ? { start: region[0], end: region[1], sampleRate: rate } : null); } catch { /* another player's shorter slot: leave unlooped */ }
   }
@@ -199,6 +210,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     const job = ++prepJob.current;
     const stale = () => job !== prepJob.current || !alive.current;
     prepared.current = null; cmp.current = null;
+    resetTransport();
     setPhase('preparing'); setErr(null);
     try {
       let a: FileAudio, b: FileAudio, hashes: [string, string];
@@ -210,7 +222,10 @@ export default function AbxTest({ locale, files, preparePair }: {
       } else {
         const master = sel.clip!.variants.find((v) => v.id === 'flac')!, cand = sel.clip!.variants.find((v) => v.id === sel.variantId)!;
         [a, b] = await Promise.all([loadVariant(sel.clip!, master), loadVariant(sel.clip!, cand)]);
-        hashes = [master.sha256, cand.sha256];
+        // The bytes actually fetched must be the assets the manifest describes (Astra UX review #6).
+        const ha = a.descriptor.sha256, hb = b.descriptor.sha256;
+        if (ha !== master.sha256 || hb !== cand.sha256) throw { code: 'E_CHECKSUM_MISMATCH' };
+        hashes = [ha, hb];
       }
       if (stale()) return;
       const c = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
@@ -223,11 +238,14 @@ export default function AbxTest({ locale, files, preparePair }: {
         : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
       if (refusal) { setErr(refusal); setPhase(resume ? 'resume' : 'configure'); return; }
       cmp.current = c;
+      const gains = { ref: c.gain.gainsDb.ref ?? 0, cand: c.gain.gainsDb.cand ?? 0 };
       prepared.current = freezeMaterial({
         source: sel.source, clipId: sel.clipId, variantId: sel.variantId, n: sel.n,
         hashes,
         range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate },
-        gains: { ref: c.gain.gainsDb.ref ?? 0, cand: c.gain.gainsDb.cand ?? 0 },
+        gains,
+        // Null test = both slots would play exactly the same samples (Astra UX review #4), not "same file id or hash".
+        nullTest: identicalPlayback(c.ref, c.cand, gains.ref, gains.cand),
       });
       if (resume) { await continueResume(); return; }
       // Disclose a known mono fold-down before consent, not only after an optional preview.
@@ -306,13 +324,12 @@ export default function AbxTest({ locale, files, preparePair }: {
       if (!running || answering.current || owner.current?.writing) return;
       if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
-      if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: null }; setXHeard(false); return; }
-      if (s.status === 'playing' && s.activeSlot === 'X') {
-        const d = x.last === null ? 0 : s.positionFrames - x.last;
-        if (d > 0 && d < s.contextRate) x.frames += d; // ignore seeks and loop wraps
-        x.last = s.positionFrames;
-        if (x.frames >= X_MIN_S * s.contextRate) setXHeard(true);
-      } else x.last = null;
+      if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: s.renderedFrames?.X ?? 0 }; setXHeard(false); return; }
+      const heard = s.renderedFrames?.X ?? 0;
+      // A smaller counter means a new output node: re-baseline without credit.
+      if (x.last !== null && heard > x.last) x.frames += heard - x.last;
+      x.last = heard;
+      if (x.frames >= X_MIN_S * s.contextRate) setXHeard(true);
     });
     return engine;
   }
@@ -391,6 +408,8 @@ export default function AbxTest({ locale, files, preparePair }: {
       }
       const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks,
         fileHashes: mat.source === 'files' ? [mat.hashes[0], mat.hashes[1]] : undefined,
+        libraryHashes: mat.source === 'library' ? [mat.hashes[0], mat.hashes[1]] : undefined,
+        nullTest: mat.nullTest,
         volumeDb: engine.volumeDb, outChannels: outChannels.current };
       const sealed = await sealAbxRun(next, meta);
       const channels = await liveChannels();
@@ -424,12 +443,11 @@ export default function AbxTest({ locale, files, preparePair }: {
     // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
     const engine = currentOwner() === 'abx' ? await getEngine() : await loadEngine();
     if (owner.current !== run) return;
-    xTrack.current.last = null;
     engine.switchTo(sess.route(slot));
     setActivePad(slot);
     if (!playing) await engine.play();
   }
-  async function pause() { xTrack.current.last = null; (await getEngine()).pause(); }
+  async function pause() { (await getEngine()).pause(); }
 
   async function answer(a: 'A' | 'B') {
     const sess = session.current, run = owner.current;
@@ -546,11 +564,13 @@ export default function AbxTest({ locale, files, preparePair }: {
   function resultRecord<R extends ExperimentResult>(r: R, meta?: ResumeMeta) {
     const p = prepared.current;
     const context = meta ?? (p ? { source: p.source, clipId: p.clipId, variantId: p.variantId, checks } : { source, clipId, variantId, checks });
+    const nullTest = meta?.nullTest ?? p?.nullTest;
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
     return { ...r,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
+      ...(nullTest !== undefined && { nullTest }),
     };
   }
   function invalidate(key: string) {
@@ -580,6 +600,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
   function resetSetup() {
     prepJob.current++; prepared.current = null; restoredMeta.current = null;
+    resetTransport();
     resetGate(); setTrialPending(false); setErr(null); setNotice(null); setResume(null); session.current = null; conditions.current = null;
     setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure');
   }
@@ -608,7 +629,6 @@ export default function AbxTest({ locale, files, preparePair }: {
   async function seekTo(frame: number) {
     const engine = await transport();
     if (!engine) return;
-    xTrack.current.last = null; // a seek is a user action: no X credit across it
     engine.seek(Math.max(0, Math.round(frame)));
     pos.current = { ...pos.current, frames: frame, at: performance.now() };
   }
@@ -616,7 +636,6 @@ export default function AbxTest({ locale, files, preparePair }: {
     loopRef.current = { on, region }; setLoopRegion(region); setLoopOn(on);
     const engine = await transport();
     if (!engine || !timelineRef.current) return;
-    xTrack.current.last = null;
     applyLoopTo(engine, region, timelineRef.current.rate);
   }
 
@@ -835,7 +854,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   const r = result;
   const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, protocol: 'labsound.abx@1' }, null, 2)); };
   // A null run (identical versions) never claims audible discrimination, whatever the score (audit N5).
-  const nullRun = !!r && isNullRun(r.config, (conditions.current ?? restoredMeta.current)?.fileHashes);
+  const nullRun = !!r && isNullRun(r as ExperimentResult & { nullTest?: boolean }, conditions.current ?? restoredMeta.current);
   const material = (r as (ExperimentResult & { material?: { clip: string; b: string } }) | null)?.material;
   const revealLibrary = material && material.clip !== 'user-files' ? material : source === 'library' ? { clip: clipId, b: variantId } : null;
   const tier = r?.pValue != null ? verdictFor(r.pValue) : 'none';

@@ -5,6 +5,7 @@
  * key press belongs to the test.
  */
 import { binomialTail } from '../../lib/experiments/stats';
+import { shortcutContext, type KeyLike, type ScopeLike } from '../../lib/ui/shortcuts';
 
 /** P(K = k) under pure guessing (p = 0.5), from the tail used for the stored p-value. */
 export function guessDistribution(n: number): number[] {
@@ -30,32 +31,20 @@ export type AbxKeyAction =
   | { kind: 'answer'; choice: 'A' | 'B' }
   | { kind: 'toggle' };
 
-const EDITABLE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="combobox"], [role="spinbutton"]';
-const INTERACTIVE = 'button, a[href], summary, label, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="slider"]';
-
 /**
  * Maps a keydown to a trial shortcut, or null when the key belongs to someone else (audit M10):
  * consumed events, modifier chords, auto-repeat, editable controls and sliders, any open modal
  * dialog, and controls outside the trial. Space is only taken when no button or link has focus,
  * so native activation of a focused control is never prevented.
  */
-type KeyLike = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'repeat' | 'defaultPrevented'> & { target: unknown };
-type ElementLike = { closest(selector: string): ElementLike | null };
-type ScopeLike = { contains(node: any): boolean };
 export function trialShortcut(e: KeyLike, scope: ScopeLike | null, doc: Pick<Document, 'querySelector'> = document): AbxKeyAction | null {
-  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return null;
-  if (doc.querySelector('dialog[open], [aria-modal="true"]')) return null;
-  const t = e.target as Partial<ElementLike> | null;
-  const target = t && typeof t.closest === 'function' ? t as ElementLike : null;
-  if (target?.closest(EDITABLE)) return null;
-  const interactive = target?.closest(INTERACTIVE) ?? null;
-  // Focus on a control outside the test: its keys are its own.
-  if (interactive && !(scope && scope.contains(interactive))) return null;
+  const ctx = shortcutContext(e, scope, doc);
+  if (!ctx) return null;
   const k = e.key.toLowerCase();
   if (k === 'a' || k === 'b' || k === 'x') return { kind: 'play', slot: k.toUpperCase() as 'A' | 'B' | 'X' };
   if (k === '1') return { kind: 'answer', choice: 'A' };
   if (k === '2') return { kind: 'answer', choice: 'B' };
-  if (k === ' ' && !interactive) return { kind: 'toggle' };
+  if (k === ' ' && !ctx.interactive) return { kind: 'toggle' };
   return null;
 }
 

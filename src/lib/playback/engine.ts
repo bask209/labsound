@@ -13,7 +13,7 @@ export type PlaybackEvent =
 
 type StateListener = (state: PlaybackState, event?: PlaybackEvent) => void;
 type WorkletReport =
-  | { type: 'state'; status: PlaybackState['status']; activeSlot: string | null; positionFrames: number; revision: number }
+  | { type: 'state'; status: PlaybackState['status']; activeSlot: string | null; positionFrames: number; revision: number; rendered?: Record<string, number> }
   | Extract<PlaybackEvent, { type: 'underrun' | 'late' }>;
 
 interface RoutedContext extends AudioContext {
@@ -49,6 +49,8 @@ export class PlaybackEngine {
   private playIntent = 0;
   private waitingForPlay = false;
   private disposed = false;
+  /** Frames the current worklet node has rendered per private slot (monotonic; resets with a new node). */
+  private rendered: Record<string, number> = {};
 
   private constructor(private readonly context: AudioContext, private readonly ownsContext = true) {
     this.state = {
@@ -400,6 +402,8 @@ export class PlaybackEngine {
         }
       }
       if (node !== this.node) return;
+      // Rendered-frame counters are monotonic, so even a report for an older revision carries true values.
+      if (data.type === 'state' && data.rendered) this.rendered = { ...data.rendered };
       if (data.type !== 'state') {
         this.state.underruns = data.underruns;
         this.emit(data);
@@ -417,6 +421,7 @@ export class PlaybackEngine {
     };
     node.connect(context.destination);
     this.node = node;
+    this.rendered = {};
     this.sendVolume(true);
     if (this.state.loop) this.send('loop', { range: this.state.loop });
   }
@@ -442,7 +447,13 @@ export class PlaybackEngine {
   }
 
   private snapshot(): PlaybackState {
-    return { ...this.state, activeSlot: publicSlot(this.state.activeSlot), loop: this.state.loop && { ...this.state.loop } };
+    // Blinding: both private X slots are summed into one public 'X' counter.
+    const renderedFrames: Record<string, number> = {};
+    for (const [slot, frames] of Object.entries(this.rendered)) {
+      const key = publicSlot(slot);
+      renderedFrames[key] = (renderedFrames[key] ?? 0) + frames;
+    }
+    return { ...this.state, activeSlot: publicSlot(this.state.activeSlot), loop: this.state.loop && { ...this.state.loop }, renderedFrames };
   }
 
   private emit(event?: PlaybackEvent): void {

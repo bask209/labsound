@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createStaircase, DEFAULT_2DOWN1UP, PERCEPTION_STAIRCASES, VISITOR_2DOWN1UP, provisionalEstimate, staircaseProgress } from '../../src/lib/experiments/staircase';
+import { createStaircase, DEFAULT_2DOWN1UP, PERCEPTION_STAIRCASES, VISITOR_2DOWN1UP, lastStep, provisionalEstimate, staircaseProgress } from '../../src/lib/experiments/staircase';
 import { mulberry32 } from '../../src/lib/dsp/quantize';
 
 // Simulated 2AFC observer with logistic psychometric function in log units.
@@ -93,7 +93,8 @@ describe('2-down-1-up staircase (Levitt 1971)', () => {
       const old = run(DEFAULT_2DOWN1UP, T), now = run(VISITOR_2DOWN1UP, T);
       console.info(`T=${T}: trials ${old.trials.toFixed(1)} → ${now.trials.toFixed(1)}, valid ${old.valid} → ${now.valid}, bias ${(100 * old.bias).toFixed(1)}% → ${(100 * now.bias).toFixed(1)}%, sd(ln) ${old.sd.toFixed(3)} → ${now.sd.toFixed(3)}`);
       expect(now.trials).toBeLessThan(old.trials * 0.9);
-      expect(now.valid).toBeGreaterThanOrEqual(old.valid);
+      // With coarse reversals correctly excluded (Astra UX review #3), completion stays within 5 % of the single-step run (measured: −0.1 % to −2.1 %).
+      expect(now.valid).toBeGreaterThanOrEqual(Math.floor(old.valid * 0.95));
       expect(Math.abs(now.bias)).toBeLessThan(0.1);
       expect(now.sd).toBeLessThan(old.sd * 1.2);
     }
@@ -111,5 +112,40 @@ describe('2-down-1-up staircase (Levitt 1971)', () => {
     expect(provisionalEstimate(cfg, st.state)).toBeCloseTo(Math.sqrt(fine[0] * fine[1]), 10);
     while (!st.state.done) st.respond(false);
     expect(staircaseProgress(cfg, st.state)).toBe(1);
+  });
+
+  // Astra UX review #3: a run ended by the 40-trial cap must not average coarse-phase reversals.
+  const capped = (reversalPattern: boolean[], fill: boolean) => {
+    const st = createStaircase({ ...VISITOR_2DOWN1UP, start: 16, min: 0.01, max: 64 });
+    for (const c of reversalPattern) st.respond(c);
+    while (!st.state.done) st.respond(fill);
+    return st;
+  };
+  const R = { down: [true, true], up: [false] };
+  it('gives no threshold at the trial cap with six reversals (only four fine ones)', () => {
+    const st = capped([...R.down, ...R.up, ...R.down, ...R.up, ...R.down, ...R.up, ...R.down], true);
+    expect(st.state.trials).toBe(40);
+    expect(st.state.reversals).toHaveLength(6);
+    expect(st.threshold()).toBeNull();
+  });
+  it('gives no threshold at the trial cap with seven reversals (only five fine ones)', () => {
+    const st = capped([...R.down, ...R.up, ...R.down, ...R.up, ...R.down, ...R.up, ...R.down, ...R.up], false);
+    expect(st.state.trials).toBe(40);
+    expect(st.state.reversals).toHaveLength(7);
+    expect(st.threshold()).toBeNull();
+  });
+  it('records the trial of every reversal, so the chart can circle each one, including the last (review #12)', () => {
+    const st = createStaircase({ ...VISITOR_2DOWN1UP, start: 16, min: 0.01, max: 64 });
+    for (let i = 0; i < 8; i++) { if (i % 2) { st.respond(true); st.respond(true); } else st.respond(false); }
+    while (!st.state.done) st.respond(st.state.history.length % 3 !== 0);
+    expect(st.state.reversalTrials).toHaveLength(st.state.reversals.length);
+    st.state.reversalTrials.forEach((trial, i) => expect(st.state.history[trial].value).toBe(st.state.reversals[i]));
+    expect(st.state.reversalTrials.at(-1)).toBe(st.state.history.length - 1); // the run ended on its 8th reversal
+  });
+  it('reports the real level change of the latest answer (two-down-one-up)', () => {
+    const st = createStaircase({ ...VISITOR_2DOWN1UP, start: 16, min: 0.01, max: 64 });
+    st.respond(true); expect(lastStep(st.state)).toBe('same'); // first right answer: no change yet
+    st.respond(true); expect(lastStep(st.state)).toBe('harder');
+    st.respond(false); expect(lastStep(st.state)).toBe('easier');
   });
 });

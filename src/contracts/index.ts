@@ -260,6 +260,11 @@ export interface PlaybackState {
   volumeDb: number;            // user volume, digital, applied identically to all slots
   /** Extra attenuation (dB, ≤ 0) applied because a loaded slot would otherwise play above full scale. */
   protectionDb?: number;
+  /**
+   * Frames actually rendered per public slot by the current output node (monotonic, never moved by seeks or loop
+   * wraps; restarts at 0 with a new node). The two blinded X slots are reported together as 'X'.
+   */
+  renderedFrames?: Record<string, number>;
 }
 
 export interface DeviceDiagnostic {
