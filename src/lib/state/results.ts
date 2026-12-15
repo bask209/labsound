@@ -353,7 +353,8 @@ function readResult(value: unknown, fromFile: boolean): ValidatedResult | null {
       (savedAt !== undefined && !validDate(savedAt)) || (completedAt !== undefined && !validDate(completedAt)) ||
       (invalidReason !== undefined && !bounded(invalidReason, 100)) ||
       (nullTest !== undefined && !isBoolean(nullTest)) ||
-      (value.pValue !== null && (!finite(value.pValue) || value.pValue < 0 || value.pValue > 1))) return null;
+      (value.pValue !== null && !(value.pValue === undefined && !fromFile) &&
+       (!finite(value.pValue) || value.pValue < 0 || value.pValue > 1))) return null;
 
   const imported = fromFile || value.imported === true;
   const config = Object.keys(value.config).length === 1 ? { id } : readConfig(value.config, id);
@@ -406,7 +407,12 @@ function readResult(value: unknown, fromFile: boolean): ValidatedResult | null {
         (method !== 'labsound.staircase.2down1up@1' && method !== 'labsound.staircase.2down1up@2') || !bounded(equipment, 200)) return null;
     return { ...row, ...context, kind, threshold, unit, method, equipment, correct: imported ? 0 : value.correct };
   }
-  if (value.trials === undefined) return { ...row, ...context }; // Legacy summary without trial evidence.
+  // Legacy summary without trial evidence. Rows this device wrote keep their stored score (older versions saved
+  // summaries only, sometimes without a p-value); imported summaries stay unscored because nothing backs them (M2).
+  if (value.trials === undefined) {
+    return imported ? { ...row, ...context }
+      : { ...row, ...context, correct: value.correct, pValue: value.pValue as number | null };
+  }
   if (!Array.isArray(value.trials) || !('trials' in config)) return null;
   if (status !== 'completed') return value.trials.length === 0 ? { ...row, ...context, trials: [], ci95: null } : null;
   const trials = readTrials(value.trials, n);
@@ -461,7 +467,9 @@ export function importResults(rs: ResultRow[], profiles: Profile[] = []) {
         if (run.result?.state === 'active' || run.result?.state === 'starting') { next(i + 1); return; }
         const existing = results.get(r.config.id);
         existing.onsuccess = () => {
-          if (existing.result?.status !== 'completed' && (existing.result?.status !== 'invalid' || (r.status === 'completed' && !r.imported))) {
+          if (existing.result?.status !== 'completed' && (existing.result?.status !== 'invalid' ||
+              // An import may upgrade an imported invalid row, never an invalid run recorded on this device.
+              (r.status === 'completed' && (!r.imported || existing.result?.imported === true)))) {
             putResult(results, { ...r, profile: r.profile ?? null });
             written++;
           }
@@ -490,7 +498,8 @@ export function exportPayload(rs: any[], profiles: Profile[] = []) {
 }
 export async function exportStoredResults(): Promise<string> {
   const [rows, profiles] = await Promise.all([listResults(), listProfiles()]);
-  return exportPayload(displayResults(rows), profiles.filter(validProfile));
+  // Older local summaries may lack a p-value; write null so every backup this app makes imports again (N19).
+  return exportPayload(displayResults(rows).map((r) => ({ ...r, pValue: r.pValue ?? null })), profiles.filter(validProfile));
 }
 
 /* ---------------- Equipment profiles ---------------- */

@@ -8,6 +8,13 @@ describe('results import validation', () => {
     expect(parseImport(exportPayload([good]))).toEqual([{ ...good, correct: 0, pValue: null, imported: true }]);
   });
 
+  it('shows a legacy summary written on this device with its stored score, even without a p-value', () => {
+    const legacy = { id: 'previous', config: { id: 'previous' }, status: 'completed', n: 10, correct: 8 };
+    expect(displayResults([legacy])).toMatchObject([{ id: 'previous', correct: 8 }]);
+    expect(displayResults([legacy])[0].imported).toBeUndefined();
+    expect(parseImport(exportPayload([{ ...legacy, pValue: null }]))).toMatchObject([{ id: 'previous', imported: true }]);
+  });
+
   const completed = {
     ...good,
     config: { id: good.id, kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 10, sourceA: 'user-file-A', sourceB: 'user-file-B',

@@ -1911,7 +1911,7 @@ test.describe('A15 (Opus)', () => {
     };
     await page.goto('/en/my-results');
     await upload(page, 'first');
-    const table = page.getByRole('cell', { name: 'Invalid', exact: true });
+    const table = page.getByRole('cell', { name: 'Invalid · Imported · unverified', exact: true });
     await expect(table).toHaveCount(1);
     const other = await context.newPage();
     await other.goto('/en/my-results');

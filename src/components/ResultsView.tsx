@@ -47,7 +47,8 @@ export default function ResultsView({ locale }: { locale: Locale }) {
       const { written, skipped, profilesWritten, profilesSkipped } = await importResults(backup.results, backup.profiles);
       setMsg({ text: [
         t('results.imported', { count: written }), t('results.importSkipped', { count: skipped }),
-        t('results.importedProfiles', { count: profilesWritten }), t('results.importSkippedProfiles', { count: profilesSkipped }),
+        // Setups are mentioned only when the backup contains some.
+        ...(backup.profiles.length ? [t('results.importedProfiles', { count: profilesWritten }), t('results.importSkippedProfiles', { count: profilesSkipped })] : []),
       ].join(' ') });
     } catch (error) {
       showStorageError(error, 'results.importStorageError');
