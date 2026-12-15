@@ -119,7 +119,7 @@ export default function SpectroView(p: Props) {
   const cursor: [number, number] | null = cursorRaw ?? (spec ? [duration * 0.35, 1000] : null);
   const interactive = Boolean(p.viewport && !difference);
   const cursorOnCanvas = interactive ? null : cursor;
-  const cpuProbe = gpuPixels && !interactive;
+  const cpuProbe = gpuPixels;
   const [startTime, endTime] = visibleTime(view, extent);
 
   function paintPlayhead(f: PlotFrame, sec: number) {

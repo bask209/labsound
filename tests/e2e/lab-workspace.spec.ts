@@ -40,6 +40,32 @@ async function visit(page: Page, route: string, width = 1440) {
 
 const upload = (page: Page, file = tone()) => page.locator('.lab input[type=file]').setInputFiles(file);
 
+test('desktop spectrogram measures the original PCM even when GPU pixels disagree', async ({ page }) => {
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message?.op !== 'displayStft') return Reflect.apply(post, this, [message, ...args]);
+      const { config, sampleRate } = message.payload;
+      const frames = 1 + Math.floor(message.payload.input.length / config.hopSize);
+      const bins = config.fftSize / 2 + 1;
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: {
+        v: message.v, id: message.id, type: 'result',
+        result: {
+          evidence: { backend: 'gpu' },
+          spectrogram: {
+            config, sampleRate, frames, bins, db: new Float32Array(frames * bins).fill(-38),
+            frameCentres: Float64Array.from({ length: frames }, (_, frame) => frame * config.hopSize),
+          },
+        },
+      } })));
+    };
+  });
+  await visit(page, '/en/lab');
+  await upload(page, tone('silence.wav', 0));
+  await expect(page.locator('.lab__spectro-overlay')).toBeVisible();
+  await expect(page.locator('.spectro__readout')).toContainText('−200.0 dBFS');
+});
+
 for (const locale of locales) {
   test.describe(locale.route, () => {
     test('uses the bench from 1200 px only after decode and keeps the page within the viewport', async ({ page }) => {
