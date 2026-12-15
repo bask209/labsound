@@ -1159,6 +1159,15 @@ test.describe('A6 regressions (Opus)', () => {
   });
 
   test('a Lab player gives up its dock and transport when the in-page ABX test takes the engine', async ({ page }) => {
+    await page.addInitScript(() => {
+      const loops: unknown[] = [];
+      Object.assign(window, { labLoopCommands: loops });
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (message, ...args: any[]) {
+        if (message?.type === 'loop') loops.push(message.range);
+        Reflect.apply(post, this, [message, ...args]);
+      };
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     const [a, b] = wavPair();
     await page.goto('/en/lab');
@@ -1166,6 +1175,10 @@ test.describe('A6 regressions (Opus)', () => {
     await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
     const play = page.locator('.lab .clip-player__play').first();
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.wov__canvas').first().press('Shift+ArrowLeft');
+    await page.getByRole('button', { name: 'Loop the selection' }).click();
+    const loop = () => page.evaluate(() => (window as any).labLoopCommands.at(-1));
+    await expect.poll(loop).toMatchObject({ start: 0, end: expect.any(Number) });
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
     await page.getByRole('button', { name: 'Load and check' }).click();
@@ -1173,6 +1186,7 @@ test.describe('A6 regressions (Opus)', () => {
     const vol = page.getByRole('button', { name: 'Play a volume check' }).or(page.locator('.abx--setup .cluster .btn').first());
     await vol.click();
     await expect(vol).toHaveAttribute('aria-pressed', 'true');
+    expect(await loop()).toBeNull();
     // scroll the Lab player well out of view (where a dock would appear for its own playback)
     await page.evaluate(() => { const r = document.querySelector('.lab .clip-player')!.getBoundingClientRect(); scrollBy(0, r.bottom + 200); });
     await page.waitForTimeout(400);
