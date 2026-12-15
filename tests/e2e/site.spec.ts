@@ -882,6 +882,44 @@ test('Audio Quality Center: library-rate row is labelled inferred and OS rate as
   await expect(page.locator('.qc__table tr', { hasText: 'Operating-system / device output rate' })).toContainText('Not available');
 });
 
+test('the microscope describes the error statistics of unclipped TPDF dither in both languages', async ({ page }) => {
+  for (const [path, explanation] of [
+    ['/en/museum/digital-microscope', /without clipping.*variance.*constant/i],
+    ['/es/museo/microscopio-digital', /sin recorte.*varianza.*constante/i],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator('.mic__qctl')).toContainText(explanation);
+  }
+});
+
+test('true-peak method labels follow the audio sample rate', async ({ page }) => {
+  const [wav] = wavPair(2);
+  let rate = 48_000;
+  await page.route('https://**/*', (route) => route.abort());
+  await page.route(/\/audio\/.+\.flac$/, async (route) => {
+    const body = Buffer.from(wav);
+    body.writeUInt32LE(rate, 24);
+    body.writeUInt32LE(rate * 4, 28);
+    await route.fulfill({ contentType: 'audio/wav', body });
+  });
+  for (const [prefix, loudness, mastering, peak] of [
+    ['/en/museum', 'loudness-illusion', 'mastering', 'true peak'],
+    ['/es/museo', 'ilusion-de-sonoridad', 'masterizacion', 'pico verdadero'],
+  ] as const) {
+    rate = 48_000;
+    await page.goto(`${prefix}/${loudness}`);
+    await page.locator('.lw').scrollIntoViewIfNeeded();
+    await expect(page.locator('.lw__verdict')).toContainText(`${peak} (8×)`);
+    await page.goto(`${prefix}/${mastering}`);
+    await page.locator('.ms').scrollIntoViewIfNeeded();
+    await expect(page.locator('.ms')).toContainText(`${peak} (8×)`);
+    rate = 96_000;
+    await page.reload();
+    await page.locator('.ms').scrollIntoViewIfNeeded();
+    await expect(page.locator('.ms')).toContainText(`${peak} (4×)`);
+  }
+});
+
 test('Loudness war: limiter raises measured loudness; normalisation matches both within 0.1 LU', async ({ page }) => {
   await page.goto('/en/museum/loudness-illusion');
   const lw = page.locator('.lw'); await lw.scrollIntoViewIfNeeded();

@@ -5,7 +5,7 @@ import SampleCaveat from '../SampleCaveat';
 import type { Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
-import { measureLoudness } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor, measureLoudness } from '../../lib/loudness/bs1770';
 import { binomialTail } from '../../lib/experiments/stats';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { useDepth, atLeast } from '../../lib/state/depth';
@@ -190,7 +190,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
       <div class="explain">
         <p>{t('loudness.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('loudness.understand')}</p>}
-        {atLeast(depth, 'investigate') && <p>{t('loudness.investigate')}</p>}
+        {atLeast(depth, 'investigate') && <p>{t('loudness.investigate')}{audio && ` ${t('loudness.peakOversampling', { factor: truePeakOversamplingFactor(audio.sampleRate) })}`}</p>}
       </div>
       {atLeast(depth, 'understand') && (
         <figure class="panel">

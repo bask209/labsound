@@ -7,8 +7,13 @@ const absoluteGate = -70;
 const calibration = -0.691;
 const gateEnergy = 10 ** ((absoluteGate - calibration) / 10);
 const radius = 32;
-const peakFilters = [4, 8].map(factor =>
-  Array.from({ length: factor - 1 }, (_, i) => kaiserSinc(radius, 0.5, 8.6, (i + 1) / factor)));
+const createPeakFilters = (factor: number) =>
+  Array.from({ length: factor - 1 }, (_, i) => kaiserSinc(radius, 0.5, 8.6, (i + 1) / factor));
+const peakFilters = { 4: createPeakFilters(4), 8: createPeakFilters(8) };
+
+export function truePeakOversamplingFactor(sampleRate: number): 4 | 8 {
+  return sampleRate < 96_000 ? 8 : 4;
+}
 
 export function kWeighting(sampleRate: number): [Biquad, Biquad] {
   // Bilinear transform with prewarped pole frequencies, as in libebur128.
@@ -102,7 +107,7 @@ export function* loudnessBatches(
   const [s0, s1, s2, sa1, sa2] = shelf;
   const [h0, h1, h2, ha1, ha2] = highpass;
   const states = channels.map(() => ({ sZ1: 0, sZ2: 0, hZ1: 0, hZ2: 0 }));
-  const filters = peakFilters[sampleRate < 96000 ? 1 : 0];
+  const filters = peakFilters[truePeakOversamplingFactor(sampleRate)];
   const energies = new Float64Array(30);
   const integratedBlocks: number[] = [];
   const rangeBlocks: number[] = [];
