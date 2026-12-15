@@ -5,8 +5,8 @@ import { wavPair } from './audio-harness/wav-pair';
 const sampleRate = 48_000, fftSize = 2048, hop = 512, duration = 4;
 const toneHz = 1500, toneAmplitude = 0.5;
 
-function tone(name = 'tone.wav', amplitude = toneAmplitude) {
-  const frames = duration * sampleRate;
+function tone(name = 'tone.wav', amplitude = toneAmplitude, seconds = duration) {
+  const frames = seconds * sampleRate;
   const buffer = Buffer.alloc(44 + frames * 2);
   buffer.write('RIFF', 0);
   buffer.writeUInt32LE(buffer.length - 8, 4);
@@ -64,6 +64,15 @@ test('desktop spectrogram measures the original PCM even when GPU pixels disagre
   await upload(page, tone('silence.wav', 0));
   await expect(page.locator('.lab__spectro-overlay')).toBeVisible();
   await expect(page.locator('.spectro__readout')).toContainText('−200.0 dBFS');
+});
+
+test('a long recording identifies the opening interval analyzed by the spectrogram', async ({ page }) => {
+  await visit(page, '/en/lab');
+  await upload(page, tone('long.wav', 0, 60));
+  await expect(page.locator('.lab__spectro-overlay')).toBeVisible();
+  // 1,023 hops of 1,024 samples at 48 kHz cover 21.824 seconds.
+  await expect(page.locator('.spectro')).toContainText('0–21.824 s of 60.000 s');
+  await expect(page.locator('.spectro__readout')).toContainText('At 7.637 s');
 });
 
 for (const locale of locales) {

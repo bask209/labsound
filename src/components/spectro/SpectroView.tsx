@@ -30,6 +30,8 @@ interface Props {
   spectrogram?: Spectrogram | DifferenceSpectrogram | null;
   /** Duration in seconds of the source for a precomputed spectrogram. */
   sourceDuration?: number;
+  /** Full recording duration when the grid covers only its opening segment. */
+  fullSourceDuration?: number;
   /** GPU grids supply pixels. The cursor reads the matching original PCM frame on CPU. */
   workspaceBytes?: number;
   displayBackend?: 'cpu' | 'gpu';
@@ -386,6 +388,9 @@ export default function SpectroView(p: Props) {
         )}
         {p.linkTransport && !interactive && <span>{t('spectro.seekHint')}</span>}
         <span>{difference ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
+        {p.fullSourceDuration !== undefined && <span>{t('spectro.sourceRange', {
+          end: formatFixed(duration, 3, p.locale), total: formatFixed(p.fullSourceDuration, 3, p.locale),
+        })}</span>}
         {p.settings.log && <span>{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}

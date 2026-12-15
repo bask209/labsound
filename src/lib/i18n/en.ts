@@ -428,6 +428,7 @@ const en = {
     fftSize: 'FFT size',
     hop: 'Hop',
     windowName: 'Window',
+    sourceRange: 'This spectrogram analyzes 0–{end} s of {total} s. The waveform shows the full recording.',
     gridSpacing: 'Bin spacing: {df} Hz. Time between frames: {dt} ms.',
     cursor: 'At {time} s, {freq} Hz: {level} dBFS',
     slice: 'Spectrum at the cursor',

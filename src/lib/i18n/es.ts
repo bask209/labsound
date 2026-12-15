@@ -429,6 +429,7 @@ const es: Dict = {
     fftSize: 'Tamaño de la FFT',
     hop: 'Salto',
     windowName: 'Ventana',
+    sourceRange: 'Este espectrograma analiza 0–{end} s de {total} s. La forma de onda muestra la grabación completa.',
     gridSpacing: 'Separación entre bins: {df} Hz. Tiempo entre ventanas: {dt} ms.',
     cursor: 'En {time} s, {freq} Hz: {level} dBFS',
     slice: 'Espectro en el cursor',
