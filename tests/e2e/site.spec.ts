@@ -734,6 +734,20 @@ test('Digital Microscope: aliasing readout and measured SNR match theory', async
   expect(Math.abs(Number(meas) - 98.08)).toBeLessThan(0.5);
 });
 
+test('Digital Microscope explains the phase-dependent samples at Nyquist', async ({ page }) => {
+  await page.goto('/en/museum/digital-microscope');
+  await page.getByRole('button', { name: '8 kHz', exact: true }).click();
+  await page.locator('.mic__controls input[type=range]').fill('4000');
+  const boundary = page.locator('.mic__alias');
+  await expect(boundary).toContainText('At Nyquist (4,000 Hz)');
+  await expect(boundary).toContainText('every sample falls on a zero crossing');
+  await expect(page.locator('.mic__scope canvas')).toHaveAccessibleName(/zero crossing/);
+  await page.getByLabel('Shift the tone phase by 90°').check();
+  await expect(boundary).toContainText('samples alternate between +0.8 and −0.8');
+  await page.locator('.mic__controls input[type=range]').fill('4010');
+  await expect(boundary).toContainText('appears at 3,990 Hz');
+});
+
 test('Stereo Space: flipping one channel shows negative correlation and mono cancellation', async ({ page }) => {
   await page.goto('/en/museum/stereo');
   await expect(page.getByRole('button', { name: 'Play in stereo' })).toBeEnabled({ timeout: 30_000 });
