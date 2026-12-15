@@ -322,7 +322,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       pos.current = { frames: s.positionFrames, at: performance.now(), playing: s.status === 'playing', rate: s.contextRate };
       setPlaying(s.status === 'playing');
       if (!running || answering.current || owner.current?.writing) return;
-      if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
+      if (ev?.type === 'error' || ev?.type === 'late' || ev?.type === 'underrun' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
       if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: s.renderedFrames?.X ?? 0 }; setXHeard(false); return; }
       const heard = s.renderedFrames?.X ?? 0;

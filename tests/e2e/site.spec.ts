@@ -1198,6 +1198,31 @@ test.describe('A6 regressions (Opus)', () => {
     await page.locator('[data-stop-all]').click();
   });
 
+  test('shortening a Lab selection below the loop minimum clears the previous loop', async ({ page }) => {
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'loop.wav', mimeType: 'audio/wav', buffer: noiseWav(2, 1) });
+    const play = page.locator('.lab .clip-player__play').first();
+    const wave = page.locator('.wov__canvas').first();
+    await wave.scrollIntoViewIfNeeded();
+    const box = (await wave.boundingBox())!;
+    const select = async (end: number) => {
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * end, box.y + box.height / 2);
+      await page.mouse.up();
+    };
+    // Use the keyboard to shorten the existing range after the play button scrolls into view.
+    await select(0.45);
+    await page.getByRole('button', { name: 'Loop the selection' }).click();
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await wave.scrollIntoViewIfNeeded();
+    const start = Number(await page.locator('.lab__wave-selection').first().getAttribute('data-start'));
+    const end = Number(await page.locator('.lab__wave-selection').first().getAttribute('data-end'));
+    for (let n = 0; n < Math.ceil((end - start) / 0.02); n++) await wave.press('Shift+ArrowLeft');
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('docked player: focus is never hidden behind it and survives the end of playback', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/es/museo/universo-de-frecuencias');
