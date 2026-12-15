@@ -21,7 +21,7 @@ import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
-import { updateAbxRun, getActiveProfile, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
+import { updateAbxRun, getActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
@@ -58,6 +58,12 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [checks, setChecks] = useState([false, false, false]);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | 'discarded' | null>(null);
+  const [activeSetup, setActiveSetup] = useState<ReturnType<typeof getActiveProfile>>(null);
+  useEffect(() => {
+    const refresh = () => setActiveSetup(getActiveProfile());
+    refresh();
+    return onProfileChange(refresh);
+  }, []);
   const [beginning, setBeginning] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [trialPending, setTrialPending] = useState(false);
@@ -800,7 +806,7 @@ export default function AbxTest({ locale, files, preparePair }: {
         <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || !ready} aria-describedby={ready ? undefined : 'abx-begin-why'}>{t('abx.begin')}</button>
       </div>
       {!ready && <p id="abx-begin-why" class="small abx-begin-why">{t('abx.checksHint', { k: checks.filter(Boolean).length })}</p>}
-      <p class="small">{getActiveProfile() ? t('results.abxSetup', { name: getActiveProfile()!.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
+      <p class="small">{activeSetup ? t('results.abxSetup', { name: activeSetup.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
       <p class="note note--safety small">{t('safety.short')}</p>
     </section>
     );

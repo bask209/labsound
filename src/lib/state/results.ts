@@ -488,17 +488,47 @@ export function parseImportProfiles(text: string): Profile[] | null {
 
 /* ---------------- Equipment profiles ---------------- */
 const ACTIVE_KEY = 'labsound.profile.active';
-let activeCache: { id: string; name: string; kind: ProfileKind } | null = null;
+const PROFILES_CHANGED_KEY = 'labsound.profiles.changed';
+const PROFILE_EVENT = 'labsound:profile';
+let profileFallback: ProfileSnapshot | null = null;
 
-function activeProfileSnapshot() {
-  if (activeCache) return activeCache;
-  try { const raw = localStorage.getItem(ACTIVE_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+function activeProfileSnapshot(): ProfileSnapshot | null {
+  let raw: string | null;
+  try { raw = localStorage.getItem(ACTIVE_KEY); } catch { return profileFallback; }
+  if (raw === null) return null;
+  try {
+    const profile: unknown = JSON.parse(raw);
+    return validProfileSnapshot(profile) ? { id: profile.id, name: profile.name, kind: profile.kind } : null;
+  } catch { return null; }
 }
-export function getActiveProfile(): { id: string; name: string; kind: ProfileKind } | null { return activeProfileSnapshot(); }
+
+export function getActiveProfile(): ProfileSnapshot | null { return activeProfileSnapshot(); }
+
+export function onProfileChange(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.storageArea === localStorage &&
+        (event.key === ACTIVE_KEY || event.key === PROFILES_CHANGED_KEY || event.key === null)) listener();
+  };
+  window.addEventListener(PROFILE_EVENT, listener);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(PROFILE_EVENT, listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+function notifyProfileChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PROFILE_EVENT));
+}
+
 export function setActiveProfile(p: Profile | null) {
-  activeCache = p ? { id: p.id, name: p.name, kind: p.kind } : null;
-  try { if (p) localStorage.setItem(ACTIVE_KEY, JSON.stringify(activeCache)); else localStorage.removeItem(ACTIVE_KEY); } catch { /* ignore */ }
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('labsound:profile'));
+  const snapshot = p ? { id: p.id, name: p.name, kind: p.kind } : null;
+  try {
+    if (snapshot) localStorage.setItem(ACTIVE_KEY, JSON.stringify(snapshot));
+    else localStorage.removeItem(ACTIVE_KEY);
+    profileFallback = null;
+  } catch { profileFallback = snapshot; }
+  notifyProfileChange();
 }
 async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   const db = await open();
@@ -521,7 +551,13 @@ export async function saveProfile(p: Omit<Profile, 'id' | 'createdAt'> & { id?: 
 }
 export async function deleteProfile(id: string): Promise<void> {
   await tx(PROFILES, 'readwrite', (s) => { s.delete(id); });
-  if (getActiveProfile()?.id === id) setActiveProfile(null);
+  if (getActiveProfile()?.id === id) {
+    setActiveProfile(null);
+  } else {
+    // Notify lists even if deleting this setup did not change the active selection.
+    try { localStorage.setItem(PROFILES_CHANGED_KEY, crypto.randomUUID()); } catch { /* local notification still works */ }
+    notifyProfileChange();
+  }
 }
 const KINDS: ProfileKind[] = ['laptop', 'wired', 'usb-dac', 'bluetooth', 'monitors', 'other'];
 export type ProfileSnapshot = Pick<Profile, 'id' | 'name' | 'kind'>;

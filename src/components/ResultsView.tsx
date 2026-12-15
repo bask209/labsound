@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor } from '../lib/i18n';
-import { listResults, displayResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, displayResults, clearResults, parseImport, parseImportProfiles, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 
@@ -35,7 +35,8 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   useEffect(() => {
     const unsubscribe = onResultsVersionChange(() => setReload(true));
     void refresh();
-    return unsubscribe;
+    const unsubscribeProfiles = onProfileChange(() => { void refresh(); });
+    return () => { unsubscribe(); unsubscribeProfiles(); };
   }, []);
 
   const onImport = async (f: File | undefined) => {
@@ -78,7 +79,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     if (!form.name.trim()) return;
     try {
       const p = await saveProfile({ name: form.name.trim(), kind: form.kind, notes: form.notes });
-      setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' }); void refresh();
+      setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' });
     } catch (error) {
       showStorageError(error, 'results.importStorageError');
     }
@@ -105,9 +106,9 @@ export default function ResultsView({ locale }: { locale: Locale }) {
               <li class={active === p.id ? 'is-active' : ''}>
                 <span class="setups__name"><strong>{p.name}</strong><span class="small">{t(`results.kinds.${p.kind}`)}{p.notes ? ` · ${p.notes}` : ''}</span></span>
                 {active === p.id ? <span class="badge">{t('results.inUse')}</span>
-                  : <button type="button" class="btn btn--small" onClick={() => { setActiveProfile(p); setActive(p.id); }}>{t('results.useSetup')}</button>}
+                  : <button type="button" class="btn btn--small" onClick={() => setActiveProfile(p)}>{t('results.useSetup')}</button>}
                 <button type="button" class="btn btn--small" onClick={async () => {
-                  try { await deleteProfile(p.id); void refresh(); }
+                  try { await deleteProfile(p.id); }
                   catch (error) { showStorageError(error, 'results.deleteStorageError'); }
                 }} aria-label={`${t('results.deleteSetup')} ${p.name}`}>{t('results.deleteSetup')}</button>
               </li>

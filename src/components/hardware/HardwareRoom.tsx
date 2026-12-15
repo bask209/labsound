@@ -4,7 +4,7 @@ import type { Evidence, Locale } from '../../contracts';
 import { translate, formatFixed, formatRate, pathFor } from '../../lib/i18n';
 import { peekAudioContext } from '../../lib/state/audio';
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
-import { getActiveProfile } from '../../lib/state/results';
+import { getActiveProfile, onProfileChange } from '../../lib/state/results';
 
 const NODES = ['file', 'decoder', 'app', 'browser', 'os', 'link', 'dac', 'amp', 'transducer', 'ear'] as const;
 type Node = (typeof NODES)[number];
@@ -37,12 +37,7 @@ export default function HardwareRoom({ locale }: { locale: Locale }) {
   useEffect(() => {
     const refresh = () => setProfile(getActiveProfile());
     refresh();
-    window.addEventListener('labsound:profile', refresh);
-    window.addEventListener('storage', refresh);
-    return () => {
-      window.removeEventListener('labsound:profile', refresh);
-      window.removeEventListener('storage', refresh);
-    };
+    return onProfileChange(refresh);
   }, []);
 
   useEffect(() => {
