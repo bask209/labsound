@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compare } from '../../src/lib/compare/pipeline';
-import { verifyPlaybackGain } from '../../src/components/abx/abx-material';
+import { stereoChannelsSwapped, verifyPlaybackGain } from '../../src/components/abx/abx-material';
 import { mulberry32 } from '../../src/lib/dsp/quantize';
 
 describe('formal ABX playback levels', () => {
@@ -30,5 +30,24 @@ describe('formal ABX playback levels', () => {
     const gain = verifyPlaybackGain(comparison, 48_000);
     expect(gain.gainsDb.cand).toBeCloseTo(20 * Math.log10(2), 6);
     expect(gain.residualMismatchLu).toBeCloseTo(0, 6);
+  });
+});
+
+describe('formal ABX channel order', () => {
+  it('detects a stereo exchange despite an unchanged alignment mid signal', () => {
+    const random = mulberry32(11);
+    const mid = Float32Array.from({ length: 24_000 }, () => (random() - 0.5) * 0.04);
+    const side = mid.map(() => (random() - 0.5) * 0.12);
+    const left = mid.map((m, i) => m + side[i]);
+    const right = mid.map((m, i) => m - side[i]);
+    const audio = (float: Float32Array[]) => ({
+      sourceId: 's', sampleRate: 48_000, channels: float.length, frames: mid.length, float, bitsPerSample: null,
+    });
+    const comparison = compare(audio([left, right]), audio([right, left]));
+    expect(comparison.alignment.peakCorrelation).toBeCloseTo(1, 6);
+    expect(stereoChannelsSwapped(comparison.ref, comparison.cand)).toBe(true);
+    expect(stereoChannelsSwapped([left, right], [left, right])).toBe(false);
+    expect(stereoChannelsSwapped([left, left], [left, left])).toBe(false);
+    expect(stereoChannelsSwapped([left], [left])).toBe(false);
   });
 });

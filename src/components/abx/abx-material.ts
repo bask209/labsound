@@ -54,6 +54,24 @@ export function verifyPlaybackGain(comparison: Comparison, playbackRate: number)
   return { ...gain, residualMismatchLu, headroomDbtp: -peak };
 }
 
+/** Compare signed, energy-normalized stereo correlations on the aligned overlap. */
+export function stereoChannelsSwapped(ref: Float32Array[], cand: Float32Array[]): boolean {
+  if (ref.length !== 2 || cand.length !== 2) return false;
+  const [left, right] = ref;
+  const [candLeft, candRight] = cand;
+  let refEnergy = 0, candEnergy = 0, direct = 0, swapped = 0;
+  for (let i = 0; i < left.length; i++) {
+    const l = left[i], r = right[i], a = candLeft[i], b = candRight[i];
+    refEnergy += l * l + r * r;
+    candEnergy += a * a + b * b;
+    direct += l * a + r * b;
+    swapped += l * b + r * a;
+  }
+  const norm = Math.sqrt(refEnergy * candEnergy);
+  // Demand both a strong exchanged-channel match and a clear advantage over the original order.
+  return norm > 0 && swapped / norm >= 0.9 && (swapped - direct) / norm >= 0.1;
+}
+
 /** Source identifiers exactly as Begin records them in the run's config. */
 export function sourcesFor(source: 'library' | 'files', clipId: string, variantId: string) {
   return source === 'files'

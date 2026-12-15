@@ -26,7 +26,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
 import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
-import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, stereoChannelsSwapped, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
 import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -236,6 +236,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       // A formal test needs aligned, same-polarity material whose levels verifiably match after gain (Astra 6.3 audit H4, H5).
       const refusal = !c.eligible ? 'E_ALIGNMENT_UNCERTAIN'
         : c.alignment.polarityInverted ? 'E_POLARITY_INVERTED'
+        : stereoChannelsSwapped(c.ref, c.cand) ? 'E_ABX_CHANNEL_SWAP'
         : c.gain.status !== 'refused' ? null
         : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
       if (refusal) { setErr(refusal); setPhase(resume ? 'resume' : 'configure'); return; }
