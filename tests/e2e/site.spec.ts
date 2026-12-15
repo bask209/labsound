@@ -1212,11 +1212,19 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
 
 for (const [room, panel] of [['hardware', '.dv'], ['loudness-illusion', '.lw'], ['mastering', '.ms']]) {
   test(`${room}: playback works when Play is the first gesture`, async ({ page }) => {
+    // Headless Chromium reports navigator.userActivation as active after navigation, so count AudioContext
+    // creations instead: preparation must not need a context before the visitor presses Play (audit N11).
+    await page.addInitScript(() => {
+      const Native = window.AudioContext;
+      (window as any).contextsMade = 0;
+      window.AudioContext = class extends Native { constructor(...a: any[]) { super(...a); (window as any).contextsMade++; } } as any;
+    });
     await page.goto(`/en/museum/${room}`);
     const exhibit = page.locator(panel);
     const play = exhibit.locator('button[aria-pressed].btn--solid').first();
+    await exhibit.scrollIntoViewIfNeeded(); // client:visible islands hydrate on scroll, which is not a user activation
     await expect(play).toBeEnabled({ timeout: 30_000 });
-    expect(await page.evaluate(() => navigator.userActivation.hasBeenActive)).toBe(false);
+    expect(await page.evaluate(() => (window as any).contextsMade)).toBe(0);
     await expect(exhibit.getByRole('alert')).toHaveCount(0);
     await play.click();
     await expect(play).toHaveAttribute('aria-pressed', 'true');
