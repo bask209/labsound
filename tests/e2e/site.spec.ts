@@ -414,15 +414,22 @@ test('Audio Lab: clearing the workspace leaves queued files unread', async ({ pa
   await expect(page.locator('.lab__list li')).toHaveCount(1);
 });
 
-test('Frequency Universe: playback drives the spectrogram playhead and clicking seeks', async ({ page }) => {
+test('Frequency Universe: playback drives the explorer and the precise spectrogram; clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();
+  // Explorer: tour controls, axis-labelled stage, and a playhead position driven by the transport bus.
+  const stage = page.locator('.sx__stage');
+  await expect(stage).toHaveAttribute('aria-roledescription', 'interactive spectrogram');
+  await expect(page.getByRole('button', { name: /Take the tour|Pause tour|Resume tour/ })).toBeVisible();
+  // The precise 2D view is mounted on demand (formats lane change: it moved under "Measure precisely").
+  await page.getByText('Measure precisely: 2D heatmap with a spectrum slice').click();
   await page.locator('.spectro__canvas').waitFor();
   await page.waitForTimeout(1500);
   await page.locator('.clip-player__play').click();
   await page.waitForTimeout(1200);
   const x1 = await page.locator('.spectro__playhead').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
   expect(x1).toBeGreaterThan(0);
+  await expect.poll(() => stage.getAttribute('data-playhead').then(Number)).toBeGreaterThan(0);
   await page.locator('.spectro__canvas').scrollIntoViewIfNeeded(); // the canvas can sit below the fold (Firefox)
   const box = (await page.locator('.spectro__canvas').boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
@@ -430,6 +437,51 @@ test('Frequency Universe: playback drives the spectrogram playhead and clicking 
   const sec = () => page.locator('.clip-player__time').innerText().then((t) => parseFloat(t.split('/')[0]));
   await expect.poll(sec, { timeout: 5000 }).toBeGreaterThan(5);
   expect(await sec()).toBeLessThan(9.5);
+});
+
+test('format visuals respond to direct manipulation (PCM ladder, prediction lens, codec lens, DSD scope, size map)', async ({ page }) => {
+  await page.goto('/en/museum/lossless');
+  const pcm = page.locator('section[aria-labelledby="fmt-pcm"]');
+  await pcm.scrollIntoViewIfNeeded();
+  const snr = pcm.getByTestId('fmt-pcm-snr');
+  const before = await snr.innerText();
+  const canvas = pcm.locator('canvas');
+  const b = (await canvas.boundingBox())!;
+  // Drag the bit-depth ruler upwards: more bits, higher measured SNR.
+  await page.mouse.move(b.x + b.width - 46, b.y + b.height * 0.5);
+  await page.mouse.down(); await page.mouse.move(b.x + b.width - 46, b.y + b.height * 0.5 - 60, { steps: 5 }); await page.mouse.up();
+  await expect(pcm.getByLabel(/Bit depth/)).not.toHaveValue('3');
+  expect(parseFloat(await snr.innerText())).toBeGreaterThan(parseFloat(before));
+  // Keyboard on the ladder: ] adds a bit.
+  await canvas.focus(); const v = Number(await pcm.getByLabel(/Bit depth/).inputValue()); await page.keyboard.press(']');
+  await expect(pcm.getByLabel(/Bit depth/)).toHaveValue(String(Math.min(16, v + 1)));
+  // Prediction lens: arrow keys move the magnifier, the sample readout follows.
+  const lens = page.locator('.fz--lens');
+  await lens.scrollIntoViewIfNeeded();
+  const slider = lens.getByRole('slider');
+  const at = Number(await slider.getAttribute('aria-valuenow'));
+  await slider.focus(); await page.keyboard.press('Shift+ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', String(at + 32));
+  await expect(lens.locator('.fz__bits code')).toHaveText(/^[01×0-9 ]+$/);
+
+  await page.goto('/en/museum/dsd');
+  const scope = page.locator('section[aria-labelledby="fmt-dsd"]');
+  await scope.scrollIntoViewIfNeeded();
+  await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
+  await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
+
+  await page.goto('/en/museum/lossy');
+  const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
+  await expect(lossy).toBeVisible({ timeout: 45_000 });
+  await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
+  await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
+  await expect(lossy.getByRole('button', { name: '321' })).toBeVisible();
+
+  await page.goto('/en/audio-quality');
+  await page.locator('.fm').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /^FLAC/ }).click();
+  await expect(page.locator('#fm-explain')).toContainText('bit for bit');
+  await expect(page.locator('tr[data-on]')).toContainText('FLAC');
 });
 
 test('ABX survives a language switch mid-test without losing answers or re-randomizing', async ({ page }) => {
@@ -955,7 +1007,7 @@ test.describe('docked player on a phone', () => {
     await page.locator('.fu').scrollIntoViewIfNeeded(); // the exhibit hydrates when visible
     const play = page.locator('.clip-player__play').first();
     await play.scrollIntoViewIfNeeded();
-    await page.locator('.spectro__canvas').waitFor();
+    await page.locator('.sx__stage').waitFor(); // the explorer (the precise 2D view now mounts on demand)
     await play.click();
     await expect(page.locator('.clip-dock')).toHaveCount(0); // player in view: no dock
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

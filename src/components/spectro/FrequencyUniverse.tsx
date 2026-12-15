@@ -8,6 +8,7 @@ import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
 import SpectroView, { DEFAULT_SPECTRO, type SpectroSettings } from './SpectroView';
 import ClipPlayer from '../ClipPlayer';
+import SpectroExplorer from './SpectroExplorer';
 
 interface S { clip: string; channel: 'mid' | 'left' | 'right'; settings: SpectroSettings }
 
@@ -19,6 +20,8 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   const [loaded, setLoaded] = useState<{ clip: string; audio: Awaited<ReturnType<typeof loadVariant>> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
+  const [precise, setPrecise] = useState(false);
+  useEffect(() => { if (atLeast(depth, 'understand')) setPrecise(true); }, [depth]);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); }, []);
   const clip = clips.find((c) => c.id === s.clip);
@@ -92,8 +95,14 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       <SampleCaveat clip={clip} locale={locale} />
       {clip && audio && <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />}
-      <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings} workspaceBytes={workspaceBytes}
-        title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice linkTransport height={420} />
+      <SpectroExplorer locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} clipId={s.clip}
+        log={s.settings.log} dbMin={s.settings.dbMin} dbMax={s.settings.dbMax} />
+      <details class="fu__precise" open={precise} onToggle={(e) => setPrecise((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>{t('sx.precise')}</summary>
+        {/* Mounted only when opened: its GPU display path is not needed for the explorer above. */}
+        {precise && <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings} workspaceBytes={workspaceBytes}
+          title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice linkTransport height={420} allow3d={false} />}
+      </details>
       {clip && audio && (
         <p class="small fu__src">
           {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(audio.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}
