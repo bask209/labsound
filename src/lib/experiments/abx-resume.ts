@@ -1,6 +1,6 @@
 import type { ExperimentConfig, ExperimentResult, Trial } from '../../contracts';
 import {
-  activateAbxRun, deleteUnfinishedAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, withdrawAbxRun,
+  activateAbxRun, deleteUnfinishedAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, validProfileSnapshot, withdrawAbxRun, type ProfileSnapshot,
 } from '../state/results';
 import { restoreAbx, type AbxSession } from './abx';
 
@@ -78,6 +78,8 @@ export interface ResumeMeta {
   variantId: string;
   n: number;
   checks: boolean[];
+  /** Equipment selected at Begin. Older runs have no authenticated attribution. */
+  profile?: ProfileSnapshot | null;
   fileHashes?: [string, string];
   /** SHA-256 of the two library assets as fetched and verified against the manifest (Astra UX review #6). */
   libraryHashes?: [string, string];
@@ -217,6 +219,7 @@ function validMeta(meta: ResumeMeta | undefined, config: ExperimentConfig): meta
     Array.isArray(meta.checks) && meta.checks.length === 3 && meta.checks.every((check) => typeof check === 'boolean') &&
     (meta.libraryHashes === undefined || (Array.isArray(meta.libraryHashes) && meta.libraryHashes.length === 2 &&
       meta.libraryHashes.every((h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)))) &&
+    (meta.profile === undefined || meta.profile === null || validProfileSnapshot(meta.profile)) &&
     (meta.nullTest === undefined || typeof meta.nullTest === 'boolean') &&
     (meta.volumeDb === undefined || Number.isFinite(meta.volumeDb)) &&
     (meta.outChannels === undefined || (Number.isSafeInteger(meta.outChannels) && meta.outChannels >= 0));

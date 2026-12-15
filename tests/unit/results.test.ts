@@ -1,10 +1,46 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase } from '../../src/lib/state/results';
+import { displayResults, parseImport, exportPayload, exportStoredResults, getAbxRun, importResults, listProfiles, listResults, onResultsVersionChange, openLocalDatabase, readBackup, parseImportProfiles, saveProfile, type Profile } from '../../src/lib/state/results';
 
 const good = { id: 'abc', config: { id: 'abc' }, status: 'completed', n: 16, correct: 12, pValue: 0.0384 };
 describe('results import validation', () => {
-  it('round-trips an export', () => { expect(parseImport(exportPayload([good]))).toEqual([good]); });
+  it('keeps legacy summaries without trusting their scores', () => {
+    expect(parseImport(exportPayload([good]))).toEqual([{ ...good, correct: 0, pValue: null, imported: true }]);
+  });
+
+  const completed = {
+    ...good,
+    config: { id: good.id, kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 10, sourceA: 'user-file-A', sourceB: 'user-file-B',
+      range: { start: 0, end: 48000, sampleRate: 48000 }, gainDecision: null, alpha: 0.05, createdAt: '2026-01-01T00:00:00Z' },
+    material: { clip: 'user-files', a: 'A', b: 'B' },
+    status: 'completed', n: 10, correct: 10, pValue: 0, ci95: [1, 1], completedAt: '2026-01-01T00:01:00Z',
+    trials: Array.from({ length: 10 }, (_, index) => ({ index, xIs: 'A', answer: 'B', playsA: 1, playsB: 1, playsX: 1, durationMs: 500 })),
+  };
+
+  it('derives ABX scores and probabilities from the trials and drops unknown fields at every level', () => {
+    const [row] = parseImport(exportPayload([{ ...completed, extra: true, config: { ...completed.config, extra: true },
+      trials: completed.trials.map(trial => ({ ...trial, extra: true })) }]))!;
+    expect(row).toEqual({ ...completed, imported: true, correct: 0, pValue: 1, ci95: [0, expect.any(Number)] });
+    expect(row.ci95?.[1]).toBeCloseTo(1 - 0.025 ** (1 / 10), 12);
+  });
+
+  it('rejects malformed dates, mismatched IDs, unknown materials and inconsistent trials', () => {
+    for (const row of [
+      { ...completed, savedAt: 'yesterday' },
+      { ...completed, id: 'other' },
+      { ...completed, material: { ...completed.material, clip: 'unknown' } },
+      { ...completed, trials: completed.trials.slice(1) },
+      { ...completed, trials: completed.trials.map(trial => ({ ...trial, index: 0 })) },
+      { ...completed, trials: completed.trials.map(trial => ({ ...trial, answer: null })) },
+      { ...completed, profile: { id: 'old', name: 'Invalid kind', kind: 'unknown' } },
+    ]) expect(parseImport(exportPayload([row]))).toBeNull();
+  });
+  it('quarantines malformed historical rows from history while retaining valid rows', () => {
+    expect(displayResults([{ ...completed, savedAt: 'invalid' }, completed])).toMatchObject([
+      { id: good.id, correct: 0, pValue: 1 },
+    ]);
+  });
+
   it('rejects foreign, malformed or malicious payloads', () => {
     expect(parseImport('not json')).toBeNull();
     expect(parseImport(JSON.stringify({ results: [good] }))).toBeNull();
@@ -37,10 +73,68 @@ it('keeps v2 history and profiles on upgrade, and counts persisted imports and c
     expect(await listProfiles()).toMatchObject([{ id: 'p' }]);
     expect(await listResults()).toHaveLength(2);
     const pending = { ...good, id: 'pending', config: { id: 'pending' } };
-    expect(await importResults([good, pending, { ...good, correct: 0, status: 'invalid' }])).toEqual({ written: 2, skipped: 1 });
-    expect(await importResults([good, { ...pending, correct: 10 }])).toEqual({ written: 0, skipped: 2 });
+    expect(await importResults([good, pending, { ...good, correct: 0, status: 'invalid' }])).toMatchObject({ written: 2, skipped: 1 });
+    expect(await importResults([good, { ...pending, correct: 10 }])).toMatchObject({ written: 0, skipped: 2 });
     expect(await listResults()).toEqual(expect.arrayContaining([expect.objectContaining(good), expect.objectContaining(pending)]));
   } finally { vi.unstubAllGlobals(); }
+});
+
+const backupProfile: Profile = { id: 'desk', name: 'Desk', kind: 'wired', notes: 'From backup', createdAt: '2026-01-01T00:00:00Z' };
+
+it('imports profiles without overwriting local notes and counts profile conflicts', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  try {
+    await saveProfile({ ...backupProfile, notes: 'Local edit' });
+    expect(await importResults([good], [backupProfile, { ...backupProfile, id: 'new-desk' }])).toMatchObject({
+      written: 1, skipped: 0, profilesWritten: 1, profilesSkipped: 1,
+    });
+    expect(await listProfiles()).toEqual([
+      { ...backupProfile, notes: 'Local edit' }, { ...backupProfile, id: 'new-desk' },
+    ]);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('rolls back new profiles and results if a result write aborts', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  const put = IDBObjectStore.prototype.put;
+  let profileWasWritten = false;
+  const add = IDBObjectStore.prototype.add;
+  const hook = vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(function (this: IDBObjectStore, ...args) {
+    const request = add.apply(this, args);
+    if (this.name === 'profiles') request.addEventListener('success', () => { profileWasWritten = true; });
+    return request;
+  });
+  const abort = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+    const request = put.apply(this, args);
+    if (this.name === 'results') request.addEventListener('success', () => this.transaction.abort());
+    return request;
+  });
+  try {
+    await expect(importResults([good], [backupProfile])).rejects.toThrow();
+    expect(profileWasWritten).toBe(true);
+    expect(await listProfiles()).toEqual([]);
+    expect(await listResults()).toEqual([]);
+  } finally { abort.mockRestore(); hook.mockRestore(); vi.unstubAllGlobals(); }
+});
+
+it.each([0, 1])('round-trips history and profiles at the old count boundaries + %i', (extra) => {
+  const results = Array.from({ length: 10_000 + extra }, (_, i) => {
+    const id = `result-${i}`;
+    return { ...good, id, config: { id } };
+  });
+  const profiles = Array.from({ length: 100 + extra }, (_, i) => ({ ...backupProfile, id: `setup-${i}` }));
+  const backup = exportPayload(results, profiles);
+  expect(parseImport(backup)?.map(row => row.id)).toEqual(results.map(row => row.id));
+  expect(parseImportProfiles(backup)).toEqual(profiles);
+});
+
+it('reads an exported backup larger than the previous 20 MiB file limit', async () => {
+  const profiles = Array.from({ length: 15_000 }, (_, i) => ({ ...backupProfile, id: `setup-${i}`, notes: '耳'.repeat(500) }));
+  const file = new File([exportPayload([], profiles)], 'labsound-results.json');
+  expect(file.size).toBeGreaterThan(20 * 1024 * 1024);
+  const backup = await readBackup(file);
+  expect(backup?.profiles).toEqual(profiles);
+  expect(backup?.results).toEqual([]);
 });
 
 it('exports rows committed after a history snapshot was read', async () => {

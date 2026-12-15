@@ -21,7 +21,7 @@ import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
-import { updateAbxRun, getActiveProfile, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
+import { updateAbxRun, getActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
@@ -58,6 +58,12 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [checks, setChecks] = useState([false, false, false]);
   const [err, setErr] = useState<string | null>(null);
   const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | 'discarded' | null>(null);
+  const [activeSetup, setActiveSetup] = useState<ReturnType<typeof getActiveProfile>>(null);
+  useEffect(() => {
+    const refresh = () => setActiveSetup(getActiveProfile());
+    refresh();
+    return onProfileChange(refresh);
+  }, []);
   const [beginning, setBeginning] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [trialPending, setTrialPending] = useState(false);
@@ -136,7 +142,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     }
     restoredMeta.current = r.meta ?? null;
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
-    else showResult(r.result);
+    else showResult({ ...r.result, profile: null });
   }
 
   async function restorePage() {
@@ -376,6 +382,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
 
   async function begin() {
+    const activeProfile = getActiveProfile();
+    const profile = activeProfile ? { ...activeProfile } : null;
     setBeginning(true); setErr(null); setNotice(null);
     const generation = page.current.generation;
     let run: RunOwner | null = null;
@@ -406,7 +414,7 @@ export default function AbxTest({ locale, files, preparePair }: {
         if (alive.current && generation === page.current.generation) setPhase('busy');
         return;
       }
-      const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks,
+      const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks, profile,
         fileHashes: mat.source === 'files' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         libraryHashes: mat.source === 'library' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         nullTest: mat.nullTest,
@@ -561,7 +569,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     setErr(error instanceof ResultsDatabaseError ? error.code : 'E_ABX_STORAGE');
   }
 
-  function showResult(r: ExperimentResult) {
+  function showResult<R extends ExperimentResult>(r: R) {
     setResult(r); setInvalidReason(r.invalidReason ?? null);
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
@@ -571,6 +579,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     const nullTest = meta?.nullTest ?? p?.nullTest;
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
     return { ...r,
+      profile: meta?.profile ?? null,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
@@ -797,7 +806,7 @@ export default function AbxTest({ locale, files, preparePair }: {
         <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || !ready} aria-describedby={ready ? undefined : 'abx-begin-why'}>{t('abx.begin')}</button>
       </div>
       {!ready && <p id="abx-begin-why" class="small abx-begin-why">{t('abx.checksHint', { k: checks.filter(Boolean).length })}</p>}
-      <p class="small">{getActiveProfile() ? t('results.abxSetup', { name: getActiveProfile()!.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
+      <p class="small">{activeSetup ? t('results.abxSetup', { name: activeSetup.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
       <p class="note note--safety small">{t('safety.short')}</p>
     </section>
     );
