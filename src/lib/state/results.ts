@@ -194,7 +194,7 @@ export function updateAbxRun(id: string, expectedIndex: number, terminal: boolea
       if (!update) { done('cancelled'); return; }
       if (update.answer) run.answers.push(update.answer);
       if (update.result) {
-        putResult(tx.objectStore(STORE), update.result);
+        putResult(tx.objectStore(STORE), { ...update.result, profile: update.result.profile ?? null });
         // The result now lives in history. Keep only a tombstone so a stale tab sees the run ended:
         // file fingerprints, answers and sealed assignments go in the same transaction (Astra 6.3 audit H7).
         runs.put(runTombstone(run, update.result.status));
@@ -399,7 +399,9 @@ function readResult(value: unknown, fromFile: boolean): ValidatedResult | null {
   if (kind !== undefined) {
     const { threshold, unit, method, equipment } = value;
     if ((kind !== 'perception.pitch' && kind !== 'perception.gap') || 'trials' in config || value.trials !== undefined ||
-        status === 'invalid' || (status === 'completed' ? !finite(threshold) || threshold <= 0 : threshold !== null) ||
+        status === 'invalid' || (threshold !== null && (!finite(threshold) || threshold <= 0)) ||
+        (status === 'completed') !== (threshold !== null) ||
+        (unit !== 'Hz' && unit !== 'ms') ||
         unit !== (kind === 'perception.pitch' ? 'Hz' : 'ms') ||
         (method !== 'labsound.staircase.2down1up@1' && method !== 'labsound.staircase.2down1up@2') || !bounded(equipment, 200)) return null;
     return { ...row, ...context, kind, threshold, unit, method, equipment, correct: imported ? 0 : value.correct };

@@ -6,7 +6,7 @@ import {
   acquireAbxRun, deleteAbxKey, discardAbxResume, discardAbxRun, noteAbxAnswer, pointToAbxRun, readAbxResume, sealAbxRun,
   startAbxRun, type AbxAnswer,
 } from '../../src/lib/experiments/abx-resume';
-import { clearResults, getAbxRun, listResults, registerAbxRun, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
+import { clearResults, getAbxRun, listResults, registerAbxRun, setActiveProfile, sweepAbxRuns, updateAbxRun } from '../../src/lib/state/results';
 
 const config: ExperimentConfig = {
   id: 'sealed-run', kind: 'abx', protocolVersion: 'labsound.abx@1', trials: 4, sourceA: 'a', sourceB: 'b',
@@ -68,6 +68,15 @@ describe('ABX run and tab resume', () => {
     });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('leaves older runs without attribution when equipment is selected before completion', async () => {
+    await start();
+    setActiveProfile({ id: 'later', name: 'Later equipment', kind: 'wired', notes: '', createdAt: config.createdAt });
+    try {
+      await updateAbxRun(config.id, 0, true, () => ({ result: { config, status: 'invalid' } }));
+      expect(await listResults()).toMatchObject([{ profile: null }]);
+    } finally { setActiveProfile(null); }
+  });
 
   it('stores only a pointer in the tab and restores exact assignments and answered play counts', async () => {
     await start();

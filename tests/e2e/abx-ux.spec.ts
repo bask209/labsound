@@ -221,7 +221,9 @@ test('two files with different bytes but identical PCM are a null test (Astra UX
   const info = Buffer.from('LIST\x04\x00\x00\x00INFO', 'latin1');
   const tagged = Buffer.concat([a, info]);
   tagged.writeUInt32LE(a.readUInt32LE(4) + info.length, 4);
+  const original = { id: 'desk', name: 'Desk DAC', kind: 'usb-dac' };
   await page.goto('/en/challenges/abx');
+  await page.evaluate(profile => localStorage.setItem('labsound.profile.active', JSON.stringify(profile)), original);
   await page.getByRole('button', { name: 'Your own two files' }).click();
   await page.getByLabel('File for A').setInputFiles({ name: 'plain.wav', mimeType: 'audio/wav', buffer: a });
   await page.getByLabel('File for B').setInputFiles({ name: 'tagged.wav', mimeType: 'audio/wav', buffer: tagged });
@@ -231,6 +233,8 @@ test('two files with different bytes but identical PCM are a null test (Astra UX
   await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 30_000 });
   for (const box of await page.locator('.abx__checks input').all()) await box.check();
   await page.getByRole('button', { name: 'Begin test' }).click();
+  await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('labsound.profile.active', JSON.stringify({ id: 'other', name: 'Other headphones', kind: 'wired' })));
   for (let i = 0; i < 10; i++) {
     await page.getByRole('button', { name: 'Play X' }).click();
     await page.getByRole('button', { name: 'X is A' }).click();
@@ -242,9 +246,12 @@ test('two files with different bytes but identical PCM are a null test (Astra UX
   await page.getByRole('button', { name: 'Export result (JSON)' }).click();
   const text = (await import('node:fs')).readFileSync((await (await dl).path())!, 'utf8');
   const json = JSON.parse(text);
+  expect(json.profile).toEqual(original);
   expect(json.nullTest).toBe(true);
   expect(json.config.sourceA).not.toBe(json.config.sourceB);
   expect(text).not.toMatch(/[0-9a-f]{64}/); // file fingerprints stay out of the exported result
+  await page.goto('/en/my-results');
+  await expect(page.getByRole('cell', { name: original.name })).toBeVisible();
 });
 
 test('configuration is locked while preparing, and the run records the prepared material (audit H6)', async ({ page }) => {

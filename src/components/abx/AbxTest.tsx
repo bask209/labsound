@@ -136,7 +136,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     }
     restoredMeta.current = r.meta ?? null;
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
-    else showResult(r.result);
+    else showResult({ ...r.result, profile: null });
   }
 
   async function restorePage() {
@@ -376,6 +376,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
 
   async function begin() {
+    const activeProfile = getActiveProfile();
+    const profile = activeProfile ? { ...activeProfile } : null;
     setBeginning(true); setErr(null); setNotice(null);
     const generation = page.current.generation;
     let run: RunOwner | null = null;
@@ -406,7 +408,7 @@ export default function AbxTest({ locale, files, preparePair }: {
         if (alive.current && generation === page.current.generation) setPhase('busy');
         return;
       }
-      const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks,
+      const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks, profile,
         fileHashes: mat.source === 'files' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         libraryHashes: mat.source === 'library' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         nullTest: mat.nullTest,
@@ -561,7 +563,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     setErr(error instanceof ResultsDatabaseError ? error.code : 'E_ABX_STORAGE');
   }
 
-  function showResult(r: ExperimentResult) {
+  function showResult<R extends ExperimentResult>(r: R) {
     setResult(r); setInvalidReason(r.invalidReason ?? null);
     setPhase(r.status === 'completed' ? 'completed' : 'invalid');
   }
@@ -571,6 +573,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     const nullTest = meta?.nullTest ?? p?.nullTest;
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
     return { ...r,
+      profile: meta?.profile ?? null,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
       material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
