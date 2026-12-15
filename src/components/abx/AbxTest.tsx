@@ -5,7 +5,7 @@
  * controls and progress: no waveforms, file names, sizes, codec names or any
  * value derived from the hidden assignment (including aria labels).
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import { LabSoundError, type DecodedAudio, type ExperimentResult, type Locale, type PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
@@ -47,7 +47,7 @@ const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an an
 export default function AbxTest({ locale, files, preparePair }: {
   locale: Locale;
   files?: [UserFile, UserFile];
-  preparePair?: (reference: FileAudio, candidate: FileAudio) => Promise<Comparison>;
+  preparePair?: (reference: FileAudio, candidate: FileAudio, signal: AbortSignal) => Promise<Comparison>;
 }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
@@ -104,7 +104,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   const prepared = useRef<PreparedMaterial | null>(null);
   const clientPromise = useRef<Promise<AnalysisClient> | null>(null);
   const analysisClient = () => clientPromise.current ??= import('../../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient());
-  const prepJob = useRef(0);
+  const preparation = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => preparation.current?.abort(), []);
   const restoredMeta = useRef<ResumeMeta | null>(null);
   const timelineRef = useRef<{ rate: number; total: number } | null>(null);
   const loopRef = useRef<{ on: boolean; region: [number, number] }>({ on: false, region: [0, 0] });
@@ -240,8 +241,10 @@ export default function AbxTest({ locale, files, preparePair }: {
     const sel = { source, clipId, variantId, n, clip, files: pickedFiles.current };
     if (sel.source === 'library' && !sel.clip) return;
     if (sel.source === 'files' && !(sel.files[0] && sel.files[1])) return;
-    const job = ++prepJob.current;
-    const stale = () => job !== prepJob.current || !alive.current;
+    preparation.current?.abort();
+    const request = new AbortController();
+    preparation.current = request;
+    const stale = () => request.signal.aborted || !alive.current;
     prepared.current = null; cmp.current = null;
     releaseSlots(); resetTransport();
     setPhase('preparing'); setErr(null);
@@ -267,7 +270,7 @@ export default function AbxTest({ locale, files, preparePair }: {
         throw { code: 'E_UNSUPPORTED_LAYOUT' };
       }
       const c = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
-        ? await preparePair(a, b)
+        ? await preparePair(a, b, request.signal)
         : await prepareStandaloneComparison(await analysisClient(), a, b, retainedBytes(inputPcm([a, b])));
       if (stale()) return;
       // A formal test needs aligned, same-polarity material whose levels verifiably match after gain (Astra 6.3 audit H4, H5).
@@ -295,8 +298,12 @@ export default function AbxTest({ locale, files, preparePair }: {
       if (resume) { await continueResume(); return; }
       // Disclose a known mono fold-down before consent, not only after an optional preview.
       monoShown.current = await readOutput();
-      setPhase('setup');
-    } catch (e: any) { if (!stale()) { setErr(resume && e?.code !== 'E_TOO_LARGE' ? 'resumeMismatch' : e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); } }
+      if (!stale()) setPhase('setup');
+    } catch (e: any) {
+      if (!stale()) { setErr(resume && e?.code !== 'E_TOO_LARGE' ? 'resumeMismatch' : e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); }
+    } finally {
+      if (preparation.current === request) preparation.current = null;
+    }
   }
 
   /** Output channels the browser reports (0 = unknown). Recorded with results; a known mono route is disclosed in setup. */
@@ -375,7 +382,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       pos.current = { frames: s.positionFrames, at: performance.now(), playing: s.status === 'playing', rate: s.contextRate };
       setPlaying(s.status === 'playing');
       if (!running || answering.current || owner.current?.writing) return;
-      if (ev?.type === 'error' || s.status === 'error') { invalidate('reasonPlayback'); return; }
+      if (ev?.type === 'error' || ev?.type === 'late' || ev?.type === 'underrun' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
       if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: s.renderedFrames?.X ?? 0 }; setXHeard(false); return; }
       const heard = s.renderedFrames?.X ?? 0;
@@ -669,7 +676,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     setNotice('discarded');
   }
   function resetSetup() {
-    prepJob.current++; prepared.current = null; cmp.current = null; restoredMeta.current = null;
+    preparation.current?.abort(); prepared.current = null; cmp.current = null; restoredMeta.current = null;
     releaseSlots();
     resetTransport();
     resetGate(); setTrialPending(false); setErr(null); setNotice(null); setResume(null); session.current = null; conditions.current = null;

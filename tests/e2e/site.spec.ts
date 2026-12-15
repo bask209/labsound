@@ -343,6 +343,74 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(bad).toEqual([]);
 });
 
+test('Audio Lab revokes a removed version download and hides names after clearing', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 850 });
+  const [audio] = wavPair();
+  await page.goto('/en/lab');
+  const input = page.locator('.lab input[type=file]').first();
+  await page.getByRole('button', { name: /Make versions of your file/ }).click();
+  await input.setInputFiles({ name: 'first.wav', mimeType: 'audio/wav', buffer: audio });
+  const make = page.locator('.lab__make');
+  await make.getByLabel('Format').selectOption('flac-16');
+  await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
+  const link = make.getByRole('link', { name: 'Download this version' });
+  const url = (await link.getAttribute('href'))!;
+  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await expect(make).toBeVisible();
+  await expect(link).toHaveCount(0);
+  expect(await page.evaluate((url) => fetch(url).then(() => true, () => false), url)).toBe(false);
+
+  const showNames = page.getByRole('checkbox', { name: 'Show file names' });
+  await showNames.check();
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await input.setInputFiles({ name: 'second.wav', mimeType: 'audio/wav', buffer: audio });
+  await expect(showNames).not.toBeChecked();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),
+  ]);
+  const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  expect(report.source.name).toBe('(hidden)');
+  expect(report.comparison).toBeNull();
+  expect(report.provenance).toBeNull();
+});
+
+test('Audio Lab Clear cancels a pending inline ABX comparison', async ({ page }) => {
+  await page.addInitScript(() => {
+    const gate = { armed: false, held: 0, cancelled: false };
+    Object.assign(window, { inlineComparisonGate: gate });
+    window.Worker = class extends Worker {
+      postMessage(message: any, transfer?: Transferable[] | StructuredSerializeOptions) {
+        if (gate.armed && message.op === 'compare') {
+          gate.held = message.id;
+          return;
+        }
+        if (message.op === 'cancel' && message.id === gate.held) {
+          gate.cancelled = true;
+          this.dispatchEvent(new MessageEvent('message', {
+            data: { v: message.v, type: 'error', id: message.id, code: 'E_CANCELLED' },
+          }));
+          return;
+        }
+        super.postMessage(message, transfer as Transferable[]);
+      }
+    };
+  });
+  const [a, b] = wavPair();
+  await page.goto('/en/lab');
+  await page.locator('.lab input[type=file]').first().setInputFiles([
+    { name: 'x.wav', mimeType: 'audio/wav', buffer: a },
+    { name: 'y.wav', mimeType: 'audio/wav', buffer: b },
+  ]);
+  await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+  await page.evaluate(() => { (window as any).inlineComparisonGate.armed = true; });
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).inlineComparisonGate.held)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Clear all files' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).inlineComparisonGate.cancelled)).toBe(true);
+  await expect(page.locator('.abx')).toHaveCount(0);
+});
+
 test('Audio Lab: removing the source during version decode cancels it without adding an orphan', async ({ page }) => {
   await page.addInitScript(() => {
     const gate = { held: false, cancelled: false, release: () => {} };
@@ -999,6 +1067,47 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+for (const [room, panel] of [['hardware', '.dv'], ['loudness-illusion', '.lw'], ['mastering', '.ms']]) {
+  test(`${room}: playback works when Play is the first gesture`, async ({ page }) => {
+    await page.goto(`/en/museum/${room}`);
+    const exhibit = page.locator(panel);
+    const play = exhibit.locator('button[aria-pressed].btn--solid').first();
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    expect(await page.evaluate(() => navigator.userActivation.hasBeenActive)).toBe(false);
+    await expect(exhibit.getByRole('alert')).toHaveCount(0);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(exhibit.getByRole('alert')).toHaveCount(0);
+  });
+}
+
+test('Mastering ignores a late failure from the previously selected recording', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
+      return new Promise((_, reject) => {
+        Object.assign(window, {
+          oldMasterRequest: {
+            fail: () => reject(new Error('late failure')),
+            aborted: () => init?.signal?.aborted ?? false,
+          },
+        });
+      });
+    };
+  });
+  await page.goto('/en/museum/mastering');
+  await expect.poll(() => page.evaluate(() => !!(window as any).oldMasterRequest)).toBe(true);
+  await page.locator('#ms-clip').selectOption('piano-nocturne');
+  const play = page.locator('.ms__listen button[aria-pressed]').first();
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).oldMasterRequest.aborted())).toBe(true);
+  await page.evaluate(() => (window as any).oldMasterRequest.fail());
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ms').getByRole('alert')).toHaveCount(0);
+});
+
 test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
   await page.goto('/en/museum/mastering');
   const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();
@@ -1159,6 +1268,15 @@ test.describe('A6 regressions (Opus)', () => {
   });
 
   test('a Lab player gives up its dock and transport when the in-page ABX test takes the engine', async ({ page }) => {
+    await page.addInitScript(() => {
+      const loops: unknown[] = [];
+      Object.assign(window, { labLoopCommands: loops });
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (message, ...args: any[]) {
+        if (message?.type === 'loop') loops.push(message.range);
+        Reflect.apply(post, this, [message, ...args]);
+      };
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     const [a, b] = wavPair();
     await page.goto('/en/lab');
@@ -1166,6 +1284,10 @@ test.describe('A6 regressions (Opus)', () => {
     await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
     const play = page.locator('.lab .clip-player__play').first();
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.wov__canvas').first().press('Shift+ArrowLeft');
+    await page.getByRole('button', { name: 'Loop the selection' }).click();
+    const loop = () => page.evaluate(() => (window as any).labLoopCommands.at(-1));
+    await expect.poll(loop).toMatchObject({ start: 0, end: expect.any(Number) });
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
     await page.getByRole('button', { name: 'Load and check' }).click();
@@ -1173,6 +1295,7 @@ test.describe('A6 regressions (Opus)', () => {
     const vol = page.getByRole('button', { name: 'Play a volume check' }).or(page.locator('.abx--setup .cluster .btn').first());
     await vol.click();
     await expect(vol).toHaveAttribute('aria-pressed', 'true');
+    expect(await loop()).toBeNull();
     // scroll the Lab player well out of view (where a dock would appear for its own playback)
     await page.evaluate(() => { const r = document.querySelector('.lab .clip-player')!.getBoundingClientRect(); scrollBy(0, r.bottom + 200); });
     await page.waitForTimeout(400);
@@ -1182,6 +1305,31 @@ test.describe('A6 regressions (Opus)', () => {
     expect(await page.locator('.clip-dock').count()).toBe(0); // the ABX test's playback is not the Lab clip's
     expect(await play.getAttribute('aria-pressed')).toBe('false');
     await page.locator('[data-stop-all]').click();
+  });
+
+  test('shortening a Lab selection below the loop minimum clears the previous loop', async ({ page }) => {
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'loop.wav', mimeType: 'audio/wav', buffer: noiseWav(2, 1) });
+    const play = page.locator('.lab .clip-player__play').first();
+    const wave = page.locator('.wov__canvas').first();
+    await wave.scrollIntoViewIfNeeded();
+    const box = (await wave.boundingBox())!;
+    const select = async (end: number) => {
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * end, box.y + box.height / 2);
+      await page.mouse.up();
+    };
+    // Use the keyboard to shorten the existing range after the play button scrolls into view.
+    await select(0.45);
+    await page.getByRole('button', { name: 'Loop the selection' }).click();
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await wave.scrollIntoViewIfNeeded();
+    const start = Number(await page.locator('.lab__wave-selection').first().getAttribute('data-start'));
+    const end = Number(await page.locator('.lab__wave-selection').first().getAttribute('data-end'));
+    for (let n = 0; n < Math.ceil((end - start) / 0.02); n++) await wave.press('Shift+ArrowLeft');
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('docked player: focus is never hidden behind it and survives the end of playback', async ({ page }) => {

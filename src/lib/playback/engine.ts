@@ -281,7 +281,9 @@ export class PlaybackEngine {
     this.emit();
   }
 
-  setLoop(range: TimeRange | null): void {
+  private smoothLoop = false;
+
+  setLoop(range: TimeRange | null, mode: 'exact' | 'click-reduced' = 'exact'): void {
     this.ensureOpen();
     if (range && (range.sampleRate !== this.context.sampleRate || !Number.isSafeInteger(range.start) ||
         !Number.isSafeInteger(range.end) || range.start < 0 || range.end <= range.start ||
@@ -289,7 +291,8 @@ export class PlaybackEngine {
       throw new LabSoundError('E_DECODE_FAILED');
     }
     this.state.loop = range && { ...range };
-    this.send('loop', { range: this.state.loop });
+    this.smoothLoop = range !== null && mode === 'click-reduced';
+    this.send('loop', { range: this.state.loop, ...(this.smoothLoop && { smooth: true }) });
     this.emit();
   }
 
@@ -423,7 +426,7 @@ export class PlaybackEngine {
     this.node = node;
     this.rendered = {};
     this.sendVolume(true);
-    if (this.state.loop) this.send('loop', { range: this.state.loop });
+    if (this.state.loop) this.send('loop', { range: this.state.loop, ...(this.smoothLoop && { smooth: true }) });
   }
 
   private restoreDestinationLayout(): void {

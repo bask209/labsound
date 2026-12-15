@@ -8,6 +8,7 @@ export class TransportCore {
     this.active = null;
     this.position = 0;
     this.loop = null;
+    this.loopRamp = 0;
     this.volume = 10 ** (-18 / 20);
     this.running = false;
     this.envelope = 0;
@@ -64,6 +65,9 @@ export class TransportCore {
         break;
       case 'loop':
         this.loop = message.range;
+        this.loopRamp = this.loop && message.smooth
+          ? Math.min(this.rampFrames - 1, Math.floor((this.loop.end - this.loop.start - 1) / 2))
+          : 0;
         break;
       case 'switch':
         if (!this.slots.has(message.slot)) {
@@ -96,7 +100,10 @@ export class TransportCore {
   beginSwitch(slot) {
     if (slot === this.active) return;
     if (this.running && this.envelope > 0) {
-      this.fade = { from: this.active, index: 0 };
+      const fromFrames = this.slots.get(this.active).frames;
+      const toFrames = this.slots.get(slot).frames;
+      const remaining = !this.loop && fromFrames === toFrames ? toFrames - this.position : this.rampFrames;
+      this.fade = { from: this.active, index: 0, length: Math.max(1, Math.min(this.rampFrames, remaining)) };
     }
     this.active = slot;
   }
@@ -118,7 +125,8 @@ export class TransportCore {
           this.position = this.loop.start;
         }
         const active = this.slots.get(this.active);
-        if (!this.loop && !this.fade && this.pendingSeek === null && this.position >= active.frames) this.halt();
+        const sharedEnd = !this.fade || active.frames === this.slots.get(this.fade.from).frames;
+        if (!this.loop && sharedEnd && this.pendingSeek === null && this.position >= active.frames) this.halt();
       }
       if (!this.running) {
         for (const output of channels) output[i] = 0;
@@ -135,8 +143,8 @@ export class TransportCore {
         // ADR-004: linear, amplitude-complementary crossfade (g_out + g_in = 1).
         // Equal-power (cos/sin) would add +3.01 dB mid-fade for correlated,
         // aligned candidates — an identity cue in formal ABX.
-        const w = fade.index / (this.rampFrames - 1);
-        a = fade.index === this.rampFrames - 1 ? 0 : (1 - w) * from.gain;
+        const w = fade.index / Math.max(1, fade.length - 1);
+        a = (1 - w) * from.gain;
         b *= w;
       }
       const frame = this.position;
@@ -145,7 +153,10 @@ export class TransportCore {
       if ((!fadingIntoEnd && b !== 0 && frame >= active.frames) || (from && a !== 0 && frame >= from.frames)) {
         underrun = true;
       }
-      const volume = this.volume * this.envelope;
+      const boundaryGain = this.loopRamp
+        ? Math.min(1, (frame - this.loop.start) / this.loopRamp, (this.loop.end - 1 - frame) / this.loopRamp)
+        : 1;
+      const volume = this.volume * this.envelope * boundaryGain;
       for (let c = 0; c < channels.length; c++) {
         const mixed = b * (active.channels[c]?.[frame] ?? 0) + (from ? a * (from.channels[c]?.[frame] ?? 0) : 0);
         const value = Math.fround(volume * mixed);
@@ -154,7 +165,7 @@ export class TransportCore {
 
       this.position++;
       if (this.loop && this.position === this.loop.end) this.position = this.loop.start;
-      if (fade && ++fade.index === this.rampFrames) {
+      if (fade && ++fade.index === fade.length) {
         this.fade = null;
         if (this.pendingSwitch !== null) {
           this.beginSwitch(this.pendingSwitch);

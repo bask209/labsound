@@ -12,7 +12,7 @@ import type { FileAudio } from '../../lib/audio/decode';
 import type { CodecCapability, EncodeSpec } from '../../lib/encode';
 import { estimateDecodeBytes, requireBudget } from '../../lib/memory/budget';
 import type { AnalysisClient } from '../../lib/worker-client';
-import { labVersionLabel } from '../../lib/state/lab-workspace';
+import { labVersionLabel, type LabItem } from '../../lib/state/lab-workspace';
 
 export interface MadeVersion { sourceId: string; format: string; audio: FileAudio }
 
@@ -32,19 +32,20 @@ interface EncodePanelProps {
   sourceId: string;
   source: FileAudio;
   sourceLabel: string;
-  onMade: (version: MadeVersion) => boolean;
+  items: readonly Pick<LabItem, 'key'>[];
+  onMade: (version: MadeVersion) => string | null;
   runJob: (signal: AbortSignal, work: (client: AnalysisClient) => Promise<void>) => Promise<void>;
   workspaceBytes: () => number;
   onDownloadSize: (bytes: number) => void;
 }
 
-export default function EncodePanel({ locale, sourceId, source, sourceLabel, onMade, runJob, workspaceBytes, onDownloadSize }: EncodePanelProps) {
+export default function EncodePanel({ locale, sourceId, source, sourceLabel, items, onMade, runJob, workspaceBytes, onDownloadSize }: EncodePanelProps) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [caps, setCaps] = useState<CodecCapability[] | null>(null);
   const [preset, setPreset] = useState('mp3-128');
   const [progress, setProgress] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [last, setLast] = useState<{ sourceId: string; format: string; url: string; name: string; bytes: number; encoder: string } | null>(null);
+  const [last, setLast] = useState<{ key: string; format: string; url: string; name: string; bytes: number; encoder: string } | null>(null);
   const ctl = useRef<AbortController | null>(null);
   const download = useRef<string | null>(null);
 
@@ -60,6 +61,15 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
     }
   }, []);
   useEffect(() => { setErr(null); }, [source, preset]);
+
+  const canDownload = last !== null && items.some((item) => item.key === last.key);
+  useLayoutEffect(() => {
+    if (canDownload || !last || download.current !== last.url) return;
+    URL.revokeObjectURL(last.url);
+    download.current = null;
+    setLast(null);
+    onDownloadSize(0);
+  }, [canDownload, last]);
 
   const supported = (codec: string) => caps?.find((c) => c.codec === codec)?.supported ?? false;
   const p = PRESETS.find((x) => x.id === preset)!;
@@ -90,12 +100,13 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
         if (!isCurrent()) return;
         const pcmBytes = [...audio.float, ...(audio.int ?? [])].reduce((sum, channel) => sum + channel.byteLength, 0);
         requireBudget(workspaceBytes() + pcmBytes + encoded.bytes.byteLength * 2);
-        if (!onMade({ sourceId, format: p.label, audio }) || !isCurrent()) return;
+        const key = onMade({ sourceId, format: p.label, audio });
+        if (!key || !isCurrent()) return;
         const url = URL.createObjectURL(new Blob([encoded.bytes as BlobPart], { type: encoded.mime }));
         if (download.current) URL.revokeObjectURL(download.current);
         download.current = url;
         onDownloadSize(encoded.bytes.byteLength);
-        setLast({ sourceId, format: p.label, url, name: `labsound-version-${p.id}.${p.ext}`,
+        setLast({ key, format: p.label, url, name: `labsound-version-${p.id}.${p.ext}`,
           bytes: encoded.bytes.byteLength, encoder: `${encoded.encoder.name} ${encoded.encoder.version}` });
       });
     } catch (e: any) {
@@ -127,7 +138,7 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, onM
       </p>}
       {busy && <div class="lab__make-progress"><progress max={1} value={progress ?? 0} aria-label={t('lab.makeProgressLabel')} /><span class="small" aria-live="polite">{t('lab.makeProgress', { pct: formatFixed((progress ?? 0) * 100, 0, locale) })}</span></div>}
       {err && <p class="error" role="alert">{err === 'E_UNSUPPORTED_CODEC' || err === 'E_UNSUPPORTED_LAYOUT' ? t('lab.makeUnsupported', { format: p.label }) : err === 'E_TOO_LARGE' ? t('lab.makeTooLarge') : t('lab.makeFailed')}</p>}
-      {last?.sourceId === sourceId && !busy && (
+      {last && canDownload && !busy && (
         <p class="small" role="status">{t('lab.makeDone', { label: labVersionLabel(sourceLabel, last.format), size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}</p>
       )}
       <p class="small note">{t('lab.makeNote')}</p>

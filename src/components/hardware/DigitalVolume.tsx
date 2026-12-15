@@ -6,13 +6,13 @@
  * would after a fixed-gain DAC. Both versions are played at the same level, so only the noise and
  * distortion added by the digital volume differ. The SNR shown is measured on the exact output samples.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { quantize } from '../../lib/dsp/quantize';
-import { getEngine, claim } from '../../lib/state/session';
+import { useComparisonPlayback } from '../useComparisonPlayback';
 
 export function digitalVolumePath(ch: Float32Array[], attDb: number, bits: number, dither: boolean, seed = 1) {
   const down = 10 ** (-attDb / 20), up = 1 / down;
@@ -40,42 +40,39 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
   const [dither, setDither] = useState(true);
   const [snr, setSnr] = useState<{ db: number | null; key: string } | null>(null);
   const [busy, setBusy] = useState(true);
-  const [now, setNow] = useState<'D' | 'V' | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const job = useRef(0);
-  const unsub = useRef<(() => void) | null>(null);
+  const [prepared, setPrepared] = useState<Record<'D' | 'V', { audio: DecodedAudio; gain: number }> | null>(null);
+  const { now, hear, stop, reset } = useComparisonPlayback('digital-volume', prepared, setErr);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
-  useEffect(() => {
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
+  useLayoutEffect(() => {
     const clip = clips.find((c) => c.id === clipId); if (!clip) return;
-    setBusy(true); setSrc(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!).then((a) => setSrc({ ch: a.float, rate: a.sampleRate })).catch((e) => { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); });
+    const request = new AbortController();
+    job.current++;
+    reset();
+    setBusy(true); setSrc(null); setPrepared(null); setSnr(null); setErr(null);
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal)
+      .then((a) => { if (!request.signal.aborted) setSrc({ ch: a.float, rate: a.sampleRate }); })
+      .catch((e) => { if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); } });
+    return () => request.abort();
   }, [clips, clipId]);
   useEffect(() => {
     if (!src) return;
     const id = ++job.current; setBusy(true);
     (async () => {
       await new Promise((r) => setTimeout(r, 20));
-      const { out, snrDb } = digitalVolumePath(src.ch, att, bits, dither);
       if (id !== job.current) return;
-      try {
-        const engine = await getEngine(); if (id !== job.current) return;
-        const was = now; claim('digital-volume'); engine.stop();
-        const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'digital-volume', sampleRate: src.rate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
-        await engine.load('DVD', mk(src.ch), PLAY_DB);
-        await engine.load('DVV', mk(out), PLAY_DB);
-        unsub.current?.(); unsub.current = engine.onState((s) => { if (s.status !== 'playing') setNow(null); });
-        if (was) { engine.switchTo(was === 'D' ? 'DVD' : 'DVV'); await engine.play(); setNow(was); }
-      } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+      const { out, snrDb } = digitalVolumePath(src.ch, att, bits, dither);
+      const side = (float: Float32Array[]) => ({
+        audio: { sourceId: 'digital-volume', sampleRate: src.rate, channels: float.length, frames: float[0].length, float, bitsPerSample: null },
+        gain: PLAY_DB,
+      });
+      setPrepared({ D: side(src.ch), V: side(out) });
       setSnr({ db: snrDb, key: `${att}|${bits}|${dither}` }); setBusy(false);
     })();
+    return () => { if (id === job.current) job.current++; };
   }, [src, att, bits, dither]);
-
-  async function hear(v: 'D' | 'V') {
-    const e = await getEngine(); claim('digital-volume');
-    e.switchTo(v === 'D' ? 'DVD' : 'DVV'); if (!now) await e.play(); setNow(v);
-  }
-  async function stop() { (await getEngine()).pause(); setNow(null); }
 
   const ready = !busy && snr?.key === `${att}|${bits}|${dither}`;
   const eff = Math.max(0, bits - att / 6.02);
@@ -106,8 +103,8 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         <div><dt>{t('hardware.dvSnr')}</dt><dd>{!ready ? '…' : snr!.db === null ? '—' : snr!.db === Infinity ? t('hardware.dvIdentical') : `${formatFixed(snr!.db, 1, locale)} dB`}</dd></div>
       </dl>
       <div class="cluster">
-        <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={busy} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
-        <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={busy} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
+        <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!ready} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
+        <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
       </div>
       <p aria-live="polite" role="status">{!ready ? t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
       <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>

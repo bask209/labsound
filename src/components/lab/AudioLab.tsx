@@ -203,10 +203,31 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     });
   }
 
+  function discardItems(keys: Set<string>, clearWorkspace = false) {
+    const discarded = (key: string) => clearWorkspace || keys.has(key);
+    for (const [key, controller] of files.current) {
+      if (discarded(key)) controller.abort();
+    }
+    changeWorkspace(({ items, selected }) => {
+      const remaining = items.filter((item) => !discarded(item.key));
+      return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
+    });
+    setPicked((value) => value && discarded(value.key) ? null : value);
+    setViewport((value) => value && discarded(value.key) ? null : value);
+    setIntervalResult((value) => value && discarded(value.key.split('/', 1)[0]) ? null : value);
+    setDisplay((value) => value && discarded(value.key) ? null : value);
+    setProvenance((value) => value && discarded(value.key) ? null : value);
+    if (clearWorkspace) {
+      setComparison(null);
+      setAbxPair(null);
+      setRetryCount(0);
+      setLoop(false);
+      setShowNames(false);
+    }
+  }
+
   function clear() {
-    for (const ac of files.current.values()) ac.abort();
-    changeWorkspace(() => ({ items: [], selected: null }));
-    setPicked(null);
+    discardItems(new Set(), true);
   }
 
   function loadExamples() {
@@ -225,13 +246,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     }
   }
   const remove = (key: string) => {
-    for (const item of liveWorkspace.current.items) {
-      if (item.key === key || item.from === key) files.current.get(item.key)?.abort();
-    }
-    changeWorkspace(({ items: previous, selected }) => {
-      const remaining = previous.filter((item) => item.key !== key && item.from !== key);
-      return { items: remaining, selected: remaining.some((item) => item.key === selected) ? selected : null };
-    });
+    const keys = liveWorkspace.current.items
+      .filter((item) => item.key === key || item.from === key)
+      .map((item) => item.key);
+    discardItems(new Set(keys));
   };
 
   const ready = items.filter((x) => x.status === 'ready');
@@ -261,7 +279,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onMade(v: MadeVersion) {
     const key = `f${++counter}`;
     const added = changeWorkspace((ws) => addLabVersion(ws, v.sourceId, { key, name: v.format, status: 'ready', audio: v.audio, made: v.format }));
-    if (!added) return false;
+    if (!added) return null;
     const ac = new AbortController();
     files.current.set(key, ac);
     void runJob(ac.signal, async (client) => {
@@ -270,7 +288,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     }).catch((error) => {
       if (!ac.signal.aborted) update(key, { loudError: errorCode(error) });
     }).finally(() => files.current.delete(key));
-    return true;
+    return key;
   }
   useEffect(() => { setSelection(null); setLoop(false); }, [current?.key]);
 
@@ -548,7 +566,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 </div>
               </div>
               {workflow === 'make' && makeSrc?.audio && <div id="lab-encoder" hidden={bench && !encoderOpen}>
-                <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} onMade={onMade}
+                <EncodePanel key={makeSrc.key} locale={locale} sourceId={makeSrc.key} source={makeSrc.audio} sourceLabel={label(makeSrc)} items={items} onMade={onMade}
                   runJob={runJob} workspaceBytes={workspaceBytes}
                   onDownloadSize={(bytes) => recordDownload(makeSrc.key, bytes)} />
               </div>}
@@ -564,14 +582,11 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           )}
           {abxOpen && pair && cmp?.measurement?.eligible && (
             <div class="lab__inline-abx">
-              <AbxTest locale={locale}
+              <AbxTest key={pairKey} locale={locale}
                 files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]}
-                preparePair={(a, b) => {
-                  const signal = new AbortController().signal;
-                  return runJob(signal, client => client.compare(a, b, {
-                    signal, workspaceBytes: workspaceBytes(), prealigned: cmp.match.alignment,
-                  }));
-                }} />
+                preparePair={(a, b, signal) => runJob(signal, client => client.compare(a, b, {
+                  signal, workspaceBytes: workspaceBytes(), prealigned: cmp.match.alignment,
+                }))} />
             </div>
           )}
         </div>

@@ -64,19 +64,32 @@ export function variantUrl(clip: Clip, v: Variant): string {
 
 export async function loadVariant(clip: Clip, v: Variant, signal?: AbortSignal): Promise<FileAudio> {
   const key = `${clip.id}/${v.id}`;
-  let p = cache.get(key);
-  if (!p) {
-    p = (async () => {
-      const res = await fetch(variantUrl(clip, v), { signal });
-      if (!res.ok) throw new Error(`fetch ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      const { decodeFile } = await import('../audio/decode');
-      return decodeFile(bytes);
-    })();
-    cache.set(key, p);
-    p.catch(() => cache.delete(key));
+  signal?.throwIfAborted();
+  const cached = cache.get(key);
+  if (cached) {
+    const audio = await cached;
+    signal?.throwIfAborted();
+    return audio;
   }
-  return p;
+  const pending = (async () => {
+    const res = await fetch(variantUrl(clip, v), { signal });
+    if (!res.ok) throw new Error(`fetch ${res.status}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const { decodeFile } = await import('../audio/decode');
+    signal?.throwIfAborted();
+    const audio = await decodeFile(bytes);
+    signal?.throwIfAborted();
+    return audio;
+  })();
+  if (signal) {
+    // A caller can cancel its own request without invalidating another exhibit's cached audio.
+    const audio = await pending;
+    if (!cache.has(key)) cache.set(key, Promise.resolve(audio));
+    return audio;
+  }
+  cache.set(key, pending);
+  pending.catch(() => cache.delete(key));
+  return pending;
 }
 
 /** Mid signal (L+R)/2 or a single channel, as Float32 for analysis display. */
