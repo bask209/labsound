@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -35,7 +35,7 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: End-to-end tests (Chromium full suite; Firefox/WebKit cross-browser evidence)
         run: npx playwright test --project=chromium --project=firefox --project=webkit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: evidence-${{ github.sha }}
@@ -44,7 +44,7 @@ jobs:
             test-results/
             playwright-report/
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist-${{ github.sha }}
           path: dist/
@@ -60,8 +60,8 @@ jobs:
       matrix:
         engine: [firefox, webkit]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -84,7 +84,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/spatial
         run: xvfb-run -a npx playwright test --project=${{ matrix.engine }}-site -g '3D scenes' --workers=1 --output=test-results/spatial
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: xb-${{ matrix.engine }}-${{ github.sha }}
