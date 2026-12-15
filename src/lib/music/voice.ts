@@ -8,7 +8,7 @@
  * Same safety rules as playLoop: started from a user gesture, conservative level, hard level cap, registered
  * with the global Stop All bus, and a start that loses a race with Stop All stays silent.
  */
-import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration } from '../state/audio';
+import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration, synthOutput } from '../state/audio';
 
 export interface VoiceParams {
   /** Fundamental, Hz. */
@@ -37,7 +37,7 @@ export async function startAdditiveVoice(id: string, p: VoiceParams, gainDb = -2
   const out = ctx.createGain();
   out.gain.setValueAtTime(0, t0);
   out.gain.linearRampToValueAtTime(dbToGain(Math.min(gainDb, 0)), t0 + FADE);
-  out.connect(ctx.destination);
+  out.connect(synthOutput(ctx)); // follows the starting-volume preference like every synthesized sound
   const fund = ctx.createConstantSource();
   fund.offset.setValueAtTime(p.f, t0);
   const nyq = Math.min(CEILING, ctx.sampleRate * 0.45);
