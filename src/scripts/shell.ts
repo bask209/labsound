@@ -1,5 +1,6 @@
 // Site shell behaviour: theme, mobile menu, global stop, language switch state hand-off.
 import { onActiveChange, stopAll, activeCount } from '../lib/state/audio';
+import { hintsEnabled, setHintsEnabled, debugEnabled, setDebugEnabled } from '../lib/engagement/prefs';
 
 const root = document.documentElement;
 
@@ -89,6 +90,11 @@ function syncSettings() {
   let vol = -18; try { vol = Number(localStorage.getItem('labsound.volumeDb') ?? -18); } catch { /* ignore */ }
   const r = dlg?.querySelector<HTMLInputElement>('[data-settings-vol]'), o = dlg?.querySelector('[data-settings-vol-out]');
   if (r) r.value = String(vol); if (o) o.textContent = `${vol < 0 ? '−' : ''}${Math.abs(vol)} dB`;
+  // ux/engage: adaptive hints on/off and the "show what the page senses" panel
+  const hints = hintsEnabled() ? 'on' : 'off';
+  dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-engage] button').forEach((b) => b.setAttribute('aria-pressed', String(b.value === hints)));
+  const dbg = dlg?.querySelector<HTMLInputElement>('[data-settings-engage-debug]');
+  if (dbg) dbg.checked = debugEnabled();
 }
 dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-theme] button').forEach((b) => b.addEventListener('click', () => {
   if (b.value === 'system') delete root.dataset.theme; else root.dataset.theme = b.value;
@@ -105,3 +111,8 @@ dlg?.querySelector<HTMLInputElement>('[data-settings-vol]')?.addEventListener('i
   window.dispatchEvent(new CustomEvent('labsound:volume', { detail: v })); syncSettings();
 });
 dlg?.querySelectorAll('[data-lang-switch-alt]').forEach((a) => a.addEventListener('click', () => window.dispatchEvent(new CustomEvent('labsound:persist'))));
+
+/* ux/engage: adaptive hints setting; the on-device sensing script loads only on pages that offer hints. */
+dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-engage] button').forEach((b) => b.addEventListener('click', () => { setHintsEnabled(b.value === 'on'); syncSettings(); }));
+dlg?.querySelector<HTMLInputElement>('[data-settings-engage-debug]')?.addEventListener('change', (e) => setDebugEnabled((e.target as HTMLInputElement).checked));
+if (document.querySelector('[data-engage]')) void import('./engage');
