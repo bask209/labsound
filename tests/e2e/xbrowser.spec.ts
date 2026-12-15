@@ -21,7 +21,8 @@ for (const codec of ['mp3-128', 'aac-128', 'opus-128', 'vorbis-q3']) {
     await page.selectOption('#ex-a', 'flac');
     await page.selectOption('#ex-b', codec);
     const nativeAac = codec !== 'aac-128' || await page.evaluate(async () => {
-      const response = await fetch('/audio/piano-nocturne/aac-128.m4a');
+      // Use a different catalog asset so a broken comparison fixture cannot suppress its own assertion.
+      const response = await fetch('/audio/jazz-trio/aac-128.m4a');
       if (!response.ok) throw new Error(`AAC test asset: ${response.status}`);
       const bytes = await response.arrayBuffer();
       const context = new AudioContext({ sampleRate: 48000 });

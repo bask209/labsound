@@ -142,12 +142,43 @@ for (const codec of ['mp3', 'vorbis', 'opus', 'aac', 'flac'] as const) {
             return;
           }
           const opus = codec === 'opus';
-          const { supported } = await AudioEncoder.isConfigSupported({
+          const { supported, config } = await AudioEncoder.isConfigSupported({
             codec: opus ? 'opus' : 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000,
             bitrateMode: opus ? 'variable' : 'constant',
             ...(opus ? { opus: { frameDuration: 20000, format: 'opus' } } : { aac: { format: 'aac' } }),
           });
-          postMessage(supported ? 'supported' : 'config-unsupported');
+          if (!supported) {
+            postMessage('config-unsupported');
+            return;
+          }
+          let packets = 0;
+          let description = false;
+          let failure;
+          const encoder = new AudioEncoder({
+            output(_chunk, metadata) {
+              packets++;
+              description ||= Boolean(metadata?.decoderConfig?.description?.byteLength);
+            },
+            error(error) { failure = error; },
+          });
+          const audio = new AudioData({
+            format: 'f32', numberOfFrames: 4800, numberOfChannels: 2, sampleRate: 48000,
+            timestamp: 0, data: new Float32Array(9600),
+          });
+          try {
+            encoder.configure(config);
+            encoder.encode(audio);
+            await encoder.flush();
+          } catch (error) {
+            failure ??= error;
+          } finally {
+            audio.close();
+            if (encoder.state !== 'closed') encoder.close();
+          }
+          if (failure) postMessage('encode-error:' + failure.name);
+          else if (!packets) postMessage('encode-no-output');
+          else if (!description) postMessage('encode-no-decoder-description');
+          else postMessage('supported');
         };`;
         const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
         const worker = new Worker(url);
@@ -162,8 +193,12 @@ for (const codec of ['mp3', 'vorbis', 'opus', 'aac', 'flac'] as const) {
           URL.revokeObjectURL(url);
         }
       }, codec);
-      expect(capability).toMatchObject({ supported: native === 'supported' });
-      if (native !== 'supported') expect(capability?.reason).toBe(native);
+      const advertisesSupport = native !== 'webcodecs-unavailable' && native !== 'config-unsupported';
+      expect(capability?.supported).toBe(advertisesSupport);
+      if (!advertisesSupport) expect(capability?.reason).toBe(native);
+      if (advertisesSupport && native !== 'supported') {
+        await expect(page.evaluate((codec) => window.encoderRoundTrip(codec), codec)).rejects.toThrow('E_UNSUPPORTED_CODEC');
+      }
       test.skip(native !== 'supported', `Browser worker WebCodecs ${codec}: ${native}`);
     }
     expect(capability!.supported).toBe(true);

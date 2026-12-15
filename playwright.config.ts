@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 // PW_PORT lets parallel worktrees test their own dist without reusing another checkout's server.
 const port = Number(process.env.PW_PORT ?? 47831);
+const siteFixtures = /(?:site|phase3-audio|spatial|a11y|lab-workspace|encode|gpu-diagnostic)\.spec\.ts$/;
 const headed3d = process.env.PW_HEADED_3D === '1';
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -17,9 +18,9 @@ export default defineConfig({
     // Cross-browser evidence suite only (full suite stays on Chromium). WebKit runs in CI (needs system deps).
     { name: 'firefox', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0 } } } },
     { name: 'webkit', testMatch: /xbrowser\.spec\.ts/, use: { ...devices['Desktop Safari'] } },
-    // Full site suite in the other engines (CI job "cross-browser"; locally: npx playwright test --project=firefox-site).
-    { name: 'firefox-site', testMatch: /(?:site|phase3-audio|spatial)\.spec\.ts/, use: { ...devices['Desktop Firefox'], headless: !headed3d,
+    // Site and workflow fixtures in the CI cross-browser job.
+    { name: 'firefox-site', testMatch: siteFixtures, use: { ...devices['Desktop Firefox'], headless: !headed3d,
       launchOptions: { firefoxUserPrefs: { 'media.autoplay.default': 0, 'webgl.force-enabled': headed3d } } } },
-    { name: 'webkit-site', testMatch: /(?:site|phase3-audio|spatial)\.spec\.ts/, use: { ...devices['Desktop Safari'], headless: !headed3d } },
+    { name: 'webkit-site', testMatch: siteFixtures, use: { ...devices['Desktop Safari'], headless: !headed3d } },
   ],
 });

@@ -10,7 +10,7 @@ export default class SkipSummary implements Reporter {
   onEnd() {
     const counts = new Map<string, number>();
     for (const test of this.suite?.allTests() ?? []) {
-      if (test.outcome() !== 'skipped') continue;
+      if (!test.results.length || test.outcome() !== 'skipped') continue;
       const project = test.parent.project()?.name ?? 'default';
       const reason = test.annotations.find(({ type }) => type === 'skip' || type === 'fixme')?.description ?? 'no reason recorded';
       const key = `${project} — ${reason}`;

@@ -2274,8 +2274,7 @@ test.describe('A7 release blockers (Opus)', () => {
     await completeAbx(copy, ['A', 'A', 'A', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], 3);
   });
 
-  test('A13: a renderer crash at the final results database open leaves a recoverable run', async ({ page, context, browserName }) => {
-    test.skip(browserName === 'webkit', 'Playwright has no way to crash a WebKit renderer (no CDP Page.crash, no about:crashcontent)');
+  test('A13: page loss at the final results database open leaves a recoverable run', async ({ page, context, browserName }, info) => {
     await startFileAbx(page);
     for (let i = 0; i < 9; i++) await answerAbxX(page);
     await expect(page.getByRole('heading', { name: 'Trial 10 of 10' })).toBeVisible();
@@ -2293,17 +2292,21 @@ test.describe('A7 release blockers (Opus)', () => {
     });
     await answerAbxX(page);
     await expect(page.locator('html')).toHaveAttribute('data-held-terminal-open', 'true');
-    const crash = page.waitForEvent('crash', { timeout: 10_000 });
-    if (browserName === 'chromium') {
-      const cdp = await context.newCDPSession(page);
-      void cdp.send('Page.crash').catch(() => {});
+    if (browserName === 'webkit') {
+      info.annotations.push({ type: 'engine limit', description: 'Playwright WebKit exposes no renderer-crash control. Closing the page exercises the held database open.' });
+      await page.close();
     } else {
-      void page.goto('about:crashcontent').catch(() => {});
+      const crash = page.waitForEvent('crash', { timeout: 10_000 });
+      if (browserName === 'chromium') {
+        const cdp = await context.newCDPSession(page);
+        void cdp.send('Page.crash').catch(() => {});
+      } else {
+        void page.goto('about:crashcontent').catch(() => {});
+      }
+      await crash;
     }
-    await crash;
 
-    // Firefox may share the crashed process across same-site tabs. Open a new
-    // renderer in the surviving profile and restore the standby tab's pointer.
+    // Firefox can share the crashed process across tabs. Restore the saved pointer in a fresh page.
     const survivor = await context.newPage();
     await survivor.addInitScript((raw) => sessionStorage.setItem('labsound.abx.resume', raw), pointer);
     await survivor.goto(url);

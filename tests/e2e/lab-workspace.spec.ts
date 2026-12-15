@@ -207,7 +207,8 @@ for (const locale of locales) {
   });
 }
 
-test('two touch points pinch the time window around their center', async ({ page }) => {
+test('two touch points pinch the time window around their center', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Native multi-touch gesture injection requires Chromium CDP');
   await visit(page, '/en/lab');
   await upload(page);
   const plot = page.locator('.lab__spectro-overlay');
