@@ -123,6 +123,13 @@ export async function runLoad() {
       measure('import', () => decodeLocalFile(largeFile, (bytes) => importer.decode(bytes, { workspaceBytes: 0 }))),
     ]);
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1800 - (performance.now() - start))));
+    // On a loaded CI runner the seek can reach the engine after the work above: wait (up to 8 s) for a position
+    // report that follows it, so the seek is judged on evidence rather than on timing.
+    for (const waitStart = performance.now(); performance.now() - waitStart < 8000;) {
+      const at = seekTimes.length > initialSeeks ? seekTimes.at(-1)! : undefined;
+      if (at === undefined || positions.some((item) => item.at > at + 100)) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     observer && longTasks.push(...observer.takeRecords().map((entry) => entry.duration));
     const overlap = Math.min(...Object.values(times).map(({ finish }) => finish)) -
       Math.max(...Object.values(times).map(({ start: begin }) => begin));
@@ -137,6 +144,15 @@ export async function runLoad() {
       forwardPositionJumps: positions.filter((item, i) => i > 0 && item.frame - positions[i - 1].frame > 10000).length,
       seekJumps: positions.filter((item, i) => i > 0 && Math.abs(item.frame - positions[i - 1].frame) > 10000
         && seekedBetween(positions[i - 1].at, item.at)).length,
+      // The seek landed: after the input's change event, playback is reported at the requested place (then moves on).
+      // Unlike seekJumps this holds even when a slow host had already played close to the target.
+      seekLanded: (() => {
+        const at = seekTimes.at(-1), value = seekValues.at(-1);
+        const rate = engine.diagnostics().contextRate.value;
+        if (at === undefined || value === undefined || !rate) return false;
+        const target = value / 1000 * audio.frames * (rate / audio.sampleRate);
+        return positions.some((item) => item.at >= at && item.frame >= target - rate * 0.25 && item.frame <= target + rate * 4);
+      })(),
       maxPositionReportGapMs: Math.max(0, ...positions.slice(1).map((item, n) => item.at - positions[n].at)),
       firstPosition: positions[0]?.frame, lastPosition: positions.at(-1)?.frame,
       longTasks: observer ? longTasks : null, renderedFrames: renderedFrames - initialDraws,
