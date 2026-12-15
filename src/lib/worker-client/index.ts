@@ -29,9 +29,9 @@ export interface AnalysisClientOptions {
 class WorkerUnavailable extends Error {}
 
 function copyAudio(audio: DecodedAudio) {
-  const { sourceId, sampleRate, channels, frames, float, bitsPerSample } = audio;
+  const { sourceId, sampleRate, channels, frames, float, bitsPerSample, channelMask } = audio;
   return {
-    sourceId, sampleRate, channels, frames, bitsPerSample,
+    sourceId, sampleRate, channels, frames, bitsPerSample, channelMask,
     float: float.map(channel => new Float32Array(channel)),
   };
 }
@@ -175,8 +175,8 @@ export class AnalysisClient {
   }
 
   loudness(channels: Float32Array[], sampleRate: number, options: LoudnessOptions = {}): Promise<AnalysisResult<'loudness'>> {
-    const { range, channelWeights } = options;
-    const config = { range: range && { ...range }, channelWeights: channelWeights?.slice() };
+    const { range, channelWeights, channelMask } = options;
+    const config = { range: range && { ...range }, channelWeights: channelWeights?.slice(), channelMask };
     return this.#request({ op: 'loudness', payload: { channels, sampleRate, config } }, options);
   }
 

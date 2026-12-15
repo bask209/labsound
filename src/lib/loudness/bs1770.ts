@@ -66,7 +66,15 @@ function loudnessRange(blocks: number[]): number | null {
   return 10 * Math.log10(high / low);
 }
 
-type LoudnessOptions = { range?: TimeRange; channelWeights?: number[] };
+type LoudnessOptions = { range?: TimeRange; channelWeights?: number[]; channelMask?: number };
+
+// Horizontal WAVE positions from front left through side right, in mask-bit order.
+const wavWeights = [1, 1, 1, 0, 1.41, 1.41, 1, 1, 1.41, 1.41, 1.41];
+function weightsForMask(mask: number | undefined, channels: number): number[] | undefined {
+  if (!mask || mask >= 2 ** wavWeights.length) return undefined;
+  const weights = wavWeights.filter((_, bit) => mask & (1 << bit));
+  return weights.length === channels ? weights : undefined;
+}
 
 export function measureLoudness(channels: Float32Array[], sampleRate: number, opts?: LoudnessOptions): LoudnessReport {
   const batches = loudnessBatches(channels, sampleRate, opts);
@@ -93,7 +101,8 @@ export function* loudnessBatches(
     || start < 0 || start > end || end > length) {
     throw new RangeError('Invalid loudness analysis range');
   }
-  const weights = opts?.channelWeights?.slice() ?? channels.map(() => 1);
+  const layoutWeights = opts?.channelWeights ?? weightsForMask(opts?.channelMask, channels.length);
+  const weights = layoutWeights?.slice() ?? channels.map(() => 1);
   if (weights.length !== channels.length || weights.some(weight => !Number.isFinite(weight) || weight < 0)) {
     throw new RangeError('Invalid loudness channel weights');
   }
@@ -171,7 +180,7 @@ export function* loudnessBatches(
   }
 
   const notes: string[] = [];
-  if (channels.length > 2 && opts?.channelWeights === undefined) notes.push('loudness.note.undeclaredLayout');
+  if (!layoutWeights && (channels.length > 2 || opts?.channelMask)) notes.push('loudness.note.undeclaredLayout');
   const integratedLufs = integratedLoudness(integratedBlocks);
   if (momentaryMax === null) notes.push('loudness.note.shortExcerpt');
   else if (integratedLufs === null) notes.push('loudness.note.belowGate');

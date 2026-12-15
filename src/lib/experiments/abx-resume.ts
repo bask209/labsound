@@ -85,6 +85,8 @@ export interface ResumeMeta {
   libraryHashes?: [string, string];
   /** The two slots play exactly identical prepared material (Astra UX review #4). */
   nullTest?: boolean;
+  /** Versioned preparation identity, stored locally with the unfinished run. */
+  preparationFingerprint?: string;
   volumeDb?: number;
   outChannels?: number;
 }
@@ -220,6 +222,7 @@ function validMeta(meta: ResumeMeta | undefined, config: ExperimentConfig): meta
     (meta.libraryHashes === undefined || (Array.isArray(meta.libraryHashes) && meta.libraryHashes.length === 2 &&
       meta.libraryHashes.every((h) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)))) &&
     (meta.profile === undefined || meta.profile === null || validProfileSnapshot(meta.profile)) &&
+    (meta.preparationFingerprint === undefined || /^[0-9a-f]{64}$/.test(meta.preparationFingerprint)) &&
     (meta.nullTest === undefined || typeof meta.nullTest === 'boolean') &&
     (meta.volumeDb === undefined || Number.isFinite(meta.volumeDb)) &&
     (meta.outChannels === undefined || (Number.isSafeInteger(meta.outChannels) && meta.outChannels >= 0));

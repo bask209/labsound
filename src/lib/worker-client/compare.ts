@@ -148,10 +148,12 @@ export async function compareInChunks(
   }
 
   const range = { start: 0, end: frames, sampleRate: sr };
+  const refOptions = { range, channelMask: refA.channelMask };
+  const candOptions = { range, channelMask: candA.channelMask };
   await checkpoint(0.4);
-  const lr = measureLoudness(r, sr, { range });
+  const lr = measureLoudness(r, sr, refOptions);
   await checkpoint(0.5);
-  const lc = measureLoudness(c, sr, { range });
+  const lc = measureLoudness(c, sr, candOptions);
   await checkpoint(0.6);
   const loudness = { ref: lr, cand: lc };
   const decided = decideGain(loudness, 'ref', { maxTruePeakDbtp: -1 });
@@ -163,9 +165,9 @@ export async function compareInChunks(
   if (decided.status !== 'refused') {
     let rg = await scaled(r, decided.gainsDb.ref ?? 0, checkpoint, 0.6, 0.7);
     let cg = await scaled(c, decided.gainsDb.cand ?? 0, checkpoint, 0.7, 0.8);
-    const gainedRef = measureLoudness(rg, sr, { range });
+    const gainedRef = measureLoudness(rg, sr, refOptions);
     await checkpoint(0.85);
-    const gainedCand = measureLoudness(cg, sr, { range });
+    const gainedCand = measureLoudness(cg, sr, candOptions);
     await checkpoint(0.9);
     // Gating can leave a level difference after gain: verify, correct, or refuse (Astra 6.3 audit H4).
     const gainOnly = (channels: Float32Array[], db: number) => {
@@ -173,7 +175,7 @@ export async function compareInChunks(
       return channels.map((x) => { const o = new Float32Array(x.length); for (let i = 0; i < x.length; i++) o[i] = x[i] * k; return o; });
     };
     const refined = refineGain(decided, { ref: gainedRef, cand: gainedCand }, (g) => ({
-      ref: measureLoudness(gainOnly(r, g.ref ?? 0), sr, { range }), cand: measureLoudness(gainOnly(c, g.cand ?? 0), sr, { range }),
+      ref: measureLoudness(gainOnly(r, g.ref ?? 0), sr, refOptions), cand: measureLoudness(gainOnly(c, g.cand ?? 0), sr, candOptions),
     }), { maxTruePeakDbtp: -1 });
     gain = refined.decision;
     const gr = gain.gainsDb.ref ?? 0;

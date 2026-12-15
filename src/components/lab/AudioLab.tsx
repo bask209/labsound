@@ -152,7 +152,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const channels = audio.float.map((channel) => channel.subarray(start, end));
     requireBudget(workspaceBytes() + channels.reduce((sum, channel) => sum + channel.byteLength, 0) +
       Math.ceil((end - start) / audio.sampleRate * 10) * 64);
-    return client.loudness(channels, audio.sampleRate, { signal });
+    return client.loudness(channels, audio.sampleRate, { signal, channelMask: audio.channelMask });
   }
 
   function loadItem(name: string, selected: boolean, decode: (client: AnalysisClient, signal: AbortSignal) => Promise<FileAudio>, clip?: Clip) {
@@ -618,6 +618,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                       <div><dt>{t('lab.crest')}</dt><dd>{formatDb(loud.crestFactorDb, 'dB', locale, 1, false)}</dd></div>
                     </dl>
                   )}
+                  {loud?.notes.includes('loudness.note.undeclaredLayout') && <p class="small">{t('lab.loudnessLayoutEstimate')}</p>}
                   {measurementMessage('lab.loudness', analysisStatus.loudness, loudError)}
                 </div>
                 <div {...inspectorPanel('spectrum')}>

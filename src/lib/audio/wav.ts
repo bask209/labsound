@@ -78,15 +78,16 @@ export function parseWav(bytes: Uint8Array, checkPcm?: (samples: number, bits: n
   const blockAlign = u16(12);
   const storageBits = u16(14);
   let bits = storageBits;
+  let channelMask = 0;
   if (format === 0xfffe) {
     if (fmt.size < 40 || u16(16) < 22 || 18 + u16(16) > fmt.size) {
       throw new LabSoundError('E_CORRUPT_HEADER');
     }
     bits = u16(18);
-    const mask = u32(p + 20);
+    channelMask = u32(p + 20);
     let speakers = 0;
-    for (let m = mask; m !== 0; m >>>= 1) speakers += m & 1;
-    if (mask && speakers !== channels) throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
+    for (let m = channelMask; m !== 0; m >>>= 1) speakers += m & 1;
+    if (channelMask && speakers !== channels) throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
     format = u32(p + 24);
     if (!tag(bytes, p + 28, '\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71')) {
       throw new LabSoundError('E_UNSUPPORTED_CODEC');
@@ -106,7 +107,9 @@ export function parseWav(bytes: Uint8Array, checkPcm?: (samples: number, bits: n
   const frames = data.size / blockAlign;
   if (frameCount && frameCount !== frames) throw new LabSoundError('E_CORRUPT_HEADER');
   checkPcm?.(frames * channels, bits, floating);
-  return readPcm(bytes, rf64 ? 'rf64' : 'wav', data.offset, frames, {
+  const audio = readPcm(bytes, rf64 ? 'rf64' : 'wav', data.offset, frames, {
     channels, rate, bits, storageBits, floating, littleEndian: true, unsigned8: true,
   });
+  if (channelMask) audio.channelMask = channelMask;
+  return audio;
 }

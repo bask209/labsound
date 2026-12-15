@@ -191,6 +191,7 @@ export function GuessChart({ t, locale, n, k }: { t: T; locale: Locale; n: numbe
 
 const FIX: Record<string, string> = {
   E_LEVEL_MISMATCH: 'abx.fixLevel', E_POLARITY_INVERTED: 'abx.fixPolarity',
+  E_ABX_CHANNEL_SWAP: 'abx.fixChannelSwap',
   E_ALIGNMENT_UNCERTAIN: 'abx.fixAlignment', E_LOUDNESS_UNDEFINED: 'abx.fixLoudness',
 };
 export const isRefusal = (code: string | null) => !!code && code in FIX;

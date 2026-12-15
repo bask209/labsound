@@ -80,15 +80,17 @@ export function compare(refA: DecodedAudio, candA: DecodedAudio): Comparison {
   if (alignment.polarityInverted) processing.push({ kind: 'polarity', params: { detected: true, applied: false }, method: alignment.method, appliedTo: 'analysis', mode: 'scientific' });
 
   const range = { start: 0, end: frames, sampleRate: sr };
-  const lr = measureLoudness(r, sr, { range }), lc = measureLoudness(c, sr, { range });
+  const refOptions = { range, channelMask: refA.channelMask };
+  const candOptions = { range, channelMask: candA.channelMask };
+  const lr = measureLoudness(r, sr, refOptions), lc = measureLoudness(c, sr, candOptions);
   const decided = decideGain({ ref: lr, cand: lc }, 'ref', { maxTruePeakDbtp: -1 });
   let gain = decided;
   let remeasured: Comparison['remeasured'] = null, residual: Float32Array[] | null = null, residualRmsDb: number | null = null, residualRelDb: number | null = null;
   if (decided.status !== 'refused') {
     let rg = scaled(r, decided.gainsDb.ref ?? 0), cg = scaled(c, decided.gainsDb.cand ?? 0);
-    const first = { ref: measureLoudness(rg, sr, { range }), cand: measureLoudness(cg, sr, { range }) };
+    const first = { ref: measureLoudness(rg, sr, refOptions), cand: measureLoudness(cg, sr, candOptions) };
     const refined = refineGain(decided, first, (g) => ({
-      ref: measureLoudness(scaled(r, g.ref ?? 0), sr, { range }), cand: measureLoudness(scaled(c, g.cand ?? 0), sr, { range }),
+      ref: measureLoudness(scaled(r, g.ref ?? 0), sr, refOptions), cand: measureLoudness(scaled(c, g.cand ?? 0), sr, candOptions),
     }), { maxTruePeakDbtp: -1 });
     gain = refined.decision;
     const gr = gain.gainsDb.ref ?? 0, gc = gain.gainsDb.cand ?? 0;
