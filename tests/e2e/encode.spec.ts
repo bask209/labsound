@@ -134,7 +134,37 @@ for (const codec of ['mp3', 'vorbis', 'opus', 'aac', 'flac'] as const) {
     expect(capability).toBeDefined();
     if (codec === 'opus' || codec === 'aac') {
       expect(capability!.reason).not.toBe('probe-failed');
-      test.skip(!capability!.supported, `WebCodecs encoder: ${capability!.reason}`);
+      const native = await page.evaluate(async (codec) => {
+        // Probe in a dedicated worker, the same realm in which encoding runs.
+        const source = `onmessage = async ({ data: codec }) => {
+          if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
+            postMessage('webcodecs-unavailable');
+            return;
+          }
+          const opus = codec === 'opus';
+          const { supported } = await AudioEncoder.isConfigSupported({
+            codec: opus ? 'opus' : 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000,
+            bitrateMode: opus ? 'variable' : 'constant',
+            ...(opus ? { opus: { frameDuration: 20000, format: 'opus' } } : { aac: { format: 'aac' } }),
+          });
+          postMessage(supported ? 'supported' : 'config-unsupported');
+        };`;
+        const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+        const worker = new Worker(url);
+        try {
+          return await new Promise<string>((resolve, reject) => {
+            worker.onmessage = ({ data }) => resolve(data);
+            worker.onerror = (event) => reject(new Error(event.message));
+            worker.postMessage(codec);
+          });
+        } finally {
+          worker.terminate();
+          URL.revokeObjectURL(url);
+        }
+      }, codec);
+      expect(capability).toMatchObject({ supported: native === 'supported' });
+      if (native !== 'supported') expect(capability?.reason).toBe(native);
+      test.skip(native !== 'supported', `Browser worker WebCodecs ${codec}: ${native}`);
     }
     expect(capability!.supported).toBe(true);
     const { progress, ...result } = await page.evaluate((codec) => window.encoderRoundTrip(codec), codec);

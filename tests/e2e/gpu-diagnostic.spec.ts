@@ -59,12 +59,11 @@ for (const copy of locales) {
       load: { cpuTransforms: expect.any(Number), gpuTransforms: 0 },
       memory: null,
       deviceLoss: null,
-      playback: { status: 'measured', underruns: expect.any(Number) },
+      playback: { status: 'measured', underruns: 0 },
     });
     expect(['unavailable', 'software']).toContain(report.selection.reason);
     expect(['unknown', 'software']).toContain(report.selection.adapter.kind);
     expect(report.load.cpuTransforms).toBeGreaterThan(0);
-    expect(report.playback.underruns).toBeGreaterThanOrEqual(0);
     expect(report.fft).toEqual([1024, 2048, 4096, 8192, 16384, 32768, 65536].map((size) => ({
       size, cpuMedianMs: expect.any(Number), gpuMedianMs: null, parityError: null,
       gpuMethod: size <= 16384 ? 'direct' : 'batched-cpu-merge', status: 'unavailable',
