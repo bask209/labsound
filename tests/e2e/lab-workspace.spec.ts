@@ -69,7 +69,8 @@ test('desktop spectrogram measures the original PCM even when GPU pixels disagre
 test('a long recording identifies the opening interval analyzed by the spectrogram', async ({ page }) => {
   await visit(page, '/en/lab');
   await upload(page, tone('long.wav', 0, 60));
-  await expect(page.locator('.lab__spectro-overlay')).toBeVisible();
+  // Analysing 60 s of audio takes about 5 s in Firefox on a CI runner; this waits longer, it does not relax the check.
+  await expect(page.locator('.lab__spectro-overlay')).toBeVisible({ timeout: 30_000 });
   // 1,023 hops of 1,024 samples at 48 kHz cover 21.824 seconds.
   await expect(page.locator('.spectro')).toContainText('0–21.824 s of 60.000 s');
   await expect(page.locator('.spectro__readout')).toContainText('At 7.637 s');
