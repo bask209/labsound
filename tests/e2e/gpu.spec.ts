@@ -13,7 +13,7 @@ type Api = typeof import('../../src/lib/gpu/index.ts') & {
 };
 const modulePath = '/gpu-api.js';
 let assets: Map<string, string>;
-let adapterAvailable: boolean | undefined;
+let adapterLimitation: string | null | undefined;
 
 test.use({ launchOptions: { args: gpuLaunchArgs } });
 test.beforeAll(async () => { assets = await gpuAssets(); });
@@ -22,12 +22,44 @@ test.beforeEach(async ({ context, page }) => {
   await page.goto(gpuOrigin);
 });
 
+function skipUnavailable(reason: string | null) {
+  if (process.env.LABSOUND_GPU_HARDWARE === '1') expect(reason, 'Required hardware WebGPU runner').toBeNull();
+  test.skip(reason !== null, reason ?? '');
+}
+
 async function requireAdapter(page: Page) {
-  adapterAvailable ??= await page.evaluate(async (url) => {
+  if (adapterLimitation === undefined) {
+    adapterLimitation = await page.evaluate(async () => {
+      const gpu = (navigator as unknown as { gpu?: BrowserGpu }).gpu;
+      if (!gpu) return 'Browser has no WebGPU API';
+      const adapter = await gpu.requestAdapter();
+      if (!adapter) return 'Browser returned no WebGPU adapter';
+      const { vendor, architecture, device, description, isFallbackAdapter } = adapter.info ?? {};
+      const label = [vendor, architecture, device, description].join(' ');
+      if (isFallbackAdapter || adapter.isFallbackAdapter ||
+          /swiftshader|llvmpipe|lavapipe|softpipe|software|\bwarp\b|basic render/i.test(label)) {
+        return 'Browser returned a software WebGPU adapter';
+      }
+      const actual = await adapter.requestDevice();
+      try {
+        const limits = actual.limits;
+        if (limits.maxBufferSize < 16384 * 8 || limits.maxStorageBufferBindingSize < 16384 * 8 ||
+            limits.maxComputeInvocationsPerWorkgroup < 128 || limits.maxComputeWorkgroupSizeX < 128 ||
+            limits.maxComputeWorkgroupStorageSize < 256 * 8 || limits.maxComputeWorkgroupsPerDimension < 128) {
+          return 'Browser WebGPU device lacks the limits for a 16384-point FFT';
+        }
+        return null;
+      } finally {
+        actual.destroy();
+      }
+    });
+  }
+  skipUnavailable(adapterLimitation);
+  const available = await page.evaluate(async (url) => {
     const { gpuAvailable, disposeGpu } = await import(url) as Api;
     try { return await gpuAvailable(); } finally { disposeGpu(); }
   }, modulePath);
-  test.skip(!adapterAvailable, 'No secure WebGPU adapter/device completed the compute probe with the required limits');
+  expect(available, 'LabSound WebGPU probe on an independently supported adapter').toBe(true);
 }
 
 test('Chromium compiles the actual WGSL entry points', async ({ page }) => {
@@ -44,7 +76,7 @@ test('Chromium compiles the actual WGSL entry points', async ({ page }) => {
       return entries.length;
     } finally { device.destroy(); }
   }, modulePath);
-  test.skip(compiled === undefined, 'Chromium did not expose a WebGPU adapter for WGSL compilation');
+  skipUnavailable(compiled === undefined ? 'Browser returned no WebGPU adapter for WGSL compilation' : null);
   expect(compiled).toBe(5);
 });
 

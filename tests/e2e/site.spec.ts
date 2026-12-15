@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Request } from '@playwright/test';
+import type { AnalysisRequest } from '../../src/lib/worker-client/protocol';
 import AxeBuilder from '@axe-core/playwright';
 import { wavPair } from './audio-harness/wav-pair';
 import { LIVE_ROUTES, pathFor, type SiteRouteId } from '../../src/lib/i18n/routes';
@@ -2399,8 +2400,32 @@ test.describe('A7 release blockers (Opus)', () => {
   });
 
   test('provenance: a late verdict for one file never appears under another', async ({ page }) => {
-    // Slow the analysis start so the selection can change while it is pending.
-    await page.addInitScript(() => { const st = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...r: any[]) => st(f, ms === 20 ? 1500 : ms, ...r); });
+    await page.addInitScript(() => {
+      const Original = Worker;
+      let holdFirstResult = true;
+      window.Worker = class extends Original {
+        private provenanceId?: number;
+
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options);
+          this.addEventListener('message', (event) => {
+            if (!holdFirstResult || event.data?.type !== 'result' || event.data.id !== this.provenanceId) return;
+            holdFirstResult = false;
+            event.stopImmediatePropagation();
+            document.documentElement.dataset.provenanceResult = 'held';
+            window.addEventListener('release-provenance', () => {
+              this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+              document.documentElement.dataset.provenanceResult = 'released';
+            }, { once: true });
+          });
+        }
+
+        postMessage(message: AnalysisRequest, transfer?: Transferable[] | StructuredSerializeOptions) {
+          if (message.op === 'provenance') this.provenanceId = message.id;
+          Reflect.apply(Original.prototype.postMessage, this, transfer === undefined ? [message] : [message, transfer]);
+        }
+      };
+    });
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles([
       { name: 'long.wav', mimeType: 'audio/wav', buffer: noiseWav(5, 2, 3) },
@@ -2413,13 +2438,20 @@ test.describe('A7 release blockers (Opus)', () => {
     await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
     await run.click();
+    await expect(page.locator('html')).toHaveAttribute('data-provenance-result', 'held', { timeout: 30_000 });
     await picks.nth(1).click();
-    await page.waitForTimeout(2500);
+    await openInspector(page, 'Provenance');
+    await expect(page.locator('.prov')).toContainText('at least 4 s long');
+    await page.evaluate(async () => {
+      window.dispatchEvent(new Event('release-provenance'));
+      await new Promise(requestAnimationFrame);
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-provenance-result', 'released');
     await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     // back on the eligible file: no stale verdict either; a fresh run works
     await picks.nth(0).click();
-    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     await openInspector(page, 'Provenance');
+    await expect(page.getByTestId('prov-verdict')).toHaveCount(0);
     await run.click();
     await expect(page.getByTestId('prov-verdict')).toBeVisible({ timeout: 10_000 });
   });

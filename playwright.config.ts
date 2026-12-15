@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : 3,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['./tests/e2e/skip-summary.ts'], ['html', { open: 'never' }]],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   webServer: { command: `node scripts/serve.mjs ${port}`, url: `http://127.0.0.1:${port}/en`, reuseExistingServer: !process.env.CI, timeout: 60_000 },
   projects: [
