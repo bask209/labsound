@@ -240,6 +240,20 @@ export function sweepAbxRuns(cutoff: number, visit: string, protectedHere: (id: 
   });
 }
 
+/** Delete an unfinished run (the visitor discarded it). A finished run is left alone: it is already a tombstone. */
+export function deleteUnfinishedAbxRun(id: string): Promise<boolean> {
+  return write([RUNS], (tx, done) => {
+    const runs = tx.objectStore(RUNS);
+    const request = runs.get(id);
+    request.onsuccess = () => {
+      const run: AbxRun | undefined = request.result;
+      const unfinished = run?.state === 'active' || run?.state === 'starting';
+      if (unfinished) runs.delete(id);
+      done(unfinished);
+    };
+  });
+}
+
 /** Withdraw a Begin that lost its listening conditions before it became a trial. */
 export function withdrawAbxRun(id: string): Promise<boolean> {
   return write([RUNS], (tx, done) => {
