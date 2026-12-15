@@ -7,7 +7,18 @@
        synthesized sounds; N4 playOnce stopped/completed and Audio Memory; N9 FLAC checksum verified/absent; N15 error
        codes never throw; N18 deploy only the tested tip of main; M1 48-hour limit for answered runs plus discardAbxRun.
      - In the UX lanes (ux/abx, ux/perception, ux/nav): N5, M10, H6, M1 UI, N4 in Perception, N22.
-     - Open: H4 playback-resampling case, M2-M4, M6-M9, M11, N6-N8, N10-N14, N16-N17, N19-N21, N23, L1, L4-L6.
+     - Fixed on fix/audit3 (2026-12-15; Sol gpt-6.2-sol at medium effort in five lanes, reviewed and integrated by Opus;
+       L1 by Opus): H4 playback-rate verification; M2 strict import, statistics recomputed from trials; M3 atomic,
+       non-destructive profile import; M4 equipment frozen at Begin; M6 probe measured on CPU; M7 contiguous windows,
+       labelled coverage; M8 (already fixed, now tested); M9 standalone ABX memory admission; M11 worker CSP;
+       N1 standalone ABX alignment gate; N6 L/R swap refused; N7 declared WAV speaker weights; N8 frozen preparation
+       fingerprint on resume; N10 FLAC export reports rounding/clipping; N11 exhibits prepare without an AudioContext;
+       N12 stale museum sources cancelled; N13 Lab Clear releases derived state; N14 equipment selection synced across
+       tabs; N16 exact vs click-reduced loops, shared-EOF switching, formal ABX invalidated on late/underrun;
+       N17 spectrogram probe keys; N19 backup round-trip limits; N20 Nyquist phase; N21 dither/true-peak text;
+       N23 tests enforce their claims; L1 actions pinned to SHAs; L4 GPU skips explicit, no fixed sleeps;
+       L5 wider Firefox/WebKit coverage; L6 licensing inventory.
+     - Open: none from this audit.
      - L2 refuted by this pass. -->
 
 # LabSound — independent production audit, second pass
