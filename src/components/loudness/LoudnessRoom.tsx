@@ -141,6 +141,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
       <div class="ld__exp panel" aria-live="polite">
         {phase === 'intro' && (
           <div class="ld__intro">
+            <p class="ld__map">{t('loudness.pageMap')}</p>
             <div class="field"><label for="ld-clip">{t('samples.choose')}</label>
               <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
             <SampleCaveat clip={clip} locale={locale} />

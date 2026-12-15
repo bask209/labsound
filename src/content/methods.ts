@@ -121,7 +121,7 @@ export const METHODS: Record<string, MethodCard> = {
       { label: L('Threshold estimate (last k reversals)', 'Estimación del umbral (últimas k inversiones)'), mathml: m('<mover><mi>θ</mi><mo>^</mo></mover><mo>=</mo><mi>exp</mi><mo>(</mo><mfrac><mn>1</mn><mi>k</mi></mfrac><munder><mo>∑</mo><mi>i</mi></munder><mi>ln</mi><msub><mi>r</mi><mi>i</mi></msub><mo>)</mo><mo>,</mo><mspace width="1em"/><mtext>cents</mtext><mo>=</mo><mn>1200</mn><msub><mi>log</mi><mn>2</mn></msub><mfrac><mrow><mi>f</mi><mo>+</mo><mi>Δ</mi><mi>f</mi></mrow><mi>f</mi></mfrac>') },
     ],
     params: [
-      { name: L('Step', 'Paso'), value: L('multiplicative ×√2; max 40 trials or 10 reversals; k = 6', 'multiplicativo ×√2; máx. 40 ensayos o 10 inversiones; k = 6') },
+      { name: L('Step', 'Paso'), value: L('multiplicative ×2 until 2 reversals, then ×√2; max 40 trials or 8 reversals; k = 6 (fine-step reversals only)', 'multiplicativo ×2 hasta 2 inversiones, luego ×√2; máx. 40 ensayos u 8 inversiones; k = 6 (solo inversiones con paso fino)') },
       { name: L('Levels', 'Niveles'), value: L('tones −30 dBFS, noise −32 dBFS peak; no tone above 16 kHz', 'tonos −30 dBFS, ruido −32 dBFS de pico; ningún tono por encima de 16 kHz') },
       { name: L('Noise filter', 'Filtro del ruido'), value: L('511-tap Blackman windowed-sinc low-pass at 8 kHz', 'pasa bajos de sinc con ventana Blackman de 511 coeficientes a 8 kHz') },
     ],
