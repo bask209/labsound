@@ -40,6 +40,17 @@ describe('recording alignment', () => {
     expect(assessRecordingConfidence(match).alignment).toBe(match.alignment);
   });
 
+  it('does not call a recording stable when its last seconds were edited (Astra 6.3 audit N1)', () => {
+    const ref = signal(8);
+    const cand = new Float32Array(ref.length);
+    cand.set(ref.subarray(0, 6 * rate));
+    cand.set(ref.subarray(6 * rate - 480, ref.length - 480), 6 * rate); // final two seconds delayed by 10 ms
+    const result = alignRecording(audio(ref), audio(cand, 'candidate'));
+    expect(result.condition).not.toBe('stable');
+    expect(result.agreement).toBeLessThan(1);
+    expect(result.alignment.status).toBe('uncertain');
+  });
+
   it('abstains when the same excerpt can align at several offsets', () => {
     const reference = signal(4);
     const candidate = new Float32Array(reference.length * 3);
