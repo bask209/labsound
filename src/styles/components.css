@@ -964,3 +964,21 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .journey-bar__map, .journey-bar__leave { font-size: var(--step--1); color: var(--ink); background: none; border: 0; padding: 8px 4px; min-height: 44px; text-decoration: underline; cursor: pointer; font-family: var(--font-text); }
 .journey-slot:empty, .journey-slot > astro-island:empty { display: none; }
 .journey-slot .journey-bar { margin-block: var(--s-2) var(--s-3); }
+
+/* ---- ux/hero lane: sound pad drag affordance, snap toggle, steady readout ---- */
+.pad__surface { cursor: grab; }
+.pad__surface.is-dragging { cursor: grabbing; }
+.pad__axis--x { bottom: 34px; }
+.pad__read { font-variant-numeric: tabular-nums; min-width: 0; flex: 1 1 16ch; }
+.pad__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.pad__snap { display: inline-flex; align-items: center; gap: .45em; min-height: 44px; padding: 0 1em; border: 0; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: 600 var(--step--1) var(--font-text); cursor: pointer; transition: background-color .15s, color .15s; }
+.pad__snap:hover { background: rgba(255,255,255,.22); }
+.pad__snap[aria-pressed='true'] { background: var(--lemon); color: #1A0B47; }
+.pad__snap:focus-visible { outline: 3px solid var(--lemon); outline-offset: 2px; }
+.pad__bar .seg button { min-height: 44px; }
+.hero-inst__canvas { cursor: ew-resize; touch-action: pan-y; }
+.hero-inst__canvas.is-dragging { cursor: grabbing; }
+.hero-inst__canvas:focus-visible { outline: 4px solid var(--lemon); outline-offset: 4px; border-radius: 12px; }
+.hero-inst__fund { font: 700 var(--step--1) var(--font-display); color: #fff; font-variant-numeric: tabular-nums; }
+.hero-inst__count { font-variant-numeric: tabular-nums; }
+/* ---- end ux/hero lane ---- */

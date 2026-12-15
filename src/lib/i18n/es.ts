@@ -901,6 +901,19 @@ const es: Dict = {
     win: 'Acabas de hacer síntesis de Fourier: todo sonido periódico es una suma de tonos puros, y el espectro es su receta.',
     next1: 'Construye ondas en la Fábrica de Fourier', next2: '¿Puedes detectar un MP3?',
   },
+  // ---- ux/hero lane: nombres de notas + añadidos del pad y del instrumento de portada ----
+  notes: {
+    exact: '{note}',
+    approx: { one: '≈ {note} {cents} cent', other: '≈ {note} {cents} cents' },
+  },
+  heroLane: {
+    snap: 'Ajustar a notas',
+    keysHelp: 'Las flechas izquierda y derecha mueven un semitono; arriba y abajo suman o quitan un armónico. Mantén Mayús para pasos de altura más finos. Espacio reproduce o detiene.',
+    grab: 'Arrástrame',
+    fundamental: 'Fundamental {freq}',
+    dragHint: 'Arrastra sobre las barras para sumar o quitar armónicos',
+  },
+  // ---- fin ux/hero lane ----
   volume: {
     title: 'Ilusión de volumen',
     lede: 'Dos versiones de una grabación. ¿Cuál suena mejor? Confía en tus oídos y luego descubre qué era distinto en realidad.',

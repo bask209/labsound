@@ -900,6 +900,19 @@ const en = {
     win: 'You just did Fourier synthesis: every repeating sound is a sum of pure tones, and the spectrum is its recipe.',
     next1: 'Build waves in the Fourier Factory', next2: 'Can you spot an MP3?',
   },
+  // ---- ux/hero lane: note names + sound pad / hero instrument additions ----
+  notes: {
+    exact: '{note}',
+    approx: { one: '≈ {note} {cents} cent', other: '≈ {note} {cents} cents' },
+  },
+  heroLane: {
+    snap: 'Snap to notes',
+    keysHelp: 'Left and right arrows move one semitone, up and down add or remove a harmonic. Hold Shift for fine pitch steps. Space plays or stops.',
+    grab: 'Drag me',
+    fundamental: 'Fundamental {freq}',
+    dragHint: 'Drag across the bars to add or remove harmonics',
+  },
+  // ---- end ux/hero lane ----
   volume: {
     title: 'Volume illusion',
     lede: 'Two versions of a recording. Which one sounds better? Trust your ears, then see what was really different.',
