@@ -99,11 +99,9 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     setStage('sound1');
     later(d1, () => setStage((st) => (st === 'sound1' ? 'gap' : st)));
     later(d1 + isi, () => setStage((st) => (st === 'gap' ? 'sound2' : st)));
-    const generation = stopAllGeneration();
-    // playOnce resolves 'completed' or 'stopped' (audit N4). Older builds resolve undefined: then a changed
-    // Stop All generation is the only sign that playback was cut short.
-    const p = (playOnce(`perception-${kind}`, stimulus(target.current, s.state.value), FS, kind === 'pitch' ? TONE_DB : NOISE_DB) as Promise<unknown>)
-      .then((r) => (r === undefined ? (stopAllGeneration() === generation ? 'completed' : 'stopped') : r), () => 'stopped');
+    // playOnce resolves 'completed' only when the pair played to its end (audit N4).
+    const p = playOnce(`perception-${kind}`, stimulus(target.current, s.state.value), FS, kind === 'pitch' ? TONE_DB : NOISE_DB)
+      .catch(() => 'stopped' as const);
     playing.current = p.then(() => undefined);
     const outcome = await p;
     if (id !== run.current) return;
