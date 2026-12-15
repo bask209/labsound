@@ -10,7 +10,8 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, ExperimentResult, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
-import { compare, type Comparison } from '../../lib/compare/pipeline';
+import type { Comparison } from '../../lib/compare/pipeline';
+import type { AnalysisClient } from '../../lib/worker-client';
 import { createAbx, type AbxSession } from '../../lib/experiments/abx';
 import {
   acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, discardAbxRun, noteAbxAnswer, pointToAbxRun, readAbxResume,
@@ -27,6 +28,7 @@ import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
 import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
 import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, preparationFingerprint, stereoChannelsSwapped, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
+import { prepareStandaloneComparison } from './abx-files';
 import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
@@ -90,6 +92,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   const [dragOver, setDragOver] = useState<0 | 1 | null>(null);
   /** The frozen material of the current preparation (audit H6) and the id of the preparation job in flight. */
   const prepared = useRef<PreparedMaterial | null>(null);
+  const clientPromise = useRef<Promise<AnalysisClient> | null>(null);
+  const analysisClient = () => clientPromise.current ??= import('../../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient());
   const prepJob = useRef(0);
   const restoredMeta = useRef<ResumeMeta | null>(null);
   const timelineRef = useRef<{ rate: number; total: number } | null>(null);
@@ -181,6 +185,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     } catch { /* ignore */ }
     return () => {
       alive.current = false; unsub.current?.(); unsubscribeVersion();
+      void clientPromise.current?.then(client => client.dispose());
       // Clear removes this inline instance's slots and unfinished snapshot.
       releaseSlots();
       if (files && owner.current) discardAbxResume(owner.current.id);
@@ -234,7 +239,9 @@ export default function AbxTest({ locale, files, preparePair }: {
         throw { code: 'E_UNSUPPORTED_LAYOUT' };
       }
       const c = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
-        ? await preparePair(a, b) : compare(a, b);
+        ? await preparePair(a, b)
+        : await prepareStandaloneComparison(await analysisClient(), a, b, PlaybackEngine.sharedPcmBytes() +
+          [a, b].flatMap(audio => [...audio.float, ...(audio.int ?? [])]).reduce((sum, channel) => sum + channel.byteLength, 0));
       if (stale()) return;
       // A formal test needs aligned, same-polarity material whose levels verifiably match after gain (Astra 6.3 audit H4, H5).
       const refusal = !c.eligible ? 'E_ALIGNMENT_UNCERTAIN'
