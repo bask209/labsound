@@ -1995,6 +1995,12 @@ const en = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    fQuestion: 'Can one extra tone change this wave?',
+    fChange: 'It changes shape',
+    fSame: 'It stays the same',
+    fEdit: 'Add harmonic 2',
+    fUndo: 'Remove harmonic 2',
+    fReveal: 'You changed the mix. Its {count} active harmonics add up to the wave you see.',
     why: 'Why?',
     wQuestion: 'Can two speakers make a quiet spot?',
     wYes: 'Yes, they can cancel',

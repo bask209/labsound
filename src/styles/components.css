@@ -96,15 +96,16 @@
 .ff__mixer h3 { margin: 0; }
 .ff__row { display: flex; align-items: center; gap: var(--s-3); }
 .ff__row output { min-width: 10ch; white-space: nowrap; text-align: right; font-weight: 700; }
-.ff__faders { display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 4px; height: 170px; }
+.ff__faders { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 8px 4px; }
 .ff__fader { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.ff__fader input[type='range'] { writing-mode: vertical-lr; direction: rtl; width: 28px; height: 140px; min-height: 0; margin: 0; accent-color: var(--room); }
+.ff__fader input[type='range'] { writing-mode: vertical-lr; direction: rtl; width: 44px; height: 106px; min-height: 0; margin: 0; accent-color: var(--room); }
 .ff__fader span { font-size: .75rem; color: var(--ink-2); }
 .ff__phases summary { cursor: pointer; font-weight: 700; }
 .ff__phase-grid { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
 .ff__phase-grid label { display: grid; grid-template-columns: 9ch 1fr 5ch; gap: var(--s-2); align-items: center; font-size: var(--step--1); }
 .ff__listen { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-3); }
 .ff__plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); margin-top: var(--s-5); }
+.ff__plots.ff__plots--wide { grid-template-columns: minmax(0, 1fr); }
 .ff__plots figure { margin: 0; }
 .ff__plot { width: 100%; height: 260px; }
 .ff__plot--tall { height: 340px; }
@@ -1115,3 +1116,8 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .room-opener .if__stage { background: #362477; aspect-ratio: auto; height: clamp(180px, 34vh, 320px); }
 .room-opener .if__try { margin: 8px 0 0; }
 .room-opener > astro-island > .if { display: block; margin-top: var(--s-3); }
+
+/* Play-first Fourier trace */
+.ff .room-play__visual .ff__plot { display: block; height: clamp(145px, 25vh, 240px); }
+.ff__extra { min-height: 50px; }
+.ff__stage { margin-top: var(--s-4); }

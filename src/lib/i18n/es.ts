@@ -1997,6 +1997,12 @@ const es: Dict = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    fQuestion: '¿Puede un tono extra cambiar esta onda?',
+    fChange: 'Cambia de forma',
+    fSame: 'Sigue igual',
+    fEdit: 'Añadir armónico 2',
+    fUndo: 'Quitar armónico 2',
+    fReveal: 'Cambiaste la mezcla. Sus {count} armónicos activos se suman para formar la onda que ves.',
     why: '¿Por qué?',
     wQuestion: '¿Pueden dos altavoces crear una zona de silencio?',
     wYes: 'Sí, pueden cancelarse',
