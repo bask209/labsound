@@ -764,7 +764,9 @@ test('My Results: create an equipment setup, make it active, ABX shows it', asyn
 
 test('inline glossary: a term in a room intro opens a localized definition popover', async ({ page }) => {
   await page.goto('/es/museo/universo-de-frecuencias');
-  const term = page.locator('.room-intro__lede .term').first();
+  // Play-first rooms keep the intro behind the "Why?" disclosure; the glossary must still work there.
+  await page.locator('.room-why summary').click();
+  const term = page.locator('.room-why .term').first();
   await expect(term).toBeVisible();
   await term.click();
   const pop = page.locator('.term__pop:popover-open');
@@ -1769,7 +1771,8 @@ test.describe('museum atlas and guided journeys (spec/15 §5)', () => {
       await expect(bar).toContainText(lang === 'en' ? 'Stop 1 of 4' : 'Parada 1 de 4');
       await bar.getByRole('link', { name: next }).click();
       await expect(page.locator('.journey-bar')).toContainText(lang === 'en' ? 'Stop 2 of 4' : 'Parada 2 de 4');
-      await expect(page.locator('.room-intro__name')).toHaveText(second);
+      // Play-first rooms put the room name in the h1; classic rooms keep it in .room-intro__name.
+      await expect(page.locator('.room-intro__name, .room-intro--play h1')).toHaveText(second);
       await page.locator('.journey-bar__leave').click();
       await expect(page.locator('.journey-bar')).toHaveCount(0);
       await page.reload();
@@ -2886,7 +2889,8 @@ test.describe('A14 science blockers (Opus)', () => {
       test(`${locale} ${item} wording`, async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('labsound.depth', 'investigate'));
         await page.goto(path);
-        await expect(page.getByText(correct)).toBeVisible();
+        // Stage-first rooms hide the header lede and show the same intro below the stage; match the visible copy only.
+        await expect(page.getByText(correct).locator('visible=true')).toBeVisible();
         await expect(page.getByText(overclaim)).toHaveCount(0);
         if (item === 'Fourier pitch') {
           await page.getByRole('button', { name: es ? 'Senoidal' : 'Sine', exact: true }).click();

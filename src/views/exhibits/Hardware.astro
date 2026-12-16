@@ -22,7 +22,7 @@ const refs = [
   <section class="room-section rooms-b-stage" aria-label={f.dvTitle}><DigitalVolume client:load locale={locale} /></section>
   <section class="room-section" aria-label={f.title}>
     <div class="explain" data-glossary-scope><p><strong>{f.question}</strong></p><p>{f.intro}</p></div>
-    <HardwareRoom client:visible locale={locale} />
+    <HardwareRoom client:load locale={locale} />
   </section>
   <MethodCard locale={locale} room="hardware" />
 </ExhibitShell>
