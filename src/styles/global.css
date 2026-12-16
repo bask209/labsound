@@ -179,3 +179,91 @@ select, input[type='number'], input[type='text'] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ===== engNav lane: press feel (idea #17) =====
+   A small, fast squash on press for buttons and chips. Focus rings are untouched (outline only). */
+.btn:active, .seg button:active, .atlas__chip:active, .qc__pad:active, .qc__opt:active, .roomnav__door:active, .nav-more a:active {
+  transform: scale(.96);
+  transition-duration: 80ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .seg button:active, .atlas__chip:active, .qc__pad:active, .qc__opt:active, .roomnav__door:active, .nav-more a:active { transform: none; }
+}
+
+/* ===== engNav lane: QuickCompare ("Which copy is compressed?") ===== */
+.qc { display: grid; gap: var(--s-3); padding: clamp(18px, 3vw, 36px); border-radius: var(--radius-tile); background: var(--paper); box-shadow: inset 0 0 0 2px var(--line); color: var(--ink); }
+.qc__badge { margin: 0; justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: .35em .9em; border-radius: 999px; background: var(--lemon); color: #1A0B47; font: 700 var(--step--1)/1.2 var(--font-text); }
+.qc__dot { width: 8px; height: 8px; border-radius: 50%; background: #1A0B47; }
+.qc__title { margin: 0; font-size: var(--step-3); max-width: 20ch; }
+.qc__lede { margin: 0; max-width: 56ch; color: var(--ink-2); font-size: var(--step-0); }
+.qc__pads { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 20px); margin-top: var(--s-2); }
+.qc__pad { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s-3); min-height: clamp(96px, 14vw, 132px); padding: 14px clamp(14px, 2vw, 28px); border-radius: 26px; border: 3px solid #1A0B47; color: #1A0B47; cursor: pointer; text-align: left;
+  font: 700 var(--step-1)/1.1 var(--font-display); letter-spacing: -.03em; transition: transform .18s var(--ease), box-shadow .18s var(--ease); overflow: hidden; }
+.qc__pad[data-qc-play='A'] { background: var(--pink); }
+.qc__pad[data-qc-play='B'] { background: var(--sky); }
+.qc__pad:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 16px 26px -16px rgba(26, 11, 71, .7); }
+.qc__pad:disabled { opacity: .5; cursor: not-allowed; }
+.qc__pad[data-playing] { box-shadow: 0 0 0 4px var(--paper), 0 0 0 7px #1A0B47; }
+.qc__letter { font: 800 clamp(2.4rem, 8vw, 4.2rem)/1 var(--font-display); letter-spacing: -.05em; }
+.qc__label { font-size: var(--step-0); }
+.qc__bars { position: absolute; right: clamp(12px, 2vw, 22px); bottom: 12px; display: flex; align-items: flex-end; gap: 3px; height: 28px; opacity: 0; transition: opacity .12s; }
+.qc__bars i { width: 5px; height: 100%; border-radius: 3px; background: #1A0B47; transform-origin: bottom; transform: scaleY(.25); }
+.qc__pad[data-playing] .qc__bars { opacity: 1; }
+.qc__pad[data-playing] .qc__bars i { animation: qc-bar .7s ease-in-out infinite alternate; }
+.qc__bars i:nth-child(2) { animation-delay: -.15s; } .qc__bars i:nth-child(3) { animation-delay: -.3s; } .qc__bars i:nth-child(4) { animation-delay: -.45s; } .qc__bars i:nth-child(5) { animation-delay: -.6s; }
+@keyframes qc-bar { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+.qc__status { margin: 0; min-height: 1.5em; font-weight: 650; color: var(--ink-2); }
+.qc[data-state='guess'] .qc__status { color: var(--ink); }
+.qc__guess { display: flex; flex-wrap: wrap; gap: 10px; }
+.qc__opt { min-height: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); font: 650 var(--step-0) var(--font-text); cursor: pointer; transition: transform .18s var(--ease), background-color .15s, color .15s, opacity .15s; }
+.qc__opt:disabled { opacity: .4; cursor: not-allowed; border-style: dashed; }
+.qc__opt:not(:disabled):hover { background: var(--ink); color: var(--wall); }
+.qc__retry { margin: 0; }
+.qc__reveal { display: grid; gap: var(--s-2); padding: clamp(14px, 2vw, 22px); border-radius: 20px; background: var(--wall-2); animation: qc-in .28s var(--ease); outline-offset: 4px; }
+.qc__reveal p { margin: 0; max-width: 62ch; }
+.qc__verdict { font: 780 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
+.qc__reveal[data-verdict='right'] .qc__verdict { color: var(--ok, #1a7f37); }
+.qc__caution { color: var(--ink-2); }
+.qc__next { margin-top: var(--s-2); }
+.qc__fine { margin: 0; color: var(--ink-2); }
+@keyframes qc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .qc__pad, .qc__opt { transition: none; }
+  .qc__pad:hover:not(:disabled) { transform: none; }
+  .qc__reveal { animation: none; }
+  .qc__pad[data-playing] .qc__bars i { animation: none; transform: scaleY(.7); }
+}
+@media (max-width: 420px) { .qc__pads { grid-template-columns: 1fr; } .qc__pad { min-height: 84px; } }
+
+/* ===== engNav lane: resume card, passport strip, stamp marks ===== */
+.resume { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--s-4); padding: 14px 18px; border-radius: 22px; background: var(--lemon); color: #1A0B47; text-decoration: none; max-width: 520px; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .55); transition: transform .18s var(--ease); }
+.resume:hover { transform: translateY(-2px); }
+.resume:active { transform: scale(.98); transition-duration: 80ms; }
+.resume__kicker { grid-column: 1; font: 700 var(--step--1)/1.2 var(--font-text); }
+.resume__name { grid-column: 1; font: 780 var(--step-1)/1.1 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.resume__kind { grid-column: 1; font-size: .8rem; font-weight: 600; opacity: .8; }
+.resume__go { grid-column: 2; grid-row: 1 / span 3; --btn-bg: #1A0B47; --btn-fg: #fff; --btn-bd: #1A0B47; pointer-events: none; min-height: 44px; white-space: normal; text-align: center; max-width: 11em; }
+@media (prefers-reduced-motion: reduce) { .resume, .resume:hover, .resume:active { transform: none; transition: none; } }
+@media (max-width: 480px) { .resume { grid-template-columns: 1fr; } .resume__go { grid-column: 1; grid-row: auto; max-width: none; margin-top: var(--s-2); } }
+
+.passport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); padding: 14px clamp(16px, 2.4vw, 28px); border-radius: 24px; background: var(--wall-2); color: var(--ink); }
+.passport__text { display: grid; line-height: 1.15; }
+.passport__count { font: 780 var(--step-1) var(--font-display); letter-spacing: -.03em; }
+.passport__label { font-size: var(--step--1); color: var(--ink-2); font-weight: 600; }
+.passport__pips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 200px; }
+.passport__pips li { position: relative; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--room, var(--ink-3)); background: transparent; transition: background-color .2s, transform .2s var(--ease); }
+.passport__pips li.is-stamped { background: var(--room, var(--ink)); box-shadow: inset 0 0 0 2.5px var(--room, var(--ink)); }
+.passport__pips li.is-stamped::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font: 800 12px/1 var(--font-text); color: var(--room-fg, #fff); }
+.passport__links { display: flex; flex-wrap: wrap; gap: 8px; }
+.passport__links .btn { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .passport__pips li { transition: none; } }
+
+.stampmark { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--room-fg, #fff); color: var(--room, #1A0B47); font: 800 14px/1 var(--font-text); box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .5); z-index: 2; }
+.stampmark::before { content: '✓'; }
+.stampmark[hidden] { display: none; }
+
+/* ===== engNav lane: passport stamps on the museum map ===== */
+.atlas__station.is-stamped .atlas__marker { fill: var(--station-line, var(--ink)); }
+.atlas__stamp circle { fill: var(--lemon); stroke: #1A0B47; stroke-width: 2; }
+.atlas__stamp text { fill: #1A0B47; font: 800 12px var(--font-text); pointer-events: none; }
+.atlas__count { margin: var(--s-2) 0 0; color: var(--ink-2); font-weight: 600; }

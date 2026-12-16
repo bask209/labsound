@@ -173,3 +173,59 @@ dlg?.querySelectorAll('[data-lang-switch-alt]').forEach((a) => a.addEventListene
 dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-engage] button').forEach((b) => b.addEventListener('click', () => { setHintsEnabled(b.value === 'on'); syncSettings(); }));
 dlg?.querySelector<HTMLInputElement>('[data-settings-engage-debug]')?.addEventListener('change', (e) => setDebugEnabled((e.target as HTMLInputElement).checked));
 if (document.querySelector('[data-engage]')) void import('./engage');
+
+import { getProgress, noteVisit, onProgress } from '../lib/engagement/progress';
+import { bestFor, listPractice, PRACTICE_EVENT } from '../lib/engagement/practice';
+import { JOURNEY_KEY } from '../lib/atlas';
+
+/* ===== engNav lane: passport, resume point and one consistent next step (append-only; independent of the code above) ===== */
+function engNavInit(): void {
+  const body = document.body;
+  const route = body.dataset.route ?? '';
+  // Remember the last room or game (never the formal ABX test) so the home page can offer "Continue".
+  if ((route.startsWith('exhibit.') || route.startsWith('challenge.')) && route !== 'challenge.abx') noteVisit(route);
+
+  // Stamps: anything carrying data-stamp="<exhibit route id>" shows filled once that room is stamped.
+  const syncStamps = () => {
+    const stamps = getProgress().stamps as Record<string, string>;
+    document.querySelectorAll<HTMLElement>('[data-stamp]').forEach((el) => {
+      const on = !!stamps[el.dataset.stamp!];
+      el.classList.toggle('is-stamped', on);
+      el.querySelectorAll<HTMLElement>('[data-stampmark]').forEach((m) => { m.hidden = !on; });
+    });
+  };
+  // Personal bests on the games hub: [data-best-game] holds the practice id, [data-best-tpl] the sentence with {score} {total}.
+  const syncBest = () => {
+    const runs = listPractice();
+    document.querySelectorAll<HTMLElement>('[data-best-game]').forEach((el) => {
+      const best = bestFor(el.dataset.bestGame!, undefined, runs);
+      el.hidden = !best;
+      if (best) el.textContent = (el.dataset.bestTpl ?? '').replace('{score}', String(best.score)).replace('{total}', String(best.total));
+    });
+  };
+  const sync = () => { syncStamps(); syncBest(); };
+  sync();
+  onProgress(sync);
+  window.addEventListener(PRACTICE_EVENT, syncBest);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
+
+  // On a guided journey, the next-room door and arrow follow the journey, so the banner and the big door always agree.
+  try {
+    const jid = sessionStorage.getItem(JOURNEY_KEY);
+    const raw = document.querySelector<HTMLElement>('[data-journey-next]')?.dataset.journeyNext;
+    const next = jid && raw ? (JSON.parse(raw) as Record<string, { href: string; title: string; q: string; kicker: string; room: string; done: boolean; aria: string }>)[jid] : null;
+    if (!next) return;
+    const door = document.querySelector<HTMLAnchorElement>('[data-next-door]');
+    if (door) {
+      door.href = next.href;
+      door.classList.remove('nextroom__door--abx');
+      if (next.room) door.dataset.room = next.room; else delete door.dataset.room;
+      door.dataset.journey = next.done ? 'done' : 'next';
+      const set = (sel: string, text: string) => { const n = door.querySelector(sel); if (n) { n.textContent = text; (n as HTMLElement).hidden = !text; } };
+      set('.nextroom__kicker', next.kicker); set('strong', next.title); set('.nextroom__q', next.q);
+    }
+    const arrow = document.querySelector<HTMLAnchorElement>('[data-next-nav]');
+    if (arrow) { arrow.href = next.href; arrow.setAttribute('aria-label', next.aria); arrow.title = next.title; arrow.classList.remove('roomnav__door--abx'); }
+  } catch { /* no storage or malformed data: the fixed tour order stays */ }
+}
+engNavInit();

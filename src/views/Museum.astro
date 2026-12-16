@@ -3,11 +3,13 @@ import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import RoomGrid from '../components/RoomGrid.astro';
 import MuseumAtlas from '../components/atlas/MuseumAtlas';
+import PassportStrip from '../components/engage/PassportStrip';
 import { dict, pathFor, EXHIBIT_ORDER, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), w = d.wayfind;
 const first = EXHIBIT_ORDER.find((id) => LIVE_ROUTES.has(id))!;
+const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id) => { const key = ROOM_KEY[id]; return { id, key, title: d.museum.rooms[key as keyof typeof d.museum.rooms].title }; });
 ---
 <Base locale={locale} routeId={routeId} title={`${d.museum.title} | LabSound`} description={d.museum.lede}>
   <header class="wrap page-head">
@@ -19,6 +21,9 @@ const first = EXHIBIT_ORDER.find((id) => LIVE_ROUTES.has(id))!;
       <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.wayfind.abxLabel}</a>
     </p>
   </header>
+  <div class="wrap museum-passport">
+    <PassportStrip client:load locale={locale} rooms={passportRooms} gamesHref={pathFor('challenges', locale)} />
+  </div>
   <section class="wrap atlas-wrap" aria-labelledby="atlas-title">
     <h2 id="atlas-title" class="atlas-title">{d.atlas.title}</h2>
     <p class="atlas-lede">{d.atlas.lede}</p>
@@ -34,6 +39,7 @@ const first = EXHIBIT_ORDER.find((id) => LIVE_ROUTES.has(id))!;
   .page-head { padding-block: var(--s-8) var(--s-6); }
   .page-head h1 { font-size: var(--step-5); }
   .museum-actions { margin-top: var(--s-5); }
+  .museum-passport { padding-bottom: var(--s-5); }
   .museum-rooms { padding-top: var(--s-8); scroll-margin-top: calc(var(--header-h) + 16px); }
   .museum-rooms__title { font-size: var(--step-4); margin-bottom: var(--s-5); }
   .museum-note { margin-top: var(--s-5); color: var(--ink-2); }

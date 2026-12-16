@@ -6,7 +6,7 @@ import '../styles/engage.css';
 import type { Locale, RouteId } from '../contracts';
 import { dict, pathFor, LIVE_ROUTES, EXHIBIT_ORDER, ROOM_KEY } from '../lib/i18n';
 import type { SiteRouteId, ExhibitId } from '../lib/i18n/routes';
-import { roomPlace } from '../lib/atlas';
+import { roomPlace, JOURNEYS, STATIONS } from '../lib/atlas';
 import Logo from '../components/Logo.astro';
 import SoundLevel from '../components/engage/SoundLevel';
 import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
@@ -67,6 +67,23 @@ const e = d.engage;
 const eng = engageRoute(routeId);
 const engWords = JSON.stringify({ states: e.debug.states, reasons: e.debug.reasons, yes: e.debug.yes, no: e.debug.no, none: e.debug.none,
   seconds: e.debug.seconds, speedUnit: e.debug.speedUnit, turnedOff: e.turnedOff, hints: e.debug.hints });
+// engNav: when a visitor is on a guided journey (sessionStorage, read in shell.ts) every "next" link on a room must
+// follow the journey's next stop, not the fixed tour order. Both candidates are rendered here; shell.ts picks one.
+const nv = d.engNav;
+const stationName = (sid: string) => { const st = STATIONS.find((x) => x.id === sid)!; return st.terminal ? d.atlas.terminals[sid as keyof typeof d.atlas.terminals] : d.museum.rooms[sid as keyof typeof d.museum.rooms].title; };
+const journeyNext: Record<string, { href: string; title: string; q: string; kicker: string; room: string; done: boolean; aria: string }> = {};
+const hereStation = STATIONS.find((x) => x.route === routeId);
+if (place && hereStation) {
+  for (const j of JOURNEYS) {
+    const at = j.stops.indexOf(hereStation.id);
+    if (at < 0) continue;
+    const nextId = j.stops[at + 1];
+    if (!nextId) { journeyNext[j.id] = { href: pathFor('museum', locale), title: nv.doors.journeyDoneTitle, q: nv.doors.journeyDoneBody, kicker: nv.doors.journeyDone, room: '', done: true, aria: nv.doors.journeyDoneTitle }; continue; }
+    const ns = STATIONS.find((x) => x.id === nextId)!;
+    journeyNext[j.id] = { href: pathFor(ns.route, locale), title: stationName(nextId), q: ns.terminal ? '' : d.museum.rooms[nextId as keyof typeof d.museum.rooms].question, kicker: nv.doors.journeyKicker, room: ns.terminal ? 'challenges' : nextId, done: false, aria: fill(w.next, { name: stationName(nextId) }) };
+  }
+}
+const hasJourneyNext = Object.keys(journeyNext).length > 0;
 const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale) : pathFor('challenge.pitch', locale);
 ---
 <!doctype html>
@@ -98,7 +115,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
       try { var t = localStorage.getItem('labsound.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
   </head>
-  <body data-locale={locale}>
+  <body data-locale={locale} data-route={routeId}>
     <a class="skip-link" href="#main">{d.nav.skip}</a>
     <header class="site-header">
       <div class="site-header__inner wrap">
@@ -112,7 +129,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
           </a>
           <ul class="nav-main">
             {navItems.map((n) => (
-              <li><a href={pathFor(n.id, locale)} aria-current={current(n.id)} title={n.desc}><span class="nav-label">{n.label}</span><span class="nav-desc">{n.desc}</span></a></li>
+              <li><a href={pathFor(n.id, locale)} aria-current={current(n.id)} title={n.desc} data-nav={n.id}><span class="nav-label">{n.label}</span><span class="nav-desc">{n.desc}</span></a></li>
             ))}
           </ul>
           <div class="nav-more">
@@ -159,12 +176,12 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
               ? <a class="roomnav__door" href={pathFor(place.prev, locale)} rel="prev" aria-label={fill(w.prev, { name: roomName(place.prev).title })} title={roomName(place.prev).title}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M14 9H4M8 4L3 9l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
               : <span class="roomnav__door is-off" aria-hidden="true"></span>}
             <a class="roomnav__where" href={pathFor('museum', locale)} title={w.backToMap}>
-              <span class="roomnav__dots" aria-hidden="true">{tour.map((id, i) => <i data-room={ROOM_KEY[id]} class:list={{ 'is-here': i === place.index, 'is-past': i < place.index }} />)}</span>
+              <span class="roomnav__dots" aria-hidden="true">{tour.map((id, i) => <i data-room={ROOM_KEY[id]} data-stamp={id} class:list={{ 'is-here': i === place.index, 'is-past': i < place.index }} />)}</span>
               <span class="roomnav__count">{fill(w.roomOf, { n: place.index + 1, total: place.total })}</span>
             </a>
             {place.next
-              ? <a class="roomnav__door" href={pathFor(place.next, locale)} rel="next" aria-label={fill(w.next, { name: roomName(place.next).title })} title={roomName(place.next).title}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-              : <a class="roomnav__door roomnav__door--abx" href={pathFor('challenge.abx', locale)} rel="next" aria-label={w.abxLabel} title={w.abxLabel}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>}
+              ? <a class="roomnav__door" data-next-nav href={pathFor(place.next, locale)} rel="next" aria-label={fill(w.next, { name: roomName(place.next).title })} title={roomName(place.next).title}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              : <a class="roomnav__door roomnav__door--abx" data-next-nav href={pathFor('challenge.abx', locale)} rel="next" aria-label={w.abxLabel} title={w.abxLabel}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>}
           </nav>
         )}
       </div>
@@ -193,16 +210,16 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <main id="main" tabindex="-1">
       <slot />
       {place && (
-        <nav class="wrap nextroom" aria-label={w.continueLabel}>
+        <nav class="wrap nextroom" aria-label={w.continueLabel} data-journey-next={hasJourneyNext ? JSON.stringify(journeyNext) : undefined}>
           {place.next ? (
-            <a class="nextroom__door" data-room={ROOM_KEY[place.next]} href={pathFor(place.next, locale)} rel="next">
+            <a class="nextroom__door" data-next-door data-room={ROOM_KEY[place.next]} href={pathFor(place.next, locale)} rel="next">
               <span class="nextroom__kicker">{w.nextKicker}</span>
               <strong>{roomName(place.next).title}</strong>
               <span class="nextroom__q">{roomName(place.next).question}</span>
               <span class="nextroom__go" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
             </a>
           ) : (
-            <a class="nextroom__door nextroom__door--abx" href={pathFor('challenge.abx', locale)}>
+            <a class="nextroom__door nextroom__door--abx" data-next-door href={pathFor('challenge.abx', locale)}>
               <span class="nextroom__kicker">{w.lastKicker}</span>
               <strong>{w.abxLabel}</strong>
               <span class="nextroom__q">{w.lastBody}</span>
