@@ -132,7 +132,8 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="1.5" fill="currentColor"/></svg>
           </button>
           <a class="lang" href={pathFor(routeId, other)} hreflang={other} lang={other} data-lang-switch>
-            <span aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>
+            <svg class="lang__globe" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span class="lang__name" aria-hidden="true">{other === 'es' ? 'Español' : 'English'}</span><span class="lang__code" aria-hidden="true">{other.toUpperCase()}</span><span class="visually-hidden">{d.meta.switchTo}</span>
           </a>
           <button class="settings-toggle" type="button" data-settings-open aria-haspopup="dialog" aria-label={`${d.nav.settings}: ${d.nav.theme}, ${d.nav.language}`} title={d.nav.settings}>
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>

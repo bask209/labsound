@@ -60,7 +60,7 @@ document.addEventListener('keydown', (e) => {
   else if (!nav.contains(at)) go(first);
 });
 // Growing the window past the menu breakpoint (shell.css, 1080 px) shows the inline nav: never leave the page scroll-locked.
-matchMedia('(min-width: 1081px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+matchMedia('(min-width: 1200px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
 
 /* Global stop */
 const stopBtn = document.querySelector<HTMLButtonElement>('[data-stop-all]');
