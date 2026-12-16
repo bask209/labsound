@@ -626,6 +626,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await page.goto('/en/museum/dsd');
   const scope = page.locator('section[aria-labelledby="fmt-dsd"]');
   await scope.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island[ssr]').filter({ has: scope })).toHaveCount(0);
   await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
   await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
 
