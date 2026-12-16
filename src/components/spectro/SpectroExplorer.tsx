@@ -96,7 +96,6 @@ export default function SpectroExplorer(p: Props) {
   const mapFrame = useRef<PlotFrame | null>(null);
   const mapHead = useRef<HTMLSpanElement>(null);
   const mapProbe = useRef<HTMLSpanElement>(null);
-  const wantsScene = useRef(false);
   const [sceneRequested, setSceneRequested] = useState(false);
   const labels = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
@@ -191,7 +190,8 @@ export default function SpectroExplorer(p: Props) {
   /* ---- scene lifecycle ---- */
   useEffect(() => {
     const host = stage.current;
-    if (!wantsScene.current || !grid || !host) return;
+    if (!sceneRequested || !grid || !host) return;
+    setBackend(null);
     let cancelled = false;
     const cs = getComputedStyle(host);
     const v = (n: string, f: string) => cs.getPropertyValue(n).trim() || f;
@@ -215,7 +215,6 @@ export default function SpectroExplorer(p: Props) {
     cancelTour();
     ex.current?.dispose();
     ex.current = null;
-    wantsScene.current = false;
     setSceneRequested(false);
     setBackend(null);
     setFlatOnly(true);
@@ -441,15 +440,19 @@ export default function SpectroExplorer(p: Props) {
 
   function switchMode(m: '2d' | '3d') {
     if (m === '3d' && flatOnly) return;
-    if (m === '2d' && sceneRequested && !backend) {
-      wantsScene.current = false;
+    setMode(m);
+    userTookOver();
+    if (stepRef.current != null) goStep(null, false);
+    if (m === '2d') {
       setSceneRequested(false);
+      setBackend(null);
+      return;
     }
-    if (m === '3d' && !sceneRequested) { wantsScene.current = true; setSceneRequested(true); }
-    setMode(m); userTookOver();
-    if (stepRef.current != null) goStep(null, false); // a manual view change ends the guided tour
-    const e = ex.current; if (!e) return;
-    import('./explorerScene').then((mod) => e.go(m === '2d' ? mod.pose2d(e.aspect) : mod.pose3d(e.aspect), 1600));
+    setSceneRequested(true);
+    const e = ex.current;
+    if (e) void import('./explorerScene').then((mod) => {
+      if (ex.current === e && stepRef.current == null) e.go(mod.pose3d(e.aspect), 1600);
+    });
   }
   function reset() { userTookOver(); switchMode(mode); }
 

@@ -190,12 +190,12 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <span class="st__image" ref={(el) => { if (el) { const wPct = Math.max(4, Math.min(1.8, p.mono ? 0 : p.w) * 34); el.style.width = `${wPct}%`; el.style.left = `${50 + p.b * 34}%`; } }} />
           <span class="st__head">◡</span>
         </div>
-        <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('stereo.stageNote')}</p>
         <label class="field"><span class="label">{t('stereo.balance')}: <output>{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span>
-          <input type="range" min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /></label>
+          <input type="range" aria-label={t('stereo.balance')} min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /></label>
         <p class="small st__gesture">{t('engRoomsA.sDrag')}</p>
       </RoomOpening>
       <div class="st__left">
+        <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('stereo.stageNote')}</p>
         <label class="field"><span class="label">{t('stereo.recording')}</span>
           <select value={clipId} onChange={(e) => { stop(); setAudio(null); setWhole(null); setFailed(false); setSample(undefined); setClipId(e.currentTarget.value); }}>
             <ClipOptions clips={clips} locale={locale} />
@@ -203,7 +203,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
         {clip?.native?.channels === 1 && <p class="small note">{clip.concept[locale]}</p>}
         <ClipCredit clip={clip} locale={locale} />
         <label class="field"><span class="label">{t('stereo.width')}: <output>{formatFixed(p.w * 100, 0, locale)} %</output></span>
-          <input type="range" min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /></label>
+          <input type="range" aria-label={t('stereo.width')} min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /></label>
         <label class="if__check"><input type="checkbox" checked={p.inv} onChange={(e) => setP({ ...p, inv: (e.target as HTMLInputElement).checked })} /> {t('stereo.invert')}</label>
         <label class="if__check"><input type="checkbox" checked={p.mono} onChange={(e) => setP({ ...p, mono: (e.target as HTMLInputElement).checked })} /> {t('stereo.monoTry')}</label>
         {p.mono && <p class="small note">{t('stereo.monoWarn')}</p>}

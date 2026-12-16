@@ -1113,9 +1113,13 @@ table.data.method__params td { white-space: normal; text-align: left; }
 /* ================= end ux/perception lane (loudness) ================= */
 
 /* Play-first Wave Room field */
-.room-opener .if__stage { background: #362477; aspect-ratio: auto; height: clamp(180px, 34vh, 320px); }
+.room-opener .if { grid-template-columns: minmax(0, min(56%, 570px)) minmax(0, 1fr); gap: var(--s-4); }
+.room-opener .if__stage { background: #362477; overflow: visible; }
+.room-opener .if__canvas { border-radius: inherit; }
+.room-opener .if__scale { background: var(--paper); }
+@media (max-width: 740px) { .room-opener .if { grid-template-columns: minmax(0, 1fr); } }
 .room-opener .if__try { margin: 8px 0 0; }
-.room-opener > astro-island > .if { display: block; margin-top: var(--s-3); }
+.if__opening > p { margin: var(--s-3) 0 0; }
 
 /* Play-first Fourier trace */
 .ff .room-play__visual .ff__plot { display: block; height: clamp(145px, 25vh, 240px); }
@@ -1146,3 +1150,11 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .fu .clip-player__play, .fu .room-play__toggle { inline-size: 9rem; min-height: 50px; }
 .fu .clip-player__seek { min-width: 84px; flex-basis: 110px; }
 .fu .clip-player__safety { margin: 0; }
+
+@media (max-width: 480px) {
+  .fu .room-play__action .clip-player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .fu .clip-player__play, .fu .room-play__toggle { inline-size: 7rem; }
+  .fu .clip-player__safety { grid-column: 1 / -1; }
+  .fu .clip-player__time { font-size: .75rem; white-space: nowrap; }
+}
+.fu .clip-player__play.btn:is(:hover, :active), .ll__run.btn:is(:hover, :active) { transform: none; }

@@ -11,7 +11,8 @@ import ClipPlayer from '../ClipPlayer';
 import SpectroExplorer from './SpectroExplorer';
 
 import { stampRoom } from '../../lib/engagement/progress';
-import { onPosition } from '../../lib/state/transport';
+import { onPosition, publishPosition } from '../../lib/state/transport';
+import { stopAll } from '../../lib/state/audio';
 import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
 
 interface S { clip: string; channel: 'mid' | 'left' | 'right'; settings: SpectroSettings }
@@ -52,11 +53,13 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   }, [clip?.id]);
 
   const audio = loaded?.clip === clip?.id ? loaded?.audio : null;
+  const playing = useRef(false);
   useEffect(() => {
     setReveal(undefined);
     if (!audio) return;
-    return onPosition((_time, playing) => {
-      if (!playing) return;
+    return onPosition((_time, active) => {
+      playing.current = active;
+      if (!active) return;
       setReveal((current) => current ?? t('engRoomsA.uReveal'));
       if (!earned.current) {
         earned.current = true;
@@ -82,7 +85,12 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
       <div class="fu__controls">
         <div class="field">
           <label for="fu-clip">{t('samples.choose')}</label>
-          <select id="fu-clip" value={s.clip} onChange={(e) => { setCursor(null); setS({ ...s, clip: (e.target as HTMLSelectElement).value }); }}>
+          <select id="fu-clip" value={s.clip} onChange={(e) => {
+            if (playing.current) stopAll();
+            publishPosition(0, false);
+            setCursor(null);
+            setS({ ...s, clip: e.currentTarget.value });
+          }}>
             <ClipOptions clips={clips} locale={locale} />
           </select>
         </div>

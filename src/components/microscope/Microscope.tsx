@@ -178,10 +178,10 @@ export default function Microscope({ locale }: { locale: Locale }) {
       </RoomOpening>
       {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
       <label class="field mic__zoom"><span class="label">{t('microscope.zoom')}: <output>{t('microscope.zoomOut', { n: formatNumber(span, locale), ms: formatFixed((span / fs) * 1000, 2, locale) })}</output></span>
-        <input type="range" min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></label>
+        <input type="range" aria-label={t('microscope.zoom')} min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></label>
       <div class="mic__controls">
         <label class="field"><span class="label">{t('microscope.signalF')}: <output>{formatNumber(f, locale)} Hz</output></span>
-          <input type="range" min={50} max={30000} step={10} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /></label>
+          <input type="range" aria-label={t('microscope.signalF')} min={50} max={30000} step={10} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /></label>
         <div class="seg" role="group" aria-label={t('microscope.sampleRate')}>
           {RATES.map((r) => <button type="button" aria-pressed={fs === r} onClick={() => setFs(r)}>{formatNumber(r / 1000, locale)} kHz</button>)}
         </div>
@@ -197,7 +197,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
           <h3>{t('microscope.errorTitle')}</h3>
           <p>{t('microscope.errorBody')}</p>
           <label class="field"><span class="label">{t('microscope.bits')}: <output>{bits}</output></span>
-            <input type="range" min={2} max={24} step={1} value={bits} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /></label>
+            <input type="range" aria-label={t('microscope.bits')} min={2} max={24} step={1} value={bits} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /></label>
           <div class="seg" role="group" aria-label={t('microscope.dither')}>
             <button type="button" aria-pressed={dither === 'none'} onClick={() => setDither('none')}>{t('microscope.ditherNone')}</button>
             <button type="button" aria-pressed={dither === 'tpdf'} onClick={() => setDither('tpdf')}>{t('microscope.ditherTpdf')}</button>

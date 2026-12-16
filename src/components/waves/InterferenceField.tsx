@@ -5,7 +5,7 @@
  * instantaneous pressure p(x,t) = Re(C(x)·e^{iωt}). Level at the listener is |C| relative to one source alone at 1 m.
  * No reflections, no air absorption, no directivity. Rendering is visual slow motion; the audio is real time.
  */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { playLoop, type LoopHandle } from '../../lib/state/synth';
@@ -39,6 +39,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const [mode, setMode] = useState<'pressure' | 'level'>('pressure');
   const [playing, setPlaying] = useState(false);
   const [quietDip, setQuietDip] = useState<number>();
+  const [paintVersion, setPaintVersion] = useState(0);
   const [stamped, setStamped] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState(false);
@@ -48,7 +49,6 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const box = useRef<HTMLDivElement>(null);
   const loop = useRef<LoopHandle | null>(null);
   const drag = useRef<Key | null>(null);
-  const reduced = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, []);
 
   const ph: [number, number] = [0, opp ? Math.PI : 0];
   const amp: [number, number] = [1, 1];
@@ -62,21 +62,34 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const dip = levelDb - single;
   useEffect(() => {
     if (changed && dip < -20 && quietDip === undefined) {
-      setQuietDip(-dip);
+      setQuietDip(mag < 1e-6 ? Infinity : -dip);
       setStamped(stampRoom('exhibit.waves'));
     }
-  }, [changed, dip, quietDip]);
+  }, [changed, dip, mag, quietDip]);
 
+  useEffect(() => {
+    const repaint = () => setPaintVersion((v) => v + 1);
+    const observer = new ResizeObserver(repaint);
+    if (box.current) observer.observe(box.current);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    motion.addEventListener('change', repaint);
+    addEventListener('labsound:theme', repaint);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener('change', repaint);
+      removeEventListener('labsound:theme', repaint);
+    };
+  }, []);
   // Render: precompute complex field on a coarse grid, animate phase.
   useEffect(() => {
     const canvas = cv.current; if (!canvas) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const rect = canvas.getBoundingClientRect();
     const gw = Math.max(80, Math.min(260, Math.round(rect.width / 4))), gh = Math.round((gw * H) / W);
     const re = new Float32Array(gw * gh), im = new Float32Array(gw * gh);
-    let maxMag = 0;
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
       const v = fieldAt({ x: ((i + 0.5) / gw) * W, y: ((j + 0.5) / gh) * H }, pos.s1, pos.s2, f, amp, ph);
-      re[j * gw + i] = v.re; im[j * gw + i] = v.im; maxMag = Math.max(maxMag, Math.hypot(v.re, v.im));
+      re[j * gw + i] = v.re; im[j * gw + i] = v.im;
     }
     const off = document.createElement('canvas'); off.width = gw; off.height = gh;
     const octx = off.getContext('2d')!; const img = octx.createImageData(gw, gh);
@@ -116,9 +129,8 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
       if (mode === 'pressure' && !reduced) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    void maxMag;
     return () => cancelAnimationFrame(raf);
-  }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode]);
+  }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode, paintVersion]);
 
   // Audio: tone at f whose level follows |C| at the listener (fixed mapping, never normalised).
   const toneFor = (m: number) => {
@@ -173,40 +185,41 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const verdict = dip < -10 ? t('field.destructive') : dip > 3 ? t('field.constructive') : t('field.between');
 
   return (
-    <>
-    <RoomOpening locale={locale} question={t('engRoomsA.wQuestion')} correct="yes"
-      options={[{ id: 'yes', label: t('engRoomsA.wYes') }, { id: 'no', label: t('engRoomsA.wNo') }]}
-      reveal={quietDip === undefined ? undefined : t('engRoomsA.wReveal', { dip: formatFixed(quietDip, 0, locale) })}
-      stamped={stamped} action={<RoomPlayButton play={t('field.listen')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
-      <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />
-        {handle('s1', t('field.source1'))}
-        {handle('s2', t('field.source2'))}
-        {handle('ear', t('field.listener'))}
-        <span class="if__scale" aria-hidden="true">1 m</span>
-      </div>
-      <p class="small if__try">{t('engRoomsA.wTry')}</p>
-    </RoomOpening>
-    <div class="if">
-      <div class="if__side">
-        <div class="cluster">
-          {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
-          <div class="seg" role="group" aria-label={t('field.view')}>
-            <button type="button" aria-pressed={mode === 'pressure'} onClick={() => setMode('pressure')}>{t('field.pressure')}</button>
-            <button type="button" aria-pressed={mode === 'level'} onClick={() => setMode('level')}>{t('field.level')}</button>
+    <div class="if__opening">
+      <RoomOpening locale={locale} question={t('engRoomsA.wQuestion')} correct="yes"
+        options={[{ id: 'yes', label: t('engRoomsA.wYes') }, { id: 'no', label: t('engRoomsA.wNo') }]}
+        reveal={quietDip === undefined ? undefined : quietDip === Infinity
+          ? t('engRoomsA.wSilent') : t('engRoomsA.wReveal', { dip: formatFixed(quietDip, 0, locale) })}
+        stamped={stamped} action={<RoomPlayButton play={t('engRoomsA.wPlay')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
+        <div class="if">
+          <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+            <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />
+            {handle('s1', t('field.source1'))}
+            {handle('s2', t('field.source2'))}
+            {handle('ear', t('field.listener'))}
+            <span class="if__scale" aria-hidden="true">1 m</span>
+          </div>
+          <div class="if__side">
+            <p class="small if__try">{t('engRoomsA.wTry')}</p>
+            <div class="cluster">
+              {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
+              <div class="seg" role="group" aria-label={t('field.view')}>
+                <button type="button" aria-pressed={mode === 'pressure'} onClick={() => setMode('pressure')}>{t('field.pressure')}</button>
+                <button type="button" aria-pressed={mode === 'level'} onClick={() => setMode('level')}>{t('field.level')}</button>
+              </div>
+            </div>
+            <label class="field"><span class="label">{t('waves.frequency')}: <output>{formatNumber(f, locale)} Hz · λ = {formatFixed(lambda, 2, locale)} m</output></span>
+              <input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /></label>
+            <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
+            <dl class="readouts" aria-live="polite">
+              <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m = {formatFixed(dCycles, 2, locale)} λ</dd></div>
+              <div><dt>{t('field.atEar')}</dt><dd>{formatFixed(dip, 1, locale)} dB</dd><dd>{verdict}</dd></div>
+            </dl>
           </div>
         </div>
-        <label class="field"><span class="label">{t('waves.frequency')}: <output>{formatNumber(f, locale)} Hz · λ = {formatFixed(lambda, 2, locale)} m</output></span>
-          <input type="range" min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /></label>
-        <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
-        <dl class="readouts" aria-live="polite">
-          <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m = {formatFixed(dCycles, 2, locale)} λ</dd></div>
-          <div><dt>{t('field.atEar')}</dt><dd>{formatFixed(dip, 1, locale)} dB</dd><dd>{verdict}</dd></div>
-        </dl>
-        <p class="small">{t('field.task')}</p>
-        <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('field.simNote')}</p>
-      </div>
+      </RoomOpening>
+      <p class="small">{t('field.task')}</p>
+      <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('field.simNote')}</p>
     </div>
-    </>
   );
 }

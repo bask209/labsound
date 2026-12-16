@@ -49,24 +49,24 @@ const related = p.related.map((id) => {
     <RoomArt room={p.room} class="room-intro__art" />
     <div class="wrap room-intro__inner">
       {playFirst ? <h1>{p.title}</h1> : <>
-      <div class="room-intro__text">
-        <p class="room-intro__name">{p.title}</p>
-        <h1>{p.question}</h1>
-      </div>
-      <p class="room-intro__lede" data-glossary-scope>{p.intro}</p>
+        <div class="room-intro__text">
+          <p class="room-intro__name">{p.title}</p>
+          <h1>{p.question}</h1>
+        </div>
+        <p class="room-intro__lede" data-glossary-scope>{p.intro}</p>
       </>}
     </div>
   </header>
   {!playFirst && <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>}
   <div class:list={['wrap', 'room-body', { 'room-body--play': playFirst }]} data-depth-scope>
-  {playFirst && <>
-    <section class="room-section room-opener" aria-label={p.title}><slot name="opener" /></section>
-    <details class="room-why">
-      <summary>{p.whyLabel ?? d.exhibit.whatYouCanConclude}</summary>
-      <div data-glossary-scope><h2>{p.question}</h2><p>{p.intro}</p></div>
-    </details>
-    <div class="room-depth"><DepthSwitch client:load locale={p.locale} /></div>
-  </>}
+    {playFirst && <>
+      <section class="room-section room-opener" aria-label={p.title}><slot name="opener" /></section>
+      <details class="room-why">
+        <summary>{p.whyLabel ?? d.exhibit.whatYouCanConclude}</summary>
+        <div data-glossary-scope><h2>{p.question}</h2><p>{p.intro}</p></div>
+      </details>
+      <div class="room-depth"><DepthSwitch client:load locale={p.locale} /></div>
+    </>}
     <slot />
   </div>
   <section class="wrap room-close" aria-label={d.common.limitations}>
