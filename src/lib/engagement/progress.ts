@@ -37,9 +37,9 @@ export function getProgress(): Progress {
   } catch { return { ...EMPTY, stamps: {} }; }
 }
 
-function save(p: Progress): void {
+function save(p: Progress, stamped?: ExhibitId): void {
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* storage blocked: progress is simply not kept */ }
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PROGRESS_EVENT));
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PROGRESS_EVENT, stamped ? { detail: { stamped } } : undefined));
 }
 
 /** Stamp a room when its key action is done. Returns true only the first time (for a one-off celebration). */
@@ -47,7 +47,7 @@ export function stampRoom(id: ExhibitId, now = new Date()): boolean {
   const p = getProgress();
   if (p.stamps[id]) return false;
   p.stamps[id] = now.toISOString();
-  save(p);
+  save(p, id); // listeners get detail.stamped so the page can show the stamp moment (StampToast)
   return true;
 }
 

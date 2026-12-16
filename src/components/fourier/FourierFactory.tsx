@@ -53,7 +53,6 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   const labels = dict(locale).spatial;
   const [edited, setEdited] = useState(false);
   const [heardEdit, setHeardEdit] = useState(false);
-  const [stamped, setStamped] = useState(false);
 
   const partials = useMemo(() => mix.amps.map((a, i) => ({ n: i + 1, amp: a, phase: mix.phases[i] })).filter((p) => p.amp > 1e-6), [mix]);
   const focus = hover ?? selection;
@@ -82,7 +81,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (playing && edited && !heardEdit && partials.some((p) => p.n * mix.f0 < AUDIBLE_LIMIT)) {
       setHeardEdit(true);
-      setStamped(stampRoom('exhibit.fourier'));
+      stampRoom('exhibit.fourier');
     }
   }, [playing, edited, heardEdit, partials, mix.f0]);
 
@@ -197,7 +196,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       <RoomOpening locale={locale} question={t('engRoomsA.fQuestion')} correct="change"
         options={[{ id: 'change', label: t('engRoomsA.fChange') }, { id: 'same', label: t('engRoomsA.fSame') }]}
         reveal={heardEdit ? t('engRoomsA.fReveal', { count: formatNumber(partials.length, locale) }) : undefined}
-        stamped={stamped} action={<>
+        action={<>
           <RoomPlayButton play={t('fourier.listen')} stop={t('common.stop')} disabled={busy} playing={playing} onClick={toggle} />
           <button type="button" class="btn ff__extra" onClick={() => setAmp(1, mix.amps[1] > 0 ? 0 : 0.65)}>
             {t(mix.amps[1] > 0 ? 'engRoomsA.fUndo' : 'engRoomsA.fEdit')}

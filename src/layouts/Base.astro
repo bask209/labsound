@@ -9,6 +9,7 @@ import type { SiteRouteId, ExhibitId } from '../lib/i18n/routes';
 import { roomPlace, JOURNEYS, STATIONS } from '../lib/atlas';
 import Logo from '../components/Logo.astro';
 import SoundLevel from '../components/engage/SoundLevel';
+import StampToast from '../components/engage/StampToast';
 import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
 import { engageRoute } from '../lib/engagement/routes';
 
@@ -308,5 +309,6 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <script>
       import '../scripts/shell';
     </script>
+    <StampToast client:load locale={locale} />
   </body>
 </html>

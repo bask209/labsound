@@ -1977,6 +1977,7 @@ const es: Dict = {
   engCore: {
     predict: { guessLabel: 'Tu predicción', optional: 'Si quieres, adivina primero y luego pruébalo.', nowListen: 'Ahora pruébalo y compruébalo.', right: '¡Acertaste!', wrong: 'No exactamente. Esto es lo que pasó.' },
     passport: { stamped: 'Sello de sala conseguido', count: '{n} de {total} salas' },
+    toast: { continue: 'Continuar: {room}', title: 'Sello de sala conseguido · {n} de {total}', next: 'Siguiente: {room}', done: 'Las {total} salas completas', results: 'Mis resultados', dismiss: 'Cerrar' },
   },
 
   // ---- Engagement lane L1 audio reliability (Sol). Add this lane's keys ONLY inside this block.
@@ -2084,6 +2085,8 @@ const es: Dict = {
     lNone: 'Ninguna',
     lSome: 'Al menos una',
     lReveal: 'Comprimiste {count} muestras al {pct}% de su tamaño original. Al decodificarlas, cambiaron {diffs}.',
+    lHearOriginal: 'Oír el original',
+    lHearDecoded: 'Oír la copia decodificada',
     lWait: 'Comparando muestras…',
     lError: 'No se pudo completar la comprobación. Vuelve a intentarlo.',
     sQuestion: '¿Puedes mover el sonido entre los altavoces?',
@@ -2096,6 +2099,7 @@ const es: Dict = {
     mQuestion: '¿Puede bajar el tono si tomas menos muestras?',
     mYes: 'Sí, puede bajar',
     mNo: 'No, se mantiene',
+    mAliasLegend: 'Alias que se oye ({f})',
     mDemo: 'Probar muestreo a 8 kHz',
     mPlay: 'Reproducir el tono muestreado',
     mReveal: 'Muestreaste un tono de {input} Hz a {rate} kHz. Al superar la mitad de esa tasa, el tono se pliega a {heard} Hz.',

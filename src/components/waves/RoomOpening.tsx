@@ -1,15 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import type { Locale } from '../../contracts';
-import { translate } from '../../lib/i18n';
 import Predict, { type PredictOption } from '../engage/Predict';
 
-export default function RoomOpening({ locale, question, options, correct, reveal, stamped, action, children }: {
+export default function RoomOpening({ locale, question, options, correct, reveal, action, children }: {
   locale: Locale;
   question: string;
   options: PredictOption[];
   correct?: string;
   reveal?: string;
-  stamped: boolean;
   action: ComponentChildren;
   children: ComponentChildren;
 }) {
@@ -19,7 +17,6 @@ export default function RoomOpening({ locale, question, options, correct, reveal
         <p role="status">{reveal}</p>
       </Predict>
       <div class="room-play__action">{action}</div>
-      <div role="status" class="room-play__earned">{stamped && <span class="stamp">{translate(locale, 'engCore.passport.stamped')}</span>}</div>
       <div class="room-play__visual">{children}</div>
     </div>
   );

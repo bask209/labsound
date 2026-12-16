@@ -4,11 +4,13 @@ import Base from '../layouts/Base.astro';
 import RoomGrid from '../components/RoomGrid.astro';
 import MuseumAtlas from '../components/atlas/MuseumAtlas';
 import PassportStrip from '../components/engage/PassportStrip';
+import MuseumMainButton from '../components/engage/MuseumMainButton';
 import { dict, pathFor, EXHIBIT_ORDER, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), w = d.wayfind;
 const first = EXHIBIT_ORDER.find((id) => LIVE_ROUTES.has(id))!;
+const firstTitle = d.museum.rooms[ROOM_KEY[first] as keyof typeof d.museum.rooms].title;
 const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id) => { const key = ROOM_KEY[id]; return { id, key, title: d.museum.rooms[key as keyof typeof d.museum.rooms].title }; });
 ---
 <Base locale={locale} routeId={routeId} title={`${d.museum.title} | LabSound`} description={d.museum.lede}>
@@ -16,7 +18,7 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
     <h1>{d.museum.title}</h1>
     <p class="lede">{d.museum.lede}</p>
     <p class="cluster museum-actions">
-      <a class="btn btn--solid" href={pathFor(first, locale)}>{w.museumStart}: {d.museum.rooms[ROOM_KEY[first] as keyof typeof d.museum.rooms].title}</a>
+      <MuseumMainButton client:load locale={locale} firstHref={pathFor(first, locale)} firstLabel={`${w.museumStart}: ${firstTitle}`} />
       <a class="btn" href="#rooms">{w.museumPick}</a>
       <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.wayfind.abxLabel}</a>
     </p>

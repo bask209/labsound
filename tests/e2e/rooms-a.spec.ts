@@ -12,7 +12,8 @@ const rooms = [
 ] as const;
 
 const action = (page: Page) => page.locator('.room-play__action button').first();
-const stamp = (page: Page) => page.locator('.room-play__earned .stamp');
+// The stamp moment is the global toast (StampToast), not an inline message in the room.
+const stamp = (page: Page) => page.locator('.stamp-toast__card');
 const reveal = (page: Page) => page.locator('.predict__reveal');
 const passport = (page: Page, id: string) => page.evaluate((key) =>
   JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.[`exhibit.${key}`] ?? null, id);
@@ -92,6 +93,8 @@ test('Waves reveals cancellation and awards one stamp, with stable playback', as
   await page.locator('.predict__opt').first().click();
   await playThenStopAtSamePoint(page);
   expect(await passport(page, 'waves')).toBeNull();
+  await action(page).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
   const listener = page.getByRole('button', { name: /^Listener:/ });
   await listener.press('Shift+ArrowUp');
   await page.getByLabel('Speaker 2 in opposite polarity').check();
@@ -108,13 +111,15 @@ test('Waves reveals cancellation and awards one stamp, with stable playback', as
   expect((await field.boundingBox())!.y).toBe(plot.y);
   await page.mouse.up();
   await expect(reveal(page)).toContainText('the two waves cancel each other');
-  await expect(stamp(page)).toHaveText(/Room stamp earned/);
+  await expect(stamp(page)).toContainText(/Room stamp earned · 1 of 12/);
+  await expect(stamp(page).getByRole('link', { name: /Next: Fourier Factory/ })).toBeVisible();
   const original = await passport(page, 'waves');
   expect(original).toBeTruthy();
   await page.evaluate(() => window.scrollTo(0, 0));
   await screenshot(page, 'waves-stamp');
   await page.reload();
   await page.getByLabel('Speaker 2 in opposite polarity').check();
+  await action(page).click();
   await expect(reveal(page)).toBeVisible();
   await expect(stamp(page)).toHaveCount(0);
   expect(await passport(page, 'waves')).toBe(original);
@@ -145,6 +150,8 @@ test('Stereo earns the stamp by moving the sound', async ({ page }) => {
   await open(page, 'stereo');
   await playThenStopAtSamePoint(page);
   expect(await passport(page, 'stereo')).toBeNull();
+  await action(page).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
   const balance = page.getByRole('slider', { name: /^Balance/ });
   await balance.focus();
   await balance.press('End');
@@ -166,7 +173,7 @@ test('Lossless reveals measured changes after verification', async ({ page }) =>
   await expect(reveal(page)).toHaveCount(0);
   await action(page).click();
   await expect(reveal(page)).toContainText('changed 0 samples');
-  await expect(stamp(page)).toHaveCount(1);
+  expect(await passport(page, 'lossless')).toBeTruthy();
 });
 
 test('Frequency map probes and plays without WebGL', async ({ page }) => {
@@ -186,8 +193,17 @@ test('Frequency map probes and plays without WebGL', async ({ page }) => {
   await map.focus();
   await map.press('ArrowRight');
   await map.press('Enter');
+  // Probing while silent earns nothing: the visitor has to hear it.
+  expect(await passport(page, 'frequency')).toBeNull();
+  await action(page).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await passport(page, 'frequency')).toBeNull();
+  await map.press('ArrowRight');
+  await map.press('Enter');
   await expect(reveal(page)).toContainText(/You picked .*Hz/);
   await expect(stamp(page)).toBeVisible();
+  expect(await passport(page, 'frequency')).toBeTruthy();
+  await action(page).click();
   await playThenStopAtSamePoint(page);
 });
 
@@ -221,4 +237,108 @@ test('Frequency context loss closes the tour and restores the CPU map', async ({
   await expect(page.locator('.sx__card, .sx__status, .sx__gl')).toHaveCount(0);
   await expect(page.locator('.sx__stage')).toHaveAttribute('data-cpu', '');
   await expect(page.locator('.sx__map')).toBeVisible();
+});
+
+test('Stereo: nudging the balance in silence earns nothing; hearing it does', async ({ page }) => {
+  await open(page, 'stereo');
+  const balance = page.getByRole('slider', { name: /^Balance/ });
+  await balance.focus();
+  await balance.press('End');
+  await expect(reveal(page)).toHaveCount(0);
+  expect(await passport(page, 'stereo')).toBeNull();
+  await expect(action(page)).toBeEnabled();
+  await action(page).click();
+  await expect(reveal(page)).toContainText(/left channel.*right speaker/);
+  expect(await passport(page, 'stereo')).toBeTruthy();
+});
+
+test('Waves: flipping the polarity in silence earns nothing', async ({ page }) => {
+  await open(page, 'waves');
+  await page.getByLabel('Speaker 2 in opposite polarity').check();
+  await page.getByRole('button', { name: /^Listener:/ }).press('Shift+ArrowUp');
+  await expect(reveal(page)).toHaveCount(0);
+  expect(await passport(page, 'waves')).toBeNull();
+});
+
+test('Waves: a slow drag through the field reaches the quiet spot while the tone plays', async ({ page }) => {
+  await open(page, 'waves');
+  await page.getByLabel('Speaker 2 in opposite polarity').check();
+  await action(page).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
+  const field = page.locator('.if__stage');
+  await field.scrollIntoViewIfNeeded();
+  const plot = (await field.boundingBox())!;
+  const ear = (await page.getByRole('button', { name: /^Listener:/ }).boundingBox())!;
+  const x = ear.x + ear.width / 2;
+  await page.mouse.move(x, ear.y + ear.height / 2);
+  await page.mouse.down();
+  for (let y = plot.y + 4; y < plot.y + plot.height - 4; y += 2) await page.mouse.move(x, y);
+  await page.mouse.up();
+  await expect(reveal(page)).toContainText(/quieter|silent/);
+  expect(await passport(page, 'waves')).toBeTruthy();
+});
+
+test('Frequency Universe repaints the map after the 3D view falls back', async ({ page }) => {
+  await page.route(/\/explorerScene[.-][^/]+\.js$/, (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      export const pose2d = () => ({ morph: 0 });
+      export const pose3d = () => ({ morph: 1 });
+      export async function createExplorer(host, config) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'sx__gl';
+        canvas.addEventListener('webglcontextlost', config.onLost);
+        host.prepend(canvas);
+        // Like the real scene: taking over the shared stage wipes the 2D map canvas.
+        const map = host.querySelector('.sx__map');
+        if (map) { map.width = map.width; }
+        return { backend: 'Test renderer', aspect: 1, pose: pose3d(), go() {}, onFrame() {}, invalidate() {}, setDrift() {}, setHighlight() {}, setPlayhead() {},
+          project() { return { x: 0, y: 0, ok: true }; }, dispose() { canvas.remove(); } };
+      }
+    `,
+  }));
+  await open(page, 'frequency');
+  const painted = () => page.locator('.sx__map').evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d')!;
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const bg = [data[0], data[1], data[2], data[3]];
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] !== bg[0] || data[i + 1] !== bg[1] || data[i + 2] !== bg[2] || data[i + 3] !== bg[3]) n++;
+    return n;
+  });
+  await expect.poll(painted).toBeGreaterThan(5000);
+  const before = await painted();
+  await page.getByRole('button', { name: '3D landscape' }).click();
+  await expect(page.locator('.sx__gl')).toHaveCount(1);
+  await page.locator('.sx__gl').dispatchEvent('webglcontextlost', { cancelable: true });
+  await expect(page.locator('.sx__gl')).toHaveCount(0);
+  await expect(page.locator('.sx__stage')).toHaveAttribute('data-cpu', '');
+  await expect.poll(painted).toBeGreaterThan(before * 0.9);
+});
+
+test('Microscope: the aliasing demo zooms to the fold and the lens badge sits outside the plot', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, 'microscope');
+  await page.getByRole('button', { name: 'Try 8 kHz sampling' }).click();
+  await expect(page.locator('.mic .k--c')).toContainText(/3,000 Hz/);
+  const canvas = (await page.locator('.mic__scope canvas').boundingBox())!;
+  const lens = (await page.locator('.mic__lens').boundingBox())!;
+  expect(lens.y + lens.height).toBeLessThanOrEqual(canvas.y + 1);
+});
+
+test('Stamp toast: shows the count and the next room, can be dismissed, and Museum continues from it', async ({ page }) => {
+  await page.goto('/en/museum');
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Start with the first room/ })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem('labsound.progress', JSON.stringify({ v: 1, stamps: { 'exhibit.waves': new Date().toISOString(), 'exhibit.fourier': new Date().toISOString() } }));
+    window.dispatchEvent(new CustomEvent('labsound:progress', { detail: { stamped: 'exhibit.fourier' } }));
+  });
+  const toast = page.locator('.stamp-toast__card');
+  await expect(toast).toContainText('Room stamp earned · 2 of 12');
+  await expect(toast.getByRole('link', { name: /Next: Frequency Universe/ })).toBeVisible();
+  await expect(page.locator('[data-museum-main="continue"]')).toContainText('Continue: Frequency Universe');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
+  await toast.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(toast).toHaveCount(0);
 });

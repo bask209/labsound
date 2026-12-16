@@ -111,3 +111,16 @@
 .predict__reveal { animation: predict-in .25s var(--ease, ease-out); }
 @keyframes predict-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .predict__reveal { animation: none; } .predict__opt { transition: none; } }
+
+/* ---- Stamp toast: the stamp moment with the next step (fix lane roomsA) ---- */
+.stamp-toast { position: fixed; z-index: 61; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
+body:has(.clip-dock) .stamp-toast { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 92px); }
+.stamp-toast__card { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); max-width: 440px; width: 100%; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: var(--radius-field, 16px); background: var(--ink); color: var(--wall); box-shadow: var(--shadow-lift, 0 12px 32px -12px rgba(0,0,0,.5)); animation: stamp-toast-in .25s var(--ease, ease-out); }
+.stamp-toast__mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mint); color: #1A0B47; font-weight: 800; }
+.stamp-toast__text { display: grid; gap: 2px; min-width: 0; font-size: var(--step--1); }
+.stamp-toast__go { color: var(--lemon); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; }
+.stamp-toast__close { min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: 700 1.4rem/1 var(--font-text); cursor: pointer; }
+.stamp-toast__close:hover { background: rgba(255,255,255,.14); }
+@media (min-width: 720px) { .stamp-toast { left: auto; justify-content: flex-end; right: max(16px, env(safe-area-inset-right)); width: min(440px, calc(100vw - 32px)); } }
+@keyframes stamp-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stamp-toast__card { animation: none; } }

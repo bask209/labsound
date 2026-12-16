@@ -1975,6 +1975,7 @@ const en = {
   engCore: {
     predict: { guessLabel: 'Your guess', optional: 'Guess first if you like, then try it.', nowListen: 'Now try it and see.', right: 'You called it.', wrong: 'Not quite. Here is what happened.' },
     passport: { stamped: 'Room stamp earned', count: '{n} of {total} rooms' },
+    toast: { continue: 'Continue: {room}', title: 'Room stamp earned · {n} of {total}', next: 'Next: {room}', done: 'All {total} rooms done', results: 'My Results', dismiss: 'Dismiss' },
   },
 
   // ---- Engagement lane L1 audio reliability (Sol). Add this lane's keys ONLY inside this block.
@@ -2082,6 +2083,8 @@ const en = {
     lNone: 'Zero',
     lSome: 'At least one',
     lReveal: 'You compressed {count} samples to {pct}% of their original size. Decoding changed {diffs} samples.',
+    lHearOriginal: 'Hear the original',
+    lHearDecoded: 'Hear the decoded copy',
     lWait: 'Checking samples…',
     lError: 'The check could not finish. Try again.',
     sQuestion: 'Can you move the sound between speakers?',
@@ -2094,6 +2097,7 @@ const en = {
     mQuestion: 'Can fewer samples make the pitch drop?',
     mYes: 'Yes, it can drop',
     mNo: 'No, pitch stays put',
+    mAliasLegend: 'Alias heard ({f})',
     mDemo: 'Try 8 kHz sampling',
     mPlay: 'Play the sampled tone',
     mReveal: 'You sampled a {input} Hz tone at {rate} kHz. Above half the sample rate, it folds to {heard} Hz.',
