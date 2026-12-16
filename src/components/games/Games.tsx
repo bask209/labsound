@@ -10,6 +10,7 @@ import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/st
 import type { Comparison } from '../../lib/compare/pipeline';
 import { AnalysisClient } from '../../lib/worker-client';
 import { recordPractice } from '../../lib/engagement/practice';
+import { listeningExcerpt } from './listening-excerpt';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { toneSamples } from '../../lib/dsp/stimuli';
@@ -64,7 +65,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
         if (!master || !mystery) continue;
         try {
           const [a, b] = await Promise.all([loadVariant(candidate, master), loadVariant(candidate, mystery)]);
-          const cc = await analysis.compare(a, b);
+          const cc = await analysis.compare(listeningExcerpt(a), listeningExcerpt(b));
           if (cc.eligible && cc.gain.status !== 'refused') { c = cc; clip = candidate; break; }
         } catch { /* Try the next recording if this format fails to decode. */ }
       }
@@ -294,6 +295,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   const [taps, setTaps] = useState<number[]>([]);
   const [phase, setPhase] = useState<'idle' | 'ready' | 'listen' | 'input' | 'feedback'>('idle');
   const [lit, setLit] = useState<number | null>(null);
+  const [litStep, setLitStep] = useState<number | null>(null);
   const [replay, setReplay] = useState<'target' | 'mine' | null>(null);
   const [round, setRound] = useState(1);
   const [score, setScore] = useState(0);
@@ -316,10 +318,14 @@ export function AudioMemory({ locale }: { locale: Locale }) {
       await getAudioContext();
       if (request.current !== id || generation !== stopAllGeneration()) return;
       const sounds = notes.map((i) => tone(NOTES[i], NOTE_MS));
-      setLit(notes[0]);
-      for (const [index, note] of notes.entries()) {
-        if (index > 0) timers.push(setTimeout(() => setLit(note), index * (NOTE_MS + GAP_MS)));
-        timers.push(setTimeout(() => setLit(null), index * (NOTE_MS + GAP_MS) + NOTE_MS));
+      const highlight = (index: number | null) => {
+        if (cue) setLit(index === null ? null : notes[index]);
+        else setLitStep(index);
+      };
+      highlight(0);
+      for (let index = 0; index < notes.length; index++) {
+        if (index > 0) timers.push(setTimeout(() => highlight(index), index * (NOTE_MS + GAP_MS)));
+        timers.push(setTimeout(() => highlight(null), index * (NOTE_MS + GAP_MS) + NOTE_MS));
       }
       heard = (await playOnce('memory-passage', phrase(sounds, GAP_MS), FS, -28)) === 'completed';
     } catch {
@@ -329,6 +335,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
       if (request.current === id) {
         setLit(null);
         setReplay(null);
+        setLitStep(null);
         if (cue) setPhase(heard ? 'input' : 'ready');
       }
     }
@@ -374,10 +381,11 @@ export function AudioMemory({ locale }: { locale: Locale }) {
     setPhase('idle');
   }
 
-  const row = (notes: number[], label: string) => <div>
-    <strong>{label}</strong>
+  const row = (notes: number[], which: 'target' | 'mine') => <div class="memory__strip">
+    <strong>{t(which === 'target' ? 'engGames.memoryTarget' : 'engGames.memoryMine')}</strong>
     <ol class="memory__steps">
-      {notes.map((note, i) => <li key={i} class={i === firstMiss ? 'memory__step--miss' : ''}>{note + 1}</li>)}
+      {notes.map((note, i) => <li key={i} class={i === firstMiss ? 'memory__step--miss' : ''}
+        data-playing={replay === which && litStep === i ? '' : undefined}>{note + 1}</li>)}
     </ol>
   </div>;
 
@@ -394,14 +402,14 @@ export function AudioMemory({ locale }: { locale: Locale }) {
         {phase === 'ready' && <button type="button" class="btn btn--solid" onClick={() => playSequence(seq, 'target', true)}>{t('games.memoryListen')}</button>}
         {phase === 'listen' && <p role="status">{t('engGames.memoryListening')}</p>}
         {phase === 'input' && <p role="status">{t('games.memoryYourTurn')} <span class="note">{t('engGames.memoryTaps', { n: taps.length, total: seq.length })}</span></p>}
-        <div class="memory__pads">
+        {phase !== 'feedback' && <div class="memory__pads">
           {NOTES.map((_, i) => <button key={i} type="button" class={`memory__pad${lit === i ? ' is-lit' : ''}`} data-c={i}
             aria-label={t('games.note', { n: i + 1 })} disabled={phase !== 'input'} onClick={() => tap(i)}><span aria-hidden="true">{i + 1}</span></button>)}
-        </div>
+        </div>}
         {phase === 'feedback' && <div class="game__fb">
           <p role="status"><strong>{firstMiss < 0 ? t('engGames.memoryMatch') : t('engGames.memoryMiss', { n: firstMiss + 1, target: seq[firstMiss] + 1, guess: taps[firstMiss] + 1 })}</strong></p>
-          {row(seq, t('engGames.memoryTarget'))}
-          {row(taps, t('engGames.memoryMine'))}
+          {row(seq, 'target')}
+          {row(taps, 'mine')}
           <div class="cluster">
             <button type="button" class="btn" aria-pressed={replay === 'target'} onClick={() => playSequence(seq, 'target')}>{t('engGames.memoryReplay')}</button>
             <button type="button" class="btn" aria-pressed={replay === 'mine'} onClick={() => playSequence(taps, 'mine')}>{t('engGames.memoryReplayMine')}</button>

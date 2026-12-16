@@ -29,6 +29,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const finalScore = score ?? saved?.score ?? null;
   const attempt = Math.min(choices.length, DURATIONS.length - 1);
   const reveal = finalScore !== null;
+  const correctAt = DURATIONS.length - (finalScore ?? 0);
   const solvedIn = finalScore === null ? 0 : DURATIONS.length - finalScore + 1;
   const share = `${t('dailyTitle')} · ${day}\n${resultGrid(finalScore ?? 0)}`;
   const dates = today ? archiveDays(today, runs) : [];
@@ -133,7 +134,12 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
       {reveal ? <div class="game__finish daily__finish">
         <h2>{t(finalScore ? 'dailySolved' : 'dailyReveal', { n: solvedIn })}</h2>
         <p>{t('dailyAnswer', { band: bandLabel(puzzle.band.id), hz: formatNumber(puzzle.band.hz, locale) })}</p>
-        <p class="daily__grid" aria-hidden="true">{resultGrid(finalScore!)}</p>
+        <div class="daily__grid" aria-hidden="true">
+          {DURATIONS.map((seconds, i) => <span key={seconds}
+            data-result={i < correctAt ? 'miss' : i === correctAt ? 'hit' : 'empty'}>
+            {i < correctAt ? '×' : i === correctAt ? '✓' : '·'}
+          </span>)}
+        </div>
         <div class="cluster">
           <button type="button" class="btn" onClick={copy}>{t('dailyCopy')}</button>
           <a class="btn" href={pathFor('exhibit.frequency', locale)}>{t('dailyNext')}</a>

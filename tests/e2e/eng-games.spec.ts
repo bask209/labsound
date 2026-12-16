@@ -42,6 +42,12 @@ test('Frequency hunter ends after five targets and lets players hear both pitche
 
 test('Audio memory compares the exact miss and waits for the next melody gesture', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('labsound.practice')) return;
+    localStorage.setItem('labsound.practice', JSON.stringify({
+      v: 1, runs: [{ game: 'memory', level: 'easy', score: 0, total: 5, at: '2026-12-15T00:00:00Z' }],
+    }));
+  });
   await page.goto('/en/challenges/audio-memory');
   await page.getByText('Easy', { exact: true }).click();
   await expect(page.getByText('The melodies grow from 2 to 4 notes.')).toBeVisible();
@@ -53,6 +59,7 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
     if (n === 1) {
       await expect(page.getByRole('status')).toContainText('The melody played 1; you played 2');
       await expect(page.locator('.memory__step--miss')).toHaveText(['1', '2']);
+      if (process.env.ENG_GAMES_SHOTS) await page.screenshot({ path: `${process.env.ENG_GAMES_SHOTS}/390-light-memory-miss.png`, fullPage: true });
       const replay = page.getByRole('button', { name: 'Replay your notes' });
       await replay.click();
       await expect(replay).toHaveAttribute('aria-pressed', 'true');
@@ -66,6 +73,7 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
     }
   }
   await expect(page.locator('.game__finish')).toContainText('4 out of 5');
+  await expect(page.getByText('New personal best')).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'memory', score: 4, total: 5, level: 'easy' });
 });
@@ -99,7 +107,12 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await page.getByText('Archivo de retos', { exact: true }).click();
   await page.getByRole('button', { name: /2026-12-16 Completado/ }).click();
   await expect(page.locator('.daily__finish')).toContainText('Graves');
-  await expect(page.locator('.daily__grid')).toHaveText('🟥🟥🟥🟥');
+  await expect(page.locator('.daily__grid [data-result="miss"]')).toHaveCount(4);
+  if (process.env.ENG_GAMES_SHOTS) await page.screenshot({ path: `${process.env.ENG_GAMES_SHOTS}/daily-archive-result.png` });
   await page.getByRole('button', { name: 'Volver al reto de hoy' }).click();
-  await expect(page.getByRole('button', { name: 'Escuchar 0,5 s' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Escuchar 0,5 s' }).click();
+  await page.getByRole('button', { name: 'Medios graves', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Acertaste en el intento 1' })).toBeVisible();
+  await expect(page.locator('.daily__grid [data-result="hit"]')).toHaveCount(1);
+  await expect(page.locator('.daily__grid [data-result="empty"]')).toHaveCount(3);
 });

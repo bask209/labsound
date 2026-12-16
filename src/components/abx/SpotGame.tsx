@@ -7,18 +7,38 @@ import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { AnalysisClient } from '../../lib/worker-client';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { recordPractice } from '../../lib/engagement/practice';
+import { listeningExcerpt } from '../games/listening-excerpt';
 import PracticeResult, { type PracticeResultData } from '../games/PracticeResult';
 
 const LADDER = ['opus-64', 'mp3-128', 'aac-128', 'opus-128', 'mp3-v2', 'mp3-320'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps' };
 const SIDES = [1, 2] as const;
 type Side = typeof SIDES[number];
-type Pair = { comparison: Comparison; compressed: Side; codec: string; clipId: string };
+type Pair = { comparison: Comparison; compressed: Side; codec: string; clipId: string; strongestAt: number | null };
 type Mode = 'quick' | 'ladder';
 const ROUNDS = 3;
 const random = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const slot = (side: Side) => `S${side}`;
 const codecAt = (index: number, mode: Mode) => LADDER[mode === 'quick' ? index : Math.floor(index / ROUNDS)];
+
+/** Locate the loudest quarter-second of the measured difference signal. */
+function strongestDifference(comparison: Comparison): number | null {
+  if (!comparison.residual) return null;
+  const window = Math.round(comparison.sampleRate / 4);
+  let strongest = 0;
+  let strongestStart = 0;
+  for (let start = 0; start + window <= comparison.overlap.frames; start += window) {
+    let energy = 0;
+    for (const channel of comparison.residual) {
+      for (let i = start; i < start + window; i++) energy += channel[i] * channel[i];
+    }
+    if (energy > strongest) {
+      strongest = energy;
+      strongestStart = start;
+    }
+  }
+  return strongest > 0 ? (strongestStart + window / 2) / comparison.sampleRate : null;
+}
 
 export default function SpotGame({ locale }: { locale: Locale }) {
   const t = (key: string, values?: Record<string, string | number>) => translate(locale, `engGames.${key}`, values);
@@ -28,6 +48,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   const [pair, setPair] = useState<Pair | null>(null);
   const [picked, setPicked] = useState<Side | null>(null);
   const [score, setScore] = useState(0);
+  const [activePad, setActivePad] = useState<Side | null>(null);
   const [playing, setPlaying] = useState<Side | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -65,9 +86,9 @@ export default function SpotGame({ locale }: { locale: Locale }) {
       try {
         const [ref, cand] = await Promise.all([loadVariant(clip, master), loadVariant(clip, lossy)]);
         signal.throwIfAborted();
-        const comparison = await (analysis.current ??= new AnalysisClient()).compare(ref, cand, { signal });
+        const comparison = await (analysis.current ??= new AnalysisClient()).compare(listeningExcerpt(ref), listeningExcerpt(cand), { signal });
         if (comparison.eligible && comparison.gain.status !== 'refused') {
-          return { comparison, compressed: random(2) === 0 ? 1 : 2, codec, clipId: clip.id };
+          return { comparison, compressed: random(2) === 0 ? 1 : 2, codec, clipId: clip.id, strongestAt: strongestDifference(comparison) };
         }
       } catch {
         if (signal.aborted) return null;
@@ -125,8 +146,9 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   async function play(side: Side) {
     const transport = engine.current;
     if (!transport || busy || currentOwner() !== 'spot') return;
+    setActivePad(side);
     transport.switchTo(slot(side));
-    await transport.play();
+    try { await transport.play(); } finally { setActivePad(null); }
   }
 
   function pick(side: Side) {
@@ -162,7 +184,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
         </p>
         <div class="spot__pair">
           {SIDES.map((side) => <div key={side} class="spot__side">
-            <button type="button" class="abx__pad spot__pad" aria-pressed={playing === side} disabled={busy} onClick={() => play(side)}>
+            <button type="button" class="abx__pad spot__pad" aria-pressed={(activePad ?? playing) === side} disabled={busy} onClick={() => play(side)}>
               <b aria-hidden="true">{side}</b><span>{t('spotPlay', { n: side })}</span>
             </button>
             <button type="button" class={`btn ${picked === null ? '' : side === pair.compressed ? 'spot__answer--right' : ''}`}
@@ -173,7 +195,9 @@ export default function SpotGame({ locale }: { locale: Locale }) {
           <div role="status" class="spot__reveal">
             <p><strong>{t(picked === pair.compressed ? 'spotRight' : 'spotWrong', { n: pair.compressed, codec: LABEL[pair.codec] })}</strong></p>
             {pair.comparison.residualRelDb !== null && <p class="small">{t('spotMeasured', { db: formatNumber(Math.round(pair.comparison.residualRelDb), locale) })}</p>}
-            <p class="small">{t('spotSync')}</p>
+            <p class="small">{pair.strongestAt === null
+              ? t('spotSync')
+              : t('spotSyncAt', { seconds: formatNumber(pair.strongestAt, locale, { maximumFractionDigits: 1 }) })}</p>
           </div>
           <button type="button" class="btn btn--solid" disabled={busy} onClick={next}>{t(round + 1 === total ? 'finish' : 'next')}</button>
         </div>}

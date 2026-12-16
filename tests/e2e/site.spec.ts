@@ -261,6 +261,17 @@ test('Spot offers three pairs, reveals the measured difference and saves the set
     await page.getByRole('button', { name: 'Pick version 1' }).click();
     await expect(page.locator('.spot__fb')).toContainText('difference measured');
     await expect(page.locator('.spot__answer--right')).toHaveCount(1);
+    if (n === 1) {
+      await expect(page.locator('.spot__fb')).toContainText('Largest change near');
+      const first = page.getByRole('button', { name: 'Play version 1' });
+      const second = page.getByRole('button', { name: 'Play version 2' });
+      await first.click();
+      await expect(first).toHaveAttribute('aria-pressed', 'true');
+      await second.click();
+      await expect(second).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(second).toHaveAttribute('aria-pressed', 'false');
+    }
     const next = page.getByRole('button', { name: n === 3 ? 'See result' : 'Next round' });
     await expect(next).toBeInViewport({ ratio: 1 });
     await next.click();
@@ -268,6 +279,9 @@ test('Spot offers three pairs, reveals the measured difference and saves the set
   await expect(page.getByText('Saved on this device')).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'spot', total: 3, level: 'quick' });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Play all 6 levels' }).click();
+  await expect(page.getByText('Round 1 of 18 · Level 1 of 6')).toBeVisible({ timeout: 45_000 });
 });
 
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {
