@@ -1164,6 +1164,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .lab__bench[data-ready] .five { padding: var(--s-3); gap: var(--s-2); }
 .lab__bench[data-ready] .five h2 { font-size: var(--step-0); }
 .lab__bench[data-ready] .five__list { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+.lab__bench[data-ready] .lab__stage .five { background: var(--paper); }
+.lab__bench[data-ready] .lab__stage .five__list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); gap: var(--s-2); }
+.lab__bench[data-ready] .lab__stage .five__num { font-size: var(--step-0); }
 .lab__bench[data-ready] .five__list li { padding: var(--s-2) var(--s-3); }
 .lab__bench[data-ready] .five__num { font-size: var(--step-1); }
 @media (prefers-reduced-motion: reduce) { .ears__meter span { transition: none; } }

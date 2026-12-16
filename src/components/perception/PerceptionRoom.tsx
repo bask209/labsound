@@ -1,6 +1,5 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import Predict from '../engage/Predict';
 import { stampRoom } from '../../lib/engagement/progress';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
@@ -33,7 +32,7 @@ const STEP_KEY: Record<Step, string> = {
   harder: 'perception.stepHarder', easier: 'perception.stepEasier', oneMore: 'perception.stepOneMore',
   floor: 'perception.stepFloor', ceiling: 'perception.stepCeiling',
 };
-interface Result { threshold: number | null; trials: number; reversals: number; previousBest: number | null }
+interface Result { threshold: number | null; trials: number; reversals: number; usable: number; needed: number; previousBest: number | null }
 
 /** The visitor's lowest completed estimate for this task, from results already stored in this browser. */
 async function bestStored(kind: Kind): Promise<number | null> {
@@ -75,7 +74,6 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     setUnsaved(null);
     saveResult(row).then(() => bestStored(kind).then(setBest)).catch(() => setUnsaved(row));
   };
-  const [stamped, setStamped] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const seed = useRef(1);
 
@@ -131,16 +129,16 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     setResult(null); setUnsaved(null); setFeedback(null); setStreak(0);
     target.current = coin();
     onRunning(kind, true);
-    setStamped(false);
     setRunning(true); redraw();
     playPair();
   };
 
   const finish = (s: NonNullable<typeof sc.current>) => {
     const th = s.threshold();
-    setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length, previousBest: best });
+    const coarse = cfg.initialFactor !== undefined ? (cfg.initialReversals ?? 0) : 0;
+    setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length, usable: Math.min(cfg.finalReversals, Math.max(0, s.state.reversals.length - coarse)), needed: cfg.finalReversals, previousBest: best });
     persist({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit, method: 'labsound.staircase.2down1up@2', equipment: equipment.slice(0, 200) });
-    if (th !== null && stampRoom('exhibit.perception')) setStamped(true);
+    if (th !== null) stampRoom('exhibit.perception');
     setRunning(false);
     onRunning(kind, false);
     if (keyOwner === kind) keyOwner = null;
@@ -256,8 +254,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     <div class="pc__exp">
       {result ? (
         <div class="pc__result" role="status">
-          {stamped && <p class="rooms-b-status small" data-stamped="true">{t('engCore.passport.stamped')}</p>}
-          {th === null ? <p>{t('perception.tooFew')}</p> : (
+          {th === null ? <p>{t('perception.tooFew', { needed: result.needed })}</p> : (
             <>
               <p class="ld__big">{kind === 'pitch'
                 ? t('perception.pitchResult', { value: formatFixed(th, 1, locale), cents: formatFixed(cents(th), 1, locale) })
@@ -271,7 +268,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
           )}
           {sc.current && <StaircaseTrack state={sc.current.state} next={null} estimate={null} final={th} start={cfg.start} unit={unit} format={fmt}
             label={t('perception.trackDone', { n: result.trials, r: result.reversals })} estimateLabel={t('perception.trackFinal')} />}
-          <p class="small">{t('perception.resultCounts', { trials: result.trials, reversals: result.reversals })}</p>
+          <p class="small">{t('perception.resultCounts', { trials: result.trials, reversals: result.reversals, usable: result.usable, needed: result.needed })}</p>
           <p class="small note">{t('perception.resultNote')}</p>
           {unsaved && (
             <p class="note" role="alert">{t('perception.saveFailed')}{' '}
@@ -292,26 +289,34 @@ function Experiment({ kind, locale, equipment, onRunning }: {
 }
 
 function PitchPractice({ locale }: { locale: Locale }) {
-  const t = (k: string) => translate(locale, k);
+  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const [revealed, setRevealed] = useState(false);
+  const [heard, setHeard] = useState(false);
+  /** Which note (0 first, 1 second) is the higher one in the current pair. Random for every new pair. */
+  const [higher, setHigher] = useState<0 | 1>(() => coin());
+  const [choice, setChoice] = useState<0 | 1 | null>(null);
   const [err, setErr] = useState(false);
   const playing = useRef(false);
   const mounted = useRef(true);
   const timer = useRef(0);
+  const order = useRef<0 | 1>(higher);
+  const answered = choice !== null;
   useEffect(() => () => { mounted.current = false; clearTimeout(timer.current); }, []);
 
   async function play() {
     if (playing.current) { stopAll(); return; }
     stopAll();
+    // A pair that was answered is finished: the next press draws a fresh random order. Replays keep the same pair.
+    if (answered) { order.current = coin(); setHigher(order.current); setChoice(null); setHeard(false); }
     playing.current = true;
     setErr(false);
     setStep(1);
-    const tones = [1000, 1250].map((hz) => ramp(toneSamples(hz, FS, 260), FS, 20));
+    const hz = order.current === 0 ? [1250, 1000] : [1000, 1250];
+    const tones = hz.map((f) => ramp(toneSamples(f, FS, 260), FS, 20));
     timer.current = window.setTimeout(() => setStep(2), 460);
     try {
       const result = await playOnce('perception-practice', sequence(FS, tones, 200), FS, TONE_DB);
-      if (mounted.current && result === 'completed') setRevealed(true);
+      if (mounted.current && result === 'completed') setHeard(true);
     } catch {
       if (mounted.current) setErr(true);
     } finally {
@@ -321,25 +326,38 @@ function PitchPractice({ locale }: { locale: Locale }) {
     }
   }
 
+  const answer = (i: 0 | 1) => { if (heard && !answered) setChoice(i); };
+  const verdict = answered ? (choice === higher ? 'right' : 'wrong') : undefined;
+  const hzOf = (i: 0 | 1) => formatNumber(i === higher ? 1250 : 1000, locale);
+  const opts: [0 | 1, string][] = [[0, 'engRoomsB.perception.first'], [1, 'engRoomsB.perception.second']];
+
   return (
     <div class="panel perception-b-practice rooms-b-opener">
-      <Predict locale={locale} question={t('engRoomsB.perception.question')} options={[
-        { id: 'first', label: t('engRoomsB.perception.first') },
-        { id: 'second', label: t('engRoomsB.perception.second') },
-      ]} correct="second" revealed={revealed}>
-        {t('engRoomsB.perception.reveal')}
-      </Predict>
+      <div class="predict" data-verdict={verdict}>
+        <p class="predict__q">{t('engRoomsB.perception.question')}</p>
+        <div class="predict__opts" role="group" aria-label={t('engRoomsB.perception.question')}>
+          {opts.map(([i, key]) => (
+            <button type="button" class="predict__opt" aria-pressed={choice === i} aria-disabled={!heard || answered}
+              data-correct={answered && higher === i ? '' : undefined} onClick={() => answer(i)}>{t(key)}</button>
+          ))}
+        </div>
+        <p class="predict__hint small" aria-live="polite">
+          {answered ? t(verdict === 'right' ? 'engCore.predict.right' : 'engCore.predict.wrong')
+            : heard ? t('engRoomsB.perception.answerNow') : t('engRoomsB.perception.listenFirst')}
+        </p>
+        {answered && <div class="predict__reveal">{t('engRoomsB.perception.reveal', { first: hzOf(0), second: hzOf(1) })}</div>}
+      </div>
       <div class="rooms-b-console">
         <p class="rooms-b-cue">{t('engRoomsB.perception.practice')}</p>
-        <div class="perception-b-notes" aria-hidden="true" data-revealed={revealed}>
+        <div class="perception-b-notes" aria-hidden="true" data-revealed={answered}>
           <span data-active={step === 1}>1</span><span data-active={step === 2}>2</span>
         </div>
         <div class="rooms-b-transport">
           <button type="button" class="btn btn--solid" aria-pressed={step !== 0} onClick={play}>
-            {t(step ? 'common.stop' : 'engRoomsB.perception.try')}
+            {t(step ? 'common.stop' : answered ? 'engRoomsB.perception.another' : heard ? 'engRoomsB.perception.replay' : 'engRoomsB.perception.try')}
           </button>
         </div>
-        {revealed && !step && <a href="#pt">{t('engRoomsB.perception.measure')}</a>}
+        {answered && !step && <a href="#pt">{t('engRoomsB.perception.measure')}</a>}
         {err && <p class="error" role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
       </div>
     </div>

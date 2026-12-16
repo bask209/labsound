@@ -51,7 +51,7 @@ test('Hardware earns its stamp after hearing both paths and keeps the transport 
   expect(await roomStamp(page, 'exhibit.hardware')).toBeUndefined();
   await software.click();
   await expect(panel.locator('.predict')).toHaveAttribute('data-verdict', 'right');
-  await expect(panel.locator('[data-stamped="true"]').filter({ hasText: 'Room stamp earned' })).toHaveCount(1);
+  await expect(panel.getByText('Room stamp earned')).toHaveCount(0); // the global toast is the only stamp moment
   const earned = await roomStamp(page, 'exhibit.hardware');
   expect(earned).toEqual(expect.any(String));
   await page.reload();
@@ -65,7 +65,7 @@ test('Hardware earns its stamp after hearing both paths and keeps the transport 
 
 test('Lossy earns its stamp by playing two encoded bitrates', async ({ page }) => {
   await page.goto('/en/museum/lossy');
-  await page.getByRole('button', { name: 'Lower bitrate' }).click();
+  await page.getByRole('button', { name: 'In the high shimmer' }).click();
   const play = page.locator('.lc__play');
   await page.getByRole('radio', { name: /Hear the encoded version/ }).click();
   await play.click();
@@ -73,17 +73,14 @@ test('Lossy earns its stamp by playing two encoded bitrates', async ({ page }) =
   // Let the first encoded rendition advance before asking the deck to replace it.
   await page.waitForTimeout(400);
   expect(await roomStamp(page, 'exhibit.lossy')).toBeUndefined();
+  // Hearing the original too reveals what the encoder changed most.
+  await page.getByRole('radio', { name: /Hear the master/ }).click();
+  await expect(page.locator('.lossy-b-opener .predict__reveal')).toContainText('changed most', { timeout: 20_000 });
   await page.getByRole('button', { name: /^Switch to .* kbps$/ }).click();
-  await expect(page.locator('.lossy-b-opener .predict')).toHaveAttribute('data-verdict', 'right', { timeout: 20_000 });
-  expect(await roomStamp(page, 'exhibit.lossy')).toEqual(expect.any(String));
-});
-
-test('Perception practice reveals the notes but does not earn a measurement stamp', async ({ page }) => {
-  await page.goto('/en/museum/perception');
-  await page.locator('.perception-b-practice').getByRole('button', { name: 'Second', exact: true }).click();
-  await page.getByRole('button', { name: 'Try two notes' }).click();
-  await expect(page.locator('.perception-b-practice .predict')).toHaveAttribute('data-verdict', 'right');
-  expect(await roomStamp(page, 'exhibit.perception')).toBeUndefined();
+  await page.getByRole('radio', { name: /Hear the encoded version/ }).click();
+  if ((await play.getAttribute('aria-pressed')) !== 'true') await play.click();
+  await expect.poll(() => roomStamp(page, 'exhibit.lossy'), { timeout: 30_000 }).toEqual(expect.any(String));
+  await expect(page.locator('.lossy-b-opener .rooms-b-status')).not.toContainText('Room stamp earned');
 });
 
 test('Mastering earns its stamp after changing a preset and hearing the new A/B pair', async ({ page }) => {
