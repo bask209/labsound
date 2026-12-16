@@ -2021,6 +2021,8 @@ const es: Dict = {
       size: 'Tamaño del archivo',
       switch: 'Cambiar a {rate} kbps',
       reveal: 'A {lowRate} kbps ocupó {lowSize}. A {highRate} kbps, {highSize}. Vuelve a escuchar el mismo pasaje y fíjate en qué cambia.',
+      preview: 'Muestra breve con el nivel igualado',
+      complete: 'La comparación completa está lista.',
     },
     perception: {
       question: '¿Qué nota sonará más aguda?',

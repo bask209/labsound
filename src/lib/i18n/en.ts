@@ -2019,6 +2019,8 @@ const en = {
       size: 'File size',
       switch: 'Switch to {rate} kbps',
       reveal: '{lowRate} kbps took {lowSize}. {highRate} kbps took {highSize}. Replay the same passage and listen for what changes.',
+      preview: 'Short, level-matched preview',
+      complete: 'The full comparison is ready.',
     },
     perception: {
       question: 'Which note will sound higher?',

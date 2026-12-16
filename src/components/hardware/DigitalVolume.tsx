@@ -113,7 +113,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!ready && now !== 'D'} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
         <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready && now !== 'V'} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
       </div>
-          <p class="small rooms-b-status" role="status">{stamped ? t('engCore.passport.stamped') : busy ? t('loudness.warMeasuring') : ''}</p>
+          <p class="small rooms-b-status" role="status" data-stamped={stamped}>{stamped ? t('engCore.passport.stamped') : busy ? t('loudness.warMeasuring') : ''}</p>
         </div>
       </div>
       <p>{t('hardware.dvIntro')}</p>

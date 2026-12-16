@@ -631,6 +631,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
 
   await page.goto('/en/museum/lossy');
   const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
+  await page.locator('.lossy-b-plots-anchor').scrollIntoViewIfNeeded();
   await expect(lossy).toBeVisible({ timeout: 45_000 });
   await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
   await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
@@ -929,6 +930,7 @@ test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side
   await page.goto('/en/museum/lossy');
   await page.locator('.lc').scrollIntoViewIfNeeded();
   const range = page.getByLabel('Move the divider between the master (left) and the encoded version (right)');
+  await page.locator('.lossy-b-plots-anchor').scrollIntoViewIfNeeded();
   await expect(range).toBeVisible({ timeout: 45_000 });
   await range.focus(); await page.keyboard.press('Home');
   await expect(page.locator('.lc__wipe-top')).toHaveCSS('clip-path', 'inset(0px 0px 0px 0%)');

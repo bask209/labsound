@@ -256,7 +256,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     <div class="pc__exp">
       {result ? (
         <div class="pc__result" role="status">
-          {stamped && <p class="rooms-b-status small">{t('engCore.passport.stamped')}</p>}
+          {stamped && <p class="rooms-b-status small" data-stamped="true">{t('engCore.passport.stamped')}</p>}
           {th === null ? <p>{t('perception.tooFew')}</p> : (
             <>
               <p class="ld__big">{kind === 'pitch'

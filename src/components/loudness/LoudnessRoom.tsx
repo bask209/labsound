@@ -8,7 +8,8 @@ import SampleCaveat from '../SampleCaveat';
 import type { Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
-import { truePeakOversamplingFactor, measureLoudness } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor } from '../../lib/loudness/bs1770';
+import { AnalysisClient } from '../../lib/worker-client';
 import { binomialTail } from '../../lib/experiments/stats';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { useDepth, atLeast } from '../../lib/state/depth';
@@ -66,13 +67,19 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   useLayoutEffect(() => {
     if (!clip) return;
     const request = new AbortController();
+    const analysis = new AnalysisClient();
     source.current = request;
     if (currentOwner() === OWNER) player.current?.stop();
     setAudio(null); setReport(null); setErr(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
-      if (!request.signal.aborted) { setAudio(a); setReport(measureLoudness(a.float, a.sampleRate)); }
-    }).catch((e) => { if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED'); });
-    return () => request.abort();
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then(async (a) => {
+      if (request.signal.aborted) return;
+      setAudio(a);
+      const measured = await analysis.loudness(a.float, a.sampleRate, { signal: request.signal });
+      if (!request.signal.aborted) setReport(measured);
+    }).catch((e) => {
+      if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED');
+    }).finally(() => analysis.dispose());
+    return () => { request.abort(); analysis.dispose(); };
   }, [clip?.id]);
 
   useEffect(() => {
@@ -174,6 +181,17 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
     ['loudness.rms', formatDb(report.rmsDbfs, 'dBFS', locale)], ['loudness.crest', formatDb(report.crestFactorDb, 'dB', locale, 1, false)],
   ], [report, locale]);
 
+  const pairMap = (completed: number, started: boolean) => (
+    <div class="loudness-b-pairs" aria-hidden="true">
+      {Array.from({ length: 2 }, (_, round) => (
+        <div key={round}>{Array.from({ length: PAIRS }, (_, i) => {
+          const step = round * PAIRS + i;
+          return <span key={i} data-completed={step < completed} data-current={started && step === completed} />;
+        })}</div>
+      ))}
+    </div>
+  );
+
   return (
     <div class="ld">
       <div class="ld__exp panel">
@@ -187,9 +205,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
             </Predict>
             {phase === 'intro' && <div class="rooms-b-console">
               <p class="rooms-b-cue">{t('engRoomsB.loudness.rounds')}</p>
-              <div class="loudness-b-pairs" aria-hidden="true">
-                {Array.from({ length: 2 }, (_, round) => <div key={round}>{Array.from({ length: PAIRS }, (_, i) => <span key={i} />)}</div>)}
-              </div>
+              {pairMap(0, false)}
               <div class="rooms-b-transport">
                 <button type="button" class="btn btn--solid" disabled={!audio || starting}
                   onClick={begin}>{audio && !starting ? t('loudness.start') : t('common.loading')}</button>
@@ -211,6 +227,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
           <div class="ld__trial">
             <h3>{phase === 'r1' ? t('loudness.round1') : t('loudness.round2')}</h3>
             <p class="small">{t('loudness.trialOf', { n: idx + 1, total: PAIRS })} · {t('loudness.noHint')}</p>
+            {pairMap((phase === 'r2' ? PAIRS : 0) + idx, true)}
             <p id="ld-preference-status" class="small">{t(heardBoth ? 'loudness.canPrefer' : 'loudness.listenBoth')}</p>
             <div class="ld__pair">
               {([1, 2] as const).map((v) => (
@@ -227,7 +244,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         {phase === 'reveal' && (
           <div class="ld__reveal">
             <h3 tabIndex={-1} ref={revealTitle}>{t('loudness.revealTitle')}</h3>
-            {stamped && <p class="rooms-b-status small" role="status">{t('engCore.passport.stamped')}</p>}
+            {stamped && <p class="rooms-b-status small" role="status" data-stamped="true">{t('engCore.passport.stamped')}</p>}
             <p class="ld__big">{t('loudness.reveal1', { db: formatNumber(LOUD_DB - QUIET_DB, locale), k: k1, n: answered1, skipped: skipped1 })}</p>
             <p class="small">{answered1 >= MIN_PROBABILITY_PAIRS
               ? t('loudness.pValue', { k: k1, n: answered1, p: formatNumber(binomialTail(k1, answered1), locale, { maximumSignificantDigits: 3 }) })
