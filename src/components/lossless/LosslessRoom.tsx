@@ -17,7 +17,8 @@ import PcmStaircase from './PcmStaircase';
 import PredictionLens from './PredictionLens';
 
 import { stampRoom } from '../../lib/engagement/progress';
-import RoomOpening from '../waves/RoomOpening';
+import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
+import { playLoop, type LoopHandle } from '../../lib/state/synth';
 
 const SPAN = 4096, BLOCK = 1024;
 type Src = 'clip' | 'noise' | 'silence';
@@ -60,10 +61,12 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
   const [clipId, setClipId] = useState('piano-nocturne');
   const clip = clips.find((entry) => entry.id === clipId);
   const [src, setSrc] = useState<Src>('clip');
-  const [pcm, setPcm] = useState<{ x: Int32Array; bits: number; stats: FlacFrameStats[]; fileBytes: number; frames: number } | null>(null);
+  const [pcm, setPcm] = useState<{ x: Int32Array; bits: number; rate: number; stats: FlacFrameStats[]; fileBytes: number; frames: number } | null>(null);
   const [order, setOrder] = useState(2);
   const [check, setCheck] = useState<null | 'running' | { diffs: number; n: number; a: string; b: string; bytes: number }>(null);
-  const [stamped, setStamped] = useState(false);
+  const [hearing, setHearing] = useState<null | 'original' | 'decoded'>(null);
+  const loop = useRef<LoopHandle | null>(null);
+  const decoded = useRef<{ clip: string; y: Float32Array } | null>(null);
   const [error, setError] = useState(false);
   const [clipError, setClipError] = useState(false);
   const checkRun = useRef(0);
@@ -75,7 +78,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
     let live = true; setPcm(null); setClipError(false);
     fetch(`/audio/${clipId}/master.flac`).then((r) => r.arrayBuffer()).then((ab) => {
       const d = decodeFlac(new Uint8Array(ab), { stats: true });
-      if (live) setPcm({ x: d.int![0], bits: d.bitsPerSample ?? 24, stats: d.stats, fileBytes: ab.byteLength, frames: d.frames });
+      if (live) setPcm({ x: d.int![0], bits: d.bitsPerSample ?? 24, rate: d.sampleRate, stats: d.stats, fileBytes: ab.byteLength, frames: d.frames });
     }).catch(() => { if (live) setClipError(true); });
     return () => { live = false; checkRun.current++; };
   }, [clipId]);
@@ -131,11 +134,31 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
       const [a, b] = await Promise.all([sha256(x), sha256(y)]);
       if (current !== checkRun.current) return;
       setCheck({ diffs, n: x.length, a, b, bytes: bytes.length });
-      if (diffs === 0 && !stamped) setStamped(stampRoom('exhibit.lossless'));
+      if (diffs === 0) stampRoom('exhibit.lossless');
     } catch {
       if (current === checkRun.current) { setError(true); setCheck(null); }
     }
   };
+
+  /** One second of the recording: the original samples, or the same samples after a full encode and decode round trip. */
+  const hear = async (which: 'original' | 'decoded') => {
+    if (!pcm) return;
+    if (hearing === which) { loop.current?.stop(); return; }
+    const scale = 2 ** (pcm.bits - 1);
+    const from = Math.min(48000, Math.max(0, pcm.x.length - pcm.rate)), to = Math.min(pcm.x.length, from + pcm.rate);
+    const excerpt = pcm.x.slice(from, to);
+    let out: Float32Array;
+    if (which === 'original') out = Float32Array.from(excerpt, (v) => v / scale);
+    else {
+      if (decoded.current?.clip !== clipId) decoded.current = { clip: clipId, y: Float32Array.from(decode(encode(excerpt, pcm.bits, BLOCK)), (v) => v / scale) };
+      out = decoded.current.y;
+    }
+    if (loop.current) { loop.current.update(out); setHearing(which); return; }
+    const h = await playLoop('lossless-hear', out, pcm.rate, -24) as LoopHandle & { onstop?: () => void };
+    h.onstop = () => { loop.current = null; setHearing(null); };
+    loop.current = h; setHearing(which);
+  };
+  useEffect(() => () => loop.current?.stop(), []);
 
   const pcmBytes = x && pcm ? (x.length * pcm.bits) / 8 : 0;
   const real = useMemo(() => {
@@ -154,8 +177,10 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
         reveal={check && check !== 'running' ? t('engRoomsA.lReveal', {
           count: formatNumber(check.n, locale), pct: formatFixed(check.bytes / pcmBytes * 100, 1, locale), diffs: formatNumber(check.diffs, locale),
         }) : undefined}
-        stamped={stamped} action={<>
+        action={<>
           <button type="button" class="btn btn--solid ll__run" onClick={run} disabled={!pcm || check === 'running'}>{t('lossless.verify')}</button>
+          <RoomPlayButton play={t('engRoomsA.lHearOriginal')} stop={t('waves.stop')} secondary disabled={!pcm} playing={hearing === 'original'} onClick={() => void hear('original')} />
+          <RoomPlayButton play={t('engRoomsA.lHearDecoded')} stop={t('waves.stop')} secondary disabled={!pcm} playing={hearing === 'decoded'} onClick={() => void hear('decoded')} />
           {check === 'running' && <span role="status">{t('engRoomsA.lWait')}</span>}
         </>}>
         <figure class="ll__preview">

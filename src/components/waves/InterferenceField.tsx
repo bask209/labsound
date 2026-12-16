@@ -17,6 +17,7 @@ const C_AIR = 343; // m/s at 20 °C
 const W = 8, H = 5; // metres shown
 const R0 = 0.15; // near-field clamp (m)
 const FS = 48000;
+const QUIET_DB = -15; // at least 15 dB below the nearer speaker alone (about 5.6x quieter): clearly audible, reachable by a slow drag
 type Pt = { x: number; y: number };
 type Key = 's1' | 's2' | 'ear';
 
@@ -40,7 +41,6 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const [playing, setPlaying] = useState(false);
   const [quietDip, setQuietDip] = useState<number>();
   const [paintVersion, setPaintVersion] = useState(0);
-  const [stamped, setStamped] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState(false);
   const starting = useRef(false);
@@ -63,10 +63,11 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const dip = levelDb - single;
   const finishDiscovery = (quiet: number) => {
     setQuietDip(quiet);
-    setStamped(stampRoom('exhibit.waves'));
+    stampRoom('exhibit.waves');
   };
   useEffect(() => {
-    if (!changed || dip >= -20 || quietDip !== undefined) return;
+    // The stamp needs the quiet spot found WHILE the tone is playing: the visitor has to hear the cancellation.
+    if (!playing || !changed || dip >= QUIET_DB || quietDip !== undefined) return;
     const quiet = mag < 1e-6 ? Infinity : -dip;
     if (drag.current) {
       // Keep the field in place until the pointer is released.
@@ -74,7 +75,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     } else {
       finishDiscovery(quiet);
     }
-  }, [changed, dip, mag, quietDip]);
+  }, [playing, changed, dip, mag, quietDip]);
 
   useEffect(() => {
     const repaint = () => setPaintVersion((v) => v + 1);
@@ -204,7 +205,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
         options={[{ id: 'yes', label: t('engRoomsA.wYes') }, { id: 'no', label: t('engRoomsA.wNo') }]}
         reveal={quietDip === undefined ? undefined : quietDip === Infinity
           ? t('engRoomsA.wSilent') : t('engRoomsA.wReveal', { dip: formatFixed(quietDip, 0, locale) })}
-        stamped={stamped} action={<RoomPlayButton play={t('engRoomsA.wPlay')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
+        action={<RoomPlayButton play={t('engRoomsA.wPlay')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
         <div class="if">
           <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />

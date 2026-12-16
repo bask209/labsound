@@ -26,19 +26,13 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const [p, setP] = useState<StereoParams>({ w: 1, b: 0, inv: false, mono: false });
   const spatial = useSpatialView(locale);
   const { mode, setMode } = spatial;
-  const [stamped, setStamped] = useState(false);
+  const [heard, setHeard] = useState(false);
   const [moved, setMoved] = useState<number>();
   const [cancelled, setCancelled] = useState<number>();
-  const earned = useRef(false);
-  const earn = () => {
-    if (earned.current) return;
-    earned.current = true;
-    setStamped(stampRoom('exhibit.stereo'));
-  };
   const balance = (b: number) => {
     if (b === p.b) return;
     setP((q) => ({ ...q, b }));
-    if (b !== 0) { setMoved(b); earn(); }
+    if (b !== 0) setMoved(b);
   };
   const [sample, setSample] = useState<StereoSample>();
   const [offset, setOffset] = useState(0);
@@ -48,6 +42,12 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const dragging = useRef(false);
   const source = useCallback(() => whole!.audio, [whole]);
   const { playing, busy, error, toggle, stop, positions } = useRoomLoop('stereo-stage', whole ? source : null, -18);
+  // The stamp (and the reveal) need the change to be heard: the sound must be playing with the new balance or the cancelled mix.
+  useEffect(() => {
+    if (heard || !playing || (moved === undefined && cancelled === undefined)) return;
+    setHeard(true);
+    stampRoom('exhibit.stereo');
+  }, [heard, playing, moved, cancelled]);
 
   useEffect(() => {
     let live = true;
@@ -70,7 +70,6 @@ export default function StereoStage({ locale }: { locale: Locale }) {
       setWhole(next);
       const dip = p.inv && p.mono && next.mono !== null && next.mono < -12 ? next.mono : undefined;
       setCancelled(dip);
-      if (dip !== undefined) earn();
       setSample(undefined);
     } catch { setFailed(true); }
   }, [audio, p]);
@@ -176,14 +175,14 @@ export default function StereoStage({ locale }: { locale: Locale }) {
     <div class="st">
       <RoomOpening locale={locale} question={t('engRoomsA.sQuestion')}
         options={[{ id: 'yes', label: t('engRoomsA.sYes') }, { id: 'no', label: t('engRoomsA.sNo') }]}
-        correct={moved === undefined ? undefined : 'yes'}
-        reveal={cancelled !== undefined && p.inv && p.mono
+        correct={heard && moved !== undefined ? 'yes' : undefined}
+        reveal={!heard ? undefined : cancelled !== undefined && p.inv && p.mono
           ? cancelled === -Infinity ? t('engRoomsA.sCancelAll') : t('engRoomsA.sCancel', { db: formatFixed(-cancelled, 1, locale) })
           : moved === undefined ? undefined : t('engRoomsA.sReveal', {
             quieter: t(moved > 0 ? 'stereo.left' : 'stereo.right').toLowerCase(),
             louder: t(moved > 0 ? 'stereo.right' : 'stereo.left').toLowerCase(),
           })}
-        stamped={stamped} action={<RoomPlayButton play={t('stereo.play')} stop={t('waves.stop')} disabled={!whole || busy} playing={playing} onClick={toggle} />}>
+        action={<RoomPlayButton play={t('stereo.play')} stop={t('waves.stop')} disabled={!whole || busy} playing={playing} onClick={toggle} />}>
         <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}
           onPointerMove={onStage} onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }} aria-hidden="true">
           <span class="st__spk st__spk--l">L</span><span class="st__spk st__spk--r">R</span>

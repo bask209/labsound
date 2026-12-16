@@ -106,6 +106,7 @@ export default function SpectroExplorer(p: Props) {
   const client = useRef<Promise<AnalysisClient> | null>(null);
   const probe = useRef<{ s: number; u: number } | null>(null);
   const transport = useRef({ sec: 0, playing: false, at: 0 });
+  const repaintMap = useRef<(() => void) | null>(null);
 
   const nyq = (spec?.sampleRate ?? p.sampleRate) / 2;
   const axis: FreqAxis = useMemo(() => ({ log: p.log, fMin: p.log ? FMIN : 0, nyq }), [p.log, nyq]);
@@ -156,11 +157,12 @@ export default function SpectroExplorer(p: Props) {
       frame.ctx.drawImage(texture, frame.plot.x, frame.plot.y, frame.plot.w, frame.plot.h);
       paintMapMarkers(transport.current.sec);
     };
+    repaintMap.current = paint;
     const observer = new ResizeObserver(paint);
     observer.observe(canvas);
     addEventListener('labsound:theme', paint);
     paint();
-    return () => { observer.disconnect(); removeEventListener('labsound:theme', paint); mapFrame.current = null; };
+    return () => { observer.disconnect(); removeEventListener('labsound:theme', paint); mapFrame.current = null; repaintMap.current = null; };
   }, [grid, duration, axis, p.locale]);
 
   function paintMapMarkers(sec: number) {
@@ -221,6 +223,9 @@ export default function SpectroExplorer(p: Props) {
     setMode('2d');
     setStep(null);
     setPlaying(false);
+    // Mounting the 3D scene on the shared stage clears the 2D map: repaint it now, and again once the layout settles.
+    repaintMap.current?.();
+    requestAnimationFrame(() => repaintMap.current?.());
   }
 
   /* ---- playhead: extrapolate between engine position reports for smooth 60 fps motion ---- */

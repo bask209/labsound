@@ -878,7 +878,10 @@ test('Wave Room interference field: keyboard-movable listener finds a cancellati
   // Opposite polarity: the axis of symmetry (y = 2.5 m) is a line of exact cancellation.
   await page.getByLabel('Speaker 2 in opposite polarity').check();
   await expect(page.locator('.if .readouts')).toContainText('Cancellation');
-  await expect(page.locator('.room-play__earned .stamp')).toBeVisible();
+  // The stamp needs the cancellation to be heard (fix lane roomsA): play the tone, then the stamp toast appears.
+  await expect(page.locator('.stamp-toast__card')).toHaveCount(0);
+  await page.locator('.room-play__action button').first().click();
+  await expect(page.locator('.stamp-toast__card')).toContainText('Room stamp earned');
   await ear.focus();
   await page.keyboard.press('ArrowUp'); await page.keyboard.press('Shift+ArrowUp');
   await expect(page.locator('.if .readouts')).not.toContainText('Cancellation');
