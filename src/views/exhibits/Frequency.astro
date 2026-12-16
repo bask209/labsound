@@ -15,10 +15,8 @@ const refs = [
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.frequency" room="frequency" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
-  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  whyLabel={dict(locale).engRoomsA.why} question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.fourier', 'exhibit.lossy', 'exhibit.microscope', 'exhibit.perception']}>
-  <section class="room-section" aria-label={f.title}>
-    <FrequencyUniverse client:visible locale={locale} />
-  </section>
+  <FrequencyUniverse slot="opener" client:load locale={locale} />
   <MethodCard locale={locale} room="frequency" />
 </ExhibitShell>

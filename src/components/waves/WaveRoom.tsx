@@ -4,6 +4,7 @@ import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { sampleTones, beatFrequency, wavelength, type Tone } from '../../lib/dsp/waves';
 import { playLoop, type LoopHandle } from '../../lib/state/synth';
+import { RoomPlayButton } from './RoomOpening';
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
 
@@ -110,9 +111,8 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
           )}
           <div class="cluster">
             {(['A', 'B', 'S'] as Which[]).map((w) => (
-              <button type="button" class={`btn ${w === 'S' ? 'btn--solid' : ''}`} aria-pressed={playing === w} onClick={() => toggle(w)}>
-                {playing === w ? t('waves.stop') : t(w === 'A' ? 'waves.listenA' : w === 'B' ? 'waves.listenB' : 'waves.listenSum')}
-              </button>
+              <RoomPlayButton key={w} play={t(w === 'A' ? 'waves.listenA' : w === 'B' ? 'waves.listenB' : 'waves.listenSum')}
+                stop={t('waves.stop')} playing={playing === w} secondary={w !== 'S'} onClick={() => toggle(w)} />
             ))}
           </div>
           <p class="small note note--safety">{t('waves.listenNote')} {t('safety.short')}</p>
@@ -134,7 +134,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
           </dl>
         </div>
       </div>
-      {peak < 0.02 * Math.max(1e-9, s.a.a + s.b.a) && <p class="stamp stamp--silence" role="status">{t('waves.silence')}</p>}
+      {peak < 0.02 * Math.max(1e-9, s.a.a + s.b.a) && <p class="readout-line" role="status">{t('waves.silence')}</p>}
       <div class="explain">
         <p>{t('waves.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('waves.understand')}</p>}

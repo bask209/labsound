@@ -15,9 +15,9 @@ const refs = [
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.microscope" room="microscope" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
-  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  whyLabel={dict(locale).engRoomsA.why} question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.fourier', 'exhibit.lossless', 'exhibit.dsd', 'exhibit.waves']}>
-  <section class="room-section" aria-label={f.title}><Microscope client:load locale={locale} /></section>
+  <Microscope slot="opener" client:load locale={locale} />
   <section class="room-section explain" data-glossary-scope>
     <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
   </section>

@@ -10,6 +10,12 @@ import { aliasFrequency, sampleAnalytic, reconstructSinc, zeroOrderHold, quantiz
 import { setupPlot, drawSeries, drawStems } from '../../lib/viz/plot2d';
 import { playLoop, type LoopHandle } from '../../lib/state/synth';
 
+import { quantize } from '../../lib/dsp/quantize';
+import { resample } from '../../lib/dsp/resample';
+import { stampRoom } from '../../lib/engagement/progress';
+import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
+
+const OUTPUT_RATE = 48000;
 const HW = 32; // reconstruction half-width (samples)
 const AMP = 0.8;
 const RATES = [8000, 16000, 44100, 48000];
@@ -25,6 +31,13 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const [stair, setStair] = useState(false);
   const [tick, setTick] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [heard, setHeard] = useState<{ text: string; confirmsPitchDrop: boolean }>();
+  const [stamped, setStamped] = useState(false);
+  const mounted = useRef(true);
+  const pending = useRef(false);
+  const audioSettings = useRef<object | undefined>(undefined);
   const main = useRef<HTMLCanvasElement>(null), err = useRef<HTMLCanvasElement>(null);
   const loop = useRef<LoopHandle | null>(null);
 
@@ -32,6 +45,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const ny = fs / 2;
   const atNyquist = f === ny;
   const oscillator = quadrature ? Math.cos : Math.sin;
+  const settings = useMemo(() => ({ fs, bits, f, dither, oscillator }), [fs, bits, f, dither, oscillator]);
   const apparent = `${formatNumber(Math.round(aliasFrequency(f, fs)), locale)} Hz`;
   const nyquist = `${formatNumber(ny, locale)} Hz`;
   const aliasReadout = atNyquist
@@ -92,30 +106,82 @@ export default function Microscope({ locale }: { locale: Locale }) {
   }, [qstats, tick, locale]);
 
   const tone = () => {
-    const n = 48000, x = sampleAnalytic((tt) => 0.5 * oscillator(2 * Math.PI * Math.min(f, 20000) * tt), 48000, 0, n);
-    return Float32Array.from(quantizationStats(x, bits, { dither, seed: 3 }).y);
+    const x = sampleAnalytic((tt) => 0.5 * oscillator(2 * Math.PI * f * tt), fs, 0, fs);
+    const q = Float32Array.from(quantize(x, bits, { dither, seed: 3 }).y);
+    if (fs === OUTPUT_RATE) return q;
+    // Extend the loop at both ends so the reconstruction filter sees the adjacent cycle.
+    const pad = fs / 100;
+    const loopPcm = new Float32Array(q.length + 2 * pad);
+    loopPcm.set(q.subarray(q.length - pad));
+    loopPcm.set(q, pad);
+    loopPcm.set(q.subarray(0, pad), pad + q.length);
+    const outPad = OUTPUT_RATE / 100;
+    return resample(loopPcm, fs, OUTPUT_RATE, { quality: 'medium' }).subarray(outPad, outPad + OUTPUT_RATE);
   };
-  useEffect(() => { if (loop.current) loop.current.update(tone()); }, [bits, dither, f, oscillator]);
-  useEffect(() => () => loop.current?.stop(), []);
+  useEffect(() => {
+    if (!playing || !loop.current) return;
+    if (audioSettings.current !== settings) {
+      loop.current.update(tone());
+      audioSettings.current = settings;
+    }
+    if (fs === 48000 && bits === 16 && f < ny) return;
+    const rate = formatNumber(fs / 1000, locale);
+    setHeard({
+      text: f > ny
+        ? t('engRoomsA.mReveal', { input: formatNumber(f, locale), rate, heard: formatNumber(aliasFrequency(f, fs), locale) })
+        : atNyquist ? aliasReadout : bits !== 16 ? t('engRoomsA.mBits', { bits }) : t('engRoomsA.mRate', { rate }),
+      confirmsPitchDrop: f > ny,
+    });
+    if (!stamped && (fs !== 48000 || bits !== 16)) setStamped(stampRoom('exhibit.microscope'));
+  }, [playing, settings, locale]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; loop.current?.stop(); };
+  }, []);
   const toggle = async () => {
     if (loop.current) { loop.current.stop(); return; }
-    const h = await playLoop('microscope', tone(), 48000, -24) as LoopHandle & { onstop?: () => void };
-    h.onstop = () => { loop.current = null; setPlaying(false); }; loop.current = h; setPlaying(true);
+    if (pending.current) return;
+    pending.current = true;
+    setLoading(true);
+    setError(false);
+    try {
+      const h = await playLoop('microscope', tone(), OUTPUT_RATE, -24) as LoopHandle & { onstop?: () => void };
+      if (!mounted.current) { h.stop(); return; }
+      audioSettings.current = settings;
+      h.onstop = () => { loop.current = null; setPlaying(false); };
+      loop.current = h;
+      setPlaying(true);
+    } catch {
+      if (mounted.current) setError(true);
+    } finally {
+      pending.current = false;
+      if (mounted.current) setLoading(false);
+    }
   };
 
   return (
     <div class="mic">
-      <div class="mic__scope panel">
-        <div class="mic__lens" aria-hidden="true"><span>×{formatNumber(Math.round(2000 / span), locale)}</span></div>
-        <canvas ref={main} class="ff__plot ff__plot--tall" role="img"
-          aria-label={`${t('microscope.analog')}, ${t('microscope.recon')}, ${span} ${t('microscope.samples').toLowerCase()}. ${aliasReadout}`} />
-        <label class="field mic__zoom"><span class="label">{t('microscope.zoom')}: <output>{t('microscope.zoomOut', { n: formatNumber(span, locale), ms: formatFixed((span / fs) * 1000, 2, locale) })}</output></span>
-          <input type="range" min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></label>
-        <div class="wr__legend"><span class="k k--muted">{t('microscope.analog')}</span><span class="k k--s">{t('microscope.recon')}</span>{span <= 240 && <span class="k k--a">{t('microscope.samples')}</span>}{stair && <span class="k k--b">{t('microscope.stair')}</span>}</div>
-      </div>
+      <RoomOpening locale={locale} question={t('engRoomsA.mQuestion')}
+        options={[{ id: 'yes', label: t('engRoomsA.mYes') }, { id: 'no', label: t('engRoomsA.mNo') }]}
+        correct={heard?.confirmsPitchDrop ? 'yes' : undefined} reveal={heard?.text} stamped={stamped}
+        action={<>
+          <RoomPlayButton play={t('engRoomsA.mPlay')} stop={t('waves.stop')} playing={playing} disabled={loading} onClick={toggle} />
+          <button type="button" class="btn mic__preset" aria-pressed={fs === 8000 && f === 5000}
+            onClick={() => { setFs(8000); setF(5000); }}>{t('engRoomsA.mDemo')}</button>
+        </>}>
+        <div class="mic__scope">
+          <div class="mic__lens" aria-hidden="true"><span>×{formatNumber(Math.round(2000 / span), locale)}</span></div>
+          <canvas ref={main} class="ff__plot ff__plot--tall" role="img"
+            aria-label={`${t('microscope.analog')}, ${t('microscope.recon')}, ${span} ${t('microscope.samples').toLowerCase()}. ${aliasReadout}`} />
+          <div class="wr__legend"><span class="k k--muted">{t('microscope.analog')}</span><span class="k k--s">{t('microscope.recon')}</span>{span <= 240 && <span class="k k--a">{t('microscope.samples')}</span>}{stair && <span class="k k--b">{t('microscope.stair')}</span>}</div>
+        </div>
+      </RoomOpening>
+      {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
+      <label class="field mic__zoom"><span class="label">{t('microscope.zoom')}: <output>{t('microscope.zoomOut', { n: formatNumber(span, locale), ms: formatFixed((span / fs) * 1000, 2, locale) })}</output></span>
+        <input type="range" aria-label={t('microscope.zoom')} min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></label>
       <div class="mic__controls">
         <label class="field"><span class="label">{t('microscope.signalF')}: <output>{formatNumber(f, locale)} Hz</output></span>
-          <input type="range" min={50} max={30000} step={10} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /></label>
+          <input type="range" aria-label={t('microscope.signalF')} min={50} max={30000} step={10} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /></label>
         <div class="seg" role="group" aria-label={t('microscope.sampleRate')}>
           {RATES.map((r) => <button type="button" aria-pressed={fs === r} onClick={() => setFs(r)}>{formatNumber(r / 1000, locale)} kHz</button>)}
         </div>
@@ -131,13 +197,12 @@ export default function Microscope({ locale }: { locale: Locale }) {
           <h3>{t('microscope.errorTitle')}</h3>
           <p>{t('microscope.errorBody')}</p>
           <label class="field"><span class="label">{t('microscope.bits')}: <output>{bits}</output></span>
-            <input type="range" min={2} max={24} step={1} value={bits} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /></label>
+            <input type="range" aria-label={t('microscope.bits')} min={2} max={24} step={1} value={bits} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /></label>
           <div class="seg" role="group" aria-label={t('microscope.dither')}>
             <button type="button" aria-pressed={dither === 'none'} onClick={() => setDither('none')}>{t('microscope.ditherNone')}</button>
             <button type="button" aria-pressed={dither === 'tpdf'} onClick={() => setDither('tpdf')}>{t('microscope.ditherTpdf')}</button>
           </div>
           <p class="readout-line" aria-live="polite">{t(dither === 'tpdf' ? 'microscope.snrTpdf' : 'microscope.snr', { db: formatFixed(qstats.theory, 1, locale), pk: formatFixed(qstats.peakDb, 2, locale), meas: formatFixed(qstats.measured, 1, locale) })}</p>
-          <button type="button" class="btn" aria-pressed={playing} onClick={toggle}>{playing ? t('waves.stop') : t('microscope.hear', { bits })}</button>
           <p class="small note note--safety">{t('microscope.hearNote')} {t('safety.short')}</p>
         </div>
         <figure class="panel"><figcaption class="small">{t('microscope.errorSpectrum')}</figcaption>

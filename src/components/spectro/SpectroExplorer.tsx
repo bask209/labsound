@@ -10,7 +10,7 @@ import type { Locale, Spectrogram } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { onPosition, requestSeek } from '../../lib/state/transport';
 import { prefersReducedMotion } from '../../lib/state/depth';
-import { formatHz, niceTicks } from '../../lib/viz/plot2d';
+import { colormap, formatHz, niceTicks, setupPlot, type PlotFrame } from '../../lib/viz/plot2d';
 import type { AnalysisClient } from '../../lib/worker-client';
 import { findLandmarks, heightGrid, hzAt, nearestNote, uAt, type FreqAxis, type Landmarks } from './landmarks';
 import type { Explorer, Hit, Pose, Region } from './explorerScene';
@@ -24,11 +24,11 @@ interface Props {
   log: boolean;
   dbMin: number;
   dbMax: number;
+  onExplore?: (readout: string) => void;
 }
 
 // 320 × 200 = 64 000 vertices: fits 16-bit indices and stays light on low-end GPUs.
 const NX = 320, NZ = 200, FMIN = 20, STEP_MS = 6500;
-const TOUR_KEY = 'labsound.fu.tourSeen';
 
 type StepId = 'flat' | 'rise' | 'onset' | 'bass' | 'note' | 'noise' | 'yours';
 interface Step { id: StepId; pose: Partial<Pose> | 'p2' | 'p3'; region?: Region; pin?: { s: number; u: number }; params?: Record<string, string | number> }
@@ -85,13 +85,18 @@ export default function SpectroExplorer(p: Props) {
   const [spec, setSpec] = useState<Spectrogram | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [backend, setBackend] = useState<string | null>(null);
-  const [mode, setMode] = useState<'2d' | '3d'>('3d');
+  const [mode, setMode] = useState<'2d' | '3d'>('2d');
+  const [flatOnly, setFlatOnly] = useState(false);
   const [step, setStep] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false); // tour autoplay
   const playingRef = useRef(false); playingRef.current = playing;
   const [readout, setReadout] = useState('');
-  const [restart, setRestart] = useState(0); // the stage uses fixed night colours, so theme changes need no rebuild
   const stage = useRef<HTMLDivElement>(null);
+  const map = useRef<HTMLCanvasElement>(null);
+  const mapFrame = useRef<PlotFrame | null>(null);
+  const mapHead = useRef<HTMLSpanElement>(null);
+  const mapProbe = useRef<HTMLSpanElement>(null);
+  const [sceneRequested, setSceneRequested] = useState(false);
   const labels = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -101,7 +106,6 @@ export default function SpectroExplorer(p: Props) {
   const client = useRef<Promise<AnalysisClient> | null>(null);
   const probe = useRef<{ s: number; u: number } | null>(null);
   const transport = useRef({ sec: 0, playing: false, at: 0 });
-  const retries = useRef(0);
 
   const nyq = (spec?.sampleRate ?? p.sampleRate) / 2;
   const axis: FreqAxis = useMemo(() => ({ log: p.log, fMin: p.log ? FMIN : 0, nyq }), [p.log, nyq]);
@@ -129,10 +133,65 @@ export default function SpectroExplorer(p: Props) {
   const steps = useMemo(() => (landmarks ? tourSteps(landmarks, duration, axis, p.clipId.includes('piano'), p.locale) : []), [landmarks, duration, axis, p.clipId, p.locale]);
   const stepsRef = useRef(steps); stepsRef.current = steps;
 
+  /* ---- CPU heatmap: the listening view also works without graphics acceleration ---- */
+  useEffect(() => {
+    const canvas = map.current;
+    if (!canvas || !grid || !duration || nx < 1) return;
+    const texture = document.createElement('canvas');
+    texture.width = nx;
+    texture.height = NZ;
+    const ctx = texture.getContext('2d')!;
+    const raster = ctx.createImageData(nx, NZ);
+    for (let y = 0; y < NZ; y++) {
+      for (let x = 0; x < nx; x++) colormap(grid[(NZ - 1 - y) * nx + x], raster.data, (y * nx + x) * 4);
+    }
+    ctx.putImageData(raster, 0, 0);
+    const paint = () => {
+      const frame = setupPlot(canvas,
+        { min: 0, max: duration, label: t('spectro.axisTime') },
+        { min: axis.fMin, max: axis.nyq, scale: axis.log ? 'log' : 'linear', label: t('spectro.axisFreq'), format: formatHz },
+        { padding: { l: 62, r: 14 } });
+      mapFrame.current = frame;
+      frame.ctx.imageSmoothingEnabled = false;
+      frame.ctx.drawImage(texture, frame.plot.x, frame.plot.y, frame.plot.w, frame.plot.h);
+      paintMapMarkers(transport.current.sec);
+    };
+    const observer = new ResizeObserver(paint);
+    observer.observe(canvas);
+    addEventListener('labsound:theme', paint);
+    paint();
+    return () => { observer.disconnect(); removeEventListener('labsound:theme', paint); mapFrame.current = null; };
+  }, [grid, duration, axis, p.locale]);
+
+  function paintMapMarkers(sec: number) {
+    const f = mapFrame.current;
+    const head = mapHead.current, marker = mapProbe.current, current = probe.current;
+    if (!f || !head || !marker) return;
+    head.hidden = sec <= 0;
+    head.style.left = `${f.xToPx(Math.min(sec, duration))}px`;
+    head.style.top = `${f.plot.y}px`;
+    head.style.height = `${f.plot.h}px`;
+    marker.hidden = !current;
+    if (current) {
+      marker.style.left = `${f.xToPx(current.s * duration)}px`;
+      marker.style.top = `${f.yToPx(hzAt(current.u, axis))}px`;
+    }
+  }
+
+  function pick(clientX: number, clientY: number): Hit | null {
+    if (mode === '3d' || stepRef.current != null) return ex.current?.pick(clientX, clientY) ?? null;
+    const f = mapFrame.current, bounds = map.current?.getBoundingClientRect();
+    if (!f || !bounds) return null;
+    const s = (clientX - bounds.left - f.plot.x) / f.plot.w;
+    const u = 1 - (clientY - bounds.top - f.plot.y) / f.plot.h;
+    return s >= 0 && s <= 1 && u >= 0 && u <= 1 ? { s, u, level: 0 } : null;
+  }
+
   /* ---- scene lifecycle ---- */
   useEffect(() => {
     const host = stage.current;
-    if (!grid || !host) return;
+    if (!sceneRequested || !grid || !host) return;
+    setBackend(null);
     let cancelled = false;
     const cs = getComputedStyle(host);
     const v = (n: string, f: string) => cs.getPropertyValue(n).trim() || f;
@@ -140,13 +199,7 @@ export default function SpectroExplorer(p: Props) {
       if (cancelled) return;
       try {
         const e = await m.createExplorer(host, { grid, nx, nz: NZ, reduce, ink: v('--sx-ink', '#CFC6F5'), accent: v('--lemon', '#FFE14D'), highlight: v('--pink', '#FF3D8B'),
-          onLost: () => {
-            // A GPU process restart (driver reset, background tab) loses every context once; a fresh
-            // context usually works, so retry a few times before asking the visitor.
-            e.dispose(); ex.current = null; setBackend(null);
-            if (retries.current++ < 4) setTimeout(() => setRestart((x) => x + 1), 300 * retries.current);
-            else setFailed('lost');
-          } });
+          onLost: () => { if (!cancelled) fallBack(); } });
         if (cancelled) { e.dispose(); return; }
         ex.current = e; setBackend(e.backend);
         const p3 = m.pose3d(e.aspect);
@@ -154,11 +207,21 @@ export default function SpectroExplorer(p: Props) {
         e.onFrame(() => placeOverlay());
         e.invalidate();
         if (stepRef.current != null) goStep(stepRef.current, playingRef.current);
-        else startIntroWhenVisible();
-      } catch { setFailed('noWebgl'); }
-    }).catch(() => setFailed('noWebgl'));
+      } catch { if (!cancelled) fallBack(); }
+    }).catch(() => { if (!cancelled) fallBack(); });
     return () => { cancelled = true; cancelTour(); ex.current?.dispose(); ex.current = null; };
-  }, [grid, restart]);
+  }, [grid, sceneRequested]);
+  function fallBack() {
+    cancelTour();
+    ex.current?.dispose();
+    ex.current = null;
+    setSceneRequested(false);
+    setBackend(null);
+    setFlatOnly(true);
+    setMode('2d');
+    setStep(null);
+    setPlaying(false);
+  }
 
   /* ---- playhead: extrapolate between engine position reports for smooth 60 fps motion ---- */
   useEffect(() => {
@@ -168,6 +231,7 @@ export default function SpectroExplorer(p: Props) {
       const tr = transport.current;
       const sec = tr.playing ? tr.sec + (performance.now() - tr.at) / 1000 : tr.sec;
       ex.current?.setPlayhead(sec > 0 ? Math.min(1, sec / duration) : null);
+      paintMapMarkers(sec);
       if (stage.current) stage.current.dataset.playhead = formatFixed(sec, 2, 'en');
       if (tr.playing) raf = requestAnimationFrame(tick);
     };
@@ -177,7 +241,7 @@ export default function SpectroExplorer(p: Props) {
       tick();
     });
     return () => { off(); cancelAnimationFrame(raf); };
-  }, [duration, backend]);
+  }, [duration, backend, axis, mode]);
 
   /* ---- tour ---- */
   const timer = useRef(0);
@@ -186,21 +250,6 @@ export default function SpectroExplorer(p: Props) {
   const driftTimer = useRef(0);
   const tourGen = useRef(0);
   function cancelTour() { clearTimeout(timer.current); clearTimeout(driftTimer.current); tourGen.current++; }
-  const visibleOnce = useRef(false);
-  function startIntroWhenVisible() {
-    const host = stage.current;
-    if (!host || visibleOnce.current) return;
-    let seen = false;
-    try { seen = sessionStorage.getItem(TOUR_KEY) === '1'; } catch { /* storage blocked */ }
-    if (reduce || seen) return;
-    const io = new IntersectionObserver(([en]) => {
-      if (!en.isIntersecting || visibleOnce.current) return;
-      visibleOnce.current = true; io.disconnect();
-      try { sessionStorage.setItem(TOUR_KEY, '1'); } catch { /* storage blocked */ }
-      goStep(0, true);
-    }, { threshold: 0.45 });
-    io.observe(host);
-  }
   function goStep(i: number | null, auto: boolean) {
     cancelTour();
     const gen = tourGen.current;
@@ -280,10 +329,12 @@ export default function SpectroExplorer(p: Props) {
     const text = describe(hit.s, hit.u);
     el.textContent = text; el.hidden = false;
     setReadout(text);
+    paintMapMarkers(transport.current.sec);
     const hr = host.getBoundingClientRect();
     let x: number, y: number;
     if (clientX != null && clientY != null) { x = clientX - hr.left; y = clientY - hr.top; }
-    else { const pt = e!.project(hit.s, hit.u, hit.level); x = pt.x; y = pt.y; }
+    else if (mode === '3d' && e) { const pt = e.project(hit.s, hit.u, hit.level); x = pt.x; y = pt.y; }
+    else { el.hidden = true; return; }
     const w = el.offsetWidth, flip = x + 16 + w > hr.width;
     el.style.transform = `translate(${Math.max(4, flip ? x - w - 14 : x + 14).toFixed(0)}px, ${Math.max(4, y - 44).toFixed(0)}px)`;
   }
@@ -293,12 +344,12 @@ export default function SpectroExplorer(p: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const engaged = useRef(false);
   const seekAt = (clientX: number, clientY: number) => {
-    const hit = ex.current?.pick(clientX, clientY);
+    const hit = pick(clientX, clientY);
     if (hit && duration) requestSeek(hit.s * duration);
   };
   const fromOverlay = (ev: Event) => Boolean((ev.target as Element | null)?.closest?.('.sx__card, .sx__status'));
   const onDown = (ev: PointerEvent) => {
-    if (fromOverlay(ev)) return;
+    if (fromOverlay(ev) || !spec) return;
     const el = ev.currentTarget as HTMLElement;
     el.setPointerCapture?.(ev.pointerId);
     pointers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
@@ -307,13 +358,13 @@ export default function SpectroExplorer(p: Props) {
     userTookOver();
   };
   const onMove = (ev: PointerEvent) => {
-    const e = ex.current; if (!e) return;
+    const e = ex.current; if (!e && mode === '3d') return;
     if (!drag.current && fromOverlay(ev)) { showProbe(null); return; }
     const prev = pointers.current.get(ev.pointerId);
     if (prev && pointers.current.size === 2) { // pinch
       const other = [...pointers.current.entries()].find(([id]) => id !== ev.pointerId)![1];
       const d0 = Math.hypot(prev.x - other.x, prev.y - other.y), d1 = Math.hypot(ev.clientX - other.x, ev.clientY - other.y);
-      if (d0 > 0 && d1 > 0) e.zoom(d0 / d1);
+      if (d0 > 0 && d1 > 0) e?.zoom(d0 / d1);
       pointers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (drag.current) drag.current.moved = true;
       return;
@@ -323,23 +374,23 @@ export default function SpectroExplorer(p: Props) {
       const dx = ev.clientX - d.x, dy = ev.clientY - d.y;
       if (!d.moved && Math.hypot(dx, dy) < 4) return;
       d.moved = true;
-      if (e.pose.morph > 0.5) e.orbit(-dx * 0.006, -dy * 0.005);
+      if (mode === '3d') e?.orbit(-dx * 0.006, -dy * 0.005);
       else seekAt(ev.clientX, ev.clientY);
       d.x = ev.clientX; d.y = ev.clientY;
       pointers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       showProbe(null);
       return;
     }
-    if (ev.pointerType === 'mouse') showProbe(e.pick(ev.clientX, ev.clientY), ev.clientX, ev.clientY);
+    if (ev.pointerType === 'mouse') showProbe(pick(ev.clientX, ev.clientY), ev.clientX, ev.clientY);
   };
   const onUp = (ev: PointerEvent) => {
     const d = drag.current;
     pointers.current.delete(ev.pointerId);
     if (d && d.id === ev.pointerId) {
       if (!d.moved) {
-        const hit = ex.current?.pick(ev.clientX, ev.clientY) ?? null;
+        const hit = pick(ev.clientX, ev.clientY);
         showProbe(hit, ev.clientX, ev.clientY);
-        if (hit && duration) requestSeek(hit.s * duration);
+        if (hit && duration) { requestSeek(hit.s * duration); p.onExplore?.(describe(hit.s, hit.u)); }
       }
       drag.current = null;
     }
@@ -361,9 +412,9 @@ export default function SpectroExplorer(p: Props) {
 
   /* ---- keyboard ---- */
   const onKey = (ev: KeyboardEvent) => {
-    const e = ex.current; if (!e || !spec || fromOverlay(ev)) return;
+    const e = ex.current; if (!spec || fromOverlay(ev)) return;
     const k = ev.key;
-    if (ev.shiftKey && k.startsWith('Arrow')) {
+    if (e && mode === '3d' && ev.shiftKey && k.startsWith('Arrow')) {
       ev.preventDefault(); userTookOver();
       if (k === 'ArrowLeft') e.orbit(0.12, 0); if (k === 'ArrowRight') e.orbit(-0.12, 0);
       if (k === 'ArrowUp') e.orbit(0, -0.08); if (k === 'ArrowDown') e.orbit(0, 0.08);
@@ -376,10 +427,10 @@ export default function SpectroExplorer(p: Props) {
     if (k === 'ArrowLeft') next = { s: Math.max(0, cur.s - 0.01), u: cur.u };
     if (k === 'ArrowUp') next = { s: cur.s, u: Math.min(1, cur.u + (axis.log ? semis : 0.01)) };
     if (k === 'ArrowDown') next = { s: cur.s, u: Math.max(0, cur.u - (axis.log ? semis : 0.01)) };
-    if (k === '+' || k === '=') { ev.preventDefault(); e.zoom(0.88); return; }
-    if (k === '-' || k === '_') { ev.preventDefault(); e.zoom(1.14); return; }
+    if (k === '+' || k === '=') { ev.preventDefault(); e?.zoom(0.88); return; }
+    if (k === '-' || k === '_') { ev.preventDefault(); e?.zoom(1.14); return; }
     if (k === '2' || k === '3') { ev.preventDefault(); switchMode(k === '2' ? '2d' : '3d'); return; }
-    if (k === 'Enter' && probe.current && duration) { ev.preventDefault(); requestSeek(probe.current.s * duration); return; }
+    if (k === 'Enter' && probe.current && duration) { ev.preventDefault(); requestSeek(probe.current.s * duration); p.onExplore?.(describe(probe.current.s, probe.current.u)); return; }
     if (next && grid) {
       ev.preventDefault(); userTookOver();
       const ix = Math.round(next.s * (nx - 1)), iz = Math.round(next.u * (NZ - 1));
@@ -388,10 +439,20 @@ export default function SpectroExplorer(p: Props) {
   };
 
   function switchMode(m: '2d' | '3d') {
-    setMode(m); userTookOver();
-    if (stepRef.current != null) goStep(null, false); // a manual view change ends the guided tour
-    const e = ex.current; if (!e) return;
-    import('./explorerScene').then((mod) => e.go(m === '2d' ? mod.pose2d(e.aspect) : mod.pose3d(e.aspect), 1600));
+    if (m === '3d' && flatOnly) return;
+    setMode(m);
+    userTookOver();
+    if (stepRef.current != null) goStep(null, false);
+    if (m === '2d') {
+      setSceneRequested(false);
+      setBackend(null);
+      return;
+    }
+    setSceneRequested(true);
+    const e = ex.current;
+    if (e) void import('./explorerScene').then((mod) => {
+      if (ex.current === e && stepRef.current == null) e.go(mod.pose3d(e.aspect), 1600);
+    });
   }
   function reset() { userTookOver(); switchMode(mode); }
 
@@ -416,27 +477,16 @@ export default function SpectroExplorer(p: Props) {
 
   return (
     <figure class="sx" data-mode={mode} data-ready={backend ? '' : undefined} data-step={st?.id}>
-      <div class="sx__bar">
-        <div class="seg" role="group" aria-label={t('sx.viewGroup')}>
-          <button type="button" aria-pressed={mode === '2d'} onClick={() => switchMode('2d')} disabled={!backend}>{t('sx.flat')}</button>
-          <button type="button" aria-pressed={mode === '3d'} onClick={() => switchMode('3d')} disabled={!backend}>{t('sx.landscape')}</button>
-        </div>
-        <div class="sx__tourctl">
-          <button type="button" class="btn btn--small" disabled={!backend || !steps.length}
-            onClick={() => (playing ? userTookOver() : goStep(step == null || step >= lastStep ? 0 : step, true))}>
-            {playing ? t('sx.pauseTour') : step == null || step >= lastStep ? t('sx.startTour') : t('sx.resumeTour')}
-          </button>
-          <button type="button" class="btn btn--small" onClick={reset} disabled={!backend}>{t('spectro.resetView')}</button>
-        </div>
-      </div>
-      <div class="sx__stage" ref={stage} tabIndex={0} role="group" aria-roledescription={t('sx.roledesc')}
+      <div class="sx__stage" data-cpu={mode === '2d' && !st ? '' : undefined} ref={stage} tabIndex={0} role="group" aria-roledescription={t('sx.roledesc')}
         aria-label={t('sx.label')} aria-describedby="sx-hint"
-        onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={onUp as any} onPointerCancel={onUp as any} onKeyDown={onKey as any}>
+        onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={onUp as any}
+        onPointerCancel={() => { pointers.current.clear(); drag.current = null; }} onKeyDown={onKey as any}>
         {!spec && !failed && <p class="sx__status" role="status">{t('spectro.computing')}</p>}
-        {failed && <div class="sx__status" role="status">
-          <p>{failed === 'noWebgl' ? t('sx.noWebgl') : failed === 'lost' ? t('sx.lost') : t(`errors.${failed}`)}</p>
-          {failed === 'lost' && <button type="button" class="btn btn--small btn--lemon" onClick={() => { retries.current = 0; setFailed(null); setRestart((x) => x + 1); }}>{t('sx.restart')}</button>}
-        </div>}
+        {failed && <p class="sx__status" role="status">{t(`errors.${failed}`)}</p>}
+        {mode === '3d' && !backend && spec && <p class="sx__status" role="status">{t('common.loading')}</p>}
+        <canvas class="sx__map" ref={map} aria-hidden="true" />
+        <span class="sx__map-line" ref={mapHead} hidden aria-hidden="true" />
+        <span class="sx__map-probe" ref={mapProbe} hidden aria-hidden="true" />
         <div class="sx__labels" ref={labels} aria-hidden="true">
           {ticks.map((k) => <span key={k.key} class={`sx__tick sx__tick--${k.kind.split(' ').join(' sx__tick--')}`} data-kind={k.kind.split(' ').pop()} data-s={k.s} data-u={k.u} data-l={k.l ?? 0}>{k.text}</span>)}
         </div>
@@ -460,9 +510,23 @@ export default function SpectroExplorer(p: Props) {
         )}
         <div class="sx__tip" ref={tip} hidden aria-hidden="true" />
       </div>
+      <div class="sx__bar">
+        <div class="seg" role="group" aria-label={t('sx.viewGroup')}>
+          <button type="button" aria-pressed={mode === '2d'} onClick={() => switchMode('2d')} disabled={!spec}>{t('sx.flat')}</button>
+          <button type="button" aria-pressed={mode === '3d'} onClick={() => switchMode('3d')} disabled={!spec || flatOnly}>{t('sx.landscape')}</button>
+        </div>
+        {backend && (mode === '3d' || st) && <div class="sx__tourctl">
+          <button type="button" class="btn btn--small" disabled={!backend || !steps.length}
+            onClick={() => (playing ? userTookOver() : goStep(step == null || step >= lastStep ? 0 : step, true))}>
+            {playing ? t('sx.pauseTour') : step == null || step >= lastStep ? t('sx.startTour') : t('sx.resumeTour')}
+          </button>
+          <button type="button" class="btn btn--small" onClick={reset} disabled={!backend}>{t('spectro.resetView')}</button>
+        </div>}
+      </div>
       <figcaption class="sx__caption">
+        {flatOnly && <span role="status">{t('engRoomsA.uFlat')}</span>}
         <span class="sx__readout" aria-live="polite">{readout}</span>
-        <span id="sx-hint">{t(mode === '3d' ? 'sx.hint3d' : 'sx.hint2d')}</span>
+        <span id="sx-hint">{t(mode === '3d' ? 'sx.hint3d' : 'engRoomsA.uHint')}</span>
         <span>{t('spectro.legend', { min: dbLo, max: p.dbMax })} {t('sx.method')}</span>
         {backend && <span class="small">{t('spectro.gpuNote', { backend })}</span>}
       </figcaption>
