@@ -2004,6 +2004,13 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    loudness: {
+      question: '¿Qué cuenta esta comparación?',
+      choices: 'Mis elecciones',
+      volume: 'El volumen del equipo',
+      rounds: 'Dos rondas de seis pares',
+      summary: 'El resultado recoge tus {n} elecciones entre las dos rondas.',
+    },
     dsd: {
       question: '¿DSF y DFF guardan los mismos bits?',
       same: 'Los mismos',

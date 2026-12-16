@@ -2754,6 +2754,7 @@ test.describe('A14 science blockers (Opus)', () => {
       }
       for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
       await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
+      await expect(experiment.getByRole('status')).toHaveText(es ? 'Sello de sala conseguido' : 'Room stamp earned');
       // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
       await expect(experiment.getByText(scored)).toHaveText(es ? /5 de 5.*0,0313/ : /5 of 5.*0\.0313/);
     });
@@ -2772,6 +2773,7 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(experiment.getByText(es ? /Respondiste 0 y saltaste 6/ : /You answered 0 and skipped 6/)).toHaveCount(2);
       await expect(experiment.getByText(es ? /requiere responder al menos 5 pares/ : /needs at least 5 answered pairs/)).toBeVisible();
       await expect(experiment.getByText(scored)).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toBeUndefined();
     });
 
     test(`${locale} hardware element nine starts unknown and names a self-reported setup`, async ({ page }) => {

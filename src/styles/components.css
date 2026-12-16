@@ -1160,3 +1160,9 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 .dsd-b-bits span[data-bit='1'] { background: var(--data-a); align-self: start; }
 .dsd-b-bits[data-playing='true'] { border-color: var(--ink); }
 .dsd-b-listen .rooms-b-transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.loudness-b-framing:not([hidden]) { margin-block-end: var(--s-4); }
+.loudness-b-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.loudness-b-pairs > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.loudness-b-pairs span { border-radius: 3px; block-size: 18px; background: var(--wall); border: 1px solid var(--line-strong); }
+.ld__trial .abx__pad span { min-block-size: 2.5em; display: grid; place-items: center; }
+.ld__trial .abx__pad[aria-pressed='true'] { border-color: var(--data-a); }

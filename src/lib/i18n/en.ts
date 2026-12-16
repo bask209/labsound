@@ -2002,6 +2002,13 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    loudness: {
+      question: 'What will this comparison count?',
+      choices: 'My choices',
+      volume: 'My device volume',
+      rounds: 'Two rounds of six pairs',
+      summary: 'Your result counts {n} choices across both rounds.',
+    },
     dsd: {
       question: 'Do DSF and DFF carry the same bits?',
       same: 'Same bits',
