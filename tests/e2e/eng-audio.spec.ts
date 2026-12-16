@@ -1,22 +1,32 @@
 import { expect, test } from '@playwright/test';
 
+test.use({
+  viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+  launchOptions: { args: ['--autoplay-policy=user-gesture-required'] },
+});
+
 test.describe('first sound on touch', () => {
-  test.use({
-    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
-    launchOptions: { args: ['--autoplay-policy=user-gesture-required'] },
-  });
 
   test('a fresh touch retries resume on release and plays only a preview', async ({ page }) => {
     await page.addInitScript(() => {
       const resume = AudioContext.prototype.resume;
       const start = OscillatorNode.prototype.start;
-      const trace = { attempts: [] as boolean[], starts: 0, ends: 0 };
+      const NativeContext = AudioContext;
+      let resumed = false;
+      window.AudioContext = class extends NativeContext {
+        override get state(): AudioContextState { return resumed ? super.state : 'suspended'; }
+      };
+      const trace = { attempts: [] as string[], starts: 0, ends: 0 };
       Object.assign(window, { audioTrace: trace });
+      let phase = 'before touch';
+      for (const name of ['pointerdown', 'pointerup', 'click']) {
+        document.addEventListener(name, (e) => { if (e.isTrusted) phase = e.type; }, true);
+      }
       AudioContext.prototype.resume = function () {
-        const activated = navigator.userActivation.isActive;
-        trace.attempts.push(activated);
-        // Reproduce a pre-activation resume that stays pending.
-        return activated ? resume.call(this) : new Promise<void>(() => {});
+        trace.attempts.push(phase);
+        // Model the resume that stays pending until a trusted release, even if the runner activates early.
+        if (phase !== 'pointerup' && phase !== 'click') return new Promise<void>(() => {});
+        return resume.call(this).then(() => { resumed = true; });
       };
       OscillatorNode.prototype.start = function (when) {
         trace.starts++;
@@ -37,12 +47,11 @@ test.describe('first sound on touch', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
     const trace = () => page.evaluate(() => (window as unknown as {
-      audioTrace: { attempts: boolean[]; starts: number; ends: number };
+      audioTrace: { attempts: string[]; starts: number; ends: number };
     }).audioTrace);
     await expect.poll(async () => (await trace()).ends).toBe(24);
     const result = await trace();
-    expect(result.attempts[0]).toBe(false);
-    expect(result.attempts.slice(1)).toContain(true);
+    expect(result.attempts.slice(0, 2)).toEqual(['pointerdown', 'pointerup']);
     expect(result.starts).toBe(24);
     await expect(pad).not.toHaveAttribute('aria-label', /Playing\./);
   });
@@ -70,6 +79,39 @@ test.describe('first sound on touch', () => {
     await expect(enable).toBeVisible();
     await enable.tap();
     await expect(enable).toHaveCount(0);
-    await expect(page.locator('.pad__steps .is-done')).toHaveCount(1);
+    await expect(page.locator('.pad__steps li').first()).toHaveClass('is-done');
   });
 });
+
+for (const locale of ['en', 'es']) {
+  test(`/${locale}: the fresh tap is audible and peaks at or below −12 dBFS`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const connect = AudioNode.prototype.connect;
+      const probe = { peak: 0 };
+      Object.assign(window, { padPeakProbe: probe });
+      AudioNode.prototype.connect = function (this: AudioNode, target: AudioNode | AudioParam, output?: number, input?: number) {
+        if (target instanceof AudioDestinationNode) {
+          const analyser = this.context.createAnalyser();
+          analyser.fftSize = 8192;
+          Reflect.apply(connect, this, [analyser]);
+          const samples = new Float32Array(analyser.fftSize);
+          const interval = window.setInterval(() => {
+            analyser.getFloatTimeDomainData(samples);
+            for (const value of samples) probe.peak = Math.max(probe.peak, Math.abs(value));
+          }, 16);
+          window.addEventListener('pagehide', () => clearInterval(interval), { once: true });
+        }
+        return Reflect.apply(connect, this, target instanceof AudioNode ? [target, output, input] : [target, output]);
+      } as typeof AudioNode.prototype.connect;
+    });
+    await page.goto(`/${locale}`);
+    const pad = page.locator('.pad__surface');
+    const box = (await pad.boundingBox())!;
+    // Start near the top of the surface, where the harmonic sum is greatest.
+    await page.touchscreen.tap(box.x + box.width * .33, box.y + 28);
+    const peak = () => page.evaluate(() => (window as unknown as { padPeakProbe: { peak: number } }).padPeakProbe.peak);
+    await expect.poll(peak).toBeGreaterThan(.003);
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    expect(20 * Math.log10(await peak())).toBeLessThanOrEqual(-12);
+  });
+}

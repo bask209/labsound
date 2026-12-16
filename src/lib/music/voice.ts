@@ -24,6 +24,11 @@ export interface AdditiveVoice {
 }
 
 const FADE = 0.03;
+
+/** Gain at the start of release, including releases that interrupt the initial ramp. */
+export function attackGain(elapsed: number, peak: number): number {
+  return peak * Math.max(0, Math.min(1, elapsed / FADE));
+}
 /** Harmonics above this are muted: inaudible to most adults and a source of aliasing near Nyquist. */
 const CEILING = 18000;
 
@@ -39,14 +44,17 @@ export async function startAdditiveVoice(id: string, p: VoiceParams, gainDb = -2
 }
 
 /** Start only after the caller's gesture has unlocked the context. */
-export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParams, gainDb: number): AdditiveVoice {
+export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParams, gainDb: number,
+  { output = synthOutput(ctx), duration }: { output?: AudioNode; duration?: number } = {},
+): AdditiveVoice {
   const handle: AdditiveVoice = { set: () => {}, stop: () => {} };
 
   const t0 = ctx.currentTime;
   const out = ctx.createGain();
+  const peak = dbToGain(Math.min(gainDb, 0));
   out.gain.setValueAtTime(0, t0);
-  out.gain.linearRampToValueAtTime(dbToGain(Math.min(gainDb, 0)), t0 + FADE);
-  out.connect(synthOutput(ctx)); // follows the starting-volume preference like every synthesized sound
+  out.gain.linearRampToValueAtTime(peak, t0 + FADE);
+  out.connect(output);
   const fund = ctx.createConstantSource();
   fund.offset.setValueAtTime(p.f, t0);
   const nyq = Math.min(CEILING, ctx.sampleRate * 0.45);
@@ -75,19 +83,36 @@ export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParam
       v.g.gain.setTargetAtTime(v.n * q.f < nyq ? Math.max(0, Math.min(1, a)) : 0, t, tauA);
     }
   };
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    const t = ctx.currentTime;
+  const release = (t: number) => {
     out.gain.cancelScheduledValues(t);
-    out.gain.setValueAtTime(out.gain.value, t);
+    // Rebuild the interrupted linear ramp at its actual value. Reading .value after cancellation
+    // can return the previous automation value, which makes a fast release jump in level.
+    if (t < t0 + FADE) out.gain.linearRampToValueAtTime(attackGain(t - t0, peak), t);
+    else out.gain.setValueAtTime(peak, t);
     out.gain.linearRampToValueAtTime(0, t + FADE);
     const end = t + FADE + 0.02;
     fund.stop(end);
     for (const v of voices) v.osc.stop(end);
-    setTimeout(() => { try { out.disconnect(); fund.disconnect(); } catch { /* already gone */ } }, (FADE + 0.08) * 1000);
+  };
+  const finish = () => {
+    if (stopped) return;
+    stopped = true;
     unregisterSound(id, stop);
     handle.onstop?.();
+  };
+  const previewRelease = duration === undefined ? Infinity : t0 + duration;
+  const stop = () => {
+    if (stopped) return;
+    const t = ctx.currentTime;
+    if (t < previewRelease) release(t);
+    finish();
+  };
+  // Preview timing lives on the audio clock, even if the main thread stalls after the finger lifts.
+  if (Number.isFinite(previewRelease)) release(previewRelease);
+  fund.onended = () => {
+    out.disconnect();
+    fund.disconnect();
+    finish();
   };
   handle.stop = stop;
   registerSound(id, stop);

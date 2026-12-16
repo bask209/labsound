@@ -16,7 +16,7 @@ import { translate, pathFor } from '../lib/i18n';
 import { describeFrequency, frequencyToNote, midiToFrequency, noteLabel, frequencyToMidi } from '../lib/music/notes';
 import { ease, hzToPosition, magnetHz, positionToHz, sawAmps, slotWeight } from '../lib/music/additive';
 import { createAdditiveVoice, type AdditiveVoice } from '../lib/music/voice';
-import { getAudioContext, stopAllGeneration } from '../lib/state/audio';
+import { dbToGain, getAudioContext, stopAllGeneration, synthOutput } from '../lib/state/audio';
 
 const F0 = 110, F1 = 880, HMAX = 24;
 const SEMI = 1 / (12 * Math.log2(F1 / F0)); // x per semitone
@@ -24,7 +24,21 @@ const TAU_F = 0.035, TAU_H = 0.06, TAU_XY = 0.045; // s; visual easing matches t
 type View = 'wave' | 'spectrum';
 /** Marker travel insets (px) so it never sits on the pitch ruler at the bottom. */
 const PAD_T = 18, PAD_B = 46;
-const PREVIEW_MS = 130;
+const PREVIEW_SECONDS = 0.13;
+const PAD_PEAK = dbToGain(-18);
+const padOutputs = new WeakMap<AudioContext, WaveShaperNode>();
+function padOutput(ctx: AudioContext): WaveShaperNode {
+  let output = padOutputs.get(ctx);
+  if (!output) {
+    output = ctx.createWaveShaper();
+    // Unity below the ceiling, with a fixed bound even if successive releases overlap.
+    output.curve = Float32Array.from({ length: 1025 }, (_, i) =>
+      Math.max(-PAD_PEAK, Math.min(PAD_PEAK, i / 512 - 1)));
+    output.connect(synthOutput(ctx));
+    padOutputs.set(ctx, output);
+  }
+  return output;
+}
 const ACTIVATION_WAIT_MS = 650;
 type Gesture = { mode: 'held' | 'released' | 'keyboard'; generation: number };
 
@@ -74,15 +88,13 @@ export default function SoundPad({ locale }: { locale: Locale }) {
   const enable = useRef<HTMLButtonElement>(null);
   const pointer = useRef<number | null>(null);
   const gesture = useRef<Gesture | null>(null);
-  const activationTimer = useRef<ReturnType<typeof setTimeout>>();
-  const previewTimer = useRef<ReturnType<typeof setTimeout>>();
+  const activationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const target = useRef(pos);
   target.current = pos;
 
   const stop = () => {
     gesture.current = null;
     clearTimeout(activationTimer.current);
-    clearTimeout(previewTimer.current);
     voice.current?.stop();
   };
   useEffect(() => () => { stop(); clearTimeout(settle.current); }, []);
@@ -97,16 +109,17 @@ export default function SoundPad({ locale }: { locale: Locale }) {
       setBlocked(false);
       const { x, y } = target.current;
       const hz = positionToHz(x, F0, F1);
-      const v = createAdditiveVoice(ctx, 'sound-pad', params(snap ? magnetHz(hz, snapPull.current) : hz, harmonicsAt(y)), -24);
+      const v = createAdditiveVoice(ctx, 'sound-pad', params(snap ? magnetHz(hz, snapPull.current) : hz, harmonicsAt(y)), -24, {
+        output: padOutput(ctx),
+        duration: request.mode === 'released' ? PREVIEW_SECONDS : undefined,
+      });
       v.onstop = () => {
-        clearTimeout(previewTimer.current);
         voice.current = null;
         gesture.current = null;
         setOn(false);
       };
       voice.current = v;
       setOn(true);
-      if (request.mode === 'released') previewTimer.current = setTimeout(v.stop, PREVIEW_MS);
     }).catch(() => { /* The activation timer exposes the retry button. */ });
 
     if (request.mode !== 'held') {
