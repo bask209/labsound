@@ -7,6 +7,8 @@
  * distortion added by the digital volume differ. The SNR shown is measured on the exact output samples.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import Predict from '../engage/Predict';
+import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
@@ -74,6 +76,19 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
     return () => { if (id === job.current) job.current++; };
   }, [src, att, bits, dither]);
 
+  const compared = useRef<{ pair: typeof prepared; sides: Set<'D' | 'V'> }>({ pair: null, sides: new Set() });
+  const [reveal, setReveal] = useState<typeof prepared>(null);
+  const [stamped, setStamped] = useState(false);
+  useEffect(() => {
+    if (!now || !prepared) return;
+    if (compared.current.pair !== prepared) compared.current = { pair: prepared, sides: new Set() };
+    compared.current.sides.add(now);
+    if (compared.current.sides.size === 2) {
+      setReveal(prepared);
+      if (stampRoom('exhibit.hardware')) setStamped(true);
+    }
+  }, [now]);
+
   const ready = !busy && snr?.key === `${att}|${bits}|${dither}`;
   const eff = Math.max(0, bits - att / 6.02);
   const pct = (b: number) => `${Math.min(100, (b / 24) * 100)}%`;
@@ -82,7 +97,25 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
 
   return (
     <section class="panel dv" aria-labelledby="dv-title">
-      <h3 id="dv-title">{t('hardware.dvTitle')}</h3>
+      <h2 id="dv-title" class="visually-hidden">{t('hardware.dvTitle')}</h2>
+      <div class="rooms-b-opener">
+        <Predict locale={locale} question={t('engRoomsB.hardware.question')} options={[
+          { id: 'amp', label: t('engRoomsB.hardware.amp') },
+          { id: 'software', label: t('engRoomsB.hardware.software') },
+        ]} correct={att > 0 ? 'software' : undefined} revealed={ready && reveal !== null && reveal === prepared}>
+          {t('engRoomsB.hardware.reveal', { db: formatFixed(att, 0, locale), bits: formatFixed(eff, 1, locale) })}
+        </Predict>
+        <div class="rooms-b-console">
+          <p class="rooms-b-cue">{t('engRoomsB.hardware.compare')}</p>
+      <figure class="dv__fig"><div class="dv__meter" aria-hidden="true"><span ref={full} class="dv__full" /><span ref={bar} class="dv__eff" /></div>
+        <figcaption class="small">{t('hardware.dvMeter', { bits })}</figcaption></figure>
+      <div class="rooms-b-transport">
+        <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!ready && now !== 'D'} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
+        <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready && now !== 'V'} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
+      </div>
+          <p class="small rooms-b-status" role="status">{stamped ? t('engCore.passport.stamped') : busy ? t('loudness.warMeasuring') : ''}</p>
+        </div>
+      </div>
       <p>{t('hardware.dvIntro')}</p>
       <div class="lw__controls">
         <div class="field"><label for="dv-clip">{t('samples.choose')}</label>
@@ -96,16 +129,10 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
       </div>
       <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
       <p class="small note note--safety">{t('safety.short')}</p>
-      <figure class="dv__fig"><div class="dv__meter" aria-hidden="true"><span ref={full} class="dv__full" /><span ref={bar} class="dv__eff" /></div>
-        <figcaption class="small">{t('hardware.dvMeter', { bits })}</figcaption></figure>
       <dl class="lw__nums dv__nums">
         <div><dt>{t('hardware.dvEff')}</dt><dd>{formatFixed(eff, 1, locale)} bit</dd></div>
         <div><dt>{t('hardware.dvSnr')}</dt><dd>{!ready ? '…' : snr!.db === null ? '—' : snr!.db === Infinity ? t('hardware.dvIdentical') : `${formatFixed(snr!.db, 1, locale)} dB`}</dd></div>
       </dl>
-      <div class="cluster">
-        <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!ready} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
-        <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
-      </div>
       <p aria-live="polite" role="status">{!ready ? t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
       <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}

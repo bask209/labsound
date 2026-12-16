@@ -2002,6 +2002,13 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    hardware: {
+      question: 'Where will turning down the volume add noise?',
+      amp: 'At the amplifier',
+      software: 'In software',
+      compare: 'Try both at the same listening level.',
+      reveal: 'With {db} dB of software attenuation, about {bits} bits remain. Listen for added noise in the quiet parts.',
+    },
   },
   //
 

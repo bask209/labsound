@@ -2004,6 +2004,13 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    hardware: {
+      question: '¿Dónde se añade ruido al bajar el volumen?',
+      amp: 'En el amplificador',
+      software: 'En el software',
+      compare: 'Escucha las dos versiones al mismo nivel.',
+      reveal: 'Al bajar {db} dB en el software, quedan unos {bits} bits. Fíjate en el ruido de los pasajes suaves.',
+    },
   },
   //
 
