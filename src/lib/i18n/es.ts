@@ -1984,6 +1984,9 @@ const es: Dict = {
   engAudio: {
     _lane: 'engAudio',
     enable: 'Toca para activar el sonido',
+    soundLevel: 'Nivel de sonido',
+    mute: 'Silenciar',
+    muted: 'Silenciado',
   },
   //
 

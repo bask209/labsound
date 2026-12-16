@@ -2153,9 +2153,16 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.locator('[data-stop-all]').click();
   });
 
-  test('ABX: a change of LabSound volume during the run ends it as invalid', async ({ page }) => {
+  test('ABX: adjusting the header sound level during the run ends it as invalid', async ({ page }) => {
     await startInlineAbx(page);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
+    const soundLevel = page.getByRole('button', { name: 'Sound level', exact: true });
+    const slider = page.getByRole('slider', { name: 'Sound level' });
+    await soundLevel.click();
+    await slider.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Trial 1 of 16' })).toBeVisible();
+    await soundLevel.click();
+    await slider.press('ArrowLeft');
+    await slider.press('Escape');
     await expect(page.getByText(/LabSound’s volume setting changed during the test/)).toBeVisible();
     await expect(page.getByText(/You answered/)).toHaveCount(0);
     // the download is the same record that was saved: conditions, output layout and the invalid status

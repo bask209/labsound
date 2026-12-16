@@ -187,3 +187,49 @@ html[data-room] { --room-current: var(--room); }
 .settings .seg a { padding: .55em 1em; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: var(--step--1); color: var(--ink); }
 .settings .seg a[aria-current='true'] { background: var(--uv); color: #fff; }
 .settings .btn { justify-self: end; }
+
+/* The trigger reserves the same space whether sound is idle, playing or muted. */
+.sound-level { flex: none; }
+.sound-level__toggle, .sound-level__mute {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--wall-2);
+  color: var(--ink);
+  font: 700 .9rem var(--font-text);
+  cursor: pointer;
+}
+.sound-level__toggle:hover, .sound-level__toggle[aria-expanded='true'],
+.sound-level__mute:hover, .sound-level__mute[aria-pressed='true'] {
+  background: var(--lemon);
+  color: #1a0b47;
+}
+.sound-level__cross, .sound-level[data-muted] .sound-level__waves { display: none; }
+.sound-level[data-muted] .sound-level__cross { display: inline; }
+.sound-level__panel {
+  position: fixed;
+  inset: calc(var(--header-h) + 6px) max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))) auto auto;
+  width: min(18rem, calc(100vw - 2 * var(--gutter)));
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 12px 32px #09041f40;
+}
+.sound-level__heading { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-weight: 750; }
+.sound-level__heading output { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.sound-level__panel input { display: block; width: 100%; margin: 4px 0 8px; min-height: 44px; accent-color: var(--ink); }
+.sound-level__mute { padding-inline: 16px; }
+@media (min-width: 1200px) and (max-width: 1339px) {
+  .utility:has(.sound-level) .lang__name { display: none; }
+  .utility:has(.sound-level) .lang__code { display: inline; }
+  .site-header__inner:has(.sound-level) .nav-main a { padding-inline: 11px; }
+}
+@media (max-width: 420px) {
+  .site-header__inner:has(.sound-level) .brand span { display: none; }
+}
