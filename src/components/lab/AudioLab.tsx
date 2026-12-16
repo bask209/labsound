@@ -475,6 +475,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     };
   }
 
+  const fiveCard = current?.status === 'ready' && current.audio && !selection
+    ? <FileFiveCard locale={locale} loud={current.loud} spec={measured?.spec} float={current.audio.float} /> : null;
   return (
     <div class="lab">
       <section class="lab__wf" aria-labelledby="wf-title">
@@ -525,9 +527,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             onFiles(files);
           }} />
 
-          {current?.status === 'ready' && current.audio && !selection && (
-            <FileFiveCard locale={locale} loud={current.loud} spec={measured?.spec} float={current.audio.float} />
-          )}
+          {!wide && fiveCard}
           {items.length > 0 && (
             <div class="lab__files">
               <div class="section-row">
@@ -564,6 +564,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         </div>
         {ready.length > 0 && <NativeSplitter pane="files" label={t('lab.filesPane')} />}
         <div class="lab__stage">
+          {wide && fiveCard}
           {current?.audio && (
             <div class="lab__ws">
               <div class="lab__transport">
