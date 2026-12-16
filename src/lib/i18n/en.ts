@@ -1995,6 +1995,13 @@ const en = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    sQuestion: 'Can you move the sound without moving the speakers?',
+    sYes: 'Yes, the sound can move',
+    sNo: 'No, it stays centred',
+    sDrag: 'Drag across the stage, or use the balance slider.',
+    sReveal: 'You turned down the {quieter} channel. That pulls the sound toward the {louder} speaker.',
+    sCancel: 'You flipped one channel and folded to mono. The combined signal dropped by {db} dB.',
+    sCancelAll: 'You flipped one channel and folded to mono. The two channels cancelled completely.',
     mQuestion: 'Can fewer samples make the pitch drop?',
     mYes: 'Yes, it can drop',
     mNo: 'No, pitch stays put',

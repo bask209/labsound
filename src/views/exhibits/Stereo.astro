@@ -14,9 +14,9 @@ const refs = [
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.stereo" room="stereo" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
-  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  whyLabel={dict(locale).engRoomsA.why} question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.waves', 'exhibit.perception', 'exhibit.mastering', 'exhibit.hardware']}>
-  <section class="room-section" aria-label={f.title}><StereoStage client:load locale={locale} /></section>
+  <StereoStage slot="opener" client:load locale={locale} />
   <section class="room-section explain" data-glossary-scope>
     <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
   </section>

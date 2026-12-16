@@ -11,6 +11,9 @@ import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialVi
 import { useRoomLoop } from '../spatial/useRoomLoop';
 import { processStereo, readSample, stereoCsv, TRAIL_SIZE, trailStart, wrapFrame, type StereoParams, type StereoSample } from './stereoTrail';
 
+import { stampRoom } from '../../lib/engagement/progress';
+import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
+
 export default function StereoStage({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const text = dict(locale).spatial;
@@ -23,6 +26,20 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const [p, setP] = useState<StereoParams>({ w: 1, b: 0, inv: false, mono: false });
   const spatial = useSpatialView(locale);
   const { mode, setMode } = spatial;
+  const [stamped, setStamped] = useState(false);
+  const [moved, setMoved] = useState<number>();
+  const [cancelled, setCancelled] = useState<number>();
+  const earned = useRef(false);
+  const earn = () => {
+    if (earned.current) return;
+    earned.current = true;
+    setStamped(stampRoom('exhibit.stereo'));
+  };
+  const balance = (b: number) => {
+    if (b === p.b) return;
+    setP((q) => ({ ...q, b }));
+    if (b !== 0) { setMoved(b); earn(); }
+  };
   const [sample, setSample] = useState<StereoSample>();
   const [offset, setOffset] = useState(0);
   const [corr, setCorr] = useState<number | null>(null);
@@ -49,7 +66,11 @@ export default function StereoStage({ locale }: { locale: Locale }) {
     if (!audio) return;
     try {
       requireBudget(audio.frames * Float32Array.BYTES_PER_ELEMENT * 4);
-      setWhole(processStereo(audio, p));
+      const next = processStereo(audio, p);
+      setWhole(next);
+      const dip = p.inv && p.mono && next.mono !== null && next.mono < -12 ? next.mono : undefined;
+      setCancelled(dip);
+      if (dip !== undefined) earn();
       setSample(undefined);
     } catch { setFailed(true); }
   }, [audio, p]);
@@ -146,13 +167,34 @@ export default function StereoStage({ locale }: { locale: Locale }) {
     if (!dragging.current && e.type === 'pointermove') return;
     const r = stage.current!.getBoundingClientRect();
     const b = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-    setP((q) => ({ ...q, b: Math.round(b * 20) / 20 }));
+    balance(Math.round(b * 20) / 20);
   };
   const c = (playing ? corr : null) ?? whole?.corr ?? null;
   const cPos = c === null ? 50 : ((c + 1) / 2) * 100;
 
   return (
     <div class="st">
+      <RoomOpening locale={locale} question={t('engRoomsA.sQuestion')}
+        options={[{ id: 'yes', label: t('engRoomsA.sYes') }, { id: 'no', label: t('engRoomsA.sNo') }]}
+        correct={moved === undefined ? undefined : 'yes'}
+        reveal={cancelled !== undefined && p.inv && p.mono
+          ? cancelled === -Infinity ? t('engRoomsA.sCancelAll') : t('engRoomsA.sCancel', { db: formatFixed(-cancelled, 1, locale) })
+          : moved === undefined ? undefined : t('engRoomsA.sReveal', {
+            quieter: t(moved > 0 ? 'stereo.left' : 'stereo.right').toLowerCase(),
+            louder: t(moved > 0 ? 'stereo.right' : 'stereo.left').toLowerCase(),
+          })}
+        stamped={stamped} action={<RoomPlayButton play={t('stereo.play')} stop={t('waves.stop')} disabled={!whole || busy} playing={playing} onClick={toggle} />}>
+        <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}
+          onPointerMove={onStage} onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }} aria-hidden="true">
+          <span class="st__spk st__spk--l">L</span><span class="st__spk st__spk--r">R</span>
+          <span class="st__image" ref={(el) => { if (el) { const wPct = Math.max(4, Math.min(1.8, p.mono ? 0 : p.w) * 34); el.style.width = `${wPct}%`; el.style.left = `${50 + p.b * 34}%`; } }} />
+          <span class="st__head">◡</span>
+        </div>
+        <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('stereo.stageNote')}</p>
+        <label class="field"><span class="label">{t('stereo.balance')}: <output>{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span>
+          <input type="range" min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /></label>
+        <p class="small st__gesture">{t('engRoomsA.sDrag')}</p>
+      </RoomOpening>
       <div class="st__left">
         <label class="field"><span class="label">{t('stereo.recording')}</span>
           <select value={clipId} onChange={(e) => { stop(); setAudio(null); setWhole(null); setFailed(false); setSample(undefined); setClipId(e.currentTarget.value); }}>
@@ -160,21 +202,11 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           </select></label>
         {clip?.native?.channels === 1 && <p class="small note">{clip.concept[locale]}</p>}
         <ClipCredit clip={clip} locale={locale} />
-        <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}
-          onPointerMove={onStage} onPointerUp={() => { dragging.current = false; }} aria-hidden="true">
-          <span class="st__spk st__spk--l">L</span><span class="st__spk st__spk--r">R</span>
-          <span class="st__image" ref={(el) => { if (el) { const wPct = Math.max(4, Math.min(1.8, p.mono ? 0 : p.w) * 34); el.style.width = `${wPct}%`; el.style.left = `${50 + p.b * 34}%`; } }} />
-          <span class="st__head">◡</span>
-        </div>
-        <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('stereo.stageNote')}</p>
         <label class="field"><span class="label">{t('stereo.width')}: <output>{formatFixed(p.w * 100, 0, locale)} %</output></span>
           <input type="range" min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /></label>
-        <label class="field"><span class="label">{t('stereo.balance')}: <output>{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span>
-          <input type="range" min={-1} max={1} step={0.05} value={p.b} onInput={(e) => setP({ ...p, b: +(e.target as HTMLInputElement).value })} /></label>
         <label class="if__check"><input type="checkbox" checked={p.inv} onChange={(e) => setP({ ...p, inv: (e.target as HTMLInputElement).checked })} /> {t('stereo.invert')}</label>
         <label class="if__check"><input type="checkbox" checked={p.mono} onChange={(e) => setP({ ...p, mono: (e.target as HTMLInputElement).checked })} /> {t('stereo.monoTry')}</label>
         {p.mono && <p class="small note">{t('stereo.monoWarn')}</p>}
-        <button type="button" class="btn btn--solid" disabled={!whole || busy} aria-pressed={playing} onClick={toggle}>{!whole && !failed ? t('common.loading') : playing ? t('waves.stop') : t('stereo.play')}</button>
         {(failed || error) && <p role="status">{t('errors.E_DECODE_FAILED')}</p>}
         <p class="small note note--safety">{t('safety.short')}</p>
       </div>
@@ -211,7 +243,6 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? '—' : formatFixed(c, 2, locale)}</dd>{c === null && whole && <dd>{t('stereo.correlationUndefined')}</dd>}</div>
           <div><dt>{t('stereo.mono')}</dt><dd>{whole?.mono == null ? '—' : whole.mono === -Infinity ? '−∞ dB' : `${formatFixed(whole.mono, 1, locale)} dB`}</dd><dd>{t('stereo.monoNote')}</dd></div>
         </dl>
-        {whole && whole.mono !== null && whole.mono < -12 && <p class="stamp" role="status">{t('stereo.cancelStamp')}</p>}
         <p class="small">{t('stereo.vectorNote')}</p>
       </div>
     </div>

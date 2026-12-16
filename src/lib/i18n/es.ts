@@ -1997,6 +1997,13 @@ const es: Dict = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    sQuestion: '¿Puedes mover el sonido sin mover los altavoces?',
+    sYes: 'Sí, se puede mover',
+    sNo: 'No, se queda en el centro',
+    sDrag: 'Arrastra sobre el escenario o usa el control de balance.',
+    sReveal: 'Bajaste el volumen del canal {quieter}. Eso desplaza el sonido hacia el altavoz {louder}.',
+    sCancel: 'Invertiste un canal y los sumaste en mono. La señal combinada bajó {db} dB.',
+    sCancelAll: 'Invertiste un canal y los sumaste en mono. Los dos canales se cancelaron por completo.',
     mQuestion: '¿Puede bajar el tono si tomas menos muestras?',
     mYes: 'Sí, puede bajar',
     mNo: 'No, se mantiene',

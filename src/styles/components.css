@@ -1127,3 +1127,10 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .mic .mic__scope canvas { display: block; height: clamp(174px, 28vh, 255px); }
 .mic .mic__lens { pointer-events: none; }
 .mic__preset { min-height: 50px; }
+
+/* Play-first Stereo Space */
+.st > .room-play { grid-column: 1 / -1; }
+.st .room-play__visual { display: grid; gap: var(--s-2); }
+.st .st__stage { background: radial-gradient(ellipse at 50% 110%, #17468c, #090b2c 72%); }
+.st__gesture { margin: 0; }
+.st__image { transition: none; pointer-events: none; }

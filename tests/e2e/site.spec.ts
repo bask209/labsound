@@ -848,7 +848,7 @@ test('Wave Room interference field: keyboard-movable listener finds a cancellati
   // Opposite polarity: the axis of symmetry (y = 2.5 m) is a line of exact cancellation.
   await page.getByLabel('Speaker 2 in opposite polarity').check();
   await expect(page.locator('.if .readouts')).toContainText('Cancellation');
-  await expect(page.locator('.if .stamp')).toBeVisible();
+  await expect(page.locator('.room-play__earned .stamp')).toBeVisible();
   await ear.focus();
   await page.keyboard.press('ArrowUp'); await page.keyboard.press('Shift+ArrowUp');
   await expect(page.locator('.if .readouts')).not.toContainText('Cancellation');
@@ -886,7 +886,7 @@ test('Stereo Space: flipping one channel shows negative correlation and mono can
   const before = await corr();
   await page.getByLabel('Flip the polarity of the right channel').check();
   await expect.poll(corr).toBeCloseTo(-before, 2); // r(L, −R) = −r(L, R), exactly
-  await page.locator('.st input[type=range]').first().fill('0'); // width 0 = mono: L′ = R′
+  await page.getByRole('slider', { name: /^Stereo width/i }).fill('0'); // width 0 = mono: L′ = R′
   await page.getByLabel('Flip the polarity of the right channel').uncheck();
   await expect.poll(corr).toBeCloseTo(1, 3);
   await page.getByRole('button', { name: 'Play in stereo' }).click();
