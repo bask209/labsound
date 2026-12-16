@@ -1110,3 +1110,59 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__src .field { min-width: min(100%, 280px); }
 @media (max-width: 760px) { .ll__terms { grid-template-columns: minmax(0, 1fr); } .ll__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ll__wave { height: 180px; } .ll__verdict { font-size: var(--step-0); } }
 /* ================= end ux/perception lane (loudness) ================= */
+
+/* ================= engResults lane: Your ears, share card, Lab five numbers ================= */
+.ears { display: grid; gap: var(--s-5); }
+.ears__title { font-size: var(--step-2); margin: 0; }
+.ears__lede { margin: 0; color: var(--ink-2); }
+.ears__block { display: grid; gap: var(--s-3); justify-items: start; }
+.ears__block h3 { margin: 0; font-size: var(--step-1); }
+.ears__block > p { margin: 0; }
+.ears__count { font-size: var(--step-1); }
+.ears__meter { width: min(100%, 420px); height: 10px; border-radius: 999px; background: var(--wall-2); overflow: hidden; }
+.ears__meter span { display: block; height: 100%; background: var(--uv); border-radius: 999px; transition: width .4s var(--ease); }
+.ears__rooms { list-style: none; padding: 0; margin: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--s-2); }
+.ears__rooms li > a, .ears__rooms li > .ears__static { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-3); border-radius: 14px; background: var(--wall); color: var(--ink); text-decoration: none; border: 1.5px dashed var(--line-strong); }
+.ears__rooms li.is-stamped > a, .ears__rooms li.is-stamped > .ears__static { border: 1.5px solid var(--uv); background: color-mix(in srgb, var(--uv) 9%, var(--paper)); }
+.ears__rooms a:hover { border-color: var(--uv); }
+.ears__mark { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-strong); font-size: .8rem; font-weight: 800; line-height: 1; }
+.is-stamped .ears__mark { background: var(--uv); border-color: var(--uv); color: #fff; }
+.ears__room { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.ears__list { list-style: none; padding: 0; margin: 0; width: 100%; display: grid; gap: var(--s-2); }
+.ears__list li { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-radius: 18px; background: var(--wall); }
+.ears__what { flex: 1 1 240px; display: grid; gap: 2px; min-width: 0; }
+.ears__what .small { color: var(--ink-2); }
+.ears__score { font: 700 var(--step-1)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ears__invite { display: grid; gap: var(--s-3); justify-items: start; padding: var(--s-4) 0; }
+.ears__invite p { margin: 0; max-width: 52ch; }
+.ears__invite-title { font: 700 var(--step-2)/1.15 var(--font-display); }
+.results__h { font-size: var(--step-2); margin: var(--s-4) 0 0; }
+.results__deletenote { margin: 0; max-width: 70ch; color: var(--ink-2); }
+.sharecard__box { display: grid; gap: var(--s-2); justify-items: start; width: min(100%, 360px); padding: var(--s-3); border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--line-strong); }
+.sharecard__canvas { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; display: block; }
+.sharecard__box .btn { min-height: 44px; }
+.sharecard .btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .results__table { overflow: visible; }
+  .results .data, .results .data tbody, .results .data tr, .results .data td { display: block; width: 100%; }
+  .results .data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .results .data tr { padding: var(--s-3); margin-bottom: var(--s-3); border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--line); }
+  .results .data td { display: flex; justify-content: space-between; gap: var(--s-3); padding: 4px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .results .data td::before { content: attr(data-label); color: var(--ink-2); font-weight: 600; text-align: left; flex: none; }
+}
+.five { display: grid; gap: var(--s-3); }
+.five__head { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: baseline; justify-content: space-between; }
+.five h2 { font-size: var(--step-1); margin: 0; }
+.five__local { margin: 0; color: var(--ink-2); }
+.five__list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--s-2); }
+.five__list li { display: grid; gap: 2px; align-content: start; padding: var(--s-3); border-radius: 16px; background: var(--wall); }
+.five__name { font-size: var(--step--1); color: var(--ink-2); font-weight: 600; }
+.five__num { font: 750 var(--step-2)/1.1 var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.five__txt { font-size: var(--step--1); line-height: 1.4; color: var(--ink-2); }
+.lab__bench[data-ready] .five { padding: var(--s-3); gap: var(--s-2); }
+.lab__bench[data-ready] .five h2 { font-size: var(--step-0); }
+.lab__bench[data-ready] .five__list { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+.lab__bench[data-ready] .five__list li { padding: var(--s-2) var(--s-3); }
+.lab__bench[data-ready] .five__num { font-size: var(--step-1); }
+@media (prefers-reduced-motion: reduce) { .ears__meter span { transition: none; } }
+/* ================= end engResults lane ================= */
