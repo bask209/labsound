@@ -10,6 +10,9 @@ import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { playLoop, type LoopHandle } from '../../lib/state/synth';
 
+import { stampRoom } from '../../lib/engagement/progress';
+import RoomOpening, { RoomPlayButton } from './RoomOpening';
+
 const C_AIR = 343; // m/s at 20 °C
 const W = 8, H = 5; // metres shown
 const R0 = 0.15; // near-field clamp (m)
@@ -35,7 +38,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const [pos, setPos] = useState<Record<Key, Pt>>({ s1: { x: 2.6, y: 1.3 }, s2: { x: 2.6, y: 3.7 }, ear: { x: 6.2, y: 2.5 } });
   const [mode, setMode] = useState<'pressure' | 'level'>('pressure');
   const [playing, setPlaying] = useState(false);
-  const [found, setFound] = useState(false);
+  const [quietDip, setQuietDip] = useState<number>();
+  const [stamped, setStamped] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const [error, setError] = useState(false);
+  const starting = useRef(false);
+  const mounted = useRef(true);
   const cv = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const loop = useRef<LoopHandle | null>(null);
@@ -52,7 +60,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const dCycles = (r1 - r2) / lambda;
   const single = 20 * Math.log10(1 / Math.max(R0, Math.min(r1, r2))); // the nearer source alone
   const dip = levelDb - single;
-  useEffect(() => { if (dip < -20) setFound(true); }, [dip < -20]);
+  useEffect(() => {
+    if (changed && dip < -20 && quietDip === undefined) {
+      setQuietDip(-dip);
+      setStamped(stampRoom('exhibit.waves'));
+    }
+  }, [changed, dip, quietDip]);
 
   // Render: precompute complex field on a coarse grid, animate phase.
   useEffect(() => {
@@ -116,22 +129,36 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   useEffect(() => { if (loop.current) loop.current.update(toneFor(mag)); }, [mag, f]);
   const toggle = async () => {
     if (loop.current) { loop.current.stop(); return; }
-    const h = await playLoop('wave-field', toneFor(mag), FS, -20) as LoopHandle & { onstop?: () => void };
-    h.onstop = () => { loop.current = null; setPlaying(false); };
-    loop.current = h; setPlaying(true);
+    if (starting.current) return;
+    starting.current = true;
+    setError(false);
+    try {
+      const h = await playLoop('wave-field', toneFor(mag), FS, -20) as LoopHandle & { onstop?: () => void };
+      if (!mounted.current) { h.stop(); return; }
+      h.onstop = () => { loop.current = null; setPlaying(false); };
+      loop.current = h;
+      setPlaying(true);
+    } catch {
+      if (mounted.current) setError(true);
+    } finally {
+      starting.current = false;
+    }
   };
-  useEffect(() => () => loop.current?.stop(), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; loop.current?.stop(); };
+  }, []);
 
   const toMetres = (e: PointerEvent): Pt => {
     const r = box.current!.getBoundingClientRect();
     return { x: Math.max(0.1, Math.min(W - 0.1, ((e.clientX - r.left) / r.width) * W)), y: Math.max(0.1, Math.min(H - 0.1, ((e.clientY - r.top) / r.height) * H)) };
   };
   const onDown = (k: Key) => (e: PointerEvent) => { drag.current = k; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); };
-  const onMove = (e: PointerEvent) => { const k = drag.current; if (k) setPos((p) => ({ ...p, [k]: toMetres(e) })); };
+  const onMove = (e: PointerEvent) => { const k = drag.current; if (k) { const point = toMetres(e); setChanged(true); setPos((p) => ({ ...p, [k]: point })); } };
   const onUp = () => { drag.current = null; };
   const onKey = (k: Key) => (e: KeyboardEvent) => {
     const step = e.shiftKey ? 0.5 : 0.1; const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (!d) return; e.preventDefault();
+    if (!d) return; e.preventDefault(); setChanged(true);
     setPos((p) => ({ ...p, [k]: { x: Math.max(0.1, Math.min(W - 0.1, p[k].x + d[0])), y: Math.max(0.1, Math.min(H - 0.1, p[k].y + d[1])) } }));
   };
   const handle = (k: Key, label: string) => (
@@ -146,7 +173,11 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const verdict = dip < -10 ? t('field.destructive') : dip > 3 ? t('field.constructive') : t('field.between');
 
   return (
-    <div class="if">
+    <>
+    <RoomOpening locale={locale} question={t('engRoomsA.wQuestion')} correct="yes"
+      options={[{ id: 'yes', label: t('engRoomsA.wYes') }, { id: 'no', label: t('engRoomsA.wNo') }]}
+      reveal={quietDip === undefined ? undefined : t('engRoomsA.wReveal', { dip: formatFixed(quietDip, 0, locale) })}
+      stamped={stamped} action={<RoomPlayButton play={t('field.listen')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
       <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />
         {handle('s1', t('field.source1'))}
@@ -154,25 +185,28 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
         {handle('ear', t('field.listener'))}
         <span class="if__scale" aria-hidden="true">1 m</span>
       </div>
+      <p class="small if__try">{t('engRoomsA.wTry')}</p>
+    </RoomOpening>
+    <div class="if">
       <div class="if__side">
         <div class="cluster">
-          <button type="button" class="btn btn--solid" aria-pressed={playing} onClick={toggle}>{playing ? t('field.stop') : t('field.listen')}</button>
+          {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
           <div class="seg" role="group" aria-label={t('field.view')}>
             <button type="button" aria-pressed={mode === 'pressure'} onClick={() => setMode('pressure')}>{t('field.pressure')}</button>
             <button type="button" aria-pressed={mode === 'level'} onClick={() => setMode('level')}>{t('field.level')}</button>
           </div>
         </div>
         <label class="field"><span class="label">{t('waves.frequency')}: <output>{formatNumber(f, locale)} Hz · λ = {formatFixed(lambda, 2, locale)} m</output></span>
-          <input type="range" min={100} max={1500} step={1} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /></label>
-        <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => setOpp((e.target as HTMLInputElement).checked)} /> {t('field.opposite')}</label>
+          <input type="range" min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /></label>
+        <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
         <dl class="readouts" aria-live="polite">
           <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m = {formatFixed(dCycles, 2, locale)} λ</dd></div>
           <div><dt>{t('field.atEar')}</dt><dd>{formatFixed(dip, 1, locale)} dB</dd><dd>{verdict}</dd></div>
         </dl>
-        {found && <p class="stamp" role="status">{t('field.foundQuiet')}</p>}
         <p class="small">{t('field.task')}</p>
         <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('field.simNote')}</p>
       </div>
     </div>
+    </>
   );
 }

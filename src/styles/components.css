@@ -1110,3 +1110,8 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__src .field { min-width: min(100%, 280px); }
 @media (max-width: 760px) { .ll__terms { grid-template-columns: minmax(0, 1fr); } .ll__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ll__wave { height: 180px; } .ll__verdict { font-size: var(--step-0); } }
 /* ================= end ux/perception lane (loudness) ================= */
+
+/* Play-first Wave Room field */
+.room-opener .if__stage { background: #362477; aspect-ratio: auto; height: clamp(180px, 34vh, 320px); }
+.room-opener .if__try { margin: 8px 0 0; }
+.room-opener > astro-island > .if { display: block; margin-top: var(--s-3); }

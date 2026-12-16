@@ -1997,6 +1997,12 @@ const es: Dict = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    why: '¿Por qué?',
+    wQuestion: '¿Pueden dos altavoces crear una zona de silencio?',
+    wYes: 'Sí, pueden cancelarse',
+    wNo: 'No, solo se suman',
+    wReveal: 'Encontraste un punto {dip} dB más silencioso que con solo el altavoz más cercano. Aquí las dos ondas se contrarrestan.',
+    wTry: 'Activa el sonido y mueve el oyente o invierte un altavoz.',
   },
   //
 

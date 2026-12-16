@@ -1995,6 +1995,12 @@ const en = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    why: 'Why?',
+    wQuestion: 'Can two speakers make a quiet spot?',
+    wYes: 'Yes, they can cancel',
+    wNo: 'No, they only add up',
+    wReveal: 'You found a spot {dip} dB quieter than the closer speaker alone. The two waves push against each other here.',
+    wTry: 'Start the sound, then move the listener or flip one speaker.',
   },
   //
 
