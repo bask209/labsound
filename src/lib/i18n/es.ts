@@ -2004,6 +2004,16 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    mastering: {
+      question: '¿Qué pasa con los picos de la batería al llevar la cadena al límite?',
+      sharper: 'Se marcan más',
+      flatter: 'Se aplanan',
+      matchedPreview: 'Muestra breve al mismo nivel',
+      preview: 'Muestra breve',
+      previous: 'Versión anterior · preparando los nuevos ajustes',
+      reveal: 'En el par que escuchaste, la diferencia entre el pico y el nivel medio pasó de {before} a {after} dB. Cambia de versión y escucha el primer golpe.',
+      same: 'En el par que escuchaste, la diferencia entre el pico y el nivel medio se mantuvo cerca de {before} dB.',
+    },
     lossy: {
       question: '¿Con qué tasa de bits pesa menos el archivo?',
       lower: 'Con la más baja',

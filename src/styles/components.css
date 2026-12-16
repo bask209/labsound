@@ -1192,3 +1192,8 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
   .lossy-b-opener .lc__deck { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .lossy-b-opener .lc__slots { justify-self: stretch; }
 }
+.mastering-b-console .ms__waves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mastering-b-console .lw__wave { height: clamp(40px, 7vw, 80px); }
+.mastering-b-console .seg { flex-wrap: wrap; justify-self: start; }
+.mastering-b-console .seg button { min-height: 44px; }
+.mastering-b-console p:empty { display: none; }

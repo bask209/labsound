@@ -2002,6 +2002,16 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    mastering: {
+      question: 'What happens to drum peaks when you push the chain?',
+      sharper: 'They get sharper',
+      flatter: 'They flatten',
+      matchedPreview: 'Short matched preview',
+      preview: 'Short preview',
+      previous: 'Previous render · new settings are rendering',
+      reveal: 'Peak-to-average level went from {before} to {after} dB in the pair you heard. Switch back and listen to the first hit.',
+      same: 'Peak-to-average level stayed at about {before} dB in the pair you heard.',
+    },
     lossy: {
       question: 'Which bitrate makes a smaller file?',
       lower: 'Lower bitrate',
