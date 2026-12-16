@@ -1985,6 +1985,13 @@ const en = {
     soundLevel: 'Sound level',
     mute: 'Mute',
     muted: 'Muted',
+    play: 'Tap to play',
+    slide: 'Slide for pitch',
+    up: 'Slide up for harmonics',
+    spectrum: 'Open Spectrum',
+    discovered: 'You made a wave from pure tones.',
+    recipe: 'That’s Fourier synthesis. Each bar shows one ingredient.',
+    next: 'Build a wave in the Fourier Factory',
   },
   //
 

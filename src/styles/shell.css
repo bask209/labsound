@@ -231,5 +231,10 @@ html[data-room] { --room-current: var(--room); }
   .site-header__inner:has(.sound-level) .nav-main a { padding-inline: 11px; }
 }
 @media (max-width: 420px) {
+  .site-header__inner:has(.sound-level) { gap: 6px; }
+  .site-header__inner:has(.sound-level) .brand { gap: 6px; font-size: .78rem; }
+  .utility:has(.sound-level) { gap: 4px; }
+}
+@media (max-width: 375px) {
   .site-header__inner:has(.sound-level) .brand span { display: none; }
 }

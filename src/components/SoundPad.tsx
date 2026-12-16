@@ -1,8 +1,8 @@
 /**
  * Homepage first-discovery toy: touch and drag. x = pitch (110–880 Hz = A2…A5, logarithmic, one semitone per
  * 1/36 of the width), y = number of harmonics (1 = pure sine … 24, amplitudes 1/n: a band-limited sawtooth).
- * You hear it and see the wave or its spectrum. Optional 4-step guide (~60 s) ends with "you just did Fourier
- * synthesis". Sound only on a user gesture, −24 dB, stops on release; keyboard: Space/Enter toggles, ←/→ one
+ * You hear it and see the wave or its spectrum. A short guide ends with Fourier synthesis. Sound only on a user gesture, −24 dB,
+ * with a brief preview for taps and release for held notes; keyboard: Space/Enter toggles, ←/→ one
  * semitone (Shift: 10 cents), ↑/↓ one harmonic.
  *
  * Motion model (why it feels physical): pointer input only sets targets. One persistent animation loop eases
@@ -40,7 +40,13 @@ function padOutput(ctx: AudioContext): WaveShaperNode {
   return output;
 }
 const ACTIVATION_WAIT_MS = 650;
-type Gesture = { mode: 'held' | 'released' | 'keyboard'; generation: number };
+const SLIDE_PX = 18;
+type Gesture = {
+  mode: 'held' | 'released' | 'keyboard';
+  generation: number;
+  slide: boolean;
+  up: boolean;
+};
 
 const harmonicsAt = (y: number) => 1 + Math.max(0, Math.min(1, y)) * (HMAX - 1); // continuous
 /** Level so the perceived loudness stays roughly steady as harmonics are added (a toy, not a measurement). */
@@ -57,7 +63,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
   const [steps, setSteps] = useState({ touch: false, slide: false, up: false, spectrum: false });
   const cv = useRef<HTMLCanvasElement>(null);
   const voice = useRef<AdditiveVoice | null>(null);
-  const firstF = useRef<number | null>(null);
+  const dragOrigin = useRef(pos);
   /** How strongly the snap magnet pulls right now (1 when the pointer is slow, 0 when it sweeps). */
   const snapPull = useRef(1);
 
@@ -73,17 +79,10 @@ export default function SoundPad({ locale }: { locale: Locale }) {
   const params = (fq: number, count: number) => { const { g } = levelFor(count); return { f: fq, amps: sawAmps(count, HMAX).map((a) => a * g) }; };
   useEffect(() => { voice.current?.set(params(f, hCont)); }, [f, hCont]);
 
-  useEffect(() => {
-    if (!on) return;
-    setSteps((s) => {
-      const n = { ...s, touch: true };
-      if (firstF.current === null) firstF.current = f;
-      if (Math.max(f / firstF.current, firstF.current / f) >= 1.5) n.slide = true;
-      if (h >= 8) n.up = true;
-      return n;
-    });
-  }, [on, Math.round(f), h]);
-  useEffect(() => { if (view === 'spectrum') setSteps((s) => ({ ...s, spectrum: true })); }, [view]);
+  const creditPlay = (slide: boolean, up: boolean) => setSteps((s) => {
+    if (s.touch && (!slide || s.slide) && (!up || s.up)) return s;
+    return { ...s, touch: true, slide: s.slide || slide, up: s.up || up };
+  });
   const surface = useRef<HTMLDivElement>(null);
   const enable = useRef<HTMLButtonElement>(null);
   const pointer = useRef<number | null>(null);
@@ -120,6 +119,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
       };
       voice.current = v;
       setOn(true);
+      creditPlay(request.slide, request.up);
     }).catch(() => { /* The activation timer exposes the retry button. */ });
 
     if (request.mode !== 'held') {
@@ -134,7 +134,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
 
   const start = (mode: Gesture['mode']) => {
     stop();
-    const request = { mode, generation: stopAllGeneration() };
+    const request = { mode, generation: stopAllGeneration(), slide: false, up: false };
     gesture.current = request;
     activate(request);
   };
@@ -155,7 +155,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
       s.f = Math.exp(ease(Math.log(s.f), Math.log(L.f), dt, TAU_F * k));
       s.h = ease(s.h, L.hCont, dt, TAU_H * k);
       s.x = ease(s.x, L.x, dt, TAU_XY * k); s.y = ease(s.y, L.y, dt, TAU_XY * k);
-      s.glow = ease(s.glow, L.on ? 1 : 0, dt, 0.12 * k);
+      s.glow = ease(s.glow, L.on || L.dragging ? 1 : 0, dt, 0.065 * k);
       s.mix = ease(s.mix, L.view === 'spectrum' ? 1 : 0, dt, 0.11 * k);
       const dpr = Math.min(2, devicePixelRatio || 1), cw = c.clientWidth, ch = c.clientHeight;
       const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
@@ -266,7 +266,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
 
   // Pointer: capture on press, follow coalesced moves, track speed for the snap magnet.
   const lastMove = useRef({ x: 0, t: 0 });
-  const toPos = (e: PointerEvent) => {
+  const toPos = (e: PointerEvent, down = false) => {
     const el = e.currentTarget as HTMLElement, r = el.getBoundingClientRect();
     const evs = (e as PointerEvent & { getCoalescedEvents?: () => PointerEvent[] }).getCoalescedEvents?.() ?? [];
     const pe = evs.length ? evs[evs.length - 1] : e;
@@ -277,6 +277,13 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     snapPull.current = Math.max(0, Math.min(1, 1 - (speed - 4) / 10)); // full pull below 4 st/s, none above 14
     target.current = { x, y };
     setPos(target.current);
+    if (down) dragOrigin.current = target.current;
+    else if (gesture.current?.mode === 'held') {
+      const request = gesture.current;
+      request.slide ||= Math.abs(x - dragOrigin.current.x) * r.width >= SLIDE_PX;
+      request.up ||= (y - dragOrigin.current.y) * (r.height - PAD_T - PAD_B) >= SLIDE_PX;
+      if (voice.current) creditPlay(request.slide, request.up);
+    }
     // a finger that stops sends no more moves: let the magnet settle onto the note
     clearTimeout(settle.current);
     if (snapPull.current < 1) settle.current = setTimeout(() => { snapPull.current = 1; setPos((p) => ({ ...p })); }, 90) as unknown as number;
@@ -294,6 +301,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     else activate(request);
   };
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') stop();
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (!e.repeat && e.isTrusted) gesture.current ? stop() : start('keyboard');
@@ -303,49 +311,59 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     const d = ({ ArrowLeft: [-dx, 0], ArrowRight: [dx, 0], ArrowUp: [0, dy], ArrowDown: [0, -dy] } as Record<string, number[]>)[e.key];
     if (!d) return; e.preventDefault();
     snapPull.current = 1;
-    setPos((p) => {
-      let x = p.x + d[0];
-      // whole-semitone keys land on whole notes when snapping
-      if (snap && !e.shiftKey && d[0]) x = Math.round(x / SEMI) * SEMI;
-      return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, Math.round((p.y + d[1]) * (HMAX - 1)) / (HMAX - 1))) };
-    });
+    const p = target.current;
+    let x = p.x + d[0];
+    // Whole-semitone keys land on whole notes when snapping.
+    if (snap && !e.shiftKey && d[0]) x = Math.round(x / SEMI) * SEMI;
+    const next = {
+      x: Math.max(0, Math.min(1, x)),
+      y: Math.max(0, Math.min(1, Math.round((p.y + d[1]) * (HMAX - 1)) / (HMAX - 1))),
+    };
+    target.current = next;
+    setPos(next);
+    if (voice.current) creditPlay(d[0] !== 0 && next.x !== p.x, d[1] > 0 && next.y > p.y);
   };
   const done = steps.touch && steps.slide && steps.up && steps.spectrum;
-  const list: [keyof typeof steps, string][] = [['touch', t('pad.s1')], ['slide', t('pad.s2')], ['up', t('pad.s3')], ['spectrum', t('pad.s4')]];
+  const [reward, setReward] = useState(false);
+  useEffect(() => { if (done && !dragging && !on) setReward(true); }, [done, dragging, on]);
+  const list: [keyof typeof steps, string][] = [
+    ['touch', t('engAudio.play')], ['slide', t('engAudio.slide')],
+    ['up', t('engAudio.up')], ['spectrum', t('engAudio.spectrum')],
+  ];
   const reading = describeFrequency(f, locale);
 
   return (
     <div class="pad">
       <div class="pad__play">
-      <div ref={surface} class={`pad__surface${dragging ? ' is-dragging' : ''}`} role="application" tabIndex={0} aria-roledescription={t('pad.role')}
-        aria-label={`${t('pad.label')} ${reading}, ${t('pad.harmonics', { n: h })}. ${on ? t('pad.playing') : t('pad.keys')}`}
-        aria-describedby="pad-keys"
-        onPointerDown={(e) => {
-          if (!e.isTrusted || e.button !== 0 || pointer.current !== null) return;
-          pointer.current = e.pointerId;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          lastMove.current = { x: pos.x, t: e.timeStamp };
-          setDragging(true);
-          toPos(e);
-          start('held');
-        }}
-        onPointerMove={(e) => { if (pointer.current === e.pointerId) toPos(e); }}
-        onPointerUp={(e) => release(e, false)}
-        onPointerCancel={(e) => release(e, true)}
-        onLostPointerCapture={(e) => release(e, true)}
-        onClick={(e) => {
-          const request = gesture.current;
-          if (e.isTrusted && request?.mode === 'released' && !voice.current) activate(request);
-        }}
-        onKeyDown={onKey} onBlur={stop}>
-        <canvas ref={cv} class="pad__canvas" aria-hidden="true" />
-        {!steps.touch && <span class="pad__hint" aria-hidden="true">{t('pad.hint')}</span>}
-        <span class="pad__axis pad__axis--x" aria-hidden="true">{t('pad.axisX')} →</span>
-        <span class="pad__axis pad__axis--y" aria-hidden="true">↑ {t('pad.axisY')}</span>
-        <span id="pad-keys" class="visually-hidden">{t('heroLane.keysHelp')}</span>
-      </div>
-      {blocked && <button ref={enable} type="button" class="pad__enable btn btn--lemon"
-        onClick={(e) => { if (e.isTrusted) start('released'); }}>{t('engAudio.enable')}</button>}
+        <div ref={surface} class={`pad__surface${dragging ? ' is-dragging' : ''}`} role="application" tabIndex={0} aria-roledescription={t('pad.role')}
+          aria-label={`${t('pad.label')} ${reading}, ${t('pad.harmonics', { n: h })}. ${on ? t('pad.playing') : t('pad.keys')}`}
+          aria-describedby="pad-keys"
+          onPointerDown={(e) => {
+            if (!e.isTrusted || e.button !== 0 || pointer.current !== null) return;
+            pointer.current = e.pointerId;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            lastMove.current = { x: pos.x, t: e.timeStamp };
+            setDragging(true);
+            toPos(e, true);
+            start('held');
+          }}
+          onPointerMove={(e) => { if (pointer.current === e.pointerId) toPos(e); }}
+          onPointerUp={(e) => release(e, false)}
+          onPointerCancel={(e) => release(e, true)}
+          onLostPointerCapture={(e) => release(e, true)}
+          onClick={(e) => {
+            const request = gesture.current;
+            if (e.isTrusted && request?.mode === 'released' && !voice.current) activate(request);
+          }}
+          onKeyDown={onKey} onBlur={stop}>
+          <canvas ref={cv} class="pad__canvas" aria-hidden="true" />
+          {!steps.touch && <span class="pad__hint" aria-hidden="true">{t('engAudio.play')}</span>}
+          <span class="pad__axis pad__axis--x" aria-hidden="true">{t('pad.axisX')} →</span>
+          <span class="pad__axis pad__axis--y" aria-hidden="true">↑ {t('pad.axisY')}</span>
+          <span id="pad-keys" class="visually-hidden">{t('heroLane.keysHelp')}</span>
+        </div>
+        {blocked && <button ref={enable} type="button" class="pad__enable btn btn--lemon"
+          onClick={(e) => { if (e.isTrusted) start('released'); }}>{t('engAudio.enable')}</button>}
       </div>
       <div class="pad__bar">
         <output class="pad__read" aria-live="polite">{reading} · {t('pad.harmonics', { n: h })}</output>
@@ -356,19 +374,24 @@ export default function SoundPad({ locale }: { locale: Locale }) {
           </button>
           <div class="seg" role="group" aria-label={t('pad.view')}>
             <button type="button" aria-pressed={view === 'wave'} onClick={() => setView('wave')}>{t('home.heroWave')}</button>
-            <button type="button" aria-pressed={view === 'spectrum'} onClick={() => setView('spectrum')}>{t('home.heroSpectrum')}</button>
+            <button type="button" aria-pressed={view === 'spectrum'} onClick={() => {
+              setView('spectrum');
+              setSteps((s) => s.spectrum ? s : { ...s, spectrum: true });
+            }}>{t('home.heroSpectrum')}</button>
           </div>
         </div>
       </div>
-      <ol class="pad__steps" aria-label={t('pad.guide')}>
-        {list.map(([k, label]) => <li class={steps[k] ? 'is-done' : ''}><span aria-hidden="true">{steps[k] ? '✓' : '•'}</span> {label}<span class="visually-hidden">{steps[k] ? ` (${t('pad.done')})` : ''}</span></li>)}
-      </ol>
-      {done && (
-        <div class="pad__win" role="status">
-          <p><strong>{t('pad.win')}</strong></p>
-          <div class="cluster"><a class="btn btn--lemon btn--small" href={pathFor('exhibit.fourier', locale)}>{t('pad.next1')}</a><a class="btn btn--white btn--small" href={pathFor('challenge.spot', locale)}>{t('pad.next2')}</a></div>
-        </div>
-      )}
+      <div class="pad__coach">
+        {reward ? <p class="pad__win" role="status"><strong>{t('engAudio.discovered')}</strong> {t('engAudio.recipe')}</p> : (
+          <ol class="pad__steps" aria-label={t('pad.guide')}>
+            {list.map(([key, label]) => <li key={key} class={steps[key] ? 'is-done' : ''}>
+              <span aria-hidden="true">{steps[key] ? '✓' : '•'}</span>{label}
+              <span class="visually-hidden">{steps[key] ? ` (${t('pad.done')})` : ''}</span>
+            </li>)}
+          </ol>
+        )}
+        <a class="pad__next" href={pathFor('exhibit.fourier', locale)}>{t('engAudio.next')} <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   );
 }

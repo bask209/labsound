@@ -918,11 +918,11 @@ test('homepage sound pad: keyboard-only first minute completes and links onward'
   await expect(page.locator('.pad__read')).toContainText('Hz');
   // Guide steps count only while sound plays; slow CI audio start must finish before the moves.
   await expect(pad).toHaveAttribute('aria-label', /Playing\./, { timeout: 15_000 });
-  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight'); // pitch ×(880/110)^0.6 ≈ 3.5 → "slide" step
-  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp'); // ≥ 8 harmonics
+  await page.keyboard.press('ArrowRight'); // an actual pitch step
+  await page.keyboard.press('ArrowUp'); // an actual additional harmonic
   await page.locator('.pad').getByRole('button', { name: 'Spectrum' }).click();
   await expect(page.locator('.pad__win')).toContainText('Fourier synthesis');
-  await expect(page.locator('.pad__win a').first()).toHaveAttribute('href', '/en/museum/fourier');
+  await expect(page.locator('.pad__next')).toHaveAttribute('href', '/en/museum/fourier');
 });
 
 test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side still available', async ({ page }) => {

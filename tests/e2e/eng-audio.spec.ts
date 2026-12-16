@@ -115,3 +115,54 @@ for (const locale of ['en', 'es']) {
     expect(20 * Math.log10(await peak())).toBeLessThanOrEqual(-12);
   });
 }
+
+test('a stationary press earns only play; direction and Spectrum require their own actions', async ({ page }) => {
+  await page.goto('/en');
+  const pad = page.locator('.pad__surface');
+  const steps = page.locator('.pad__steps li');
+  const box = (await pad.boundingBox())!;
+  const x = box.x + box.width * .7;
+  const y = box.y + box.height * .42;
+  const touch = await page.context().newCDPSession(page);
+  const press = async (type: 'touchStart' | 'touchMove' | 'touchEnd', px = x, py = y) => {
+    await touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }] });
+  };
+
+  await press('touchStart');
+  await press('touchEnd');
+  await expect(steps.nth(0)).toHaveClass('is-done');
+  await expect(page.locator('.pad__steps .is-done')).toHaveCount(1);
+  await expect(page.locator('[data-stop-all]')).toBeHidden();
+
+  await press('touchStart');
+  await press('touchMove', x - 46, y);
+  await expect(steps.nth(1)).toHaveClass('is-done');
+  await expect(steps.nth(2)).not.toHaveClass('is-done');
+  await press('touchMove', x - 46, y - 34);
+  await expect(steps.nth(2)).toHaveClass('is-done');
+  await expect(steps.nth(3)).not.toHaveClass('is-done');
+  await press('touchEnd');
+
+  await page.locator('.pad').getByRole('button', { name: 'Spectrum' }).tap();
+  await expect(page.locator('.pad__win')).toContainText('Fourier synthesis');
+  await expect(page.locator('.pad__next')).toBeInViewport({ ratio: 1 });
+});
+
+for (const [width, height] of [[1440, 900], [1280, 800], [390, 844], [360, 780]]) {
+  for (const locale of ['en', 'es']) {
+    test(`/${locale} at ${width}×${height} keeps the pad and its next action on screen`, async ({ browser, baseURL }) => {
+      const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+      try {
+        await page.goto(`${baseURL}/${locale}`);
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator('.pad__surface')).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.pad__steps')).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.pad__next')).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.sound-level__toggle')).toBeInViewport({ ratio: 1 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      } finally {
+        await page.close();
+      }
+    });
+  }
+}
