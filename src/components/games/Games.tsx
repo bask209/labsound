@@ -105,7 +105,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
     <section class="game" data-game="codec">
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      {result ? <PracticeResult locale={locale} score={score.k} total={ROUNDS} result={result}
+      {result ? <PracticeResult locale={locale} game="codec" score={score.k} total={ROUNDS} result={result}
         next="challenge.detective" invitation={t('engGames.toDetective')}
         onAgain={() => { setRound(null); setPicked(null); setResult(null); setScore({ k: 0, n: 0 }); void next(); }} />
         : !round ? <button type="button" class="btn btn--solid" disabled={!clips.length || busy} onClick={next}>{busy ? t('common.loading') : t('games.start')}</button> : (
@@ -221,7 +221,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   return (
     <section class="game" data-game="pitch">
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
-      {result ? <PracticeResult locale={locale} score={score} total={ROUNDS} result={result}
+      {result ? <PracticeResult locale={locale} game="pitch" score={score} total={ROUNDS} result={result}
         next="challenge.memory" invitation={t('engGames.toMemory')}
         onAgain={() => { setTarget(null); setResult(null); setHistory([]); }}>
         <p>{t('engGames.pitchMedian', { cents: formatNumber(Math.round(median), locale) })}</p>
@@ -393,7 +393,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
 
   return (
     <section class="game" data-game="memory">
-      {result ? <PracticeResult locale={locale} score={score} total={MEMORY_ROUNDS} result={result}
+      {result ? <PracticeResult locale={locale} game="memory" score={score} total={MEMORY_ROUNDS} result={result}
         next="challenge.pitch" invitation={t('engGames.toPitch')} onAgain={reset} /> : <>
         <p class="game__round">{t('engGames.round', { n: round, total: MEMORY_ROUNDS })}</p>
         {phase === 'idle' && <>

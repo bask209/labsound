@@ -98,7 +98,13 @@ function syncSoundLevel() {
   const isMuted = volume === MUTED_VOLUME_DB;
   const label = isMuted ? (mute?.dataset.mutedCopy ?? '') : volumeLabel(volume);
   soundLevel?.toggleAttribute('data-muted', isMuted);
-  mute?.setAttribute('aria-pressed', String(isMuted));
+  mute?.toggleAttribute('data-muted', isMuted);
+  // The button names the action it will do: "Mute" while sound is on, "Unmute" while muted.
+  if (mute) mute.textContent = (isMuted ? mute.dataset.unmuteLabel : mute.dataset.muteLabel) ?? mute.textContent;
+  if (soundToggle) {
+    const name = isMuted ? `${soundToggle.dataset.levelLabel}: ${mute?.dataset.mutedCopy ?? ''}` : (soundToggle.dataset.levelLabel ?? '');
+    soundToggle.setAttribute('aria-label', name); soundToggle.title = name;
+  }
   if (soundRange) {
     soundRange.value = String(unmutedVolume);
     soundRange.setAttribute('aria-valuetext', label);

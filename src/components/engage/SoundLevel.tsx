@@ -7,7 +7,7 @@ export default function SoundLevel({ locale }: { locale: Locale }) {
   return (
     <div class="sound-level" data-sound-level>
       <button class="sound-level__toggle" type="button" popovertarget="sound-level-panel"
-        aria-label={d.soundLevel} aria-controls="sound-level-panel" aria-expanded="false" title={d.soundLevel}>
+        aria-label={d.soundLevel} data-level-label={d.soundLevel} aria-controls="sound-level-panel" aria-expanded="false" title={d.soundLevel}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3z" />
@@ -22,8 +22,8 @@ export default function SoundLevel({ locale }: { locale: Locale }) {
         </div>
         <input id="sound-level-range" type="range" min="-40" max="-6" step="1"
           value={DEFAULT_VOLUME_DB} autoFocus />
-        <button type="button" class="sound-level__mute" aria-pressed="false" data-sound-mute
-          data-muted-copy={d.muted}>{d.mute}</button>
+        <button type="button" class="sound-level__mute" data-sound-mute
+          data-muted-copy={d.muted} data-mute-label={d.mute} data-unmute-label={d.unmute}>{d.mute}</button>
       </div>
     </div>
   );

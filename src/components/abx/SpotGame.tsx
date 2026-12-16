@@ -202,7 +202,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--solid" disabled={busy} onClick={next}>{t(round + 1 === total ? 'finish' : 'next')}</button>
         </div>}
       </>}
-      {result && <PracticeResult locale={locale} score={score} total={total} result={result} onAgain={() => setResult(null)}
+      {result && <PracticeResult locale={locale} game="spot" score={score} total={total} result={result} onAgain={() => setResult(null)}
         next="challenge.detective" invitation={t('toDetective')} />}
     </section>
   );

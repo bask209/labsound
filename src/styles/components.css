@@ -1387,3 +1387,10 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 }
 .loudness-b-pairs span[data-completed='true'] { background: var(--data-a); }
 .loudness-b-pairs span[data-current='true'] { border: 2px solid var(--ink); }
+.ears__meter span { width: var(--w, 0%); }
+.btn--danger { --btn-fg: var(--danger); --btn-bd: var(--danger); }
+/* Passport: twelve room pips on phones, the full list from tablet width up. */
+.ears__pips { display: none; list-style: none; margin: 0; padding: 0; width: 100%; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-2); }
+.ears__pips li > a, .ears__pips li > .ears__static { display: grid; place-items: center; min-height: 44px; border-radius: 50%; aspect-ratio: 1; max-width: 52px; background: var(--wall); color: var(--ink); text-decoration: none; border: 1.5px dashed var(--line-strong); font: 700 var(--step--1)/1 var(--font-text); }
+.ears__pips li.is-stamped > a, .ears__pips li.is-stamped > .ears__static { background: var(--uv); border: 1.5px solid var(--uv); color: #fff; }
+@media (max-width: 640px) { .ears__pips { display: grid; } .ears__rooms { display: none; } }

@@ -225,6 +225,7 @@ select, input[type='number'], input[type='text'] {
 .qc__reveal[data-verdict='right'] .qc__verdict { color: var(--ok, #1a7f37); }
 .qc__caution { color: var(--ink-2); }
 .qc__next { margin-top: var(--s-2); }
+.qc__abx { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--s-2); font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
 .qc__fine { margin: 0; color: var(--ink-2); }
 @keyframes qc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {

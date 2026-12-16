@@ -18,7 +18,8 @@ test('QuickCompare: quiet until pressed, guess unlocks after hearing both, revea
   await qc.locator('[data-qc-guess=A]').click();
   const reveal = qc.locator('[data-qc-reveal]');
   await expect(reveal).toBeVisible();
-  await expect(reveal.getByRole('link', { name: 'Try the real blind test' })).toHaveAttribute('href', '/en/challenges/abx');
+  await expect(reveal.getByRole('link', { name: 'Or take the real blind test' })).toHaveAttribute('href', '/en/challenges/abx');
+  await expect(reveal.locator('[data-qc-spot]')).toHaveAttribute('href', '/en/challenges/spot-the-compressed');
   expect(await page.evaluate(() => [localStorage.getItem('labsound.practice'), localStorage.getItem('labsound.results')])).toEqual([null, null]);
   await reveal.locator('[data-qc-again]').click();
   await expect(reveal).toHaveCount(0);

@@ -12,8 +12,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, type Variant } from '../../lib/state/library';
-import { compare } from '../../lib/compare/pipeline';
+import { loadManifest, variantUrl, type Clip, type Variant } from '../../lib/state/library';
+import { estimateLag } from '../../lib/alignment/xcorr';
+import { AnalysisClient } from '../../lib/worker-client';
 import { getEngine } from '../../lib/state/session';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 
@@ -29,6 +30,10 @@ const CODEC_NAME: Record<string, string> = { opus: 'Opus', vorbis: 'Ogg Vorbis',
 /** Excerpt length, and the quiet playback offset applied on top of the loudness match. */
 const SECONDS = 6;
 const PLAY_DB = -12;
+/** Largest codec delay searched for, in seconds. */
+const MAX_LAG = 0.1;
+/** Length of the short probe used to find the codec delay. */
+const PROBE = 1.5;
 
 interface Ready {
   prepared: Record<Side, { audio: DecodedAudio; gain: number }>;
@@ -73,20 +78,51 @@ async function prepare(round: Round, signal: AbortSignal): Promise<Ready> {
   const master: Variant | undefined = clip?.variants.find((v) => v.id === 'flac');
   const lossy: Variant | undefined = clip?.variants.find((v) => v.id === round.variant);
   if (!clip || !master || !lossy) throw new Error('E_INTERNAL');
-  const [a, b] = await Promise.all([loadVariant(clip, master, signal), loadVariant(clip, lossy, signal)]);
+  // Fetch and decode inside the analysis worker (FLAC decoding is real work), so the page stays responsive.
+  const client = new AnalysisClient();
+  const load = async (v: Variant): Promise<DecodedAudio> => {
+    const res = await fetch(variantUrl(clip, v), { signal });
+    if (!res.ok) throw new Error(`fetch ${res.status}`);
+    return client.decode(new Uint8Array(await res.arrayBuffer()), { signal });
+  };
+  let a: DecodedAudio, b: DecodedAudio;
+  try { [a, b] = await Promise.all([load(master), load(lossy)]); } catch (e) { client.dispose(); throw e; }
   signal.throwIfAborted();
-  const cmp = compare(a, b);
-  const rate = cmp.sampleRate;
-  const start = loudestStart(cmp.ref, rate);
-  const frames = Math.min(Math.round(SECONDS * rate), cmp.ref[0].length);
-  const side = (ch: Float32Array[], gainDb: number | null | undefined) => ({
-    audio: { sourceId: 'quick-compare', sampleRate: rate, channels: ch.length, frames, float: excerpt(ch, start, frames, rate), bitsPerSample: null } as DecodedAudio,
-    gain: (gainDb ?? 0) + PLAY_DB,
+  client.dispose();
+  // Cut the excerpt FIRST, then work on that piece only. The codec delay comes from the cross-correlation of a short
+  // probe from the middle of the excerpt (about 1.5 s, a few milliseconds of work), and the loudness match is the
+  // RMS ratio over the excerpt itself: nothing walks the whole clip, so the page never freezes.
+  const rate = a.sampleRate;
+  if (b.sampleRate !== rate || a.channels !== b.channels) throw new Error('E_INTERNAL');
+  const len = Math.min(a.float[0].length, b.float[0].length);
+  const win = Math.min(Math.round(SECONDS * rate), len);
+  const w0 = loudestStart(a.float, rate);
+  const probeFrom = Math.max(0, Math.min(len - 1, w0 + Math.round((win / rate - PROBE) * rate / 2)));
+  const probeEnd = Math.min(len, probeFrom + Math.round(PROBE * rate));
+  const mid = (x: DecodedAudio) => {
+    const out = new Float32Array(probeEnd - probeFrom), r = x.float[1] ?? x.float[0];
+    for (let i = 0; i < out.length; i++) out[i] = 0.5 * (x.float[0][probeFrom + i] + r[probeFrom + i]);
+    return out;
+  };
+  const al = estimateLag(mid(a), mid(b), rate, { maxLagSamples: Math.round(MAX_LAG * rate) });
+  const lag = al.status === 'incompatible' ? 0 : Math.round(al.fineLag); // lossy[n + lag] matches master[n]
+  const frames = Math.min(win, len - Math.abs(lag));
+  const start = Math.min(Math.max(w0, Math.max(0, -lag)), len - frames - Math.max(0, lag));
+  const ref = excerpt(a.float, start, frames, rate), cand = excerpt(b.float, start + lag, frames, rate);
+  const rms = (ch: Float32Array[]) => {
+    let s = 0, n = 0;
+    for (const c of ch) { for (let i = 0; i < c.length; i += 2) { s += c[i] * c[i]; n++; } }
+    return Math.sqrt(s / Math.max(1, n));
+  };
+  const matchDb = Math.max(-6, Math.min(6, 20 * Math.log10((rms(ref) || 1e-9) / (rms(cand) || 1e-9))));
+  const side = (ch: Float32Array[], gainDb: number) => ({
+    audio: { sourceId: 'quick-compare', sampleRate: rate, channels: ch.length, frames, float: ch, bitsPerSample: null } as DecodedAudio,
+    gain: gainDb + PLAY_DB,
   });
-  const ref = side(cmp.ref, cmp.gain.gainsDb.ref), cand = side(cmp.cand, cmp.gain.gainsDb.cand);
+  const refSide = side(ref, 0), candSide = side(cand, matchDb);
   const compressed: Side = Math.random() < 0.5 ? 'A' : 'B';
   return {
-    prepared: compressed === 'A' ? { A: cand, B: ref } : { A: ref, B: cand },
+    prepared: compressed === 'A' ? { A: candSide, B: refSide } : { A: refSide, B: candSide },
     compressed, frames, rate,
     info: {
       codec: CODEC_NAME[lossy.codec] ?? lossy.codec,
@@ -120,7 +156,7 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   useEffect(() => {
     if (!visible) return;
     const ctl = new AbortController();
-    setReady(null); setErr(null); setHeard({ A: false, B: false }); setPick(null); setWanted(null);
+    setReady(null); setErr(null); setHeard({ A: false, B: false }); setPick(null);
     // Give the main thread to the page first; the alignment step is a short burst of work.
     const timer = setTimeout(() => {
       prepare(ROUNDS[round % ROUNDS.length], ctl.signal)
@@ -138,7 +174,7 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   useEffect(() => { if (ready && wanted) { const s = wanted; setWanted(null); void press(s); } }, [ready]);
 
   async function press(side: Side) {
-    if (!ready) { setWanted(side); return; }
+    if (!ready) { setWanted(side); setVisible(true); return; }
     if (now === side) { stop(); return; }
     setHeard((h) => ({ ...h, [side]: true }));
     await hear(side);
@@ -148,7 +184,7 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
     stop();
     setPick(side);
   }
-  function again() { setRound((r) => r + 1); }
+  function again() { setWanted(null); setRound((r) => r + 1); }
 
   const Heading = (headingLevel === 2 ? 'h2' : 'h3') as 'h2';
   const both = heard.A && heard.B;
@@ -195,8 +231,9 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
           <p>{t('engNav.qc.removed')}</p>
           <p class="qc__caution">{t('engNav.qc.luck')}</p>
           <div class="cluster qc__next">
-            <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{t('engNav.qc.toAbx')}</a>
+            <a class="btn btn--lemon" data-qc-spot href={pathFor('challenge.spot', locale)}>{t('engNav.qc.toSpot')}</a>
             <button type="button" class="btn" data-qc-again onClick={again}>{t('engNav.qc.another')}</button>
+            <a class="qc__abx" data-qc-abx href={pathFor('challenge.abx', locale)}>{t('engNav.qc.toAbx')}</a>
           </div>
         </div>
       )}
