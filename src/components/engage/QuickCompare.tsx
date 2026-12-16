@@ -231,8 +231,9 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
           <p>{t('engNav.qc.removed')}</p>
           <p class="qc__caution">{t('engNav.qc.luck')}</p>
           <div class="cluster qc__next">
-            <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{t('engNav.qc.toAbx')}</a>
+            <a class="btn btn--lemon" data-qc-spot href={pathFor('challenge.spot', locale)}>{t('engNav.qc.toSpot')}</a>
             <button type="button" class="btn" data-qc-again onClick={again}>{t('engNav.qc.another')}</button>
+            <a class="qc__abx" data-qc-abx href={pathFor('challenge.abx', locale)}>{t('engNav.qc.toAbx')}</a>
           </div>
         </div>
       )}
