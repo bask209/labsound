@@ -107,7 +107,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       {result ? <PracticeResult locale={locale} score={score.k} total={ROUNDS} result={result}
         next="challenge.detective" invitation={t('engGames.toDetective')}
-        onAgain={() => { setRound(null); setResult(null); setScore({ k: 0, n: 0 }); }} />
+        onAgain={() => { setRound(null); setPicked(null); setResult(null); setScore({ k: 0, n: 0 }); void next(); }} />
         : !round ? <button type="button" class="btn btn--solid" disabled={!clips.length || busy} onClick={next}>{busy ? t('common.loading') : t('games.start')}</button> : (
         <>
           <p class="game__round">{t('engGames.round', { n: score.n + Number(!picked), total: ROUNDS })}</p>

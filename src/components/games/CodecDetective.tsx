@@ -128,7 +128,7 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
         </>
       )}
       {state === 'done' && result && <PracticeResult locale={locale} score={score} total={ROUNDS} result={result}
-        next="exhibit.lossy" invitation={t('cdet.toRoom')} onAgain={() => setState('idle')}>
+        next="exhibit.lossy" invitation={t('cdet.toRoom')} onAgain={start}>
         <p>{t('cdet.explain')}</p>
       </PracticeResult>}
     </section>

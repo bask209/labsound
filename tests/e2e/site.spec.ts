@@ -986,6 +986,8 @@ test('Volume illusion: preference and loudness are scored separately across five
   await expect(page.locator('.vi .game__finish')).toContainText(/preferred the louder copy .* out of 2/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'volume', total: 5 });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByText('Round 1 of 5')).toBeVisible();
 });
 
 test('Stereo detective: four cases with find + name steps and a final score', async ({ page }) => {

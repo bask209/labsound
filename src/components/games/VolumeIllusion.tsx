@@ -103,7 +103,7 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
         </div>}
       </>}
       {state === 'done' && result && <PracticeResult locale={locale} score={score} total={ROUNDS} result={result}
-        next="exhibit.loudness" invitation={t('volume.toRoom')} onAgain={() => setState('idle')}>
+        next="exhibit.loudness" invitation={t('volume.toRoom')} onAgain={start}>
         <p>{chosen ? t('volume.result', { k: loudWins, n: chosen }) : t('engGames.volumeAllSame')}</p>
         <p>{t('volume.explain', { db: formatFixed(DELTA, 1, locale) })}</p>
       </PracticeResult>}
