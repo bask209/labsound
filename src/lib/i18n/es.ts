@@ -1983,6 +1983,17 @@ const es: Dict = {
   //
   engAudio: {
     _lane: 'engAudio',
+    enable: 'Toca para activar el sonido',
+    soundLevel: 'Nivel de sonido',
+    mute: 'Silenciar',
+    muted: 'Silenciado',
+    play: 'Toca y escucha',
+    slide: 'Desliza a los lados',
+    up: 'Sube para sumar armónicos',
+    spectrum: 'Abre el espectro',
+    discovered: 'Creaste una onda con tonos puros.',
+    recipe: 'Eso es la síntesis de Fourier. Cada barra muestra un ingrediente.',
+    next: 'Crea una onda en la Fábrica de Fourier',
   },
   //
 

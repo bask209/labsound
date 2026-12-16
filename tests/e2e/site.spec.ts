@@ -918,11 +918,11 @@ test('homepage sound pad: keyboard-only first minute completes and links onward'
   await expect(page.locator('.pad__read')).toContainText('Hz');
   // Guide steps count only while sound plays; slow CI audio start must finish before the moves.
   await expect(pad).toHaveAttribute('aria-label', /Playing\./, { timeout: 15_000 });
-  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight'); // pitch ×(880/110)^0.6 ≈ 3.5 → "slide" step
-  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp'); // ≥ 8 harmonics
+  await page.keyboard.press('ArrowRight'); // an actual pitch step
+  await page.keyboard.press('ArrowUp'); // an actual additional harmonic
   await page.locator('.pad').getByRole('button', { name: 'Spectrum' }).click();
   await expect(page.locator('.pad__win')).toContainText('Fourier synthesis');
-  await expect(page.locator('.pad__win a').first()).toHaveAttribute('href', '/en/museum/fourier');
+  await expect(page.locator('.pad__next')).toHaveAttribute('href', '/en/museum/fourier');
 });
 
 test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side still available', async ({ page }) => {
@@ -2153,9 +2153,16 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.locator('[data-stop-all]').click();
   });
 
-  test('ABX: a change of LabSound volume during the run ends it as invalid', async ({ page }) => {
+  test('ABX: adjusting the header sound level during the run ends it as invalid', async ({ page }) => {
     await startInlineAbx(page);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
+    const soundLevel = page.getByRole('button', { name: 'Sound level', exact: true });
+    const slider = page.getByRole('slider', { name: 'Sound level' });
+    await soundLevel.click();
+    await slider.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Trial 1 of 16' })).toBeVisible();
+    await soundLevel.click();
+    await slider.press('ArrowLeft');
+    await slider.press('Escape');
     await expect(page.getByText(/LabSound’s volume setting changed during the test/)).toBeVisible();
     await expect(page.getByText(/You answered/)).toHaveCount(0);
     // the download is the same record that was saved: conditions, output layout and the invalid status

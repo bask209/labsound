@@ -18,8 +18,9 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
   <section class="hero" data-room="fourier">
     <div class="wrap hero__inner">
       <div class="hero__top">
+        <h1>{d.home.headline}</h1>
+        <SoundPad client:load locale={locale} />
         <div class="hero__text">
-          <h1>{d.home.headline}</h1>
           <p class="hero__lede">{d.home.lede}</p>
           <div class="cluster hero__ctas">
             <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
@@ -32,7 +33,6 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
             <li class="sticker sticker--mint">{d.home.sticker3}</li>
           </ul>
         </div>
-        <SoundPad client:load locale={locale} />
       </div>
       <HeroWave client:load locale={locale} />
       <a class="hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
@@ -91,17 +91,59 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
 </Base>
 <style>
   .hero { background: var(--room); color: var(--room-fg); border-radius: 0 0 var(--radius-tile) var(--radius-tile); overflow: hidden; }
-  .hero__inner { padding-block: clamp(36px, 7vh, 88px) clamp(24px, 4vh, 48px); display: grid; gap: var(--s-5); }
-  .hero__top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
-  .hero__text { display: grid; gap: var(--s-5); align-content: start; }
-  @media (max-width: 960px) {
-    .hero__top { grid-template-columns: 1fr; }
-    /* mobile: the pad comes right after the headline (visual order only; DOM order is unchanged) */
-    .hero__text { display: contents; }
-    .hero__top :global(.pad) { order: 2; }
-    .hero__text > h1 { order: 1; } .hero__lede { order: 3; } .hero__ctas { order: 4; } .stickers { order: 5; }
+  .hero__inner { padding-block: clamp(20px, 4vh, 48px) clamp(24px, 4vh, 48px); display: grid; gap: var(--s-5); }
+  .hero__top {
+    display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(300px, 1fr);
+    grid-template-areas: 'title pad' 'text pad'; grid-template-rows: auto 1fr;
+    gap: var(--s-4) clamp(24px, 4vw, 64px); align-items: start;
   }
-  .hero h1 { max-width: 11ch; margin: 0; font-size: clamp(2.6rem, 1.4rem + 5.6vw, 6.6rem); }
+  .hero h1 {
+    grid-area: title; margin: 0; padding-top: clamp(36px, 4.5vw, 65px);
+    font-size: clamp(2.6rem, 5.05vw, 5rem); text-wrap: balance;
+  }
+  .hero__text { grid-area: text; display: grid; gap: var(--s-5); align-content: start; }
+  .hero__top :global(.pad) { grid-area: pad; gap: 8px; }
+  .hero :global(.pad__play) { position: relative; }
+  .hero :global(.pad__surface) { height: clamp(260px, 30vw, 410px); aspect-ratio: auto; }
+  .hero :global(.pad__enable) { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 24px); min-height: 44px; }
+  .hero :global(.pad__enable:focus-visible) { outline: 3px solid white; outline-offset: 4px; }
+  .hero :global(.pad__play:has(.pad__enable) .pad__hint) { visibility: hidden; }
+  .hero :global(.pad__hint) {
+    top: auto; bottom: 42px; padding: 8px 14px; transform: translateX(-50%);
+    color: #1a0b47; background: var(--lemon); border-radius: 999px;
+    font: 800 1rem/1.1 var(--font-text); text-shadow: none; letter-spacing: 0;
+  }
+  .hero :global(.pad__surface.is-dragging .pad__hint) { visibility: hidden; }
+  .hero :global(.pad__coach) {
+    display: grid; gap: 4px; padding: 10px 14px 4px; border: 1px solid #ffffff45;
+    border-radius: 18px; background: #1a0b47;
+  }
+  .hero :global(.pad__steps) { grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: .875rem; line-height: 1.25; }
+  .hero :global(.pad__steps li) { display: flex; align-items: baseline; gap: 5px; }
+  .hero :global(.pad__steps li span[aria-hidden]) { width: 1em; flex: none; }
+  .hero :global(.pad__win) {
+    min-height: 40px; margin: 0; padding: 0; border-radius: 0; background: transparent;
+    color: #fff; font-size: .9rem; line-height: 1.35; animation: pad-reveal .24s ease-out both;
+  }
+  .hero :global(.pad__win strong) { color: var(--lemon); }
+  .hero :global(.pad__next) {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content;
+    color: var(--lemon); font-weight: 750; font-size: .875rem; line-height: 1.2; text-underline-offset: .22em;
+  }
+  .hero :global(.pad__next:focus-visible) { outline: 3px solid white; outline-offset: 2px; }
+  @keyframes pad-reveal { from { opacity: .45; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hero :global(.pad__win) { animation: none; } }
+  @media (max-width: 960px) {
+    .hero__top { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'pad' 'text'; grid-template-rows: auto; }
+    .hero h1 { max-width: 17ch; padding-top: 0; font-size: clamp(1.85rem, 7vw, 3.6rem); }
+    .hero :global(.pad__surface) { height: clamp(186px, 52vw, 340px); border-radius: 24px; }
+  }
+  @media (max-width: 560px) {
+    .hero :global(.pad__bar) { gap: 4px; }
+    .hero :global(.pad__read) { flex-basis: 100%; font-size: .86rem; line-height: 1.3; }
+    .hero :global(.pad__ctl) { gap: 6px; }
+    .hero :global(.pad__steps) { font-size: .8rem; }
+  }
   .hero__lede { font-size: var(--step-1); max-width: 40ch; margin: 0; color: #E9E3FF; font-weight: 450; }
   .stickers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
   .sticker { font: 700 var(--step--1)/1.2 var(--font-display); letter-spacing: -.02em; padding: .7em 1.1em; border-radius: 999px; color: #1A0B47; white-space: nowrap; box-shadow: 0 10px 24px -14px rgba(0,0,0,.6); }
