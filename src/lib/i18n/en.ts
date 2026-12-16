@@ -2002,6 +2002,15 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    perception: {
+      question: 'Which note will sound higher?',
+      first: 'First',
+      second: 'Second',
+      try: 'Try two notes',
+      practice: 'One practice pair',
+      reveal: 'The second note was 1,250 Hz. The first was 1,000 Hz.',
+      measure: 'Pitch measurement',
+    },
     loudness: {
       question: 'What will this comparison count?',
       choices: 'My choices',

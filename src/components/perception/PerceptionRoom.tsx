@@ -1,5 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import Predict from '../engage/Predict';
+import { stampRoom } from '../../lib/engagement/progress';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { createStaircase, lastStep, PERCEPTION_STAIRCASES, provisionalEstimate, staircaseProgress } from '../../lib/experiments/staircase';
@@ -42,7 +44,9 @@ async function bestStored(kind: Kind): Promise<number | null> {
   } catch { return null; }
 }
 
-function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; equipment: string }) {
+function Experiment({ kind, locale, equipment, onRunning }: {
+  kind: Kind; locale: Locale; equipment: string; onRunning: (kind: Kind, running: boolean) => void;
+}) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const cfg = PERCEPTION_STAIRCASES[kind];
   const unit = kind === 'pitch' ? 'Hz' : 'ms';
@@ -71,6 +75,7 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     setUnsaved(null);
     saveResult(row).then(() => bestStored(kind).then(setBest)).catch(() => setUnsaved(row));
   };
+  const [stamped, setStamped] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const seed = useRef(1);
 
@@ -125,6 +130,8 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     keyOwner = kind;
     setResult(null); setUnsaved(null); setFeedback(null); setStreak(0);
     target.current = coin();
+    onRunning(kind, true);
+    setStamped(false);
     setRunning(true); redraw();
     playPair();
   };
@@ -133,7 +140,9 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     const th = s.threshold();
     setResult({ threshold: th, trials: s.state.trials, reversals: s.state.reversals.length, previousBest: best });
     persist({ config: { id: crypto.randomUUID() }, kind: `perception.${kind}`, status: th ? 'completed' : 'incomplete', n: s.state.trials, correct: s.state.history.filter((h) => h.correct).length, pValue: null, threshold: th, unit, method: 'labsound.staircase.2down1up@2', equipment: equipment.slice(0, 200) });
+    if (th !== null && stampRoom('exhibit.perception')) setStamped(true);
     setRunning(false);
+    onRunning(kind, false);
     if (keyOwner === kind) keyOwner = null;
   };
 
@@ -247,6 +256,7 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
     <div class="pc__exp">
       {result ? (
         <div class="pc__result" role="status">
+          {stamped && <p class="rooms-b-status small">{t('engCore.passport.stamped')}</p>}
           {th === null ? <p>{t('perception.tooFew')}</p> : (
             <>
               <p class="ld__big">{kind === 'pitch'
@@ -281,9 +291,66 @@ function Experiment({ kind, locale, equipment }: { kind: Kind; locale: Locale; e
   );
 }
 
+function PitchPractice({ locale }: { locale: Locale }) {
+  const t = (k: string) => translate(locale, k);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [revealed, setRevealed] = useState(false);
+  const [err, setErr] = useState(false);
+  const playing = useRef(false);
+  const mounted = useRef(true);
+  const timer = useRef(0);
+  useEffect(() => () => { mounted.current = false; clearTimeout(timer.current); }, []);
+
+  async function play() {
+    if (playing.current) { stopAll(); return; }
+    stopAll();
+    playing.current = true;
+    setErr(false);
+    setStep(1);
+    const tones = [1000, 1250].map((hz) => ramp(toneSamples(hz, FS, 260), FS, 20));
+    timer.current = window.setTimeout(() => setStep(2), 460);
+    try {
+      const result = await playOnce('perception-practice', sequence(FS, tones, 200), FS, TONE_DB);
+      if (mounted.current && result === 'completed') setRevealed(true);
+    } catch {
+      if (mounted.current) setErr(true);
+    } finally {
+      clearTimeout(timer.current);
+      playing.current = false;
+      if (mounted.current) setStep(0);
+    }
+  }
+
+  return (
+    <div class="panel perception-b-practice rooms-b-opener">
+      <Predict locale={locale} question={t('engRoomsB.perception.question')} options={[
+        { id: 'first', label: t('engRoomsB.perception.first') },
+        { id: 'second', label: t('engRoomsB.perception.second') },
+      ]} correct="second" revealed={revealed}>
+        {t('engRoomsB.perception.reveal')}
+      </Predict>
+      <div class="rooms-b-console">
+        <p class="rooms-b-cue">{t('engRoomsB.perception.practice')}</p>
+        <div class="perception-b-notes" aria-hidden="true" data-revealed={revealed}>
+          <span data-active={step === 1}>1</span><span data-active={step === 2}>2</span>
+        </div>
+        <div class="rooms-b-transport">
+          <button type="button" class="btn btn--solid" aria-pressed={step !== 0} onClick={play}>
+            {t(step ? 'common.stop' : 'engRoomsB.perception.try')}
+          </button>
+        </div>
+        {revealed && !step && <a href="#pt">{t('engRoomsB.perception.measure')}</a>}
+        {err && <p class="error" role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
+      </div>
+    </div>
+  );
+}
+
 export default function PerceptionRoom({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth] = useDepth();
+  const [running, setRunning] = useState({ pitch: false, gap: false });
+  const updateRunning = (kind: Kind, active: boolean) => setRunning((state) => ({ ...state, [kind]: active }));
   const [equipment, setEquipment] = useState('');
   const [mask, setMask] = useState<'tone' | 'both' | 'noise' | null>(null);
   const loop = useRef<LoopHandle | null>(null);
@@ -312,12 +379,13 @@ export default function PerceptionRoom({ locale }: { locale: Locale }) {
 
   return (
     <div class="pc">
+      <div hidden={running.pitch || running.gap}><PitchPractice locale={locale} /></div>
       <p class="note note--safety pc__safety">{t('perception.safety')}</p>
       <label class="field pc__equip"><span class="label">{t('perception.equipment')}</span>
         <input type="text" maxLength={200} value={equipment} placeholder={t('perception.equipmentPlaceholder')} onInput={(e) => setEquipment((e.target as HTMLInputElement).value)} /></label>
       <div class="pc__grid">
-        <section class="panel" aria-labelledby="pt"><h3 id="pt">{t('perception.pitchTitle')}</h3><p>{t('perception.pitchBody')}</p><Experiment kind="pitch" locale={locale} equipment={equipment} /></section>
-        <section class="panel" aria-labelledby="gt"><h3 id="gt">{t('perception.gapTitle')}</h3><p>{t('perception.gapBody')}</p><Experiment kind="gap" locale={locale} equipment={equipment} /></section>
+        <section class="panel" aria-labelledby="pt"><h3 id="pt">{t('perception.pitchTitle')}</h3><p>{t('perception.pitchBody')}</p><Experiment kind="pitch" locale={locale} equipment={equipment} onRunning={updateRunning} /></section>
+        <section class="panel" aria-labelledby="gt"><h3 id="gt">{t('perception.gapTitle')}</h3><p>{t('perception.gapBody')}</p><Experiment kind="gap" locale={locale} equipment={equipment} onRunning={updateRunning} /></section>
       </div>
       <section class="panel" aria-labelledby="mt">
         <h3 id="mt">{t('perception.maskTitle')}</h3><p>{t('perception.maskBody')}</p>

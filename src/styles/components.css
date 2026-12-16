@@ -1166,3 +1166,14 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 .loudness-b-pairs span { border-radius: 3px; block-size: 18px; background: var(--wall); border: 1px solid var(--line-strong); }
 .ld__trial .abx__pad span { min-block-size: 2.5em; display: grid; place-items: center; }
 .ld__trial .abx__pad[aria-pressed='true'] { border-color: var(--data-a); }
+.perception-b-notes {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  block-size: 60px; align-items: end;
+}
+.perception-b-notes span {
+  display: grid; place-items: center; min-height: 44px; background: var(--wall);
+  color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 800;
+}
+.perception-b-notes span[data-active='true'] { background: var(--ink); color: var(--paper); }
+.perception-b-notes[data-revealed='true'] span:last-child { align-self: start; }
+.perception-b-practice a { display: inline-flex; align-items: center; min-height: 44px; }

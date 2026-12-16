@@ -2004,6 +2004,15 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    perception: {
+      question: '¿Qué nota sonará más aguda?',
+      first: 'La primera',
+      second: 'La segunda',
+      try: 'Escuchar dos notas',
+      practice: 'Un par de práctica',
+      reveal: 'La segunda nota sonó a 1250 Hz. La primera, a 1000 Hz.',
+      measure: 'Medir la percepción del tono',
+    },
     loudness: {
       question: '¿Qué cuenta esta comparación?',
       choices: 'Mis elecciones',
