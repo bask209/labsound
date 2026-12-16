@@ -1983,6 +1983,7 @@ const es: Dict = {
   //
   engAudio: {
     _lane: 'engAudio',
+    enable: 'Toca para activar el sonido',
   },
   //
 

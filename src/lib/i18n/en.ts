@@ -1981,6 +1981,7 @@ const en = {
   //
   engAudio: {
     _lane: 'engAudio',
+    enable: 'Tap to enable sound',
   },
   //
 

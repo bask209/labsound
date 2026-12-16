@@ -30,8 +30,17 @@ const CEILING = 18000;
 export async function startAdditiveVoice(id: string, p: VoiceParams, gainDb = -24): Promise<AdditiveVoice> {
   const generation = stopAllGeneration();
   const ctx = await getAudioContext();
+  if (stopAllGeneration() !== generation) {
+    const cancelled: AdditiveVoice = { set: () => {}, stop: () => {} };
+    setTimeout(() => cancelled.onstop?.(), 0);
+    return cancelled;
+  }
+  return createAdditiveVoice(ctx, id, p, gainDb);
+}
+
+/** Start only after the caller's gesture has unlocked the context. */
+export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParams, gainDb: number): AdditiveVoice {
   const handle: AdditiveVoice = { set: () => {}, stop: () => {} };
-  if (stopAllGeneration() !== generation) { setTimeout(() => handle.onstop?.(), 0); return handle; }
 
   const t0 = ctx.currentTime;
   const out = ctx.createGain();

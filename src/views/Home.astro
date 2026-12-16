@@ -101,6 +101,10 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
     .hero__top :global(.pad) { order: 2; }
     .hero__text > h1 { order: 1; } .hero__lede { order: 3; } .hero__ctas { order: 4; } .stickers { order: 5; }
   }
+  .hero :global(.pad__play) { position: relative; }
+  .hero :global(.pad__enable) { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 24px); min-height: 44px; }
+  .hero :global(.pad__enable:focus-visible) { outline: 3px solid white; outline-offset: 4px; }
+  .hero :global(.pad__play:has(.pad__enable) .pad__hint) { visibility: hidden; }
   .hero h1 { max-width: 11ch; margin: 0; font-size: clamp(2.6rem, 1.4rem + 5.6vw, 6.6rem); }
   .hero__lede { font-size: var(--step-1); max-width: 40ch; margin: 0; color: #E9E3FF; font-weight: 450; }
   .stickers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }

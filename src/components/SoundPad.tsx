@@ -15,7 +15,8 @@ import type { Locale } from '../contracts';
 import { translate, pathFor } from '../lib/i18n';
 import { describeFrequency, frequencyToNote, midiToFrequency, noteLabel, frequencyToMidi } from '../lib/music/notes';
 import { ease, hzToPosition, magnetHz, positionToHz, sawAmps, slotWeight } from '../lib/music/additive';
-import { startAdditiveVoice, type AdditiveVoice } from '../lib/music/voice';
+import { createAdditiveVoice, type AdditiveVoice } from '../lib/music/voice';
+import { getAudioContext, stopAllGeneration } from '../lib/state/audio';
 
 const F0 = 110, F1 = 880, HMAX = 24;
 const SEMI = 1 / (12 * Math.log2(F1 / F0)); // x per semitone
@@ -23,6 +24,9 @@ const TAU_F = 0.035, TAU_H = 0.06, TAU_XY = 0.045; // s; visual easing matches t
 type View = 'wave' | 'spectrum';
 /** Marker travel insets (px) so it never sits on the pitch ruler at the bottom. */
 const PAD_T = 18, PAD_B = 46;
+const PREVIEW_MS = 130;
+const ACTIVATION_WAIT_MS = 650;
+type Gesture = { mode: 'held' | 'released' | 'keyboard'; generation: number };
 
 const harmonicsAt = (y: number) => 1 + Math.max(0, Math.min(1, y)) * (HMAX - 1); // continuous
 /** Level so the perceived loudness stays roughly steady as harmonics are added (a toy, not a measurement). */
@@ -32,6 +36,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [pos, setPos] = useState({ x: 0.25, y: 2 / (HMAX - 1) }); // F♯3 exactly, 3 harmonics
   const [on, setOn] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [view, setView] = useState<View>('wave');
   const [snap, setSnap] = useState(false);
@@ -65,27 +70,61 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     });
   }, [on, Math.round(f), h]);
   useEffect(() => { if (view === 'spectrum') setSteps((s) => ({ ...s, spectrum: true })); }, [view]);
-  useEffect(() => () => { wanted.current = false; voice.current?.stop(); clearTimeout(settle.current); }, []);
+  const surface = useRef<HTMLDivElement>(null);
+  const enable = useRef<HTMLButtonElement>(null);
+  const pointer = useRef<number | null>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const activationTimer = useRef<ReturnType<typeof setTimeout>>();
+  const previewTimer = useRef<ReturnType<typeof setTimeout>>();
+  const target = useRef(pos);
+  target.current = pos;
 
-  const starting = useRef(false);
-  /** Whether the gesture still asks for sound: release, cancel, blur, Stop or unmount clear it, so a start that was
-   *  still waiting on the audio context is disposed instead of sounding after the visitor let go. */
-  const wanted = useRef(false);
-  const start = async () => {
-    wanted.current = true;
-    if (voice.current || starting.current) return;
-    starting.current = true;
-    if (firstF.current === null) firstF.current = live.current.f; // the pitch the visitor started from
-    try {
-      const L = live.current;
-      const v = await startAdditiveVoice('sound-pad', params(L.f, L.hCont), -24);
-      if (!wanted.current) { v.stop(); return; }
-      v.onstop = () => { voice.current = null; setOn(false); };
-      voice.current = v; setOn(true);
-      v.set(params(live.current.f, live.current.hCont)); // moves made while the audio was starting
-    } catch { /* no Web Audio: the pad still draws */ } finally { starting.current = false; }
+  const stop = () => {
+    gesture.current = null;
+    clearTimeout(activationTimer.current);
+    clearTimeout(previewTimer.current);
+    voice.current?.stop();
   };
-  const stop = () => { wanted.current = false; voice.current?.stop(); };
+  useEffect(() => () => { stop(); clearTimeout(settle.current); }, []);
+
+  const activate = (request: Gesture) => {
+    const current = () => gesture.current === request && stopAllGeneration() === request.generation;
+    // Call resume in the event handler's trusted turn, even if pointerdown's resume is still pending.
+    void getAudioContext().then((ctx) => {
+      if (!current() || ctx.state !== 'running' || voice.current) return;
+      clearTimeout(activationTimer.current);
+      if (document.activeElement === enable.current) surface.current?.focus();
+      setBlocked(false);
+      const { x, y } = target.current;
+      const hz = positionToHz(x, F0, F1);
+      const v = createAdditiveVoice(ctx, 'sound-pad', params(snap ? magnetHz(hz, snapPull.current) : hz, harmonicsAt(y)), -24);
+      v.onstop = () => {
+        clearTimeout(previewTimer.current);
+        voice.current = null;
+        gesture.current = null;
+        setOn(false);
+      };
+      voice.current = v;
+      setOn(true);
+      if (request.mode === 'released') previewTimer.current = setTimeout(v.stop, PREVIEW_MS);
+    }).catch(() => { /* The activation timer exposes the retry button. */ });
+
+    if (request.mode !== 'held') {
+      clearTimeout(activationTimer.current);
+      activationTimer.current = setTimeout(() => {
+        if (!current() || voice.current) return;
+        gesture.current = null;
+        setBlocked(true);
+      }, ACTIVATION_WAIT_MS);
+    }
+  };
+
+  const start = (mode: Gesture['mode']) => {
+    stop();
+    const request = { mode, generation: stopAllGeneration() };
+    gesture.current = request;
+    activate(request);
+  };
 
   // One persistent animation loop.
   useEffect(() => {
@@ -223,15 +262,29 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     const speed = Math.abs(x - lastMove.current.x) / SEMI / (dtm / 1000); // semitones per second
     lastMove.current = { x, t: now };
     snapPull.current = Math.max(0, Math.min(1, 1 - (speed - 4) / 10)); // full pull below 4 st/s, none above 14
-    setPos({ x, y });
+    target.current = { x, y };
+    setPos(target.current);
     // a finger that stops sends no more moves: let the magnet settle onto the note
     clearTimeout(settle.current);
     if (snapPull.current < 1) settle.current = setTimeout(() => { snapPull.current = 1; setPos((p) => ({ ...p })); }, 90) as unknown as number;
   };
   const settle = useRef(0);
-  const release = () => { setDragging(false); snapPull.current = 1; stop(); };
+  const release = (e: PointerEvent, cancelled: boolean) => {
+    if (pointer.current !== e.pointerId) return;
+    pointer.current = null;
+    setDragging(false);
+    snapPull.current = 1;
+    const request = gesture.current;
+    if (cancelled || voice.current || !request || !e.isTrusted) { stop(); return; }
+    request.mode = 'released';
+    activate(request);
+  };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on ? stop() : start(); return; }
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat && e.isTrusted) gesture.current ? stop() : start('keyboard');
+      return;
+    }
     const dx = e.shiftKey ? SEMI / 10 : SEMI, dy = 1 / (HMAX - 1);
     const d = ({ ArrowLeft: [-dx, 0], ArrowRight: [dx, 0], ArrowUp: [0, dy], ArrowDown: [0, -dy] } as Record<string, number[]>)[e.key];
     if (!d) return; e.preventDefault();
@@ -249,17 +302,36 @@ export default function SoundPad({ locale }: { locale: Locale }) {
 
   return (
     <div class="pad">
-      <div class={`pad__surface${dragging ? ' is-dragging' : ''}`} role="application" tabIndex={0} aria-roledescription={t('pad.role')}
+      <div class="pad__play">
+      <div ref={surface} class={`pad__surface${dragging ? ' is-dragging' : ''}`} role="application" tabIndex={0} aria-roledescription={t('pad.role')}
         aria-label={`${t('pad.label')} ${reading}, ${t('pad.harmonics', { n: h })}. ${on ? t('pad.playing') : t('pad.keys')}`}
         aria-describedby="pad-keys"
-        onPointerDown={(e) => { if (e.button > 0) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); lastMove.current = { x: pos.x, t: e.timeStamp }; setDragging(true); toPos(e); start(); }}
-        onPointerMove={(e) => { if (dragging || e.buttons) toPos(e); }}
-        onPointerUp={release} onPointerCancel={release} onLostPointerCapture={() => dragging && release()} onKeyDown={onKey} onBlur={stop}>
+        onPointerDown={(e) => {
+          if (!e.isTrusted || e.button !== 0 || pointer.current !== null) return;
+          pointer.current = e.pointerId;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          lastMove.current = { x: pos.x, t: e.timeStamp };
+          setDragging(true);
+          toPos(e);
+          start('held');
+        }}
+        onPointerMove={(e) => { if (pointer.current === e.pointerId) toPos(e); }}
+        onPointerUp={(e) => release(e, false)}
+        onPointerCancel={(e) => release(e, true)}
+        onLostPointerCapture={(e) => release(e, true)}
+        onClick={(e) => {
+          const request = gesture.current;
+          if (e.isTrusted && request?.mode === 'released' && !voice.current) activate(request);
+        }}
+        onKeyDown={onKey} onBlur={stop}>
         <canvas ref={cv} class="pad__canvas" aria-hidden="true" />
         {!steps.touch && <span class="pad__hint" aria-hidden="true">{t('pad.hint')}</span>}
         <span class="pad__axis pad__axis--x" aria-hidden="true">{t('pad.axisX')} →</span>
         <span class="pad__axis pad__axis--y" aria-hidden="true">↑ {t('pad.axisY')}</span>
         <span id="pad-keys" class="visually-hidden">{t('heroLane.keysHelp')}</span>
+      </div>
+      {blocked && <button ref={enable} type="button" class="pad__enable btn btn--lemon"
+        onClick={(e) => { if (e.isTrusted) start('released'); }}>{t('engAudio.enable')}</button>}
       </div>
       <div class="pad__bar">
         <output class="pad__read" aria-live="polite">{reading} · {t('pad.harmonics', { n: h })}</output>
