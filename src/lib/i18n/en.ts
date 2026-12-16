@@ -2002,6 +2002,14 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    dsd: {
+      question: 'Do DSF and DFF carry the same bits?',
+      same: 'Same bits',
+      different: 'Different bits',
+      strip: 'One-bit piano signal',
+      loading: 'Preparing the piano…',
+      retry: 'Try loading again',
+    },
     hardware: {
       question: 'Where will turning down the volume add noise?',
       amp: 'At the amplifier',

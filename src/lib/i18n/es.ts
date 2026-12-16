@@ -2004,6 +2004,14 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    dsd: {
+      question: '¿DSF y DFF guardan los mismos bits?',
+      same: 'Los mismos',
+      different: 'Son distintos',
+      strip: 'Señal de piano de un bit',
+      loading: 'Preparando el piano…',
+      retry: 'Volver a cargar',
+    },
     hardware: {
       question: '¿Dónde se añade ruido al bajar el volumen?',
       amp: 'En el amplificador',

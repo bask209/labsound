@@ -2,7 +2,7 @@
 import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
 import MethodCard from '../../components/MethodCard.astro';
-import DsdRoom from '../../components/dsd/DsdRoom';
+import DsdRoom, { DsdListen } from '../../components/dsd/DsdRoom';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
 const { locale } = Astro.props;
@@ -18,6 +18,8 @@ const refs = [
 <ExhibitShell locale={locale} routeId="exhibit.dsd" room="dsd" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
   question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.microscope', 'exhibit.lossless', 'exhibit.frequency', 'exhibit.hardware']}>
+  <section class="room-section rooms-b-stage" aria-label={f.listenTitle}><DsdListen client:load locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope><p><strong>{f.question}</strong></p><p>{f.intro}</p></section>
   <section class="room-section" aria-label={f.title}><DsdRoom client:visible locale={locale} /></section>
   <section class="room-section explain" data-glossary-scope>
     <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>

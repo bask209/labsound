@@ -1151,3 +1151,12 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 @media (max-width: 700px) {
   .rooms-b-opener { grid-template-columns: minmax(0, 1fr); }
 }
+.dsd-b-bits {
+  display: grid; grid-template-columns: repeat(48, minmax(0, 1fr)); gap: 1px;
+  block-size: 48px; padding: 5px; margin-top: 5px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--wall);
+}
+.dsd-b-bits span { background: var(--data-b); block-size: 50%; align-self: end; }
+.dsd-b-bits span[data-bit='1'] { background: var(--data-a); align-self: start; }
+.dsd-b-bits[data-playing='true'] { border-color: var(--ink); }
+.dsd-b-listen .rooms-b-transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }

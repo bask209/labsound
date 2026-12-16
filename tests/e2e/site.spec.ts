@@ -1200,10 +1200,10 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   expect(Math.abs(made - 62.5)).toBeLessThan(0.1);
   await page.getByLabel('first order').check();
   await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
-  await page.getByRole('button', { name: 'Convert DSD to PCM' }).click();
-  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits', { timeout: 60_000 });
   const listen = page.locator('section[aria-labelledby="dsd-listen"]');
   await listen.getByRole('button', { name: 'Play the converted DSD' }).click();
+  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits');
+  await expect(listen.getByRole('status')).toHaveText('Room stamp earned');
   await expect(listen.getByRole('button', { name: 'Stop' })).toBeVisible();
   await listen.getByRole('button', { name: 'Play the original PCM' }).click();
   await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
