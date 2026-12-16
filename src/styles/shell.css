@@ -42,6 +42,10 @@
   font: 800 .85rem var(--font-text); text-decoration: none; cursor: pointer;
 }
 .lang:hover, .menu-toggle:hover { background: var(--lemon); color: #1A0B47; }
+/* Visible language switch: globe + language name (code only on narrow phones). */
+.lang { gap: 6px; padding: 0 14px; }
+.lang__code { display: none; }
+@media (max-width: 480px) { .lang { padding: 0 10px; } .lang__name { display: none; } .lang__code { display: inline; } }
 .menu-toggle { display: none; gap: 8px; padding: 0 14px; }
 .menu-toggle__bars { width: 18px; height: 12px; position: relative; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 .menu-toggle__bars::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid currentColor; }
