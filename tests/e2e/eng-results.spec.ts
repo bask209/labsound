@@ -38,13 +38,13 @@ test('My Results leads with Your ears: passport, practice, share card, no overfl
   await page.locator('.sharecard__box').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('3 of 12 rooms stamped')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Practice' })).toBeVisible();
-  await expect(page.locator('.ears__list li').filter({ hasText: 'Spot the difference' })).toContainText('Best 7 of 10');
+  await expect(page.locator('.ears__list li').filter({ hasText: 'Spot the compressed version' })).toContainText('Best 7 of 10');
   await expect(page.getByRole('link', { name: /^Next: / })).toBeVisible();
   // The heading comes before the setups form.
   const ears = await page.locator('.ears').boundingBox(); const setups = await page.locator('.setups').boundingBox();
   expect(ears!.y).toBeLessThan(setups!.y);
   // Share card draws locally and offers a download of a real PNG.
-  await page.locator('.ears__list li').filter({ hasText: 'Spot the difference' }).getByRole('button', { name: 'Make a card' }).click();
+  await page.locator('.ears__list li').filter({ hasText: 'Spot the compressed version' }).getByRole('button', { name: 'Make a card' }).click();
   const canvas = page.locator('.sharecard__canvas');
   await expect(canvas).toBeVisible();
   const requests: string[] = []; page.on('request', (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:')) requests.push(r.url()); });

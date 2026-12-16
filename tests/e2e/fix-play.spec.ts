@@ -93,3 +93,37 @@ test('Sound of the day end card: next game is primary, "a new sound tomorrow", n
   await expect(end).not.toContainText(/streak/i);
   await expect(end.getByRole('button', { name: 'Make a card' })).toBeVisible();
 });
+
+test('header Mute button reads Unmute / Activar sonido while muted', async ({ page }) => {
+  for (const [path, trigger, off, on] of [['/en', 'Sound level', 'Mute', 'Unmute'], ['/es', 'Nivel de sonido', 'Silenciar', 'Activar sonido']] as const) {
+    await page.goto(path);
+    await page.locator('.sound-level__toggle').click();
+    await page.getByRole('button', { name: off, exact: true }).click();
+    await expect(page.getByRole('button', { name: on, exact: true })).toBeVisible();
+    await expect(page.locator('.sound-level__toggle')).toHaveAttribute('aria-label', new RegExp(trigger));
+    await page.getByRole('button', { name: on, exact: true }).click();
+    await expect(page.getByRole('button', { name: off, exact: true })).toBeVisible();
+  }
+});
+
+test('My Results: real game titles, scores before the passport on phones, compact passport, no CSP console error', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => {
+    localStorage.setItem('labsound.practice', JSON.stringify({ v: 1, runs: [
+      { game: 'spot', score: 3, total: 5, at: '2026-12-15T10:00:00Z', level: 'quick' },
+      { game: 'pitch', score: 4, total: 5, at: '2026-12-13T10:00:00Z', level: 'normal' }] }));
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/my-results');
+  await expect(page.locator('.ears__list').first()).toContainText('Spot the compressed version');
+  await expect(page.locator('.ears__list').first()).toContainText('Frequency hunter');
+  const practice = await page.locator('#ears-practice').boundingBox();
+  const passport = await page.locator('#ears-passport').boundingBox();
+  expect(practice!.y).toBeLessThan(passport!.y);
+  await expect(page.locator('.ears__rooms')).toBeHidden();
+  await expect(page.locator('.ears__pips li')).toHaveCount(12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.waitForTimeout(500);
+  expect(errors.filter((e) => /Content Security Policy|inline style/i.test(e))).toEqual([]);
+});

@@ -25,11 +25,13 @@ test('header sound level is keyboard operable and shares the Settings preference
   await expect(slider).toHaveValue('-20');
   const mute = page.getByRole('button', { name: 'Mute', exact: true });
   await mute.click();
-  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  // The button names the action it will do next, so it reads "Unmute" while muted (fixPlay).
+  const unmute = page.getByRole('button', { name: 'Unmute', exact: true });
+  await expect(unmute).toBeVisible();
   await expect(page.locator('[data-sound-readout]')).toHaveText('Muted');
   await expect.poll(stored).toBe('-60');
-  await mute.click();
-  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await unmute.click();
+  await expect(page.getByRole('button', { name: 'Mute', exact: true })).toBeVisible();
   await expect.poll(stored).toBe('-20');
 
   await page.reload();
@@ -59,7 +61,7 @@ test('muting the running synth bus reaches silence and restoring the level resum
   await mute.click();
   await expect.poll(gain).toBeLessThan(.0001);
   await expect(page.locator('[data-stop-all]')).toBeVisible();
-  await mute.click();
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
   await expect.poll(gain).toBeGreaterThan(.99);
   await page.locator('[data-stop-all]').click();
   await expect(page.locator('[data-stop-all]')).toBeHidden();

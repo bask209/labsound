@@ -1987,6 +1987,7 @@ const es: Dict = {
     soundLevel: 'Nivel de sonido',
     mute: 'Silenciar',
     muted: 'Silenciado',
+    unmute: 'Activar sonido',
     play: 'Toca y escucha',
     slide: 'Desliza a los lados',
     up: 'Sube para sumar armónicos',

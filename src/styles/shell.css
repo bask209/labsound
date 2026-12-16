@@ -209,7 +209,7 @@ html[data-room] { --room-current: var(--room); }
   cursor: pointer;
 }
 .sound-level__toggle:hover, .sound-level__toggle[aria-expanded='true'],
-.sound-level__mute:hover, .sound-level__mute[aria-pressed='true'] {
+.sound-level__mute:hover, .sound-level__mute[data-muted] {
   background: var(--lemon);
   color: #1a0b47;
 }

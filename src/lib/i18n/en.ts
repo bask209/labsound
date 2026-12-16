@@ -1985,6 +1985,7 @@ const en = {
     soundLevel: 'Sound level',
     mute: 'Mute',
     muted: 'Muted',
+    unmute: 'Unmute',
     play: 'Tap to play',
     slide: 'Slide for pitch',
     up: 'Slide up for harmonics',
