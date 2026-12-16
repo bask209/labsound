@@ -234,7 +234,7 @@ const es: Dict = {
       fourier: { title: 'Fábrica de Fourier', question: '¿Puedes crear un sonido complejo con ondas simples?' },
       frequency: { title: 'Universo de frecuencias', question: '¿Cómo se ve una canción?' },
       microscope: { title: 'Microscopio digital', question: '¿Cómo puede una lista de números contener un sonido continuo?' },
-      lossless: { title: 'Compresión sin pérdida', question: '¿Cómo puede un archivo más pequeño conservar cada muestra?' },
+      lossless: { title: 'Compresión sin pérdida', question: '¿Cambian las muestras al reducir el archivo?' },
       lossy: { title: 'Compresión con pérdida', question: '¿Qué cambia cuando se comprime la música? ¿Y puedes oírlo?' },
       dsd: { title: 'Mundo DSD', question: '¿Cómo codifica la amplitud un flujo de un solo bit?' },
       loudness: { title: 'Ilusión de sonoridad', question: '¿Lo más fuerte suena mejor?' },
@@ -1997,6 +1997,12 @@ const es: Dict = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    lQuestion: '¿Cuántas muestras cambiarán?',
+    lNone: 'Ninguna',
+    lSome: 'Al menos una',
+    lReveal: 'Comprimiste {count} muestras al {pct}% de su tamaño original. Al decodificarlas, cambiaron {diffs}.',
+    lWait: 'Comparando muestras…',
+    lError: 'No se pudo completar la comprobación. Vuelve a intentarlo.',
     sQuestion: '¿Puedes mover el sonido sin mover los altavoces?',
     sYes: 'Sí, se puede mover',
     sNo: 'No, se queda en el centro',

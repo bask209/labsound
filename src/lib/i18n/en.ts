@@ -233,7 +233,7 @@ const en = {
       fourier: { title: 'Fourier Factory', question: 'Can you create a complex sound using simple waves?' },
       frequency: { title: 'Frequency Universe', question: 'What does a song look like?' },
       microscope: { title: 'Digital Microscope', question: 'How can a list of numbers hold a continuous sound?' },
-      lossless: { title: 'Lossless Compression', question: 'How can a smaller file keep every sample?' },
+      lossless: { title: 'Lossless Compression', question: 'Can a smaller file change the samples?' },
       lossy: { title: 'Lossy Compression', question: 'What changes when music is compressed, and can you hear it?' },
       dsd: { title: 'DSD World', question: 'How does a one-bit stream encode amplitude?' },
       loudness: { title: 'Loudness Illusion', question: 'Does louder sound better?' },
@@ -1995,6 +1995,12 @@ const en = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    lQuestion: 'How many samples will change?',
+    lNone: 'Zero',
+    lSome: 'At least one',
+    lReveal: 'You compressed {count} samples to {pct}% of their original size. Decoding changed {diffs} samples.',
+    lWait: 'Checking samples…',
+    lError: 'The check could not finish. Try again.',
     sQuestion: 'Can you move the sound without moving the speakers?',
     sYes: 'Yes, the sound can move',
     sNo: 'No, it stays centred',

@@ -27,11 +27,11 @@ export default function RoomOpening({ locale, question, options, correct, reveal
   );
 }
 
-export function RoomPlayButton({ play, stop, playing, disabled, onClick }: {
-  play: string; stop: string; playing: boolean; disabled?: boolean; onClick: () => void;
+export function RoomPlayButton({ play, stop, playing, disabled, secondary = false, onClick }: {
+  play: string; stop: string; playing: boolean; disabled?: boolean; secondary?: boolean; onClick: () => void;
 }) {
   return (
-    <button type="button" class="btn btn--solid room-play__toggle" aria-pressed={playing} disabled={disabled} onClick={onClick}>
+    <button type="button" class={`btn room-play__toggle${secondary ? '' : ' btn--solid'}`} aria-pressed={playing} disabled={disabled} onClick={onClick}>
       <span aria-hidden={playing}>{play}</span><span aria-hidden={!playing}>{stop}</span>
     </button>
   );

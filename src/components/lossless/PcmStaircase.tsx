@@ -12,6 +12,7 @@ import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { quantize } from '../../lib/dsp/quantize';
 import { snrIdeal } from '../../lib/dsp/sampling';
 import { playLoop, type LoopHandle } from '../../lib/state/synth';
+import { RoomPlayButton } from '../waves/RoomOpening';
 import { prepCanvas, palette, useRedraw, clamp } from '../spectro/vizkit';
 import './formats-viz.css';
 
@@ -213,8 +214,8 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
         <div><dt>{t('fmt.pcm.rate')}</dt><dd>{formatNumber(Math.round((FS * bits) / 1000), locale)} kbit/s</dd></div>
       </dl>
       <div class="cluster">
-        <button type="button" class="btn btn--solid" aria-pressed={playing === 'tone'} onClick={() => hear('tone')}>{playing === 'tone' ? t('loudness.warStop') : t('fmt.pcm.hearTone', { bits })}</button>
-        <button type="button" class="btn" aria-pressed={playing === 'error'} onClick={() => hear('error')}>{playing === 'error' ? t('loudness.warStop') : t('fmt.pcm.hearError', { db: formatFixed(errorGainDb, 0, locale) })}</button>
+        <RoomPlayButton play={t('fmt.pcm.hearTone', { bits })} stop={t('loudness.warStop')} playing={playing === 'tone'} onClick={() => hear('tone')} />
+        <RoomPlayButton play={t('fmt.pcm.hearError', { db: formatFixed(errorGainDb, 0, locale) })} stop={t('loudness.warStop')} playing={playing === 'error'} secondary onClick={() => hear('error')} />
       </div>
       <p class="small">{t('fmt.pcm.note')} <span class="evidence" data-e="measured">{t('common.measured')}</span> {t('fmt.pcm.method')}</p>
     </section>

@@ -16,6 +16,9 @@ import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
 import PcmStaircase from './PcmStaircase';
 import PredictionLens from './PredictionLens';
 
+import { stampRoom } from '../../lib/engagement/progress';
+import RoomOpening from '../waves/RoomOpening';
+
 const SPAN = 4096, BLOCK = 1024;
 type Src = 'clip' | 'noise' | 'silence';
 
@@ -60,17 +63,21 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
   const [pcm, setPcm] = useState<{ x: Int32Array; bits: number; stats: FlacFrameStats[]; fileBytes: number; frames: number } | null>(null);
   const [order, setOrder] = useState(2);
   const [check, setCheck] = useState<null | 'running' | { diffs: number; n: number; a: string; b: string; bytes: number }>(null);
+  const [stamped, setStamped] = useState(false);
+  const [error, setError] = useState(false);
+  const [clipError, setClipError] = useState(false);
+  const checkRun = useRef(0);
   const [tick, setTick] = useState(0);
   const cvX = useRef<HTMLCanvasElement>(null), cvE = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => {}); const on = () => setTick((v) => v + 1); addEventListener('labsound:theme', on); return () => removeEventListener('labsound:theme', on); }, []);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => {}); const on = () => setTick((v) => v + 1); addEventListener('labsound:theme', on); addEventListener('resize', on); return () => { removeEventListener('labsound:theme', on); removeEventListener('resize', on); }; }, []);
   useEffect(() => {
-    let live = true; setPcm(null); setCheck(null);
+    let live = true; setPcm(null); setClipError(false);
     fetch(`/audio/${clipId}/master.flac`).then((r) => r.arrayBuffer()).then((ab) => {
       const d = decodeFlac(new Uint8Array(ab), { stats: true });
       if (live) setPcm({ x: d.int![0], bits: d.bitsPerSample ?? 24, stats: d.stats, fileBytes: ab.byteLength, frames: d.frames });
-    }).catch(() => {});
-    return () => { live = false; };
+    }).catch(() => { if (live) setClipError(true); });
+    return () => { live = false; checkRun.current++; };
   }, [clipId]);
 
   const x = useMemo(() => {
@@ -106,15 +113,28 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
     void full;
   }, [x, e, tick, locale]);
 
+  const clearCheck = () => {
+    checkRun.current++;
+    setError(false);
+    setCheck(null);
+  };
   const run = async () => {
-    if (!x || !pcm) return;
+    if (!x || !pcm || check === 'running') return;
+    const current = ++checkRun.current;
+    setError(false);
     setCheck('running');
-    const bytes = encode(x, pcm.bits, BLOCK);
-    const y = decode(bytes);
-    let diffs = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) diffs++;
-    if (y.length !== x.length) diffs += Math.abs(y.length - x.length);
-    const [a, b] = await Promise.all([sha256(x), sha256(y)]);
-    setCheck({ diffs, n: x.length, a, b, bytes: bytes.length });
+    try {
+      const bytes = encode(x, pcm.bits, BLOCK);
+      const y = decode(bytes);
+      let diffs = Math.abs(y.length - x.length);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) diffs++;
+      const [a, b] = await Promise.all([sha256(x), sha256(y)]);
+      if (current !== checkRun.current) return;
+      setCheck({ diffs, n: x.length, a, b, bytes: bytes.length });
+      if (diffs === 0 && !stamped) setStamped(stampRoom('exhibit.lossless'));
+    } catch {
+      if (current === checkRun.current) { setError(true); setCheck(null); }
+    }
   };
 
   const pcmBytes = x && pcm ? (x.length * pcm.bits) / 8 : 0;
@@ -129,28 +149,47 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
 
   return (
     <div class="ll">
-      <PcmStaircase locale={locale} />
-      <h3 class="ll__step">{t('fmt.lens.flacTitle')}</h3>
-      <p class="ll__lede">{t('fmt.lens.flacIntro')}</p>
+      <RoomOpening locale={locale} question={t('engRoomsA.lQuestion')} correct={check && check !== 'running' ? check.diffs === 0 ? 'none' : 'some' : undefined}
+        options={[{ id: 'none', label: t('engRoomsA.lNone') }, { id: 'some', label: t('engRoomsA.lSome') }]}
+        reveal={check && check !== 'running' ? t('engRoomsA.lReveal', {
+          count: formatNumber(check.n, locale), pct: formatFixed(check.bytes / pcmBytes * 100, 1, locale), diffs: formatNumber(check.diffs, locale),
+        }) : undefined}
+        stamped={stamped} action={<>
+          <button type="button" class="btn btn--solid ll__run" onClick={run} disabled={!pcm || check === 'running'}>{t('lossless.verify')}</button>
+          {check === 'running' && <span role="status">{t('engRoomsA.lWait')}</span>}
+        </>}>
+        <figure class="ll__preview">
+          <figcaption>{t('lossless.original')} · {formatNumber(SPAN, locale)}</figcaption>
+          <canvas ref={cvX} class="ff__plot" role="img" aria-label={t('lossless.original')} />
+        </figure>
+      </RoomOpening>
+      {error && <p role="alert">{t('engRoomsA.lError')}</p>}
       <div class="ll__pick cluster">
         <div class="seg" role="group" aria-label={t('lossless.source')}>
-          <button type="button" aria-pressed={src === 'clip'} onClick={() => { setSrc('clip'); setCheck(null); }}>{t('lossless.srcClip')}</button>
-          <button type="button" aria-pressed={src === 'noise'} onClick={() => { setSrc('noise'); setCheck(null); }}>{t('lossless.srcNoise')}</button>
-          <button type="button" aria-pressed={src === 'silence'} onClick={() => { setSrc('silence'); setCheck(null); }}>{t('lossless.srcSilence')}</button>
+          <button type="button" aria-pressed={src === 'clip'} onClick={() => { if (src !== 'clip') { setSrc('clip'); clearCheck(); } }}>{t('lossless.srcClip')}</button>
+          <button type="button" aria-pressed={src === 'noise'} onClick={() => { if (src !== 'noise') { setSrc('noise'); clearCheck(); } }}>{t('lossless.srcNoise')}</button>
+          <button type="button" aria-pressed={src === 'silence'} onClick={() => { if (src !== 'silence') { setSrc('silence'); clearCheck(); } }}>{t('lossless.srcSilence')}</button>
         </div>
         {src === 'clip' && <label class="field"><span class="visually-hidden">{t('stereo.recording')}</span>
-          <select value={clipId} onChange={(ev) => setClipId((ev.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></label>}
+          <select value={clipId} onChange={(ev) => { clearCheck(); setPcm(null); setClipId(ev.currentTarget.value); }}><ClipOptions clips={clips} locale={locale} /></select></label>}
       </div>
       {src === 'clip' && <><SampleCaveat clip={clip} locale={locale} /><ClipCredit clip={clip} locale={locale} /></>}
-      {!pcm ? <p role="status">{t('common.loading')}</p> : (
+      {!pcm ? <p role="status">{t(clipError ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p> : (
         <>
-          <div class="ll__flow">
-            <figure class="panel"><figcaption>{t('lossless.original')} · {formatNumber(SPAN, locale)} × {pcm.bits} bit</figcaption>
-              <canvas ref={cvX} class="ff__plot" role="img" aria-label={t('lossless.original')} /></figure>
-            <div class="ll__arrow" aria-hidden="true">→ x̂[n] →</div>
-            <figure class="panel"><figcaption>{t('lossless.residual')} · {t('lossless.orderN', { n: order })}</figcaption>
-              <canvas ref={cvE} class="ff__plot" role="img" aria-label={`${t('lossless.residual')}, ${t('lossless.orderN', { n: order })}`} /></figure>
+          <div class="ll__verify">
+            {an && <p class="readout-line">{t('lossless.ratio', { value: formatFixed((an.totals.totalBits / 8 / pcmBytes) * 100, 1, locale) })}</p>}
+            {check && check !== 'running' && (
+              <div class={`ll__result ${check.diffs === 0 ? 'ok' : 'bad'}`} role="status">
+                <p><strong>{check.diffs === 0 ? t('lossless.verified', { n: formatNumber(check.n, locale) }) : t('lossless.mismatch', { d: check.diffs })}</strong></p>
+                <p class="ll__hash"><span>SHA-256 {t('lossless.before')}</span><code>{check.a.slice(0, 32)}…</code></p>
+                <p class="ll__hash"><span>SHA-256 {t('lossless.after')}</span><code>{check.b.slice(0, 32)}…</code></p>
+                <p class="small">{t('lossless.sizes', { pcm: formatNumber(pcmBytes, locale), enc: formatNumber(check.bytes, locale) })}</p>
+              </div>
+            )}
           </div>
+          <details class="ll__details"><summary>{t('fmt.lens.flacTitle')}</summary><p>{t('fmt.lens.flacIntro')}</p></details>
+          <figure class="ll__residual panel"><figcaption>{t('lossless.residual')} · {t('lossless.orderN', { n: order })}</figcaption>
+            <canvas ref={cvE} class="ff__plot" role="img" aria-label={`${t('lossless.residual')}, ${t('lossless.orderN', { n: order })}`} /></figure>
           {x && <PredictionLens locale={locale} x={x} order={order} bits={pcm.bits} />}
           <div class="ll__orders" role="group" aria-label={t('lossless.predictor')}>
             {[0, 1, 2, 3, 4].map((o) => {
@@ -166,18 +205,6 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           </div>
           <p class="readout-line" aria-live="polite">{x && e && rms(x) > 0 ? t('lossless.residualLevel', { db: formatFixed(20 * Math.log10(Math.max(1e-9, rms(e, order) / rms(x))), 1, locale), n: order }) : t('lossless.silent')}</p>
           <p class="small">{t('lossless.barsNote', { bits: pcm.bits })}</p>
-          <div class="ll__verify">
-            <button type="button" class="btn btn--solid" onClick={run} disabled={check === 'running'}>{t('lossless.verify')}</button>
-            {an && <p class="readout-line">{t('lossless.ratio', { value: formatFixed((an.totals.totalBits / 8 / pcmBytes) * 100, 1, locale) })}</p>}
-            {check && check !== 'running' && (
-              <div class={`ll__result ${check.diffs === 0 ? 'ok' : 'bad'}`} role="status">
-                <p><strong>{check.diffs === 0 ? t('lossless.verified', { n: formatNumber(check.n, locale) }) : t('lossless.mismatch', { d: check.diffs })}</strong></p>
-                <p class="ll__hash"><span>SHA-256 {t('lossless.before')}</span><code>{check.a.slice(0, 32)}…</code></p>
-                <p class="ll__hash"><span>SHA-256 {t('lossless.after')}</span><code>{check.b.slice(0, 32)}…</code></p>
-                <p class="small">{t('lossless.sizes', { pcm: formatNumber(pcmBytes, locale), enc: formatNumber(check.bytes, locale) })}</p>
-              </div>
-            )}
-          </div>
           {real && src === 'clip' && (
             <section class="ll__real panel" aria-labelledby="ll-real">
               <h3 id="ll-real">{t('lossless.realTitle')}</h3>
@@ -193,6 +220,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           )}
         </>
       )}
+      <PcmStaircase locale={locale} />
     </div>
   );
 }

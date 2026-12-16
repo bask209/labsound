@@ -1134,3 +1134,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .st .st__stage { background: radial-gradient(ellipse at 50% 110%, #17468c, #090b2c 72%); }
 .st__gesture { margin: 0; }
 .st__image { transition: none; pointer-events: none; }
+
+/* Play-first Lossless sample preview */
+.ll__preview, .ll__residual { margin: 0; }
+.ll__preview figcaption { font-weight: 700; }
+.ll__preview .ff__plot { display: block; height: clamp(164px, 26vh, 235px); }
+.ll__run { min-height: 50px; }
