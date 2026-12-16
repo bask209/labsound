@@ -1,10 +1,13 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../contracts';
-import { translate, formatNumber, pathFor } from '../lib/i18n';
+import { translate, formatNumber, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 import { listResults, displayResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
+import { getProgress, stampCount, nextUnstamped, clearProgress, onProgress, type Progress } from '../lib/engagement/progress';
+import { listPractice, bestFor, clearPractice, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
+import ShareCard from './engage/ShareCard';
 
 const KINDS: ProfileKind[] = ['wired', 'usb-dac', 'bluetooth', 'laptop', 'monitors', 'other'];
 
@@ -18,6 +21,17 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const [readFailed, setReadFailed] = useState(false);
   const [reload, setReload] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  // Passport and practice live in localStorage; read after mount so the static page and the first client render match.
+  const [mine, setMine] = useState<{ progress: Progress; practice: PracticeRun[] } | null>(null);
+  const loadMine = () => setMine({ progress: getProgress(), practice: listPractice() });
+  useEffect(() => {
+    loadMine();
+    const off = onProgress(loadMine);
+    window.addEventListener(PRACTICE_EVENT, loadMine);
+    const onStorage = (e: StorageEvent) => { if (e.key === 'labsound.practice' || e.key === null) loadMine(); };
+    window.addEventListener('storage', onStorage);
+    return () => { off(); window.removeEventListener(PRACTICE_EVENT, loadMine); window.removeEventListener('storage', onStorage); };
+  }, []);
   const showStorageError = (error: unknown, fallback: string) => {
     const key = error instanceof ResultsDatabaseError ? `errors.${error.code}` : fallback;
     setMsg({ text: t(key), error: true });
@@ -67,6 +81,8 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     if (!confirm(t('results.deleteConfirm'))) return;
     try {
       await Promise.all((await clearResults()).map(deleteAbxKey));
+      // Stamps and practice scores are stored apart from formal results; "Delete all" clears them too.
+      clearProgress(); clearPractice();
       setMsg({ text: t('results.deleted') });
       void refresh();
     } catch (error) {
@@ -90,12 +106,112 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     return { p, runs: rs.length, sig: rs.filter((r) => r.pValue !== null && r.pValue < 0.05).length };
   });
 
+  const progress = mine?.progress;
+  const stamps = progress ? stampCount(progress) : 0;
+  const next = progress ? nextUnstamped(progress) : null;
+  const roomName = (id: (typeof EXHIBIT_ORDER)[number]) => t(`museum.rooms.${ROOM_KEY[id]}.title`);
+  const practice = mine?.practice ?? [];
+  const games = [...new Set(practice.map((p) => p.game))].map((game) => {
+    const best = bestFor(game, undefined, practice)!;
+    const sets = practice.filter((p) => p.game === game);
+    return { game, best, sets: sets.length, last: sets[0].at };
+  });
+  const gameName = (g: string) => { const k = `engResults.games.${g}`; const v = t(k); return v === k || !v ? g : v; };
+  const latestFormal = (rows ?? []).filter((r) => !r.imported && r.status === 'completed' && typeof r.pValue === 'number' && r.n && typeof r.correct === 'number').slice(0, 3);
+  const everythingEmpty = mine !== null && rows !== null && stamps === 0 && games.length === 0 && rows.length === 0;
+  const day = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(s));
+
   return (
     <div class="results">
       <p class="note">{t('results.notClinical')}</p>
       {reload && <p class="error" role="alert">{t('errors.E_DB_RELOAD')}</p>}
       {msg && <p class={msg.error ? 'error' : 'ok'} role="status">{msg.text}</p>}
 
+      <section class="panel ears" aria-labelledby="ears-title">
+        <h2 id="ears-title" class="ears__title">{t('engResults.ears.title')}</h2>
+        {mine === null ? <p class="small">{t('common.loading')}</p> : everythingEmpty ? (
+          <div class="ears__invite">
+            <p class="ears__invite-title">{t('engResults.empty.title')}</p>
+            <p>{t('engResults.empty.body')}</p>
+            <a class="btn btn--solid" href={pathFor('challenges', locale)}>{t('engResults.empty.cta')}</a>
+          </div>
+        ) : (
+          <>
+            <p class="small ears__lede">{t('engResults.ears.lede')}</p>
+            <div class="ears__block" aria-labelledby="ears-passport">
+              <h3 id="ears-passport">{t('engResults.ears.passportTitle')}</h3>
+              <p class="ears__count"><strong>{t('engResults.ears.passportCount', { n: stamps, total: EXHIBIT_ORDER.length })}</strong></p>
+              <div class="ears__meter" role="presentation"><span style={`width:${(stamps / EXHIBIT_ORDER.length) * 100}%`} /></div>
+              {stamps === 0 && <p class="small">{t('engResults.ears.passportNone')}</p>}
+              <ul class="ears__rooms">
+                {EXHIBIT_ORDER.map((id) => {
+                  const at = progress?.stamps[id];
+                  const body = <><span class="ears__mark" aria-hidden="true">{at ? '✓' : ''}</span><span class="ears__room">{roomName(id)}</span><span class="visually-hidden">{at ? t('engResults.ears.stamped', { date: day(at) }) : t('engResults.ears.notStamped')}</span></>;
+                  return <li class={at ? 'is-stamped' : ''}>{LIVE_ROUTES.has(id) ? <a href={pathFor(id, locale)}>{body}</a> : <span class="ears__static">{body}</span>}</li>;
+                })}
+              </ul>
+              {next ? (LIVE_ROUTES.has(next) && <a class="btn btn--solid" href={pathFor(next, locale)}>{t('engResults.ears.nextRoom', { room: roomName(next) })}</a>) : <p class="small">{t('engResults.ears.passportDone')}</p>}
+            </div>
+            <div class="ears__block" aria-labelledby="ears-practice">
+              <h3 id="ears-practice">{t('engResults.ears.practiceTitle')}</h3>
+              <p class="small">{t('engResults.ears.practiceNote')}</p>
+              {games.length === 0 ? <p>{t('engResults.ears.practiceNone')}</p> : (
+                <ul class="ears__list">
+                  {games.map((g) => (
+                    <li>
+                      <span class="ears__what"><strong>{gameName(g.game)}</strong>
+                        <span class="small">{t('engResults.ears.practiceSets', { count: g.sets })} · {t('engResults.ears.practiceLast', { date: day(g.last) })}</span></span>
+                      <span class="ears__score">{t('engResults.ears.practiceBest', { score: g.best.score, total: g.best.total })}</span>
+                      <ShareCard locale={locale} data={{ game: gameName(g.game), kind: 'practice', score: g.best.score, total: g.best.total, at: g.best.at }} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div class="ears__block" aria-labelledby="ears-formal">
+              <h3 id="ears-formal">{t('engResults.ears.formalTitle')}</h3>
+              <p class="small">{t('engResults.ears.formalNote')}</p>
+              {rows === null ? null : latestFormal.length === 0 ? (
+                <p>{t('results.empty')} <a href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></p>
+              ) : (
+                <ul class="ears__list">
+                  {latestFormal.map((r) => (
+                    <li>
+                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}</strong>
+                        <span class="small">{r.savedAt ? date(r.savedAt) : ''}{r.profile?.name ? ` · ${t('engResults.ears.formalSetup', { name: r.profile.name })}` : ''}</span>
+                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct: formatNumber((r.pValue as number) * 100, locale, { maximumFractionDigits: (r.pValue as number) < 0.1 ? 1 : 0 }) })}</span></span>
+                      {r.savedAt && <ShareCard locale={locale} data={{ game: t('engResults.card.blind'), kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {rows !== null && rows.length > 0 && <p class="small">{t('engResults.ears.seeAll')}</p>}
+            </div>
+          </>
+        )}
+      </section>
+
+      {readFailed || reload ? null : rows === null ? <p>{t('common.loading')}</p> : rows.length === 0 ? (
+        everythingEmpty ? null : <div class="results__empty"><p>{t('results.empty')}</p><a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></div>
+      ) : (
+        <>
+          <h2 class="results__h">{t('engResults.history.title')}</h2>
+          <div class="table-wrap results__table" role="region" tabIndex={0} aria-label={t('results.title')}><table class="data">
+            <thead><tr><th scope="col">{t('results.colDate')}</th><th scope="col">{t('results.colMaterial')}</th><th scope="col">{t('results.colSetup')}</th><th scope="col">{t('results.colScore')}</th><th scope="col">{t('results.colP')}</th><th scope="col">{t('results.colStatus')}</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr>
+                <td data-label={t('results.colDate')}>{r.savedAt ? date(r.savedAt) : '—'}</td>
+                <td data-label={t('results.colMaterial')}>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
+                <td data-label={t('results.colSetup')}>{r.profile?.name ?? '—'}</td>
+                <td data-label={t('results.colScore')}>{r.status === 'completed' && r.n && (r.pValue !== null || (!r.imported && r.kind)) ? `${r.correct}/${r.n}` : '—'}</td>
+                <td data-label={t('results.colP')}>{r.pValue !== null && r.pValue !== undefined ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 3 }) : '—'}</td>
+                <td data-label={t('results.colStatus')}>{t(`results.status.${r.status}`)}{r.imported && ` · ${t('results.importedUnverified')}`}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+          {completed > 1 && <p class="small">{t('results.multiple', { count: completed, expected: formatNumber(completed * 0.05, locale, { maximumFractionDigits: 2 }) })}</p>}
+        </>
+      )}
       <section class="panel setups" aria-labelledby="setups-title">
         <h2 id="setups-title">{t('results.setupsTitle')}</h2>
         <p>{t('results.setupsLede')}</p>
@@ -123,27 +239,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         </form>
         {perSetup.some((x) => x.runs > 0) && <ul class="small setups__summary">{perSetup.filter((x) => x.runs > 0).map((x) => <li>{t('results.perSetup', { name: x.p.name, runs: x.runs, sig: x.sig })}</li>)}</ul>}
       </section>
-
-      {readFailed || reload ? null : rows === null ? <p>{t('common.loading')}</p> : rows.length === 0 ? (
-        <div class="results__empty"><p>{t('results.empty')}</p><a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></div>
-      ) : (
-        <>
-          <div class="table-wrap" role="region" tabIndex={0} aria-label={t('results.title')}><table class="data">
-            <thead><tr><th scope="col">{t('results.colDate')}</th><th scope="col">{t('results.colMaterial')}</th><th scope="col">{t('results.colSetup')}</th><th scope="col">{t('results.colScore')}</th><th scope="col">{t('results.colP')}</th><th scope="col">{t('results.colStatus')}</th></tr></thead>
-            <tbody>{rows.map((r) => (
-              <tr>
-                <td>{r.savedAt ? date(r.savedAt) : '—'}</td>
-                <td>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
-                <td>{r.profile?.name ?? '—'}</td>
-                <td>{r.status === 'completed' && r.n && (r.pValue !== null || (!r.imported && r.kind)) ? `${r.correct}/${r.n}` : '—'}</td>
-                <td>{r.pValue !== null && r.pValue !== undefined ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 3 }) : '—'}</td>
-                <td>{t(`results.status.${r.status}`)}{r.imported && ` · ${t('results.importedUnverified')}`}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-          {completed > 1 && <p class="small">{t('results.multiple', { count: completed, expected: formatNumber(completed * 0.05, locale, { maximumFractionDigits: 2 }) })}</p>}
-        </>
-      )}
+      <p class="small results__deletenote">{t('engResults.delete.note')}</p>
       <div class="cluster">
         <button type="button" class="btn" disabled={rows === null} onClick={exportAll}>{t('results.exportAll')}</button>
         <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
