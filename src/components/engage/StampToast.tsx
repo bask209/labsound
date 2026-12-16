@@ -35,7 +35,7 @@ export default function StampToast({ locale }: { locale: Locale }) {
   }, []);
   const close = () => { clearTimeout(timer.current); setShown(null); };
   return (
-    <div class="stamp-toast" role="status" aria-live="polite" data-stamp-toast>
+    <div class="stamp-toast" aria-live="polite" data-stamp-toast>
       {shown && (
         <div class="stamp-toast__card" onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }}
           onFocusIn={() => { paused.current = true; }} onFocusOut={() => { paused.current = false; }}
