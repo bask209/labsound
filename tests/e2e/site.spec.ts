@@ -10,7 +10,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/sound-of-the-day', '/es/retos/sonido-del-dia'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /**
@@ -251,12 +251,37 @@ test('no horizontal page scroll at 390 px and 768 px in either language', async 
   expect(bad).toEqual([]);
 });
 
-test('Spot game: real level-matched pair, pick, instant feedback names the codec', async ({ page }) => {
+test('Spot offers three pairs, reveals the measured difference and saves the set', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/en/challenges/spot-the-compressed');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('Level 1 of 6')).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: 'Version 1 is lossless' }).click();
-  await expect(page.locator('.spot__fb')).toContainText('Opus 64 kbps');
+  await expect(page.getByRole('heading', { name: 'Which one is compressed?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  for (let n = 1; n <= 3; n++) {
+    await expect(page.getByText(`Round ${n} of 3`)).toBeVisible({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Pick version 1' }).click();
+    await expect(page.locator('.spot__fb')).toContainText('difference measured');
+    await expect(page.locator('.spot__answer--right')).toHaveCount(1);
+    if (n === 1) {
+      await expect(page.locator('.spot__fb')).toContainText('Largest change near');
+      const first = page.getByRole('button', { name: 'Play version 1' });
+      const second = page.getByRole('button', { name: 'Play version 2' });
+      await first.click();
+      await expect(first).toHaveAttribute('aria-pressed', 'true');
+      await second.click();
+      await expect(second).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(second).toHaveAttribute('aria-pressed', 'false');
+    }
+    const next = page.getByRole('button', { name: n === 3 ? 'See result' : 'Next round' });
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+  }
+  await expect(page.getByText('Saved on this device')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'spot', total: 3, level: 'quick' });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Play all 6 levels' }).click();
+  await expect(page.getByText('Round 1 of 18 · Level 1 of 6')).toBeVisible({ timeout: 45_000 });
 });
 
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {
@@ -703,7 +728,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
 test('games: guess the codec gives feedback; frequency hunter scores in cents; memory plays a melody', async ({ page }) => {
   await page.goto('/en/challenges/guess-the-codec');
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByText('Which version is the mystery?')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Which codec made the mystery version?')).toBeVisible({ timeout: 45_000 });
   await page.locator('.game__options button').first().click();
   await expect(page.locator('.game__fb')).toContainText(/Correct|It was/);
   await page.goto('/en/challenges/frequency-hunter');
@@ -805,7 +830,7 @@ test('analytics policy covers every route: beacon allowed only on public content
     'exhibit.dsd', 'exhibit.stereo', 'exhibit.mastering']);
   const PRIVATE_IDS = new Set<SiteRouteId>(['lab', 'results', 'hearing', 'quality', 'quality.gpuDiagnostic', 'sampleCredits', 'science.matchingV2',
     'science.provenanceV2', 'exhibit.loudness', 'exhibit.perception', 'exhibit.hardware', 'challenge.abx', 'challenge.spot', 'challenge.codec',
-    'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective']);
+    'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'challenge.daily']);
   const live = [...LIVE_ROUTES];
   expect(live.filter((id) => !PUBLIC_IDS.has(id) && !PRIVATE_IDS.has(id)), 'unclassified live routes').toEqual([]);
   for (const id of live) for (const locale of ['en', 'es'] as const) {
@@ -948,15 +973,21 @@ test('connected journey: Lossy room pair opens preloaded in the Audio Lab (no UR
   await expect(page.locator('.lab__list')).toContainText('Opus 64');
 });
 
-test('Volume illusion: five rounds of identical audio, then an honest reveal', async ({ page }) => {
+test('Volume illusion: preference and loudness are scored separately across five rounds', async ({ page }) => {
   await page.goto('/en/challenges/volume-illusion');
   await page.getByRole('button', { name: 'Start five rounds' }).click();
   for (let i = 0; i < 5; i++) {
     await expect(page.getByText(`Round ${i + 1} of 5`)).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: i % 2 ? 'Version 1 sounds better' : 'They sound the same' }).click();
+    await page.getByRole('button', { name: 'Version 1 is louder' }).click();
+    await expect(page.locator('.vi')).toContainText('exact same file');
+    await page.getByRole('button', { name: i === 4 ? 'See result' : 'Next round' }).click();
   }
-  await expect(page.locator('.vi')).toContainText('exact same file');
-  await expect(page.locator('.vi .abx__score')).toContainText('out of 2');
+  await expect(page.locator('.vi .game__finish')).toContainText(/preferred the louder copy .* out of 2/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'volume', total: 5 });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByText('Round 1 of 5')).toBeVisible();
 });
 
 test('Stereo detective: four cases with find + name steps and a final score', async ({ page }) => {
@@ -967,9 +998,9 @@ test('Stereo detective: four cases with find + name steps and a final score', as
     await page.getByRole('button', { name: 'Version 1 was altered' }).click();
     await page.getByRole('button', { name: 'Folded to mono' }).click();
     await expect(page.locator('.sd .spot__fb')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: i === 3 ? 'See result' : 'Next round' }).click();
   }
-  await expect(page.locator('.sd .abx__score')).toContainText('of 4 cases');
+  await expect(page.locator('.sd .game__finish')).toContainText('of 4 cases');
 });
 
 test('Beyond CD: CD version is built in the browser and the measured difference is shown', async ({ page }) => {
@@ -1001,8 +1032,8 @@ test('Codec detective: evidence chart with measured band edges, then a clue', as
   await page.getByRole('button', { name: 'Open five cases' }).click();
   await expect(page.getByText('Case 1 of 5')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.cdet figcaption')).toContainText('measured upper band edge');
-  await page.locator('.cdet .cluster button').first().click();
-  await expect(page.locator('.cdet .spot__fb')).toContainText(/Clue|Trap/);
+  await page.getByRole('button', { name: 'Insufficient evidence' }).click();
+  await expect(page.locator('.cdet .spot__fb')).toContainText('the two curves overlap');
 });
 
 test('Audio Quality Center: library-rate row is labelled inferred and OS rate as unavailable', async ({ page }) => {

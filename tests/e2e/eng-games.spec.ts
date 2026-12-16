@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 0;
+        return array;
+      }
+      return random(array);
+    };
+  });
+});
+
+test('Frequency hunter ends after five targets and lets players hear both pitches', async ({ page }) => {
+  await page.goto('/en/challenges/frequency-hunter');
+  await page.getByText('Easy', { exact: true }).click();
+  await expect(page.getByText('A match is within ±100 cents.')).toBeVisible();
+  await page.getByText('Hard', { exact: true }).click();
+  await expect(page.getByText('A match is within ±20 cents.')).toBeVisible();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  for (let n = 1; n <= 5; n++) {
+    await expect(page.getByText(`Round ${n} of 5`)).toBeVisible();
+    await page.getByRole('button', { name: 'Lock it in' }).click();
+    await expect(page.getByRole('status')).toContainText('200 Hz');
+    if (n === 1) {
+      const replay = page.getByRole('button', { name: 'Replay both tones' });
+      await replay.click();
+      await expect(replay).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(replay).toHaveAttribute('aria-pressed', 'false');
+    }
+    await page.getByRole('button', { name: n === 5 ? 'See result' : 'Next round' }).click();
+  }
+  await expect(page.locator('.game__finish')).toContainText('Typical gap');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'pitch', score: 0, total: 5, level: 'hard' });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+});
+
+test('Audio memory compares the exact miss and waits for the next melody gesture', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('labsound.practice')) return;
+    localStorage.setItem('labsound.practice', JSON.stringify({
+      v: 1, runs: [{ game: 'memory', level: 'easy', score: 0, total: 5, at: '2026-12-15T00:00:00Z' }],
+    }));
+  });
+  await page.goto('/en/challenges/audio-memory');
+  await page.getByText('Easy', { exact: true }).click();
+  await expect(page.getByText('The melodies grow from 2 to 4 notes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  for (let n = 1; n <= 5; n++) {
+    await expect(page.getByText(`Round ${n} of 5`)).toBeVisible();
+    await expect(page.getByText('Your turn: repeat it.')).toBeVisible();
+    for (let i = 0; i < 2 + Math.floor((n - 1) / 2); i++) await page.getByRole('button', { name: n === 1 ? 'Note 2' : 'Note 1', exact: true }).click();
+    if (n === 1) {
+      await expect(page.getByRole('status')).toContainText('The melody played 1; you played 2');
+      await expect(page.locator('.memory__step--miss')).toHaveText(['1', '2']);
+      if (process.env.ENG_GAMES_SHOTS) await page.screenshot({ path: `${process.env.ENG_GAMES_SHOTS}/390-light-memory-miss.png`, fullPage: true });
+      const replay = page.getByRole('button', { name: 'Replay your notes' });
+      await replay.click();
+      await expect(replay).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(replay).toHaveAttribute('aria-pressed', 'false');
+    }
+    await page.getByRole('button', { name: n === 5 ? 'See result' : 'Next round' }).click();
+    if (n < 5) {
+      await expect(page.getByRole('button', { name: 'Note 1', exact: true })).toBeDisabled();
+      await page.getByRole('button', { name: 'Listen to the melody' }).click();
+    }
+  }
+  await expect(page.locator('.game__finish')).toContainText('4 out of 5');
+  await expect(page.getByText('New personal best')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'memory', score: 4, total: 5, level: 'easy' });
+});
+
+test('Sound of the day lengthens four clues, copies a spoiler-free grid and restores the archive', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.setFixedTime(new Date('2026-12-16T23:45:00Z'));
+  await page.goto('/en/challenges/sound-of-the-day');
+  await expect(page.getByText('2026-12-16', { exact: true })).toBeVisible();
+  const clues = [0.5, 1, 2, 4];
+  // On this UTC date the band is Bass. Try all four other bands.
+  const misses = ['Low mids', 'Mids', 'High mids', 'Treble'];
+  for (const [index, seconds] of clues.entries()) {
+    await expect(page.getByText(`Try ${index + 1} of 4`, { exact: false })).toBeVisible();
+    const answer = page.getByRole('button', { name: misses[index], exact: true });
+    await expect(answer).toBeDisabled();
+    await page.getByRole('button', { name: `Play ${seconds} s`, exact: true }).click();
+    await answer.click({ timeout: 15_000 });
+  }
+  await expect(page.locator('.daily__finish')).toContainText('Bass');
+  await page.getByRole('button', { name: 'Copy result' }).click();
+  await expect(page.getByText('Result copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'daily', score: 0, total: 4, level: '2026-12-16' });
+
+  // Visit the next day in Spanish. The completed UTC puzzle survives in the same local store.
+  await page.clock.setFixedTime(new Date('2026-12-17T00:01:00Z'));
+  await page.goto('/es/retos/sonido-del-dia');
+  await expect(page.getByText('2026-12-17', { exact: true })).toBeVisible();
+  await page.getByText('Archivo de retos', { exact: true }).click();
+  await page.getByRole('button', { name: /2026-12-16 Completado/ }).click();
+  await expect(page.locator('.daily__finish')).toContainText('Graves');
+  await expect(page.locator('.daily__grid [data-result="miss"]')).toHaveCount(4);
+  if (process.env.ENG_GAMES_SHOTS) await page.screenshot({ path: `${process.env.ENG_GAMES_SHOTS}/daily-archive-result.png` });
+  await page.getByRole('button', { name: 'Volver al reto de hoy' }).click();
+  await page.getByRole('button', { name: 'Escuchar 0,5 s' }).click();
+  await page.getByRole('button', { name: 'Medios graves', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Acertaste en el intento 1' })).toBeVisible();
+  await expect(page.locator('.daily__grid [data-result="hit"]')).toHaveCount(1);
+  await expect(page.locator('.daily__grid [data-result="empty"]')).toHaveCount(3);
+});

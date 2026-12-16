@@ -6,9 +6,12 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
-import { translate, pathFor } from '../../lib/i18n';
+import { translate } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forStereoScoring } from '../../lib/state/library';
 import { getEngine, claim } from '../../lib/state/session';
+
+import { recordPractice } from '../../lib/engagement/practice';
+import PracticeResult, { type PracticeResultData } from './PracticeResult';
 
 const MODS = ['swap', 'mono', 'polarity', 'narrow'] as const;
 type Mod = (typeof MODS)[number];
@@ -39,6 +42,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
   const [named, setNamed] = useState<Mod | null>(null);
   const [score, setScore] = useState({ found: 0, named: 0 });
   const [playing, setPlaying] = useState(false);
+  const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const unsub = useRef<(() => void) | null>(null);
 
@@ -57,7 +61,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
       const gOrig = -3 - Math.max(0, delta), gMod = gOrig + delta;
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'stereo-detective', sampleRate: a.sampleRate, channels: 2, frames: ch[0].length, float: ch, bitsPerSample: null });
       const alt: 1 | 2 = rnd(2) === 0 ? 1 : 2;
-      const engine = await getEngine(); claim('stereo-detective'); engine.stop();
+      const engine = await getEngine(); claim('stereo-detective'); engine.stop(); engine.setLoop(null);
       await engine.load(alt === 1 ? 'S1' : 'S2', mk([l, r]), gMod);
       await engine.load(alt === 1 ? 'S2' : 'S1', mk(a.float), gOrig);
       engine.switchTo('S1');
@@ -68,8 +72,15 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
   const start = () => { setRound(0); setScore({ found: 0, named: 0 }); prepare(); };
   const play = async (v: 1 | 2) => { const e = await getEngine(); e.switchTo(v === 1 ? 'S1' : 'S2'); if (!playing) await e.play(); };
   const pick = (v: 1 | 2) => { const ok = v === altered; setFound(ok); setScore((s) => ({ ...s, found: s.found + (ok ? 1 : 0) })); setState('name'); };
-  const name = async (m: Mod) => { (await getEngine()).pause(); setNamed(m); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
-  const next = () => { if (round + 1 < ROUNDS) { setRound(round + 1); prepare(); } else setState('done'); };
+  const name = (m: Mod) => { if (state !== 'name') return; void getEngine().then((e) => e.pause()); setNamed(m); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
+  const next = () => {
+    void getEngine().then((e) => e.stop());
+    if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
+    else {
+      setResult(recordPractice({ game: 'stereo', score: score.found + score.named, total: ROUNDS * 2 }));
+      setState('done');
+    }
+  };
 
   return (
     <section class="abx spot sd" aria-live="polite">
@@ -81,10 +92,10 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
         <>
           <p class="spot__level"><strong>{t('spot.round', { n: round + 1, total: ROUNDS })}</strong></p>
           <p>{state === 'find' ? t('sdet.find') : t('sdet.name')}</p>
-          <div class="ld__pair">
+          <div class="spot__pair">
             {([1, 2] as const).map((v) => (
-              <div class={`ld__ver${state === 'feedback' && v === altered ? ' is-master' : ''}`}>
-                <button type="button" class="abx__pad" onClick={() => play(v)}><b>{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
+              <div class={`spot__side${state === 'feedback' && v === altered ? ' is-master' : ''}`}>
+                <button type="button" class="abx__pad spot__pad" onClick={() => play(v)}><b>{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
                 {state === 'find' && <button type="button" class="btn btn--solid" onClick={() => pick(v)}>{t('sdet.altered', { n: v })}</button>}
               </div>
             ))}
@@ -98,18 +109,15 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
             <div class="spot__fb">
               <p class="ld__big">{found ? t('sdet.foundYes', { n: altered }) : t('sdet.foundNo', { n: altered })} {named === mod ? t('sdet.namedYes') : t('sdet.namedNo', { mod: t(`sdet.mod_${mod}`) })}</p>
               <p>{t(`sdet.why_${mod}`)}</p>
-              <button type="button" class="btn btn--solid" onClick={next}>{t('spot.next')}</button>
+              <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
             </div>
           )}
         </>
       )}
-      {state === 'done' && (
-        <div class="spot__fb">
-          <p class="abx__score">{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
-          <div class="cluster"><button type="button" class="btn btn--solid" onClick={start}>{t('spot.again')}</button>
-            <a class="btn" href={pathFor('exhibit.stereo', locale)}>{t('sdet.toRoom')}</a></div>
-        </div>
-      )}
+      {state === 'done' && result && <PracticeResult locale={locale} score={score.found + score.named} total={ROUNDS * 2} result={result}
+        next="exhibit.stereo" invitation={t('sdet.toRoom')} onAgain={start}>
+        <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
+      </PracticeResult>}
     </section>
   );
 }
