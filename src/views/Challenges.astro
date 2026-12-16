@@ -27,8 +27,6 @@ const bestTpl = nv.hub.best;
     <p class="lede">{d.challenges.lede}</p>
   </header>
   <div class="wrap">
-    <QuickCompare client:load locale={locale} />
-
     <h2 class="games-title">{nv.hub.quickTitle}</h2>
     <p class="games-lede">{nv.hub.quickLede}</p>
     <ul class="games">
@@ -43,6 +41,8 @@ const bestTpl = nv.hub.best;
         </a></li>
       ))}
     </ul>
+
+    <div class="hub-demo"><QuickCompare client:load locale={locale} headingLevel={3} /></div>
 
     <h2 class="games-title games-title--more">{nv.hub.moreTitle}</h2>
     <p class="games-lede">{nv.hub.moreLede}</p>
@@ -102,7 +102,8 @@ const bestTpl = nv.hub.best;
   .games__best { justify-self: start; padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.75); font: 700 var(--step--1)/1.2 var(--font-text); }
   .games__best[hidden] { display: none; }
   .games-note { margin-top: var(--s-4); }
-  .page-head + .wrap :global(.qc) { margin-top: 0; }
+  .hub-demo { margin-top: var(--s-7); }
+  .hub-demo :global(.qc) { margin-top: 0; }
   @media (max-width: 1000px) { .games { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 640px) { .hearing-link { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
 </style>
