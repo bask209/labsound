@@ -18,6 +18,7 @@ import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
 const OUTPUT_RATE = 48000;
 const HW = 32; // reconstruction half-width (samples)
 const AMP = 0.8;
+const ALIAS_ZOOM = 0.97; // about 11 samples in view: three to four cycles of the 3 kHz fold, so the alias is visible
 const RATES = [8000, 16000, 44100, 48000];
 
 export default function Microscope({ locale }: { locale: Locale }) {
@@ -34,7 +35,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [heard, setHeard] = useState<{ text: string; confirmsPitchDrop: boolean }>();
-  const [stamped, setStamped] = useState(false);
+  const stampedRef = useRef(false);
   const mounted = useRef(true);
   const pending = useRef(false);
   const audioSettings = useRef<object | undefined>(undefined);
@@ -65,10 +66,13 @@ export default function Microscope({ locale }: { locale: Locale }) {
     for (let i = 0; i < P; i++) tp[i] = t0 + ((t1 - t0) * i) / (P - 1);
     const analog = new Float64Array(P); for (let i = 0; i < P; i++) analog[i] = AMP * oscillator(2 * Math.PI * f * tp[i]);
     const recon = reconstructSinc(q.y, fs, tp, { kernel: 'kaiser', halfWidth: HW }).values;
+    // Above Nyquist the samples are exactly those of a slower tone: draw that fold so it can be seen against the true tone.
+    const fold = f - Math.round(f / fs) * fs;
+    const alias = !atNyquist && f > fs / 2 ? Float64Array.from(tp, (v) => AMP * oscillator(2 * Math.PI * fold * v)) : null;
     const zoh = stair ? zeroOrderHold(q.y, fs, tp) : null;
     const sx: number[] = [], sy: number[] = [];
     for (let i = HW; i < HW + span; i++) { sx.push((i / fs) * 1000); sy.push(q.y[i]); }
-    return { tp, analog, recon, zoh, sx, sy, t0, t1 };
+    return { tp, analog, recon, alias, zoh, sx, sy, t0, t1 };
   }, [f, fs, span, bits, dither, stair, atNyquist, quadrature, oscillator]);
 
   // Quantization error statistics on a longer full-scale tone (independent of zoom).
@@ -93,6 +97,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
     const ms = Array.from(view.tp, (v) => v * 1000);
     drawSeries(fr, ms, view.analog, fr.colors.ink2, 1.5, [6, 5]);
     if (view.zoh) drawSeries(fr, ms, view.zoh, fr.colors.b, 1.5);
+    if (view.alias) drawSeries(fr, ms, view.alias, fr.colors.c, 7);
     drawSeries(fr, ms, view.recon, fr.colors.room, 2.5);
     if (span <= 240) drawStems(fr, view.sx, view.sy, 0, fr.colors.a, span <= 40 ? 3 : 1.5);
   }, [view, tick, locale]);
@@ -132,7 +137,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
         : atNyquist ? aliasReadout : bits !== 16 ? t('engRoomsA.mBits', { bits }) : t('engRoomsA.mRate', { rate }),
       confirmsPitchDrop: f > ny,
     });
-    if (!stamped && (fs !== 48000 || bits !== 16)) setStamped(stampRoom('exhibit.microscope'));
+    if (!stampedRef.current && (fs !== 48000 || bits !== 16)) { stampedRef.current = true; stampRoom('exhibit.microscope'); }
   }, [playing, settings, locale]);
   useEffect(() => {
     mounted.current = true;
@@ -163,17 +168,17 @@ export default function Microscope({ locale }: { locale: Locale }) {
     <div class="mic">
       <RoomOpening locale={locale} question={t('engRoomsA.mQuestion')}
         options={[{ id: 'yes', label: t('engRoomsA.mYes') }, { id: 'no', label: t('engRoomsA.mNo') }]}
-        correct={heard?.confirmsPitchDrop ? 'yes' : undefined} reveal={heard?.text} stamped={stamped}
+        correct={heard?.confirmsPitchDrop ? 'yes' : undefined} reveal={heard?.text}
         action={<>
           <RoomPlayButton play={t('engRoomsA.mPlay')} stop={t('waves.stop')} playing={playing} disabled={loading} onClick={toggle} />
           <button type="button" class="btn mic__preset" aria-pressed={fs === 8000 && f === 5000}
-            onClick={() => { setFs(8000); setF(5000); }}>{t('engRoomsA.mDemo')}</button>
+            onClick={() => { setFs(8000); setF(5000); setZoom(ALIAS_ZOOM); }}>{t('engRoomsA.mDemo')}</button>
         </>}>
         <div class="mic__scope">
           <div class="mic__lens" aria-hidden="true"><span>×{formatNumber(Math.round(2000 / span), locale)}</span></div>
           <canvas ref={main} class="ff__plot ff__plot--tall" role="img"
             aria-label={`${t('microscope.analog')}, ${t('microscope.recon')}, ${span} ${t('microscope.samples').toLowerCase()}. ${aliasReadout}`} />
-          <div class="wr__legend"><span class="k k--muted">{t('microscope.analog')}</span><span class="k k--s">{t('microscope.recon')}</span>{span <= 240 && <span class="k k--a">{t('microscope.samples')}</span>}{stair && <span class="k k--b">{t('microscope.stair')}</span>}</div>
+          <div class="wr__legend"><span class="k k--muted">{t('microscope.analog')}</span><span class="k k--s">{t('microscope.recon')}</span>{span <= 240 && <span class="k k--a">{t('microscope.samples')}</span>}{view.alias && <span class="k k--c">{t('engRoomsA.mAliasLegend', { f: apparent })}</span>}{stair && <span class="k k--b">{t('microscope.stair')}</span>}</div>
         </div>
       </RoomOpening>
       {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
