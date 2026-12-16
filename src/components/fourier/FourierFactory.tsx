@@ -331,7 +331,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           <figcaption class="ff__caption">{t('fourier.spectrumCaption')} <span class="evidence" data-e="measured">{t('common.measured')}</span></figcaption></figure>
       </div>
 
-      {built && <p class="stamp" role="status">{t('fourier.built', { shape: t(`fourier.shapes.${built.sh}`).toLowerCase(), err: formatFixed(built.err * 100, 1, locale) })}</p>}
+      {built && <p class="readout-line" role="status">{t('fourier.built', { shape: t(`fourier.shapes.${built.sh}`).toLowerCase(), err: formatFixed(built.err * 100, 1, locale) })}</p>}
       <div class="explain ff__explain">
         <p>{t('fourier.explore')}</p>
         {understand && <div class="ff__depth" data-level="understand">

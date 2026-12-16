@@ -96,11 +96,12 @@ html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-
 .room-play__toggle.btn { display: inline-grid; min-height: 50px; text-align: center; }
 .room-play__toggle > span { grid-area: 1 / 1; }
 .room-play__toggle > span[aria-hidden='true'] { visibility: hidden; }
-.room-play__visual { order: 3; min-width: 0; }
+.room-play__visual { order: 4; min-width: 0; }
 .room-play .predict__reveal { order: 2; border-inline-start: 4px solid var(--room); padding: 10px 14px; background: var(--wall); border-radius: 6px 12px 12px 6px; }
 .room-play .predict__reveal p { margin: 0; font-weight: 650; }
-.room-play__earned { margin-top: 8px; }
-.room-play__earned .stamp { margin: 0; }
+.room-play__earned { order: 3; }
+.room-play__earned:empty { display: none; }
+.room-play__earned .stamp { margin: 0; padding: .45em .9em; font-size: var(--step--1); }
 .room-opener :is(.seg button, input[type='range'], .if__check, summary, select) { min-height: 44px; }
 .room-opener :is(button, input, select, summary, [tabindex]):focus-visible { outline: 3px solid var(--focus, var(--uv)); outline-offset: 3px; }
 

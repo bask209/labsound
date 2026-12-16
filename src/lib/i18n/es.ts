@@ -234,7 +234,7 @@ const es: Dict = {
       fourier: { title: 'Fábrica de Fourier', question: 'Crea una onda con varios tonos.' },
       frequency: { title: 'Universo de frecuencias', question: 'Mira las notas de una canción.' },
       microscope: { title: 'Microscopio digital', question: 'Escucha cómo se pliega un tono.' },
-      lossless: { title: 'Compresión sin pérdida', question: '¿Cambian las muestras al reducir el archivo?' },
+      lossless: { title: 'Compresión sin pérdida', question: '¿Cambian las muestras?' },
       lossy: { title: 'Compresión con pérdida', question: '¿Qué cambia cuando se comprime la música? ¿Y puedes oírlo?' },
       dsd: { title: 'Mundo DSD', question: '¿Cómo codifica la amplitud un flujo de un solo bit?' },
       loudness: { title: 'Ilusión de sonoridad', question: '¿Lo más fuerte suena mejor?' },

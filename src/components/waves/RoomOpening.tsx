@@ -17,9 +17,9 @@ export default function RoomOpening({ locale, question, options, correct, reveal
     <div class="room-play">
       <Predict locale={locale} question={question} options={options} correct={correct} revealed={Boolean(reveal)}>
         <p role="status">{reveal}</p>
-        {stamped && <div role="status" class="room-play__earned"><span class="stamp"><span aria-hidden="true">✦ </span>{translate(locale, 'engCore.passport.stamped')}</span></div>}
       </Predict>
       <div class="room-play__action">{action}</div>
+      <div role="status" class="room-play__earned">{stamped && <span class="stamp">{translate(locale, 'engCore.passport.stamped')}</span>}</div>
       <div class="room-play__visual">{children}</div>
     </div>
   );

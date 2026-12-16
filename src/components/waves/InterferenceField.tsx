@@ -49,6 +49,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const box = useRef<HTMLDivElement>(null);
   const loop = useRef<LoopHandle | null>(null);
   const drag = useRef<Key | null>(null);
+  const quietDuringDrag = useRef<number | null>(null);
 
   const ph: [number, number] = [0, opp ? Math.PI : 0];
   const amp: [number, number] = [1, 1];
@@ -60,10 +61,18 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const dCycles = (r1 - r2) / lambda;
   const single = 20 * Math.log10(1 / Math.max(R0, Math.min(r1, r2))); // the nearer source alone
   const dip = levelDb - single;
+  const finishDiscovery = (quiet: number) => {
+    setQuietDip(quiet);
+    setStamped(stampRoom('exhibit.waves'));
+  };
   useEffect(() => {
-    if (changed && dip < -20 && quietDip === undefined) {
-      setQuietDip(mag < 1e-6 ? Infinity : -dip);
-      setStamped(stampRoom('exhibit.waves'));
+    if (!changed || dip >= -20 || quietDip !== undefined) return;
+    const quiet = mag < 1e-6 ? Infinity : -dip;
+    if (drag.current) {
+      // Keep the field in place until the pointer is released.
+      quietDuringDrag.current = Math.max(quietDuringDrag.current ?? 0, quiet);
+    } else {
+      finishDiscovery(quiet);
     }
   }, [changed, dip, mag, quietDip]);
 
@@ -167,7 +176,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   };
   const onDown = (k: Key) => (e: PointerEvent) => { drag.current = k; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); };
   const onMove = (e: PointerEvent) => { const k = drag.current; if (k) { const point = toMetres(e); setChanged(true); setPos((p) => ({ ...p, [k]: point })); } };
-  const onUp = () => { drag.current = null; };
+  const onUp = () => {
+    drag.current = null;
+    const quiet = quietDuringDrag.current;
+    quietDuringDrag.current = null;
+    if (quiet !== null && quietDip === undefined) finishDiscovery(quiet);
+  };
   const onKey = (k: Key) => (e: KeyboardEvent) => {
     const step = e.shiftKey ? 0.5 : 0.1; const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return; e.preventDefault(); setChanged(true);

@@ -788,7 +788,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__bar strong, .ll__bar span:not(.ll__fill) { position: relative; }
 .ll__bar strong { font: 800 var(--step-2)/1 var(--font-display); }
 .ll__verify { display: grid; gap: var(--s-2); justify-items: start; }
-.ll__result { padding: var(--s-4); border-radius: var(--radius-panel); background: var(--mint); color: #1A0B47; animation: stamp-in .4s var(--ease) both; max-width: 100%; }
+.ll__result { padding: var(--s-4); border-radius: var(--radius-panel); background: var(--mint); color: #1A0B47; max-width: 100%; }
 .ll__result.bad { background: var(--pink); color: #fff; }
 .ll__result p { margin: 0 0 6px; } .ll__hash { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--step--1); }
 .ll__hash code { overflow-wrap: anywhere; }
@@ -1122,7 +1122,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .if__opening > p { margin: var(--s-3) 0 0; }
 
 /* Play-first Fourier trace */
-.ff .room-play__visual .ff__plot { display: block; height: clamp(145px, 25vh, 240px); }
+.ff .room-play__visual .ff__plot { --room: color-mix(in srgb, #5b2eff 64%, var(--ink)); display: block; height: clamp(145px, 25vh, 240px); }
 .ff__extra { min-height: 50px; }
 .ff__stage { margin-top: var(--s-4); }
 
