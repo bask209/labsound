@@ -1181,7 +1181,7 @@ test('Perception pitch run: keyboard answers, instant feedback, live track, save
     if (trial === 4) await expect(task.locator('.pc__streak')).toHaveText('2 in a row');
   }
   const result = task.getByRole('status');
-  await expect(result).toContainText('Trials used: 14. Usable reversals: 8.');
+  await expect(result).toContainText('Trials used: 14. Reversals: 8 (6 usable, 6 needed).');
   await expect(result).toContainText(/cents: about 1\/\d+ of a semitone/);
   await expect(result.getByRole('img')).toHaveAttribute('aria-label', /14 answers, 8 reversals/);
   await expect(task.getByRole('alert')).toContainText('could not be saved');
@@ -1240,9 +1240,11 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   const listen = page.locator('section[aria-labelledby="dsd-listen"]');
   await listen.getByRole('button', { name: 'Play the converted DSD' }).click();
   await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits');
-  await expect(listen.getByRole('status')).toHaveText('Room stamp earned');
+  // One Play press does not earn the stamp: the converted DSD and the PCM original both have to be heard.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.dsd'])).toBeUndefined();
   await expect(listen.getByRole('button', { name: 'Stop' })).toBeVisible();
   await listen.getByRole('button', { name: 'Play the original PCM' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.dsd'])).toEqual(expect.any(String));
   await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
   await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -2799,7 +2801,7 @@ test.describe('A14 science blockers (Opus)', () => {
       }
       for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
       await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
-      await expect(experiment.getByRole('status')).toHaveText(es ? 'Sello de sala conseguido' : 'Room stamp earned');
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toEqual(expect.any(String));
       // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
       await expect(experiment.getByText(scored)).toHaveText(es ? /5 de 5.*0,0313/ : /5 of 5.*0\.0313/);
     });
@@ -2871,7 +2873,7 @@ test.describe('A14 science blockers (Opus)', () => {
         const result = task.getByRole('status');
         await expect(result).not.toContainText(/% of the time|% de las veces/);
         await expect(result).toContainText(estimate);
-        await expect(result).toContainText(es ? 'Ensayos usados: 14. Inversiones válidas: 8.' : 'Trials used: 14. Usable reversals: 8.');
+        await expect(result).toContainText(es ? 'Ensayos usados: 14. Inversiones: 8 (6 válidas, 6 necesarias).' : 'Trials used: 14. Reversals: 8 (6 usable, 6 needed).');
         await expect(result).toContainText(es ? /70,7 % de aciertos \(1\/√2\)/ : /70\.7% correct \(1\/√2\)/);
       }
     });
