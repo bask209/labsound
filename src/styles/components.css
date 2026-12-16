@@ -1110,3 +1110,20 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__src .field { min-width: min(100%, 280px); }
 @media (max-width: 760px) { .ll__terms { grid-template-columns: minmax(0, 1fr); } .ll__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ll__wave { height: 180px; } .ll__verdict { font-size: var(--step-0); } }
 /* ================= end ux/perception lane (loudness) ================= */
+
+/* Engagement games */
+.game__round { font-weight: 750; font-variant-numeric: tabular-nums; }
+.game__finish { display: grid; gap: var(--s-3); justify-items: start; }
+.game__finish h2 { font: 800 var(--step-4)/1.05 var(--font-display); }
+.game__best { border-radius: var(--radius-panel); background: var(--mint); color: #1A0B47; padding: .4rem .75rem; font-weight: 750; }
+.spot.game { padding: clamp(14px, 3vw, 28px); gap: var(--s-3); }
+.spot__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); width: min(100%, 34rem); }
+.spot__side { display: grid; gap: var(--s-2); }
+.spot__side .btn { min-height: 44px; padding-inline: .35rem; }
+.spot__pad.abx__pad { min-height: 76px; height: clamp(76px, 12vh, 112px); aspect-ratio: auto; }
+.spot__pad b { font-size: var(--step-3); }
+.spot__pad span { color: inherit; }
+.spot__side:nth-child(2) .spot__pad { background: var(--mint); }
+.spot__pad[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #1A0B47; }
+.spot__answer--right { --btn-bg: var(--mint); --btn-bd: var(--mint); --btn-fg: #1A0B47; }
+.spot__reveal { display: grid; gap: .25rem; }

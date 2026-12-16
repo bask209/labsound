@@ -1466,7 +1466,7 @@ const en = {
   spot: {
     title: 'Spot the compressed version',
     metaTitle: 'Spot the compressed version — a casual listening game | LabSound',
-    lede: 'Two versions of the same recording, matched in level. One is the lossless master. Which one? Each level uses a higher bitrate.',
+    lede: 'Same recording, matched volume. Listen to both, then pick the compressed version.',
     casualNote: 'This is a game with instant feedback, not a formal test. For evidence you can trust, use the blind ABX test.',
     level: 'Level {n} of {total}',
     round: 'Round {n} of {total}',
@@ -2009,6 +2009,23 @@ const en = {
   //
   engGames: {
     _lane: 'engGames',
+    round: 'Round {n} of {total}',
+    next: 'Next round',
+    finish: 'See result',
+    again: 'Play again',
+    result: '{score} out of {total}',
+    personalBest: 'New personal best',
+    saved: 'Saved on this device',
+    spotQuestion: 'Which one is compressed?',
+    spotQuick: 'Play 3 pairs',
+    spotLadder: 'Play all 6 levels',
+    spotPlay: 'Play version {n}',
+    spotPick: 'Pick version {n}',
+    spotRight: 'You found it! Version {n} was {codec}.',
+    spotWrong: 'Version {n} was {codec}.',
+    spotMeasured: 'After level matching, the difference measured {db} dB relative to the original (RMS).',
+    spotSync: 'Switch versions mid-play to compare the same moment.',
+    toDetective: 'See what codecs cut',
   },
   //
 

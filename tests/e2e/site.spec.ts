@@ -251,12 +251,23 @@ test('no horizontal page scroll at 390 px and 768 px in either language', async 
   expect(bad).toEqual([]);
 });
 
-test('Spot game: real level-matched pair, pick, instant feedback names the codec', async ({ page }) => {
+test('Spot offers three pairs, reveals the measured difference and saves the set', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/en/challenges/spot-the-compressed');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('Level 1 of 6')).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: 'Version 1 is lossless' }).click();
-  await expect(page.locator('.spot__fb')).toContainText('Opus 64 kbps');
+  await expect(page.getByRole('heading', { name: 'Which one is compressed?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  for (let n = 1; n <= 3; n++) {
+    await expect(page.getByText(`Round ${n} of 3`)).toBeVisible({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Pick version 1' }).click();
+    await expect(page.locator('.spot__fb')).toContainText('difference measured');
+    await expect(page.locator('.spot__answer--right')).toHaveCount(1);
+    const next = page.getByRole('button', { name: n === 3 ? 'See result' : 'Next round' });
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+  }
+  await expect(page.getByText('Saved on this device')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'spot', total: 3, level: 'quick' });
 });
 
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {

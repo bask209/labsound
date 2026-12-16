@@ -1,108 +1,185 @@
 /** @jsxImportSource preact */
-/**
- * Casual game: pick the lossless master out of a level-matched pair. Instant
- * feedback (unlike formal ABX). Uses the same validated comparison pipeline,
- * so the pair is aligned and loudness-matched; only codec differences remain.
- */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
-import { translate, pathFor } from '../../lib/i18n';
+import { formatNumber, translate } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { compare } from '../../lib/compare/pipeline';
-import { getEngine, claim } from '../../lib/state/session';
+import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { AnalysisClient } from '../../lib/worker-client';
+import type { Comparison } from '../../lib/compare/pipeline';
+import { recordPractice } from '../../lib/engagement/practice';
+import PracticeResult, { type PracticeResultData } from '../games/PracticeResult';
 
 const LADDER = ['opus-64', 'mp3-128', 'aac-128', 'opus-128', 'mp3-v2', 'mp3-320'];
-const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
+const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps' };
+const SIDES = [1, 2] as const;
+type Side = typeof SIDES[number];
+type Pair = { comparison: Comparison; compressed: Side; codec: string; clipId: string };
+type Mode = 'quick' | 'ladder';
 const ROUNDS = 3;
-const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const random = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const slot = (side: Side) => `S${side}`;
+const codecAt = (index: number, mode: Mode) => LADDER[mode === 'quick' ? index : Math.floor(index / ROUNDS)];
 
 export default function SpotGame({ locale }: { locale: Locale }) {
-  const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
+  const t = (key: string, values?: Record<string, string | number>) => translate(locale, `engGames.${key}`, values);
   const [clips, setClips] = useState<Clip[]>([]);
-  const [state, setState] = useState<'idle' | 'preparing' | 'round' | 'feedback' | 'done'>('idle');
-  const [level, setLevel] = useState(0);
+  const [mode, setMode] = useState<Mode>('quick');
   const [round, setRound] = useState(0);
-  const [masterIs, setMasterIs] = useState<1 | 2>(1);
-  const [picked, setPicked] = useState<1 | 2 | null>(null);
-  const [score, setScore] = useState<number[]>([]);
-  const [playing, setPlaying] = useState(false);
+  const [pair, setPair] = useState<Pair | null>(null);
+  const [picked, setPicked] = useState<Side | null>(null);
+  const [score, setScore] = useState(0);
+  const [playing, setPlaying] = useState<Side | null>(null);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const unsub = useRef<(() => void) | null>(null);
-  const variant = LADDER[level];
+  const [result, setResult] = useState<PracticeResultData | null>(null);
+  const engine = useRef<Awaited<ReturnType<typeof getEngine>> | null>(null);
+  const pending = useRef<Promise<Pair | null> | null>(null);
+  const analysis = useRef<AnalysisClient | null>(null);
+  const unsubscribe = useRef<(() => void) | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const total = mode === 'quick' ? ROUNDS : ROUNDS * LADDER.length;
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => {
+    let mounted = true;
+    loadManifest().then((m) => {
+      if (mounted) setClips(m.clips.filter((clip) => forListening(clip) && clip.source.channels === 2));
+    }).catch(() => { if (mounted) setErr('E_INTERNAL'); });
+    return () => {
+      mounted = false;
+      controller.current?.abort();
+      analysis.current?.dispose();
+      unsubscribe.current?.();
+      if (currentOwner() === 'spot') engine.current?.stop();
+    };
+  }, []);
 
-  async function prepare(lv: number) {
-    setState('preparing'); setPicked(null); setErr(null);
-    try {
-      // Some recording/codec pairs cannot be aligned with confidence (e.g. noise-like cymbals at Opus 64,
-      // whose waveform is not preserved). Try other recordings instead of stalling.
-      let c: ReturnType<typeof compare> | null = null;
-      const order = [...clips].sort(() => (rnd(2) ? 1 : -1));
-      for (const clip of order.slice(0, 6)) {
-        const v = clip.variants.find((x) => x.id === LADDER[lv]); if (!v) continue;
-        const [a, b] = await Promise.all([loadVariant(clip, clip.variants.find((x) => x.id === 'flac')!), loadVariant(clip, v)]);
-        const cc = compare(a, b);
-        if (cc.eligible && cc.gain.status !== 'refused') { c = cc; break; }
+  async function prepare(index: number, set: Mode, signal: AbortSignal, previous?: string): Promise<Pair | null> {
+    const codec = codecAt(index, set);
+    const candidates = clips.filter((clip) => clip.id !== previous)
+      .map((clip) => ({ clip, order: random(2 ** 32) }))
+      .sort((a, b) => a.order - b.order);
+    for (const { clip } of candidates.slice(0, 6)) {
+      const master = clip.variants.find((v) => v.id === 'flac');
+      const lossy = clip.variants.find((v) => v.id === codec);
+      if (!master || !lossy || signal.aborted) continue;
+      try {
+        const [ref, cand] = await Promise.all([loadVariant(clip, master), loadVariant(clip, lossy)]);
+        signal.throwIfAborted();
+        const comparison = await (analysis.current ??= new AnalysisClient()).compare(ref, cand, { signal });
+        if (comparison.eligible && comparison.gain.status !== 'refused') {
+          return { comparison, compressed: random(2) === 0 ? 1 : 2, codec, clipId: clip.id };
+        }
+      } catch {
+        if (signal.aborted) return null;
       }
-      if (!c) throw { code: 'E_ALIGNMENT_UNCERTAIN' };
-      const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'spot', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
-      const m: 1 | 2 = rnd(2) === 0 ? 1 : 2;
-      const engine = await getEngine(); claim('spot'); engine.stop();
-      await engine.load(m === 1 ? 'S1' : 'S2', mk(c.ref), c.gain.gainsDb.ref ?? 0);
-      await engine.load(m === 1 ? 'S2' : 'S1', mk(c.cand), c.gain.gainsDb.cand ?? 0);
-      engine.switchTo('S1');
-      unsub.current?.(); unsub.current = engine.onState((s) => setPlaying(s.status === 'playing'));
-      setMasterIs(m); setState('round');
-    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setState('idle'); }
+    }
+    return null;
   }
-  const start = () => { setLevel(0); setRound(0); setScore([]); prepare(0); };
-  const play = async (v: 1 | 2) => { const e = await getEngine(); e.switchTo(v === 1 ? 'S1' : 'S2'); if (!playing) await e.play(); };
-  const pick = async (v: 1 | 2) => {
-    (await getEngine()).pause();
-    setPicked(v); setScore((s) => { const n = [...s]; n[level] = (n[level] ?? 0) + (v === masterIs ? 1 : 0); return n; });
-    setState('feedback');
-  };
-  const next = () => {
-    if (round + 1 < ROUNDS) { setRound(round + 1); prepare(level); }
-    else if (level + 1 < LADDER.length) { setLevel(level + 1); setRound(0); prepare(level + 1); }
-    else setState('done');
-  };
-  const total = score.reduce((a, b) => a + (b ?? 0), 0);
+
+  async function openRound(index: number, set: Mode, prepared?: Promise<Pair | null>) {
+    setBusy(true);
+    setErr(null);
+    const signal = controller.current!.signal;
+    try {
+      // The next pair is decoded and analyzed independently of the two live playback slots.
+      const [transport, next] = await Promise.all([getEngine(), prepared ?? prepare(index, set, signal)]);
+      signal.throwIfAborted();
+      if (!next) { setErr('E_ALIGNMENT_UNCERTAIN'); return; }
+      const { comparison: c, compressed } = next;
+      const audio = (float: Float32Array[]): DecodedAudio => ({
+        sourceId: 'spot', sampleRate: c.sampleRate, channels: float.length,
+        frames: float[0].length, float, bitsPerSample: null,
+      });
+      claim('spot');
+      engine.current = transport;
+      transport.stop();
+      transport.setLoop(null);
+      await transport.load(slot(compressed), audio(c.cand), c.gain.gainsDb.cand ?? 0);
+      await transport.load(slot(compressed === 1 ? 2 : 1), audio(c.ref), c.gain.gainsDb.ref ?? 0);
+      signal.throwIfAborted();
+      unsubscribe.current?.();
+      unsubscribe.current = transport.onState((s) => {
+        setPlaying(s.status === 'playing' && currentOwner() === 'spot' ? (s.activeSlot === 'S2' ? 2 : 1) : null);
+      });
+      setPair(next);
+      setRound(index);
+      setPicked(null);
+      const count = set === 'quick' ? ROUNDS : ROUNDS * LADDER.length;
+      pending.current = index + 1 < count ? prepare(index + 1, set, signal, next.clipId) : null;
+    } catch {
+      if (!signal.aborted) setErr('E_DECODE_FAILED');
+    } finally {
+      if (!signal.aborted) setBusy(false);
+    }
+  }
+
+  function start(set: Mode) {
+    controller.current?.abort();
+    controller.current = new AbortController();
+    setMode(set);
+    setScore(0);
+    setResult(null);
+    void openRound(0, set);
+  }
+
+  async function play(side: Side) {
+    const transport = engine.current;
+    if (!transport || busy || currentOwner() !== 'spot') return;
+    transport.switchTo(slot(side));
+    await transport.play();
+  }
+
+  function pick(side: Side) {
+    if (!pair || picked || busy) return;
+    if (currentOwner() === 'spot') engine.current?.stop();
+    setPicked(side);
+    setScore(score + Number(side === pair.compressed));
+  }
+
+  function next() {
+    if (busy) return;
+    if (currentOwner() === 'spot') engine.current?.stop();
+    if (round + 1 === total) {
+      setResult(recordPractice({ game: 'spot', score, total, level: mode }));
+      setPair(null);
+    } else {
+      const prepared = err ? undefined : pending.current ?? undefined;
+      void openRound(round + 1, mode, prepared);
+    }
+  }
 
   return (
-    <section class="abx spot" aria-live="polite">
-      <p class="small note">{t('spot.casualNote')}</p>
-      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      {state === 'idle' && <button type="button" class="btn btn--solid" disabled={!clips.length} onClick={start}>{t('spot.start')}</button>}
-      {state === 'preparing' && <p role="status">{t('spot.preparing')}</p>}
-      {(state === 'round' || state === 'feedback') && (
-        <>
-          <p class="spot__level"><strong>{t('spot.level', { n: level + 1, total: LADDER.length })}</strong> · {t('spot.round', { n: round + 1, total: ROUNDS })}</p>
-          <div class="ld__pair">
-            {([1, 2] as const).map((v) => (
-              <div class={`ld__ver${picked && v === masterIs ? ' is-master' : ''}`}>
-                <button type="button" class="abx__pad" onClick={() => play(v)}><b>{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
-                <button type="button" class="btn btn--solid" disabled={state === 'feedback'} onClick={() => pick(v)}>{t(v === 1 ? 'spot.pickA' : 'spot.pickB')}</button>
-              </div>
-            ))}
-          </div>
-          {state === 'feedback' && (
-            <div class="spot__fb">
-              <p class="ld__big">{t(picked === masterIs ? 'spot.correct' : 'spot.wrong', { n: masterIs, codec: LABEL[variant] })}</p>
-              {round + 1 === ROUNDS && <p>{t('spot.levelDone', { k: score[level] ?? 0, n: ROUNDS })}</p>}
-              <button type="button" class="btn btn--solid" onClick={next}>{t('spot.next')}</button>
-            </div>
-          )}
-        </>
-      )}
-      {state === 'done' && (
-        <div class="spot__fb">
-          <p class="abx__score">{t('spot.finished', { k: total, n: ROUNDS * LADDER.length, levels: LADDER.length })}</p>
-          <p>{t('spot.finishedNote')}</p>
-          <div class="cluster"><button type="button" class="btn btn--solid" onClick={start}>{t('spot.again')}</button><a class="btn" href={pathFor('challenge.abx', locale)}>{t('spot.toAbx')}</a></div>
+    <section class="game spot">
+      {err && <p class="error" role="alert">{translate(locale, `errors.${err}`)}</p>}
+      {!pair && !result && <div class="cluster">
+        <button type="button" class="btn btn--solid" disabled={!clips.length || busy} onClick={() => start('quick')}>{t('spotQuick')}</button>
+        <button type="button" class="btn" disabled={!clips.length || busy} onClick={() => start('ladder')}>{t('spotLadder')}</button>
+      </div>}
+      {busy && <p role="status">{translate(locale, 'spot.preparing')}</p>}
+      {pair && <>
+        <p class="game__round" role="status">{t('round', { n: round + 1, total })}
+          {mode === 'ladder' && <> · {translate(locale, 'spot.level', { n: Math.floor(round / ROUNDS) + 1, total: LADDER.length })}</>}
+        </p>
+        <div class="spot__pair">
+          {SIDES.map((side) => <div key={side} class="spot__side">
+            <button type="button" class="abx__pad spot__pad" aria-pressed={playing === side} disabled={busy} onClick={() => play(side)}>
+              <b aria-hidden="true">{side}</b><span>{t('spotPlay', { n: side })}</span>
+            </button>
+            <button type="button" class={`btn ${picked === null ? '' : side === pair.compressed ? 'spot__answer--right' : ''}`}
+              aria-disabled={picked !== null || busy} onClick={() => pick(side)}>{t('spotPick', { n: side })}</button>
+          </div>)}
         </div>
-      )}
+        {picked && <div class="spot__fb">
+          <div role="status" class="spot__reveal">
+            <p><strong>{t(picked === pair.compressed ? 'spotRight' : 'spotWrong', { n: pair.compressed, codec: LABEL[pair.codec] })}</strong></p>
+            {pair.comparison.residualRelDb !== null && <p class="small">{t('spotMeasured', { db: formatNumber(Math.round(pair.comparison.residualRelDb), locale) })}</p>}
+            <p class="small">{t('spotSync')}</p>
+          </div>
+          <button type="button" class="btn btn--solid" disabled={busy} onClick={next}>{t(round + 1 === total ? 'finish' : 'next')}</button>
+        </div>}
+      </>}
+      {result && <PracticeResult locale={locale} score={score} total={total} result={result} onAgain={() => setResult(null)}
+        next="challenge.detective" invitation={t('toDetective')} />}
     </section>
   );
 }

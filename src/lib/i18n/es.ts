@@ -1467,7 +1467,7 @@ const es: Dict = {
   spot: {
     title: 'Encuentra la versión comprimida',
     metaTitle: 'Encuentra la versión comprimida: un juego de escucha casual | LabSound',
-    lede: 'Dos versiones de la misma grabación con el nivel igualado. Una es el máster sin pérdida. ¿Cuál es? Cada nivel usa una tasa de bits más alta.',
+    lede: 'La misma grabación, al mismo volumen. Escucha las dos versiones y elige la comprimida.',
     casualNote: 'Esto es un juego con respuesta inmediata, no una prueba formal. Para obtener evidencia confiable, usa la prueba ABX a ciegas.',
     level: 'Nivel {n} de {total}',
     round: 'Ronda {n} de {total}',
@@ -2011,6 +2011,23 @@ const es: Dict = {
   //
   engGames: {
     _lane: 'engGames',
+    round: 'Ronda {n} de {total}',
+    next: 'Siguiente ronda',
+    finish: 'Ver resultado',
+    again: 'Volver a jugar',
+    result: '{score} de {total}',
+    personalBest: 'Nuevo récord personal',
+    saved: 'Guardado en este dispositivo',
+    spotQuestion: '¿Cuál está comprimida?',
+    spotQuick: 'Jugar 3 pares',
+    spotLadder: 'Jugar los 6 niveles',
+    spotPlay: 'Escuchar versión {n}',
+    spotPick: 'Elegir versión {n}',
+    spotRight: '¡Acertaste! La versión {n} era {codec}.',
+    spotWrong: 'La versión {n} era {codec}.',
+    spotMeasured: 'Con el volumen igualado, la diferencia fue de {db} dB respecto al original (RMS).',
+    spotSync: 'Cambia de versión mientras suena para comparar el mismo instante.',
+    toDetective: 'Descubre qué recortan los códecs',
   },
   //
 
