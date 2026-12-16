@@ -8,6 +8,7 @@ import { deleteAbxKey } from '../lib/experiments/abx-resume';
 import { getProgress, stampCount, nextUnstamped, clearProgress, onProgress, type Progress } from '../lib/engagement/progress';
 import { listPractice, bestFor, clearPractice, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
 import ShareCard from './engage/ShareCard';
+import { gameTitle } from './games/game-titles';
 
 const KINDS: ProfileKind[] = ['wired', 'usb-dac', 'bluetooth', 'laptop', 'monitors', 'other'];
 
@@ -116,7 +117,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     const sets = practice.filter((p) => p.game === game);
     return { game, best, sets: sets.length, last: sets[0].at };
   });
-  const gameName = (g: string) => { const k = `engResults.games.${g}`; const v = t(k); return v === k || !v ? g : v; };
+  const gameName = (g: string) => gameTitle(locale, g);
   const latestFormal = (rows ?? []).filter((r) => !r.imported && r.status === 'completed' && typeof r.pValue === 'number' && r.n && typeof r.correct === 'number').slice(0, 3);
   const everythingEmpty = mine !== null && rows !== null && stamps === 0 && games.length === 0 && rows.length === 0;
   const day = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(s));
@@ -138,20 +139,6 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         ) : (
           <>
             <p class="small ears__lede">{t('engResults.ears.lede')}</p>
-            <div class="ears__block" aria-labelledby="ears-passport">
-              <h3 id="ears-passport">{t('engResults.ears.passportTitle')}</h3>
-              <p class="ears__count"><strong>{t('engResults.ears.passportCount', { n: stamps, total: EXHIBIT_ORDER.length })}</strong></p>
-              <div class="ears__meter" role="presentation"><span style={`width:${(stamps / EXHIBIT_ORDER.length) * 100}%`} /></div>
-              {stamps === 0 && <p class="small">{t('engResults.ears.passportNone')}</p>}
-              <ul class="ears__rooms">
-                {EXHIBIT_ORDER.map((id) => {
-                  const at = progress?.stamps[id];
-                  const body = <><span class="ears__mark" aria-hidden="true">{at ? '✓' : ''}</span><span class="ears__room">{roomName(id)}</span><span class="visually-hidden">{at ? t('engResults.ears.stamped', { date: day(at) }) : t('engResults.ears.notStamped')}</span></>;
-                  return <li class={at ? 'is-stamped' : ''}>{LIVE_ROUTES.has(id) ? <a href={pathFor(id, locale)}>{body}</a> : <span class="ears__static">{body}</span>}</li>;
-                })}
-              </ul>
-              {next ? (LIVE_ROUTES.has(next) && <a class="btn btn--solid" href={pathFor(next, locale)}>{t('engResults.ears.nextRoom', { room: roomName(next) })}</a>) : <p class="small">{t('engResults.ears.passportDone')}</p>}
-            </div>
             <div class="ears__block" aria-labelledby="ears-practice">
               <h3 id="ears-practice">{t('engResults.ears.practiceTitle')}</h3>
               <p class="small">{t('engResults.ears.practiceNote')}</p>
@@ -167,6 +154,27 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                   ))}
                 </ul>
               )}
+            </div>
+            <div class="ears__block" aria-labelledby="ears-passport">
+              <h3 id="ears-passport">{t('engResults.ears.passportTitle')}</h3>
+              <p class="ears__count"><strong>{t('engResults.ears.passportCount', { n: stamps, total: EXHIBIT_ORDER.length })}</strong></p>
+              <div class="ears__meter" role="presentation"><span ref={(el) => el?.style.setProperty('--w', `${(stamps / EXHIBIT_ORDER.length) * 100}%`)} /></div>
+              {stamps === 0 && <p class="small">{t('engResults.ears.passportNone')}</p>}
+              <ul class="ears__pips" aria-label={t('engResults.ears.passportTitle')}>
+                {EXHIBIT_ORDER.map((id, i) => {
+                  const at = progress?.stamps[id];
+                  const body = <><span aria-hidden="true">{at ? '✓' : i + 1}</span><span class="visually-hidden">{roomName(id)}, {at ? t('engResults.ears.stamped', { date: day(at) }) : t('engResults.ears.notStamped')}</span></>;
+                  return <li class={at ? 'is-stamped' : ''}>{LIVE_ROUTES.has(id) ? <a href={pathFor(id, locale)}>{body}</a> : <span class="ears__static">{body}</span>}</li>;
+                })}
+              </ul>
+              <ul class="ears__rooms">
+                {EXHIBIT_ORDER.map((id) => {
+                  const at = progress?.stamps[id];
+                  const body = <><span class="ears__mark" aria-hidden="true">{at ? '✓' : ''}</span><span class="ears__room">{roomName(id)}</span><span class="visually-hidden">{at ? t('engResults.ears.stamped', { date: day(at) }) : t('engResults.ears.notStamped')}</span></>;
+                  return <li class={at ? 'is-stamped' : ''}>{LIVE_ROUTES.has(id) ? <a href={pathFor(id, locale)}>{body}</a> : <span class="ears__static">{body}</span>}</li>;
+                })}
+              </ul>
+              {next ? (LIVE_ROUTES.has(next) && <a class="btn btn--solid" href={pathFor(next, locale)}>{t('engResults.ears.nextRoom', { room: roomName(next) })}</a>) : <p class="small">{t('engResults.ears.passportDone')}</p>}
             </div>
             <div class="ears__block" aria-labelledby="ears-formal">
               <h3 id="ears-formal">{t('engResults.ears.formalTitle')}</h3>
@@ -244,7 +252,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         <button type="button" class="btn" disabled={rows === null} onClick={exportAll}>{t('results.exportAll')}</button>
         <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
         <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} aria-label={t('results.importLabel')} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
-        <button type="button" class="btn" style="--btn-fg: var(--danger); --btn-bd: var(--danger)" disabled={rows === null} onClick={del}>{t('results.deleteAll')}</button>
+        <button type="button" class="btn btn--danger" disabled={rows === null} onClick={del}>{t('results.deleteAll')}</button>
       </div>
     </div>
   );
