@@ -288,9 +288,10 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     setDragging(false);
     snapPull.current = 1;
     const request = gesture.current;
-    if (cancelled || voice.current || !request || !e.isTrusted) { stop(); return; }
+    if (cancelled || !request || !e.isTrusted) { stop(); return; }
     request.mode = 'released';
-    activate(request);
+    if (voice.current) voice.current.releaseTap(PREVIEW_SECONDS);
+    else activate(request);
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === ' ' || e.key === 'Enter') {

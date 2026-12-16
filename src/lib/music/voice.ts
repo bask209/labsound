@@ -20,6 +20,8 @@ export interface AdditiveVoice {
   /** Glide to new parameters (time constants in seconds; defaults suit dragging). */
   set(p: VoiceParams, tauF?: number, tauA?: number): void;
   stop(): void;
+  /** Let a very short press reach an audible preview before releasing. */
+  releaseTap(duration: number): void;
   onstop?: () => void;
 }
 
@@ -36,7 +38,7 @@ export async function startAdditiveVoice(id: string, p: VoiceParams, gainDb = -2
   const generation = stopAllGeneration();
   const ctx = await getAudioContext();
   if (stopAllGeneration() !== generation) {
-    const cancelled: AdditiveVoice = { set: () => {}, stop: () => {} };
+    const cancelled: AdditiveVoice = { set: () => {}, stop: () => {}, releaseTap: () => {} };
     setTimeout(() => cancelled.onstop?.(), 0);
     return cancelled;
   }
@@ -47,7 +49,7 @@ export async function startAdditiveVoice(id: string, p: VoiceParams, gainDb = -2
 export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParams, gainDb: number,
   { output = synthOutput(ctx), duration }: { output?: AudioNode; duration?: number } = {},
 ): AdditiveVoice {
-  const handle: AdditiveVoice = { set: () => {}, stop: () => {} };
+  const handle: AdditiveVoice = { set: () => {}, stop: () => {}, releaseTap: () => {} };
 
   const t0 = ctx.currentTime;
   const out = ctx.createGain();
@@ -100,15 +102,22 @@ export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParam
     unregisterSound(id, stop);
     handle.onstop?.();
   };
-  const previewRelease = duration === undefined ? Infinity : t0 + duration;
+  let releaseAt = Infinity;
   const stop = () => {
     if (stopped) return;
     const t = ctx.currentTime;
-    if (t < previewRelease) release(t);
+    if (t < releaseAt) release(t);
     finish();
   };
+  handle.releaseTap = (seconds) => {
+    if (stopped || Number.isFinite(releaseAt)) return;
+    const t = ctx.currentTime;
+    if (t >= t0 + FADE) { stop(); return; }
+    releaseAt = Math.max(t, t0 + seconds);
+    release(releaseAt);
+  };
   // Preview timing lives on the audio clock, even if the main thread stalls after the finger lifts.
-  if (Number.isFinite(previewRelease)) release(previewRelease);
+  if (duration !== undefined) handle.releaseTap(duration);
   fund.onended = () => {
     out.disconnect();
     fund.disconnect();
