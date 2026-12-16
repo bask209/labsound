@@ -1739,7 +1739,7 @@ const en = {
     pitchResult: 'The hidden tone was {target} Hz; you chose {mine} Hz: {cents} cents away.',
     pitchCents: 'A semitone is 100 cents. Many trained listeners can tell about 5–10 cents apart for steady tones at comfortable levels; results vary with frequency, level and equipment.',
     memoryTitle: 'Audio memory',
-    memoryLede: 'Listen to a melody and tap it back. Each of the five rounds adds a note.',
+    memoryLede: 'Listen to a melody, then tap it back. The melodies grow over five rounds.',
     memoryListen: 'Listen to the melody',
     memoryYourTurn: 'Your turn: repeat it.',
     memoryRound: 'Round {n}',
@@ -2009,6 +2009,12 @@ const en = {
   //
   engGames: {
     _lane: 'engGames',
+    difficulty: 'Difficulty',
+    easy: 'Easy',
+    normal: 'Normal',
+    hard: 'Hard',
+    pitchRule: 'A match is within ±{cents} cents.',
+    memoryRule: 'The melodies grow from {min} to {max} notes.',
     round: 'Round {n} of {total}',
     next: 'Next round',
     finish: 'See result',

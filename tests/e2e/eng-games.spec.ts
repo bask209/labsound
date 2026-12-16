@@ -15,6 +15,10 @@ test.beforeEach(async ({ page }) => {
 
 test('Frequency hunter ends after five targets and lets players hear both pitches', async ({ page }) => {
   await page.goto('/en/challenges/frequency-hunter');
+  await page.getByText('Easy', { exact: true }).click();
+  await expect(page.getByText('A match is within ±100 cents.')).toBeVisible();
+  await page.getByText('Hard', { exact: true }).click();
+  await expect(page.getByText('A match is within ±20 cents.')).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   for (let n = 1; n <= 5; n++) {
     await expect(page.getByText(`Round ${n} of 5`)).toBeVisible();
@@ -31,7 +35,7 @@ test('Frequency hunter ends after five targets and lets players hear both pitche
   }
   await expect(page.locator('.game__finish')).toContainText('Typical gap');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
-    .toMatchObject({ game: 'pitch', score: 0, total: 5 });
+    .toMatchObject({ game: 'pitch', score: 0, total: 5, level: 'hard' });
   await page.getByRole('button', { name: 'Play again' }).click();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
 });
@@ -39,11 +43,13 @@ test('Frequency hunter ends after five targets and lets players hear both pitche
 test('Audio memory compares the exact miss and waits for the next melody gesture', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/challenges/audio-memory');
+  await page.getByText('Easy', { exact: true }).click();
+  await expect(page.getByText('The melodies grow from 2 to 4 notes.')).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   for (let n = 1; n <= 5; n++) {
     await expect(page.getByText(`Round ${n} of 5`)).toBeVisible();
     await expect(page.getByText('Your turn: repeat it.')).toBeVisible();
-    for (let i = 0; i < n + 2; i++) await page.getByRole('button', { name: n === 1 ? 'Note 2' : 'Note 1', exact: true }).click();
+    for (let i = 0; i < 2 + Math.floor((n - 1) / 2); i++) await page.getByRole('button', { name: n === 1 ? 'Note 2' : 'Note 1', exact: true }).click();
     if (n === 1) {
       await expect(page.getByRole('status')).toContainText('The melody played 1; you played 2');
       await expect(page.locator('.memory__step--miss')).toHaveText(['1', '2']);
@@ -61,5 +67,5 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
   }
   await expect(page.locator('.game__finish')).toContainText('4 out of 5');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
-    .toMatchObject({ game: 'memory', score: 4, total: 5 });
+    .toMatchObject({ game: 'memory', score: 4, total: 5, level: 'easy' });
 });

@@ -1740,7 +1740,7 @@ const es: Dict = {
     pitchResult: 'El tono oculto era de {target} Hz; elegiste {mine} Hz: {cents} cents de diferencia.',
     pitchCents: 'Un semitono son 100 cents. Muchas personas entrenadas distinguen unos 5 a 10 cents en tonos estables a niveles cómodos; los resultados varían con la frecuencia, el nivel y el equipo.',
     memoryTitle: 'Memoria auditiva',
-    memoryLede: 'Escucha una melodía y repítela con las teclas. Cada una de las cinco rondas añade una nota.',
+    memoryLede: 'Escucha una melodía y repítela con las teclas. Las melodías se alargan a lo largo de cinco rondas.',
     memoryListen: 'Escuchar la melodía',
     memoryYourTurn: 'Tu turno: repítela.',
     memoryRound: 'Ronda {n}',
@@ -2011,6 +2011,12 @@ const es: Dict = {
   //
   engGames: {
     _lane: 'engGames',
+    difficulty: 'Dificultad',
+    easy: 'Fácil',
+    normal: 'Normal',
+    hard: 'Difícil',
+    pitchRule: 'Acertar significa quedar a ±{cents} cents del tono.',
+    memoryRule: 'Las melodías pasan de {min} a {max} notas.',
     round: 'Ronda {n} de {total}',
     next: 'Siguiente ronda',
     finish: 'Ver resultado',

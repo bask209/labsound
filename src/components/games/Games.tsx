@@ -139,7 +139,34 @@ export function GuessCodec({ locale }: { locale: Locale }) {
 const PITCH_MIN = 200;
 const PITCH_MAX = 6000;
 const PITCH_RATIO = PITCH_MAX / PITCH_MIN;
-const PITCH_TOLERANCE = 50;
+const LEVELS = ['easy', 'normal', 'hard'] as const;
+type Level = typeof LEVELS[number];
+const PITCH_TOLERANCE: Record<Level, number> = { easy: 100, normal: 50, hard: 20 };
+const MELODY_LENGTH: Record<Level, (round: number) => number> = {
+  easy: (round) => 2 + Math.floor((round - 1) / 2),
+  normal: (round) => 2 + round,
+  hard: (round) => 3 + round,
+};
+
+function LevelPicker({ locale, game, level, explanation, onChange }: {
+  locale: Locale;
+  game: string;
+  level: Level;
+  explanation: string;
+  onChange: (level: Level) => void;
+}) {
+  const t = T(locale);
+  return <fieldset class="game__level-picker" aria-describedby={`${game}-level-rule`}>
+    <legend>{t('engGames.difficulty')}</legend>
+    <div class="game__levels">
+      {LEVELS.map((option) => <label key={option}>
+        <input class="visually-hidden" type="radio" name={`${game}-level`} checked={level === option} onChange={() => onChange(option)} />
+        <span>{t(`engGames.${option}`)}</span>
+      </label>)}
+    </div>
+    <p class="small note" id={`${game}-level-rule`}>{explanation}</p>
+  </fieldset>;
+}
 const tone = (f: number, duration = 800) => ramp(toneSamples(f, FS, duration), FS, 25);
 
 function phrase(notes: Float32Array[], gapMs: number): Float32Array {
@@ -156,6 +183,8 @@ function phrase(notes: Float32Array[], gapMs: number): Float32Array {
 export function PitchHunter({ locale }: { locale: Locale }) {
   const t = T(locale);
   const [target, setTarget] = useState<number | null>(null);
+  const [level, setLevel] = useState<Level>('normal');
+  const tolerance = PITCH_TOLERANCE[level];
   const [mine, setMine] = useState(1000);
   const [done, setDone] = useState(false);
   const [history, setHistory] = useState<number[]>([]);
@@ -179,12 +208,12 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   const hz = (f: number) => `${formatNumber(f, locale)} Hz`;
   const roundedCents = Math.round(cents);
   const signedCents = `${roundedCents > 0 ? '+' : ''}${formatNumber(roundedCents, locale)}`;
-  const score = history.filter((error) => error <= PITCH_TOLERANCE).length;
+  const score = history.filter((error) => error <= tolerance).length;
   const median = [...history].sort((a, b) => a - b)[Math.floor(history.length / 2)];
   function advance() {
     stopAll();
     if (history.length < ROUNDS) start();
-    else setResult(recordPractice({ game: 'pitch', score, total: ROUNDS }));
+    else setResult(recordPractice({ game: 'pitch', score, total: ROUNDS, level }));
   }
   const scale = <div id="pitch-range" class="pitch__scale"><span>{hz(PITCH_MIN)}</span><span>{hz(PITCH_MAX)}</span></div>;
   return (
@@ -194,7 +223,11 @@ export function PitchHunter({ locale }: { locale: Locale }) {
         next="challenge.memory" invitation={t('engGames.toMemory')}
         onAgain={() => { setTarget(null); setResult(null); setHistory([]); }}>
         <p>{t('engGames.pitchMedian', { cents: formatNumber(Math.round(median), locale) })}</p>
-      </PracticeResult> : !target ? <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button> : (
+      </PracticeResult> : !target ? <>
+        <LevelPicker locale={locale} game="pitch" level={level} onChange={setLevel}
+          explanation={t('engGames.pitchRule', { cents: tolerance })} />
+        <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button>
+      </> : (
         <>
           <p class="game__round">{t('engGames.round', { n: history.length + Number(!done), total: ROUNDS })}</p>
           <div class="cluster">
@@ -233,7 +266,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
                   <div><dt class="pitch__guess">{t('games.pitchGuess')}</dt><dd>{hz(mine)}</dd></div>
                 </dl>
               </div>
-              <p class="small pitch__explanation">{t(Math.abs(cents) <= PITCH_TOLERANCE ? 'engGames.pitchMatch' : 'engGames.pitchMiss', { cents: PITCH_TOLERANCE })}</p>
+              <p class="small pitch__explanation">{t(Math.abs(cents) <= tolerance ? 'engGames.pitchMatch' : 'engGames.pitchMiss', { cents: tolerance })}</p>
               <div class="cluster">
                 <button type="button" class="btn" aria-pressed={playing === 'compare'} onClick={() => hear('compare', phrase([tone(target), tone(mine)], 180))}>{t('engGames.pitchReplay')}</button>
                 <button type="button" class="btn btn--solid" onClick={advance}>{t(history.length === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
@@ -255,6 +288,8 @@ const MEMORY_ROUNDS = 5;
 
 export function AudioMemory({ locale }: { locale: Locale }) {
   const t = T(locale);
+  const [level, setLevel] = useState<Level>('normal');
+  const length = MELODY_LENGTH[level];
   const [seq, setSeq] = useState<number[]>([]);
   const [taps, setTaps] = useState<number[]>([]);
   const [phase, setPhase] = useState<'idle' | 'ready' | 'listen' | 'input' | 'feedback'>('idle');
@@ -267,7 +302,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   useEffect(() => () => { request.current++; }, []);
 
   const firstMiss = taps.findIndex((note, i) => seq[i] !== note);
-  const newSequence = (n: number) => Array.from({ length: n + 2 }, () => rnd(NOTES.length));
+  const newSequence = (n: number) => Array.from({ length: length(n) }, () => rnd(NOTES.length));
 
   async function playSequence(notes: number[], which: 'target' | 'mine', cue = false) {
     stopAll();
@@ -324,7 +359,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   function advance() {
     stopAll();
     if (round === MEMORY_ROUNDS) {
-      setResult(recordPractice({ game: 'memory', score, total: MEMORY_ROUNDS }));
+      setResult(recordPractice({ game: 'memory', score, total: MEMORY_ROUNDS, level }));
     } else {
       setRound(round + 1);
       setSeq(newSequence(round + 1));
@@ -351,7 +386,11 @@ export function AudioMemory({ locale }: { locale: Locale }) {
       {result ? <PracticeResult locale={locale} score={score} total={MEMORY_ROUNDS} result={result}
         next="challenge.pitch" invitation={t('engGames.toPitch')} onAgain={reset} /> : <>
         <p class="game__round">{t('engGames.round', { n: round, total: MEMORY_ROUNDS })}</p>
-        {phase === 'idle' && <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button>}
+        {phase === 'idle' && <>
+          <LevelPicker locale={locale} game="memory" level={level} onChange={setLevel}
+            explanation={t('engGames.memoryRule', { min: length(1), max: length(MEMORY_ROUNDS) })} />
+          <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button>
+        </>}
         {phase === 'ready' && <button type="button" class="btn btn--solid" onClick={() => playSequence(seq, 'target', true)}>{t('games.memoryListen')}</button>}
         {phase === 'listen' && <p role="status">{t('engGames.memoryListening')}</p>}
         {phase === 'input' && <p role="status">{t('games.memoryYourTurn')} <span class="note">{t('engGames.memoryTaps', { n: taps.length, total: seq.length })}</span></p>}

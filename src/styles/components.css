@@ -1139,3 +1139,10 @@ table.data.method__params td { white-space: normal; text-align: left; }
   .memory__pad, .spot__pad { transition: none; }
   .memory__pad.is-lit, .spot__pad:hover, .spot__pad:active { transform: none; }
 }
+.game__level-picker { display: grid; gap: .4rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.game__level-picker legend { font-weight: 750; margin-bottom: .25rem; }
+.game__levels { display: flex; gap: .25rem; flex-wrap: wrap; }
+.game__levels label { cursor: pointer; position: relative; }
+.game__levels span { display: grid; place-items: center; min-height: 44px; min-width: 64px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding-inline: .6rem; }
+.game__levels input:checked + span { background: var(--lemon); color: #1A0B47; border-color: #1A0B47; font-weight: 750; }
+.game__levels input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
