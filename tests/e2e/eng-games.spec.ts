@@ -69,3 +69,37 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'memory', score: 4, total: 5, level: 'easy' });
 });
+
+test('Sound of the day lengthens four clues, copies a spoiler-free grid and restores the archive', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.clock.setFixedTime(new Date('2026-12-16T23:45:00Z'));
+  await page.goto('/en/challenges/sound-of-the-day');
+  await expect(page.getByText('2026-12-16', { exact: true })).toBeVisible();
+  const clues = [0.5, 1, 2, 4];
+  // On this UTC date the band is Bass. Try all four other bands.
+  const misses = ['Low mids', 'Mids', 'High mids', 'Treble'];
+  for (const [index, seconds] of clues.entries()) {
+    await expect(page.getByText(`Try ${index + 1} of 4`, { exact: false })).toBeVisible();
+    const answer = page.getByRole('button', { name: misses[index], exact: true });
+    await expect(answer).toBeDisabled();
+    await page.getByRole('button', { name: `Play ${seconds} s`, exact: true }).click();
+    await answer.click({ timeout: 15_000 });
+  }
+  await expect(page.locator('.daily__finish')).toContainText('Bass');
+  await page.getByRole('button', { name: 'Copy result' }).click();
+  await expect(page.getByText('Result copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'daily', score: 0, total: 4, level: '2026-12-16' });
+
+  // Visit the next day in Spanish. The completed UTC puzzle survives in the same local store.
+  await page.clock.setFixedTime(new Date('2026-12-17T00:01:00Z'));
+  await page.goto('/es/retos/sonido-del-dia');
+  await expect(page.getByText('2026-12-17', { exact: true })).toBeVisible();
+  await page.getByText('Archivo de retos', { exact: true }).click();
+  await page.getByRole('button', { name: /2026-12-16 Completado/ }).click();
+  await expect(page.locator('.daily__finish')).toContainText('Graves');
+  await expect(page.locator('.daily__grid')).toHaveText('🟥🟥🟥🟥');
+  await page.getByRole('button', { name: 'Volver al reto de hoy' }).click();
+  await expect(page.getByRole('button', { name: 'Escuchar 0,5 s' })).toBeEnabled();
+});

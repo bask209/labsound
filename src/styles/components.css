@@ -1146,3 +1146,13 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .game__levels span { display: grid; place-items: center; min-height: 44px; min-width: 64px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding-inline: .6rem; }
 .game__levels input:checked + span { background: var(--lemon); color: #1A0B47; border-color: #1A0B47; font-weight: 750; }
 .game__levels input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.daily__attempt { margin: 0; }
+.daily__bands, .daily__dates { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.daily__finish { width: 100%; border-radius: var(--radius-panel); padding: var(--s-3); background: var(--wall); }
+.daily__grid { font-size: var(--step-2); letter-spacing: .16em; }
+.daily__archive { width: 100%; border-top: 1px solid var(--line); }
+.daily__archive summary { min-height: 44px; padding-block: .55rem; font-weight: 750; cursor: pointer; }
+.daily__dates { margin-block: var(--s-2); }
+.daily__dates [aria-current='date'] { border-color: var(--focus); }
+.daily__date-field, .daily__manual { display: grid; gap: var(--s-1); max-width: 100%; width: fit-content; }
+.daily__date-field input, .daily__manual textarea { min-height: 44px; max-width: 100%; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: .4rem; }

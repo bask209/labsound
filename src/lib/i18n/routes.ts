@@ -4,7 +4,7 @@ export const LOCALES: readonly Locale[] = ['en', 'es'] as const;
 export const DEFAULT_LOCALE: Locale = 'en';
 
 export type ModelCardRoute = 'science.matchingV2' | 'science.provenanceV2';
-export type SiteRouteId = RouteId | 'quality.gpuDiagnostic' | 'sampleCredits' | ModelCardRoute;
+export type SiteRouteId = RouteId | 'quality.gpuDiagnostic' | 'sampleCredits' | 'challenge.daily' | ModelCardRoute;
 
 /** Stable route id -> localized path (without locale prefix, no leading slash). */
 export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
@@ -42,6 +42,7 @@ export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
   'challenge.volume': { en: 'challenges/volume-illusion', es: 'retos/ilusion-de-volumen' },
   'challenge.stereo': { en: 'challenges/stereo-detective', es: 'retos/detective-estereo' },
   'challenge.beyondcd': { en: 'challenges/beyond-cd', es: 'retos/mas-alla-del-cd' },
+  'challenge.daily': { en: 'challenges/sound-of-the-day', es: 'retos/sonido-del-dia' },
   'challenge.detective': { en: 'challenges/codec-detective', es: 'retos/detective-de-codecs' },
   guides: { en: 'guides', es: 'guias' },
   'guide.flacmp3': { en: 'guides/flac-vs-mp3', es: 'guias/flac-vs-mp3' },
@@ -57,7 +58,7 @@ export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
 export const LIVE_ROUTES = new Set<SiteRouteId>([
   'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'quality.gpuDiagnostic', 'science', 'sampleCredits', 'glossary', 'privacy',
   'science.matchingV2', 'science.provenanceV2',
-  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'exhibit.mastering', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'exhibit.mastering', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'challenge.daily', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
 ]);
 
 export function pathFor(id: SiteRouteId, locale: Locale): string {
