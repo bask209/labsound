@@ -1159,5 +1159,10 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .five__name { font-size: var(--step--1); color: var(--ink-2); font-weight: 600; }
 .five__num { font: 750 var(--step-2)/1.1 var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .five__txt { font-size: var(--step--1); line-height: 1.4; color: var(--ink-2); }
+.lab__bench[data-ready] .five { padding: var(--s-3); gap: var(--s-2); }
+.lab__bench[data-ready] .five h2 { font-size: var(--step-0); }
+.lab__bench[data-ready] .five__list { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+.lab__bench[data-ready] .five__list li { padding: var(--s-2) var(--s-3); }
+.lab__bench[data-ready] .five__num { font-size: var(--step-1); }
 @media (prefers-reduced-motion: reduce) { .ears__meter span { transition: none; } }
 /* ================= end engResults lane ================= */

@@ -40,6 +40,7 @@ import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
 import { publishPosition } from '../../lib/state/transport';
 import { PlaybackEngine } from '../../lib/playback/engine';
+import FileFiveCard from './FileFiveCard';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
@@ -524,6 +525,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             onFiles(files);
           }} />
 
+          {current?.status === 'ready' && current.audio && !selection && (
+            <FileFiveCard locale={locale} loud={current.loud} spec={measured?.spec} float={current.audio.float} />
+          )}
           {items.length > 0 && (
             <div class="lab__files">
               <div class="section-row">

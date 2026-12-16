@@ -86,3 +86,33 @@ test('phone: rows stack and nothing scrolls sideways', async ({ page }) => {
   expect(await noOverflow(page)).toBe(true);
   await shot(page, 'results-phone-es');
 });
+
+function stereoWav(seconds = 3, rate = 44100): Buffer {
+  const frames = seconds * rate, buf = Buffer.alloc(44 + frames * 4);
+  buf.write('RIFF', 0); buf.writeUInt32LE(buf.length - 8, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(2, 22); buf.writeUInt32LE(rate, 24); buf.writeUInt32LE(rate * 4, 28);
+  buf.writeUInt16LE(4, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36); buf.writeUInt32LE(frames * 4, 40);
+  for (let i = 0; i < frames; i++) {
+    buf.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / rate) * 9000), 44 + i * 4);
+    buf.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 660 * i / rate) * 9000), 46 + i * 4);
+  }
+  return buf;
+}
+
+for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  test(`Lab shows "Your file in five numbers" right after a file decodes (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/en/lab');
+    await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'secret-name.wav', mimeType: 'audio/wav', buffer: stereoWav() });
+    const card = page.getByTestId('file-five');
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card).toContainText('Your file in five numbers');
+    await expect(card.locator('.five__num').nth(0)).toContainText('LUFS', { timeout: 30_000 });
+    await expect(card.locator('.five__num').nth(1)).toContainText('dBTP');
+    await expect(card.locator('.five__num').nth(2)).toContainText('kHz', { timeout: 30_000 });
+    await expect(card.locator('.five__num').nth(3)).toContainText('%');
+    await expect(card).not.toContainText('secret-name');
+    expect(await noOverflow(page)).toBe(true);
+    await shot(page, `lab-five-${w}`);
+  });
+}
