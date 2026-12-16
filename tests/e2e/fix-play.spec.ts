@@ -51,3 +51,45 @@ test('QuickCompare reveal: the 1-minute game is the primary next step, ABX a sec
     await expect(reveal).not.toContainText('Prueba la prueba');
   }
 });
+
+test('Frequency hunter: the miss text says what happened; end card shows previous best, meaning and a share card', async ({ page }) => {
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => { if (array instanceof Uint32Array && array.length === 1) { array[0] = 0; return array; } return random(array); };
+    if (!localStorage.getItem('labsound.practice')) localStorage.setItem('labsound.practice', JSON.stringify({ v: 1, runs: [{ game: 'pitch', level: 'hard', score: 1, total: 5, at: '2026-12-15T00:00:00Z' }] }));
+  });
+  await page.goto('/en/challenges/frequency-hunter');
+  await page.getByText('Hard', { exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  for (let n = 1; n <= 5; n++) {
+    await page.getByRole('button', { name: 'Lock it in' }).click();
+    if (n === 1) {
+      const miss = page.locator('.pitch__explanation');
+      await expect(miss).toContainText('Not a match this time');
+      await expect(miss).not.toContainText('counts as a match');
+    }
+    await page.getByRole('button', { name: n === 5 ? 'See result' : 'Next round' }).click();
+  }
+  const card = page.locator('.game__finish');
+  await expect(card.locator('[data-previous-best]')).toHaveText('Previous best: 1 of 5');
+  await expect(card.locator('.game__meaning')).not.toBeEmpty();
+  await card.getByRole('button', { name: 'Make a card' }).click();
+  await expect(card.locator('canvas.sharecard__canvas')).toBeVisible();
+});
+
+test('Sound of the day end card: next game is primary, "a new sound tomorrow", no streak wording', async ({ page }) => {
+  await page.goto('/en/challenges/sound-of-the-day');
+  for (let i = 0; i < 4 && !(await page.locator('.daily__finish').count()); i++) {
+    await page.getByRole('button', { name: /^Play \d/ }).click();
+    const bands = page.locator('.daily__bands button:not([disabled])');
+    await expect(bands.first()).toBeEnabled({ timeout: 30_000 });
+    await bands.first().click();
+  }
+  const end = page.locator('.daily__finish');
+  await expect(end).toBeVisible();
+  await expect(end.locator('[data-daily-next]')).toHaveAttribute('href', '/en/challenges/spot-the-compressed');
+  await expect(end.locator('[data-daily-next]')).toHaveClass(/btn--solid/);
+  await expect(end.locator('[data-daily-tomorrow]')).toHaveText('A new sound tomorrow');
+  await expect(end).not.toContainText(/streak/i);
+  await expect(end.getByRole('button', { name: 'Make a card' })).toBeVisible();
+});

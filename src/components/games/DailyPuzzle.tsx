@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { formatNumber, pathFor, translate } from '../../lib/i18n';
-import { listPractice, PRACTICE_EVENT, recordPractice } from '../../lib/engagement/practice';
+import { bestFor, listPractice, PRACTICE_EVENT, recordPractice } from '../../lib/engagement/practice';
+import ShareCard from '../engage/ShareCard';
 import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { playOnce } from '../../lib/state/synth';
@@ -22,6 +23,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState<'yes' | 'manual' | null>(null);
   const playback = useRef(0);
+  const doneAt = useRef(new Date().toISOString());
   const clipCache = useRef<{ day: string; samples: Float32Array; sampleRate: number } | null>(null);
   const day = selected || today;
   const puzzle = puzzleFor(day);
@@ -32,6 +34,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const correctAt = DURATIONS.length - (finalScore ?? 0);
   const solvedIn = finalScore === null ? 0 : DURATIONS.length - finalScore + 1;
   const share = `${t('dailyTitle')} · ${day}\n${resultGrid(finalScore ?? 0)}`;
+  const earlier = bestFor('daily', undefined, runs.filter((run) => run.level !== day));
   const dates = today ? archiveDays(today, runs) : [];
 
   useEffect(() => {
@@ -140,10 +143,15 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
             {i < correctAt ? '×' : i === correctAt ? '✓' : '·'}
           </span>)}
         </div>
+        <p class="game__meaning">{t('dailyMeaning')}</p>
+        {earlier && <p class="small game__previous" data-previous-best>{t('previousBest', { score: earlier.score, total: earlier.total })}</p>}
         <div class="cluster">
+          <a class="btn btn--solid" data-daily-next href={pathFor('challenge.spot', locale)}>{t('dailyNextGame')}</a>
           <button type="button" class="btn" onClick={copy}>{t('dailyCopy')}</button>
           <a class="btn" href={pathFor('exhibit.frequency', locale)}>{t('dailyNext')}</a>
         </div>
+        <p class="small note" data-daily-tomorrow>{t('dailyTomorrow')}</p>
+        <ShareCard locale={locale} data={{ game: t('dailyTitle'), kind: 'practice', score: finalScore ?? 0, total: DURATIONS.length, at: saved?.at ?? doneAt.current }} />
         {copied === 'yes' && <p role="status">{t('dailyCopied')}</p>}
         {copied === 'manual' && <label class="daily__manual">{t('dailyManual')}
           <textarea rows={2} readOnly value={share} ref={(element) => { element?.focus(); element?.select(); }} />

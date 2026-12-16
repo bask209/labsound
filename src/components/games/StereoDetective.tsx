@@ -114,7 +114,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
           )}
         </>
       )}
-      {state === 'done' && result && <PracticeResult locale={locale} score={score.found + score.named} total={ROUNDS * 2} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="stereo" score={score.found + score.named} total={ROUNDS * 2} result={result}
         next="exhibit.stereo" invitation={t('sdet.toRoom')} onAgain={start}>
         <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
       </PracticeResult>}

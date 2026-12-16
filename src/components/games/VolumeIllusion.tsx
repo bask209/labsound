@@ -102,7 +102,7 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
         </div>}
       </>}
-      {state === 'done' && result && <PracticeResult locale={locale} score={score} total={ROUNDS} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="volume" score={score} total={ROUNDS} result={result}
         next="exhibit.loudness" invitation={t('volume.toRoom')} onAgain={start}>
         <p>{chosen ? t('volume.result', { k: loudWins, n: chosen }) : t('engGames.volumeAllSame')}</p>
         <p>{t('volume.explain', { db: formatFixed(DELTA, 1, locale) })}</p>

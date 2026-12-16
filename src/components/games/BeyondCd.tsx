@@ -104,7 +104,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
           )}
         </>
       )}
-      {state === 'done' && result && <PracticeResult locale={locale} score={score} total={ROUNDS} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="beyondcd" score={score} total={ROUNDS} result={result}
         next="exhibit.microscope" invitation={t('bcd.toRoom')} onAgain={start}>
         <p>{t('bcd.explain')}</p>
         <p>{t('bcd.caveat')}</p>
