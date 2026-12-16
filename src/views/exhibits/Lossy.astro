@@ -19,6 +19,7 @@ const refs = [
 <ExhibitShell locale={locale} routeId="exhibit.lossy" room="lossy" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
   question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.lossless', 'exhibit.frequency', 'exhibit.perception', 'exhibit.loudness']}>
-  <section class="room-section" aria-label={f.title}><LossyCompare client:visible locale={locale} /></section>
+  <section class="room-section rooms-b-stage" aria-label={f.title}><LossyCompare client:load locale={locale} /></section>
+  <section class="room-section explain" data-glossary-scope><p><strong>{f.question}</strong></p><p>{f.intro}</p></section>
   <MethodCard locale={locale} room="lossy" />
 </ExhibitShell>

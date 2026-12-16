@@ -2122,6 +2122,57 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    mastering: {
+      question: '¿Qué pasa con los picos de la batería al llevar la cadena al límite?',
+      sharper: 'Se marcan más',
+      flatter: 'Se aplanan',
+      matchedPreview: 'Muestra breve al mismo nivel',
+      preview: 'Muestra breve',
+      previous: 'Versión anterior · preparando los nuevos ajustes',
+      reveal: 'En el par que escuchaste, la diferencia entre el pico y el nivel medio pasó de {before} a {after} dB. Cambia de versión y escucha el primer golpe.',
+      same: 'En el par que escuchaste, la diferencia entre el pico y el nivel medio se mantuvo cerca de {before} dB.',
+    },
+    lossy: {
+      question: '¿Con qué tasa de bits pesa menos el archivo?',
+      lower: 'Con la más baja',
+      higher: 'Con la más alta',
+      size: 'Tamaño del archivo',
+      switch: 'Cambiar a {rate} kbps',
+      reveal: 'A {lowRate} kbps ocupó {lowSize}. A {highRate} kbps, {highSize}. Vuelve a escuchar el mismo pasaje y fíjate en qué cambia.',
+      preview: 'Muestra breve con el nivel igualado',
+      complete: 'La comparación completa está lista.',
+    },
+    perception: {
+      question: '¿Qué nota sonará más aguda?',
+      first: 'La primera',
+      second: 'La segunda',
+      try: 'Escuchar dos notas',
+      practice: 'Un par de práctica',
+      reveal: 'La segunda nota sonó a 1250 Hz. La primera, a 1000 Hz.',
+      measure: 'Medir la percepción del tono',
+    },
+    loudness: {
+      question: '¿Qué cuenta esta comparación?',
+      choices: 'Mis elecciones',
+      volume: 'El volumen del equipo',
+      rounds: 'Dos rondas de seis pares',
+      summary: 'El resultado recoge tus {n} elecciones entre las dos rondas.',
+    },
+    dsd: {
+      question: '¿DSF y DFF guardan los mismos bits?',
+      same: 'Los mismos',
+      different: 'Son distintos',
+      strip: 'Señal de piano de un bit',
+      loading: 'Preparando el piano…',
+      retry: 'Volver a cargar',
+    },
+    hardware: {
+      question: '¿Dónde se añade ruido al bajar el volumen?',
+      amp: 'En el amplificador',
+      software: 'En el software',
+      compare: 'Escucha las dos versiones al mismo nivel.',
+      reveal: 'Al bajar {db} dB en el software, quedan unos {bits} bits. Fíjate en el ruido de los pasajes suaves.',
+    },
   },
   //
 

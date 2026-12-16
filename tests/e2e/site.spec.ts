@@ -652,11 +652,13 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await page.goto('/en/museum/dsd');
   const scope = page.locator('section[aria-labelledby="fmt-dsd"]');
   await scope.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island[ssr]').filter({ has: scope })).toHaveCount(0);
   await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
   await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
 
   await page.goto('/en/museum/lossy');
   const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
+  await page.locator('.lossy-b-plots-anchor').scrollIntoViewIfNeeded();
   await expect(lossy).toBeVisible({ timeout: 45_000 });
   await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
   await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
@@ -955,6 +957,7 @@ test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side
   await page.goto('/en/museum/lossy');
   await page.locator('.lc').scrollIntoViewIfNeeded();
   const range = page.getByLabel('Move the divider between the master (left) and the encoded version (right)');
+  await page.locator('.lossy-b-plots-anchor').scrollIntoViewIfNeeded();
   await expect(range).toBeVisible({ timeout: 45_000 });
   await range.focus(); await page.keyboard.press('Home');
   await expect(page.locator('.lc__wipe-top')).toHaveCSS('clip-path', 'inset(0px 0px 0px 0%)');
@@ -1232,10 +1235,10 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   expect(Math.abs(made - 62.5)).toBeLessThan(0.1);
   await page.getByLabel('first order').check();
   await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
-  await page.getByRole('button', { name: 'Convert DSD to PCM' }).click();
-  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits', { timeout: 60_000 });
   const listen = page.locator('section[aria-labelledby="dsd-listen"]');
   await listen.getByRole('button', { name: 'Play the converted DSD' }).click();
+  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits');
+  await expect(listen.getByRole('status')).toHaveText('Room stamp earned');
   await expect(listen.getByRole('button', { name: 'Stop' })).toBeVisible();
   await listen.getByRole('button', { name: 'Play the original PCM' }).click();
   await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
@@ -2793,6 +2796,7 @@ test.describe('A14 science blockers (Opus)', () => {
       }
       for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
       await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
+      await expect(experiment.getByRole('status')).toHaveText(es ? 'Sello de sala conseguido' : 'Room stamp earned');
       // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
       await expect(experiment.getByText(scored)).toHaveText(es ? /5 de 5.*0,0313/ : /5 of 5.*0\.0313/);
     });
@@ -2811,6 +2815,7 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(experiment.getByText(es ? /Respondiste 0 y saltaste 6/ : /You answered 0 and skipped 6/)).toHaveCount(2);
       await expect(experiment.getByText(es ? /requiere responder al menos 5 pares/ : /needs at least 5 answered pairs/)).toBeVisible();
       await expect(experiment.getByText(scored)).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toBeUndefined();
     });
 
     test(`${locale} hardware element nine starts unknown and names a self-reported setup`, async ({ page }) => {

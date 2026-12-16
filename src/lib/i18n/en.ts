@@ -2120,6 +2120,57 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    mastering: {
+      question: 'What happens to drum peaks when you push the chain?',
+      sharper: 'They get sharper',
+      flatter: 'They flatten',
+      matchedPreview: 'Short matched preview',
+      preview: 'Short preview',
+      previous: 'Previous render · new settings are rendering',
+      reveal: 'Peak-to-average level went from {before} to {after} dB in the pair you heard. Switch back and listen to the first hit.',
+      same: 'Peak-to-average level stayed at about {before} dB in the pair you heard.',
+    },
+    lossy: {
+      question: 'Which bitrate makes a smaller file?',
+      lower: 'Lower bitrate',
+      higher: 'Higher bitrate',
+      size: 'File size',
+      switch: 'Switch to {rate} kbps',
+      reveal: '{lowRate} kbps took {lowSize}. {highRate} kbps took {highSize}. Replay the same passage and listen for what changes.',
+      preview: 'Short, level-matched preview',
+      complete: 'The full comparison is ready.',
+    },
+    perception: {
+      question: 'Which note will sound higher?',
+      first: 'First',
+      second: 'Second',
+      try: 'Try two notes',
+      practice: 'One practice pair',
+      reveal: 'The second note was 1,250 Hz. The first was 1,000 Hz.',
+      measure: 'Pitch measurement',
+    },
+    loudness: {
+      question: 'What will this comparison count?',
+      choices: 'My choices',
+      volume: 'My device volume',
+      rounds: 'Two rounds of six pairs',
+      summary: 'Your result counts {n} choices across both rounds.',
+    },
+    dsd: {
+      question: 'Do DSF and DFF carry the same bits?',
+      same: 'Same bits',
+      different: 'Different bits',
+      strip: 'One-bit piano signal',
+      loading: 'Preparing the piano…',
+      retry: 'Try loading again',
+    },
+    hardware: {
+      question: 'Where will turning down the volume add noise?',
+      amp: 'At the amplifier',
+      software: 'In software',
+      compare: 'Try both at the same listening level.',
+      reveal: 'With {db} dB of software attenuation, about {bits} bits remain. Listen for added noise in the quiet parts.',
+    },
   },
   //
 

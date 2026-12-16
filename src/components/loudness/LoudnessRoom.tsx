@@ -1,11 +1,15 @@
 /** @jsxImportSource preact */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import Predict from '../engage/Predict';
+import { stampRoom } from '../../lib/engagement/progress';
+import { stopAllGeneration } from '../../lib/state/audio';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatNumber } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
-import { truePeakOversamplingFactor, measureLoudness } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor } from '../../lib/loudness/bs1770';
+import { AnalysisClient } from '../../lib/worker-client';
 import { binomialTail } from '../../lib/experiments/stats';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { useDepth, atLeast } from '../../lib/state/depth';
@@ -45,6 +49,12 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const [r2, setR2] = useState<Pair[]>([]);
   const [idx, setIdx] = useState(0);
   const [heardBoth, setHeardBoth] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [active, setActive] = useState<number | null>(null);
+  const [stamped, setStamped] = useState(false);
+  const [guessReveal, setGuessReveal] = useState(false);
+  const firstPlay = useRef<HTMLButtonElement>(null);
+  const revealTitle = useRef<HTMLHeadingElement>(null);
   const [err, setErr] = useState<string | null>(null);
   const kCanvas = useRef<HTMLCanvasElement>(null);
   const unsub = useRef<(() => void) | null>(null);
@@ -57,14 +67,25 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   useLayoutEffect(() => {
     if (!clip) return;
     const request = new AbortController();
+    const analysis = new AnalysisClient();
     source.current = request;
     if (currentOwner() === OWNER) player.current?.stop();
     setAudio(null); setReport(null); setErr(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
-      if (!request.signal.aborted) { setAudio(a); setReport(measureLoudness(a.float, a.sampleRate)); }
-    }).catch((e) => { if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED'); });
-    return () => request.abort();
+    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then(async (a) => {
+      if (request.signal.aborted) return;
+      setAudio(a);
+      const measured = await analysis.loudness(a.float, a.sampleRate, { signal: request.signal });
+      if (!request.signal.aborted) setReport(measured);
+    }).catch((e) => {
+      if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED');
+    }).finally(() => analysis.dispose());
+    return () => { request.abort(); analysis.dispose(); };
   }, [clip?.id]);
+
+  useEffect(() => {
+    if (phase === 'r1' || phase === 'r2') firstPlay.current?.focus();
+    if (phase === 'reveal') revealTitle.current?.focus();
+  }, [phase]);
 
   useEffect(() => {
     if (!kCanvas.current) return;
@@ -81,16 +102,19 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
 
   async function begin() {
     const signal = source.current?.signal;
-    if (!audio || !signal || signal.aborted) return;
+    if (!audio || !signal || signal.aborted || starting) return;
+    const generation = stopAllGeneration();
+    const cancelled = () => signal.aborted || stopAllGeneration() !== generation;
+    setStarting(true);
     try {
       const engine = await getEngine();
-      if (signal.aborted) return;
+      if (cancelled()) return;
       claim(OWNER);
       engine.stop();
       engine.setLoop(null);
       for (const [i, gain] of [LOUD_DB, QUIET_DB, MATCH_DB, MATCH_DB].entries()) {
         await engine.load(SLOTS[i], audio, gain);
-        if (signal.aborted || currentOwner() !== OWNER) return;
+        if (cancelled() || currentOwner() !== OWNER) return;
       }
       player.current = engine;
       unsub.current?.();
@@ -105,18 +129,25 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
           heard.current.add(slot);
           if (heard.current.size === 2) setHeardBoth(true);
         }
+        if (!slot) setActive(null);
         previousSlot = slot;
         previousFrame = s.positionFrames;
       });
       setR1(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
       setR2(Array.from({ length: PAIRS }, () => ({ loudIs: coin(), choice: null })));
       setIdx(0); setPhase('r1');
-    } catch (e: any) { if (!signal.aborted) setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+    } catch (e: any) { if (!cancelled()) setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+    finally { setStarting(false); }
   }
   async function play(v: 1 | 2) {
     const engine = player.current!;
     const pair = (phase === 'r1' ? r1 : r2)[idx];
+    if (currentOwner() === OWNER && active === v) {
+      engine.pause();
+      return;
+    }
     if (claim(OWNER)) { engine.stop(); engine.setLoop(null); }
+    setActive(v);
     engine.switchTo(SLOTS[phase === 'r1' ? (v === pair.loudIs ? 0 : 1) : v + 1]);
     await engine.play();
   }
@@ -130,7 +161,11 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
     set(list);
     if (idx + 1 < PAIRS) setIdx(idx + 1);
     else if (phase === 'r1') { setIdx(0); setPhase('r2'); }
-    else setPhase('reveal');
+    else {
+      if ([...r1, ...list].some((pair) => pair.choice === 1 || pair.choice === 2) && stampRoom('exhibit.loudness')) setStamped(true);
+      setGuessReveal(true);
+      setPhase('reveal');
+    }
   }
 
   const k1 = r1.filter((p) => p.choice === p.loudIs).length;
@@ -146,9 +181,39 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
     ['loudness.rms', formatDb(report.rmsDbfs, 'dBFS', locale)], ['loudness.crest', formatDb(report.crestFactorDb, 'dB', locale, 1, false)],
   ], [report, locale]);
 
+  const pairMap = (completed: number, started: boolean) => (
+    <div class="loudness-b-pairs" aria-hidden="true">
+      {Array.from({ length: 2 }, (_, round) => (
+        <div key={round}>{Array.from({ length: PAIRS }, (_, i) => {
+          const step = round * PAIRS + i;
+          return <span key={i} data-completed={step < completed} data-current={started && step === completed} />;
+        })}</div>
+      ))}
+    </div>
+  );
+
   return (
     <div class="ld">
-      <div class="ld__exp panel" aria-live="polite">
+      <div class="ld__exp panel">
+        <div hidden={phase === 'r1' || phase === 'r2'} class="loudness-b-framing">
+          <div class="rooms-b-opener">
+            <Predict locale={locale} question={t('engRoomsB.loudness.question')} options={[
+              { id: 'choices', label: t('engRoomsB.loudness.choices') },
+              { id: 'volume', label: t('engRoomsB.loudness.volume') },
+            ]} correct="choices" revealed={guessReveal}>
+              {t('engRoomsB.loudness.summary', { n: answered1 + answered2 })}
+            </Predict>
+            {phase === 'intro' && <div class="rooms-b-console">
+              <p class="rooms-b-cue">{t('engRoomsB.loudness.rounds')}</p>
+              {pairMap(0, false)}
+              <div class="rooms-b-transport">
+                <button type="button" class="btn btn--solid" disabled={!audio || starting}
+                  onClick={begin}>{audio && !starting ? t('loudness.start') : t('common.loading')}</button>
+              </div>
+              <p class="small note note--safety">{t('safety.short')}</p>
+            </div>}
+          </div>
+        </div>
         {phase === 'intro' && (
           <div class="ld__intro">
             <p class="ld__map">{t('loudness.pageMap')}</p>
@@ -156,19 +221,19 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
               <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
             <SampleCaveat clip={clip} locale={locale} />
             <ClipCredit clip={clip} locale={locale} />
-            <p class="small note note--safety">{t('safety.short')}</p>
-            <button type="button" class="btn btn--solid" disabled={!audio} onClick={begin}>{audio ? t('loudness.start') : t('common.loading')}</button>
           </div>
         )}
         {(phase === 'r1' || phase === 'r2') && (
           <div class="ld__trial">
             <h3>{phase === 'r1' ? t('loudness.round1') : t('loudness.round2')}</h3>
             <p class="small">{t('loudness.trialOf', { n: idx + 1, total: PAIRS })} · {t('loudness.noHint')}</p>
+            {pairMap((phase === 'r2' ? PAIRS : 0) + idx, true)}
             <p id="ld-preference-status" class="small">{t(heardBoth ? 'loudness.canPrefer' : 'loudness.listenBoth')}</p>
             <div class="ld__pair">
               {([1, 2] as const).map((v) => (
                 <div class="ld__ver">
-                  <button type="button" class="abx__pad" aria-describedby="ld-preference-status" onClick={() => play(v)}><b>{v}</b><span>{t(`loudness.play${v}`)}</span></button>
+                  <button type="button" class="abx__pad" ref={v === 1 ? firstPlay : undefined} aria-describedby="ld-preference-status"
+                    aria-pressed={active === v} onClick={() => play(v)}><b>{v}</b><span>{t(active === v ? 'loudness.warStop' : `loudness.play${v}`)}</span></button>
                   <button type="button" class="btn btn--solid" aria-describedby="ld-preference-status" disabled={!heardBoth} onClick={() => choose(v)}>{t(`loudness.prefer${v}`)}</button>
                 </div>
               ))}
@@ -178,14 +243,15 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         )}
         {phase === 'reveal' && (
           <div class="ld__reveal">
-            <h3>{t('loudness.revealTitle')}</h3>
+            <h3 tabIndex={-1} ref={revealTitle}>{t('loudness.revealTitle')}</h3>
+            {stamped && <p class="rooms-b-status small" role="status" data-stamped="true">{t('engCore.passport.stamped')}</p>}
             <p class="ld__big">{t('loudness.reveal1', { db: formatNumber(LOUD_DB - QUIET_DB, locale), k: k1, n: answered1, skipped: skipped1 })}</p>
             <p class="small">{answered1 >= MIN_PROBABILITY_PAIRS
               ? t('loudness.pValue', { k: k1, n: answered1, p: formatNumber(binomialTail(k1, answered1), locale, { maximumSignificantDigits: 3 }) })
               : t('loudness.minimumPairs', { n: MIN_PROBABILITY_PAIRS })}</p>
             <p>{t('loudness.reveal2', { a: r2a, b: answered2 - r2a, n: answered2, skipped: skipped2 })}</p>
             <p class="note">{t('loudness.revealExplain')}</p>
-            <button type="button" class="btn" onClick={() => setPhase('intro')}>{t('loudness.restart')}</button>
+            <button type="button" class="btn" onClick={() => { setGuessReveal(false); setStamped(false); setPhase('intro'); }}>{t('loudness.restart')}</button>
           </div>
         )}
         {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
