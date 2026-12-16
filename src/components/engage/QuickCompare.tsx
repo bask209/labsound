@@ -170,9 +170,9 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
         {(['A', 'B'] as Side[]).map((s) => (
           <button type="button" class="qc__pad" data-qc-play={s} data-playing={now === s ? '' : undefined}
             aria-pressed={now === s} aria-busy={loading && wanted ? 'true' : undefined} disabled={!!err}
-            aria-label={now === s ? t('engNav.qc.stopSide', { x: s }) : t('engNav.qc.playSide', { x: s })} onClick={() => void press(s)}>
-            <span class="qc__letter" aria-hidden="true">{s}</span>
-            <span class="qc__label" aria-hidden="true">{now === s ? t('engNav.qc.playing') : heard[s] ? t('engNav.qc.again') : t('engNav.qc.play')}</span>
+            onClick={() => void press(s)}>
+            <span class="qc__letter">{s}</span>
+            <span class="qc__label">{now === s ? t('engNav.qc.playing') : heard[s] ? t('engNav.qc.again') : t('engNav.qc.play')}</span>
             <span class="qc__bars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
           </button>
         ))}
