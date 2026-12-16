@@ -1159,7 +1159,7 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 .dsd-b-bits span { background: var(--data-b); block-size: 50%; align-self: end; }
 .dsd-b-bits span[data-bit='1'] { background: var(--data-a); align-self: start; }
 .dsd-b-bits[data-playing='true'] { border-color: var(--ink); }
-.dsd-b-listen .rooms-b-transport { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dsd-b-listen .rooms-b-transport { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
 .loudness-b-framing:not([hidden]) { margin-block-end: var(--s-4); }
 .loudness-b-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .loudness-b-pairs > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
@@ -1213,7 +1213,6 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 .lossy-b-sizes meter::-moz-meter-bar { background: var(--data-a); }
 .rooms-b-stage :is(.rooms-b-transport, .lc__deck) .btn:hover { transform: none; }
 .rooms-b-stage :is(.rooms-b-transport, .lc__deck) .btn:active { background: color-mix(in srgb, var(--btn-bg) 78%, var(--ink)); }
-.dsd-b-listen .rooms-b-transport { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
 .lossy-b-opener .lc__slots { background: var(--wall); }
 .lc .fz__ticks { flex-wrap: wrap; justify-content: start; }
 .lc .fz__rate { min-width: 0; }

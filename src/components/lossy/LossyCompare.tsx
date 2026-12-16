@@ -143,8 +143,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           return { ...audio, int: undefined, frames, float: audio.float.map((c) => c.subarray(0, frames)) };
         };
         if (Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) > 1.6 && !resume.current) {
-          const preview = await analysis.compare(excerpt(a), excerpt(b), { signal: request.signal });
-          if (!request.signal.aborted && preview.eligible && preview.gain.status !== 'refused') setCmp(preview);
+          const preview = await analysis.compare(excerpt(a), excerpt(b), { signal: request.signal }).catch(() => null);
+          if (!request.signal.aborted && preview?.eligible && preview.gain.status !== 'refused') setCmp(preview);
         }
         const comparison = await analysis.compare(a, b, { signal: request.signal, onProgress: setProgress });
         if (!request.signal.aborted) setFull(comparison);
@@ -314,7 +314,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
               </div>
             )}
           </div>
-
+          {cmp?.residual && slot === 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
           {otherVariant && <button type="button" class="btn lossy-b-bitrate" onClick={() => chooseBitrate(otherVariant.id)}>
             {t('engRoomsB.lossy.switch', { rate: rate(otherVariant) })}
           </button>}
@@ -347,7 +347,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         {' · '}<a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: s.clip, a: 'flac', b: s.variant })}>{t('lossy.labCta')}</a></p>
 
       <p class="small">{t('lossy.switchHint')}</p>
-      {cmp?.residual && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
+      {cmp?.residual && slot !== 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
 
       <div ref={plotsAnchor} class="lossy-b-plots-anchor" />

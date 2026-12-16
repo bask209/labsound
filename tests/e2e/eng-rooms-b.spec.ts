@@ -51,11 +51,12 @@ test('Hardware earns its stamp after hearing both paths and keeps the transport 
   expect(await roomStamp(page, 'exhibit.hardware')).toBeUndefined();
   await software.click();
   await expect(panel.locator('.predict')).toHaveAttribute('data-verdict', 'right');
-  await expect(panel.getByRole('status').filter({ hasText: 'Room stamp earned' })).toHaveCount(1);
+  await expect(panel.locator('[data-stamped="true"]').filter({ hasText: 'Room stamp earned' })).toHaveCount(1);
   const earned = await roomStamp(page, 'exhibit.hardware');
   expect(earned).toEqual(expect.any(String));
   await page.reload();
   await direct.click();
+  await expect(direct).toHaveAttribute('aria-pressed', 'true');
   await software.click();
   await expect(panel.locator('.predict__reveal')).toBeVisible();
   await expect(panel.getByText('Room stamp earned')).toHaveCount(0);

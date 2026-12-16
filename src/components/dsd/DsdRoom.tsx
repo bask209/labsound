@@ -276,12 +276,12 @@ export function DsdListen({ locale }: { locale: Locale }) {
             {revealed && <button type="button" class="btn btn--solid" aria-pressed={now === 'P'}
               onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('dsd.hearPcm')}</button>}
           </div>
+          <p class="small note note--safety">{t('safety.short')}</p>
           <p class="small rooms-b-status" role="status" data-stamped={stamped}>{stamped ? t('engCore.passport.stamped') : !res && !err ? t('engRoomsB.dsd.loading') : ''}</p>
           {!prepared && err && <button type="button" class="btn" onClick={() => retry(attempt + 1)}>{t('engRoomsB.dsd.retry')}</button>}
         </div>
       </div>
       <p>{t('dsd.listenIntro')}</p>
-      <p class="small note note--safety">{t('safety.short')}</p>
       {res && revealed && <>
         <dl class="lw__nums dsd__facts">
           <div><dt>{t('dsd.fRate')}</dt><dd>{fmt(res.info.sampleRate / 1e6, 4)} MHz</dd></div>

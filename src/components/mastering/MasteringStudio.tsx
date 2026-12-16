@@ -236,6 +236,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--solid" aria-pressed={now === 'O'} disabled={!playingPair || starting} onClick={() => listen('O')}>{now === 'O' ? t('loudness.warStop') : t('mastering.hearO')}</button>
           <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!playingPair || starting} onClick={() => listen('P')}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
         </div>
+          <p class="small note note--safety">{t('safety.short')}</p>
           <p class="small rooms-b-status" role="status" data-stamped={stamped}>{stamped ? t('engCore.passport.stamped') : ''}</p>
           <p class="small" aria-live="polite">{!playingPair ? (busy ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
             ? t('engRoomsB.mastering.previous')
@@ -277,7 +278,6 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? t('loudness.warMeasuring')
           : match ? (matched ? t('mastering.matched', { r: fmt(residual!, 2) }) : t('mastering.noMatch'))
           : t('mastering.unmatched', { d: fmt((r!.staging.output.integratedLufs ?? 0) - (r!.staging.input.integratedLufs ?? 0), 1) })}</p>
-        <p class="small note note--safety">{t('safety.short')}</p>
         <table class="ms__table" data-testid="ms-table">
           <caption class="visually-hidden">{t('mastering.tableCaption')}</caption>
           <thead><tr><th scope="col"></th><th scope="col">{t('mastering.before')}</th><th scope="col">{t('mastering.after')}</th></tr></thead>

@@ -107,13 +107,20 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         </Predict>
         <div class="rooms-b-console">
           <p class="rooms-b-cue">{t('engRoomsB.hardware.compare')}</p>
-      <figure class="dv__fig"><div class="dv__meter" aria-hidden="true"><span ref={full} class="dv__full" /><span ref={bar} class="dv__eff" /></div>
-        <figcaption class="small">{t('hardware.dvMeter', { bits })}</figcaption></figure>
-      <div class="rooms-b-transport">
-        <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!ready && now !== 'D'} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
-        <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready && now !== 'V'} onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
-      </div>
-          <p class="small rooms-b-status" role="status" data-stamped={stamped}>{stamped ? t('engCore.passport.stamped') : busy ? t('loudness.warMeasuring') : ''}</p>
+          <figure class="dv__fig">
+            <div class="dv__meter" aria-hidden="true"><span ref={full} class="dv__full" /><span ref={bar} class="dv__eff" /></div>
+            <figcaption class="small">{t('hardware.dvMeter', { bits })}</figcaption>
+          </figure>
+          <div class="rooms-b-transport">
+            <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!ready && now !== 'D'}
+              onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('hardware.dvHearDirect')}</button>
+            <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready && now !== 'V'}
+              onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
+          </div>
+          <p class="small rooms-b-status" aria-live="polite" data-stamped={stamped}>
+            {stamped ? t('engCore.passport.stamped') : busy ? t('loudness.warMeasuring') : ''}
+          </p>
+          <p class="small note note--safety">{t('safety.short')}</p>
         </div>
       </div>
       <p>{t('hardware.dvIntro')}</p>
@@ -128,7 +135,6 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         <label class="lw__switch"><input type="checkbox" checked={dither} onChange={(e) => setDither((e.target as HTMLInputElement).checked)} /> <span>{t('hardware.dvDither')}</span></label>
       </div>
       <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
-      <p class="small note note--safety">{t('safety.short')}</p>
       <dl class="lw__nums dv__nums">
         <div><dt>{t('hardware.dvEff')}</dt><dd>{formatFixed(eff, 1, locale)} bit</dd></div>
         <div><dt>{t('hardware.dvSnr')}</dt><dd>{!ready ? '…' : snr!.db === null ? '—' : snr!.db === Infinity ? t('hardware.dvIdentical') : `${formatFixed(snr!.db, 1, locale)} dB`}</dd></div>
