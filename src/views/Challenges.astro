@@ -8,6 +8,7 @@ const { locale, routeId } = Astro.props;
 const d = dict(locale), g = d.games, nv = d.engNav;
 // Minutes are rough, first-play estimates; the cards are ordered from quickest to longest.
 const games = [
+  { id: 'challenge.daily', key: 'daily', min: 1, title: d.engGames.dailyTitle, body: d.engGames.dailyLede, color: 'lilac', glyph: '24 h' },
   { id: 'challenge.spot', key: 'spot', min: 1, title: d.spot.title, body: d.spot.lede, color: 'pink', glyph: '1 · 2' },
   { id: 'challenge.pitch', key: 'pitch', min: 1, title: g.pitchTitle, body: g.pitchLede, color: 'sky', glyph: 'Hz' },
   { id: 'challenge.codec', key: 'codec', min: 2, title: g.codecTitle, body: g.codecLede, color: 'mint', glyph: 'MP3?' },

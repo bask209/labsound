@@ -2056,6 +2056,7 @@ const en = {
       stereo: 'what stereo processing changes',
       beyondcd: 'if 24-bit really sounds different',
       detective: 'the spectrum fingerprint of each codec',
+      daily: 'which frequencies carry which part of a sound',
     },
     doors: {
       journeyKicker: 'Next stop on your journey',

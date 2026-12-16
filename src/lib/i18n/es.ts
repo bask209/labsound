@@ -2058,6 +2058,7 @@ const es: Dict = {
       stereo: 'qué cambia el procesado estéreo',
       beyondcd: 'si los 24 bits de verdad suenan distinto',
       detective: 'la huella en el espectro de cada códec',
+      daily: 'qué frecuencias llevan cada parte de un sonido',
     },
     doors: {
       journeyKicker: 'Siguiente parada de tu recorrido',
