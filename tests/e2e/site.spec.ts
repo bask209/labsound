@@ -576,10 +576,11 @@ test('Audio Lab: clearing the workspace leaves queued files unread', async ({ pa
 test('Frequency Universe: playback drives the explorer and the precise spectrogram; clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();
-  // Explorer: tour controls, axis-labelled stage, and a playhead position driven by the transport bus.
+  // The explorer opens on its CPU heatmap, with a playhead driven by the transport bus.
   const stage = page.locator('.sx__stage');
   await expect(stage).toHaveAttribute('aria-roledescription', 'interactive spectrogram');
-  await expect(page.getByRole('button', { name: /Take the tour|Pause tour|Resume tour/ })).toBeVisible();
+  await expect(stage).toHaveAttribute('data-cpu', '');
+  await expect(page.locator('.sx__map')).toBeVisible();
   // The precise 2D view is mounted on demand (formats lane change: it moved under "Measure precisely").
   await page.getByText('Measure precisely: 2D heatmap with a spectrum slice').click();
   await page.locator('.spectro__canvas').waitFor();

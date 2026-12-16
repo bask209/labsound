@@ -1997,6 +1997,13 @@ const es: Dict = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    uQuestion: '¿Dónde se ve un sonido intenso en el mapa?',
+    uBright: 'En las zonas más brillantes',
+    uHigh: 'Más arriba en el mapa',
+    uReveal: 'Las franjas brillantes muestran sonidos más intensos. La línea sigue tu posición en la grabación.',
+    uProbe: 'Elegiste este punto: {point}. El color indica la intensidad y la altura indica la frecuencia.',
+    uFlat: 'Ya puedes explorar el mapa en 2D.',
+    uHint: 'Toca el mapa para saltar a ese instante. Usa las flechas para explorar y Enter para saltar.',
     lQuestion: '¿Cuántas muestras cambiarán?',
     lNone: 'Ninguna',
     lSome: 'Al menos una',

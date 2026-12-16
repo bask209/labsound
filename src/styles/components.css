@@ -1140,3 +1140,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__preview figcaption { font-weight: 700; }
 .ll__preview .ff__plot { display: block; height: clamp(164px, 26vh, 235px); }
 .ll__run { min-height: 50px; }
+
+/* Play-first Frequency Universe transport */
+.fu .room-play__action .clip-player { padding: 0; border: 0; background: transparent; gap: 6px 12px; width: 100%; }
+.fu .clip-player__play, .fu .room-play__toggle { inline-size: 9rem; min-height: 50px; }
+.fu .clip-player__seek { min-width: 84px; flex-basis: 110px; }
+.fu .clip-player__safety { margin: 0; }

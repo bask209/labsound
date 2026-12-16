@@ -1995,6 +1995,13 @@ const en = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    uQuestion: 'Where does a strong sound show up on the map?',
+    uBright: 'In the brighter spots',
+    uHigh: 'Higher up the map',
+    uReveal: 'The bright streaks show stronger sound. The line tracks where you are in the recording.',
+    uProbe: 'You picked {point}. Colour shows strength there. Height shows pitch.',
+    uFlat: 'The 2D map is ready to explore.',
+    uHint: 'Tap the map to seek. Use the arrow keys to probe, then Enter to seek.',
     lQuestion: 'How many samples will change?',
     lNone: 'Zero',
     lSome: 'At least one',
