@@ -37,8 +37,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const [stamped, setStamped] = useState(false);
   const mounted = useRef(true);
   const pending = useRef(false);
-  const audioSettings = useRef<object>();
-  const settings = useMemo(() => ({ fs, bits, f, dither, oscillator }), [fs, bits, f, dither, oscillator]);
+  const audioSettings = useRef<object | undefined>(undefined);
   const main = useRef<HTMLCanvasElement>(null), err = useRef<HTMLCanvasElement>(null);
   const loop = useRef<LoopHandle | null>(null);
 
@@ -46,6 +45,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
   const ny = fs / 2;
   const atNyquist = f === ny;
   const oscillator = quadrature ? Math.cos : Math.sin;
+  const settings = useMemo(() => ({ fs, bits, f, dither, oscillator }), [fs, bits, f, dither, oscillator]);
   const apparent = `${formatNumber(Math.round(aliasFrequency(f, fs)), locale)} Hz`;
   const nyquist = `${formatNumber(ny, locale)} Hz`;
   const aliasReadout = atNyquist
