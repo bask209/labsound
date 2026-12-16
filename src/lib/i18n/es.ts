@@ -2004,6 +2004,14 @@ const es: Dict = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    lossy: {
+      question: '¿Con qué tasa de bits pesa menos el archivo?',
+      lower: 'Con la más baja',
+      higher: 'Con la más alta',
+      size: 'Tamaño del archivo',
+      switch: 'Cambiar a {rate} kbps',
+      reveal: 'A {lowRate} kbps ocupó {lowSize}. A {highRate} kbps, {highSize}. Vuelve a escuchar el mismo pasaje y fíjate en qué cambia.',
+    },
     perception: {
       question: '¿Qué nota sonará más aguda?',
       first: 'La primera',

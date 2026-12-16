@@ -2002,6 +2002,14 @@ const en = {
   //
   engRoomsB: {
     _lane: 'engRoomsB',
+    lossy: {
+      question: 'Which bitrate makes a smaller file?',
+      lower: 'Lower bitrate',
+      higher: 'Higher bitrate',
+      size: 'File size',
+      switch: 'Switch to {rate} kbps',
+      reveal: '{lowRate} kbps took {lowSize}. {highRate} kbps took {highSize}. Replay the same passage and listen for what changes.',
+    },
     perception: {
       question: 'Which note will sound higher?',
       first: 'First',

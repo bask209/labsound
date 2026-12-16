@@ -1177,3 +1177,18 @@ main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size
 .perception-b-notes span[data-active='true'] { background: var(--ink); color: var(--paper); }
 .perception-b-notes[data-revealed='true'] span:last-child { align-self: start; }
 .perception-b-practice a { display: inline-flex; align-items: center; min-height: 44px; }
+.lossy-b-opener .lc__deck {
+  position: static; padding: 0; border: 0; box-shadow: none; background: transparent;
+  grid-template-columns: minmax(108px, 1fr) minmax(0, 2fr); z-index: auto;
+}
+.lossy-b-opener .lc__play { min-height: 50px; padding-inline: 10px; }
+.lossy-b-opener .lc__slots { display: flex; flex-wrap: wrap; justify-self: start; }
+.lossy-b-opener .lc__slots button { min-width: 44px; padding-inline: 8px; }
+.lossy-b-opener .lossy-b-bitrate { justify-self: start; min-height: 44px; }
+.lossy-b-sizes { display: grid; gap: 3px 8px; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.lossy-b-sizes meter { inline-size: 100%; block-size: 14px; accent-color: var(--data-a); }
+.lossy-b-plots-anchor { height: 1px; }
+@media (max-width: 700px) {
+  .lossy-b-opener .lc__deck { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .lossy-b-opener .lc__slots { justify-self: stretch; }
+}
