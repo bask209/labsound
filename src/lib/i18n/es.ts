@@ -1972,6 +1972,54 @@ const es: Dict = {
     E_INTERNAL: 'Algo falló dentro de LabSound. Recargar la página suele resolverlo.',
     E_CONDITIONS_CHANGED: 'El volumen o la salida de audio cambió mientras empezaba la prueba. No se registró nada. Revisa tu configuración y vuelve a pulsar Comenzar la prueba.',
   },
+
+  // ---- Shared engagement strings (Opus).
+  engCore: {
+    predict: { guessLabel: 'Tu predicción', optional: 'Si quieres, adivina primero y luego pruébalo.', nowListen: 'Ahora pruébalo y compruébalo.', right: '¡Acertaste!', wrong: 'No exactamente. Esto es lo que pasó.' },
+    passport: { stamped: 'Sello de sala conseguido', count: '{n} de {total} salas' },
+  },
+
+  // ---- Engagement lane L1 audio reliability (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engAudio: {
+    _lane: 'engAudio',
+  },
+  //
+
+  // ---- Engagement lane L2 home, hub, navigation, passport (Sonnet). Add this lane's keys ONLY inside this block.
+  //
+  engNav: {
+    _lane: 'engNav',
+  },
+  //
+
+  // ---- Engagement lane L3a rooms: waves, fourier, frequency, microscope, stereo, lossless (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engRoomsA: {
+    _lane: 'engRoomsA',
+  },
+  //
+
+  // ---- Engagement lane L3b rooms: lossy, dsd, loudness, hardware, perception, mastering (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engRoomsB: {
+    _lane: 'engRoomsB',
+  },
+  //
+
+  // ---- Engagement lane L4 games and daily puzzle (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engGames: {
+    _lane: 'engGames',
+  },
+  //
+
+  // ---- Engagement lane L5 My Results, share card, Lab first result (Sonnet). Add this lane's keys ONLY inside this block.
+  //
+  engResults: {
+    _lane: 'engResults',
+  },
+  //
 };
 
 export default es;

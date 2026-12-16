@@ -1971,6 +1971,54 @@ const en = {
     E_INTERNAL: 'Something went wrong inside LabSound. Reloading the page usually helps.',
     E_CONDITIONS_CHANGED: 'The volume or the audio output changed while the test was starting. Nothing was recorded. Check your setup and select Begin test again.',
   },
+  // ---- Shared engagement strings (Opus).
+  engCore: {
+    predict: { guessLabel: 'Your guess', optional: 'Guess first if you like, then try it.', nowListen: 'Now try it and see.', right: 'You called it.', wrong: 'Not quite. Here is what happened.' },
+    passport: { stamped: 'Room stamp earned', count: '{n} of {total} rooms' },
+  },
+
+  // ---- Engagement lane L1 audio reliability (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engAudio: {
+    _lane: 'engAudio',
+  },
+  //
+
+  // ---- Engagement lane L2 home, hub, navigation, passport (Sonnet). Add this lane's keys ONLY inside this block.
+  //
+  engNav: {
+    _lane: 'engNav',
+  },
+  //
+
+  // ---- Engagement lane L3a rooms: waves, fourier, frequency, microscope, stereo, lossless (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engRoomsA: {
+    _lane: 'engRoomsA',
+  },
+  //
+
+  // ---- Engagement lane L3b rooms: lossy, dsd, loudness, hardware, perception, mastering (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engRoomsB: {
+    _lane: 'engRoomsB',
+  },
+  //
+
+  // ---- Engagement lane L4 games and daily puzzle (Sol). Add this lane's keys ONLY inside this block.
+  //
+  engGames: {
+    _lane: 'engGames',
+  },
+  //
+
+  // ---- Engagement lane L5 My Results, share card, Lab first result (Sonnet). Add this lane's keys ONLY inside this block.
+  //
+  engResults: {
+    _lane: 'engResults',
+  },
+  //
+
 } as const;
 
 type Widen<T> = T extends string ? string : { [K in keyof T]: Widen<T[K]> };
