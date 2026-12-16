@@ -27,7 +27,7 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
   <section class="wrap atlas-wrap" aria-labelledby="atlas-title">
     <h2 id="atlas-title" class="atlas-title">{d.atlas.title}</h2>
     <p class="atlas-lede">{d.atlas.lede}</p>
-    <MuseumAtlas client:visible locale={locale} />
+    <MuseumAtlas client:load locale={locale} />
   </section>
   <section id="rooms" class="museum-rooms" aria-labelledby="rooms-title">
     <h2 id="rooms-title" class="wrap museum-rooms__title">{w.museumPick}</h2>
