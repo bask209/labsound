@@ -1121,3 +1121,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ff .room-play__visual .ff__plot { display: block; height: clamp(145px, 25vh, 240px); }
 .ff__extra { min-height: 50px; }
 .ff__stage { margin-top: var(--s-4); }
+
+/* Play-first Digital Microscope */
+.mic > .room-play { grid-column: 1 / -1; }
+.mic .mic__scope canvas { display: block; height: clamp(174px, 28vh, 255px); }
+.mic .mic__lens { pointer-events: none; }
+.mic__preset { min-height: 50px; }

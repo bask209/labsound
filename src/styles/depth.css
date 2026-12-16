@@ -82,7 +82,8 @@ html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-
 .room-intro.room-intro--play { padding: clamp(12px, 2vh, 24px) 0; }
 .room-intro--play .room-intro__inner { display: block; }
 .room-intro--play h1 { max-width: none; font-size: var(--step-2); }
-.room-opener { padding-block: var(--s-4); }
+.room-body.room-body--play { padding-top: var(--s-4); }
+.room-body > .room-section.room-opener:first-child { padding: 0 0 var(--s-4); background: none; color: var(--ink); box-shadow: none; }
 .room-why { margin-block: var(--s-3); }
 .room-why summary { width: fit-content; min-height: 44px; padding: 10px 16px; font-weight: 700; cursor: pointer; border-radius: var(--radius-control); background: var(--paper); border: 1px solid var(--line-strong); }
 .room-why > div { max-width: 70ch; padding-block: var(--s-3); }

@@ -57,15 +57,16 @@ const related = p.related.map((id) => {
       </>}
     </div>
   </header>
+  {!playFirst && <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>}
+  <div class:list={['wrap', 'room-body', { 'room-body--play': playFirst }]} data-depth-scope>
   {playFirst && <>
-    <section class="wrap room-opener" aria-label={p.title} data-depth-scope><slot name="opener" /></section>
-    <details class="wrap room-why">
+    <section class="room-section room-opener" aria-label={p.title}><slot name="opener" /></section>
+    <details class="room-why">
       <summary>{p.whyLabel ?? d.exhibit.whatYouCanConclude}</summary>
       <div data-glossary-scope><h2>{p.question}</h2><p>{p.intro}</p></div>
     </details>
+    <div class="room-depth"><DepthSwitch client:load locale={p.locale} /></div>
   </>}
-  <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>
-  <div class="wrap room-body" data-depth-scope>
     <slot />
   </div>
   <section class="wrap room-close" aria-label={d.common.limitations}>

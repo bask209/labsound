@@ -1518,7 +1518,7 @@ const en = {
     zoom: 'Zoom',
     zoomOut: '{n} samples in view ({ms} ms)',
     hear: 'Hear it at {bits} bits',
-    hearNote: 'Plays a 0.5-amplitude tone quantized at this bit depth (at 48 kHz, tones above 20 kHz are capped at 20 kHz). At very low bit depths you hear the error as distortion or hiss.',
+    hearNote: 'The quiet playback reconstructs the quantized samples at the selected sample rate. At very low bit depths, the error can sound like distortion or hiss.',
     errorSpectrum: 'Spectrum of the quantization error for a full-scale 997.3 Hz tone (8192 samples, rectangular window)',
     explore: 'Move the signal above half the sample rate and watch it turn into a lower tone. Lower the bit depth to see rounding error appear.',
     understand: 'The sampling theorem says a signal containing only frequencies below fs/2 is fully determined by its samples. Quantization is a separate step: each extra bit halves the step size, about 6 dB less noise.',
@@ -1995,6 +1995,14 @@ const en = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    mQuestion: 'Can fewer samples make the pitch drop?',
+    mYes: 'Yes, it can drop',
+    mNo: 'No, pitch stays put',
+    mDemo: 'Try 8 kHz sampling',
+    mPlay: 'Play the sampled tone',
+    mReveal: 'You sampled a {input} Hz tone at {rate} kHz. Above half the sample rate, it folds to {heard} Hz.',
+    mBits: 'You heard the tone with {bits}-bit samples. Fewer bits give each sample fewer possible levels.',
+    mRate: 'You sampled at {rate} kHz. The pitch stayed put because the tone is below half that rate.',
     fQuestion: 'Can one extra tone change this wave?',
     fChange: 'It changes shape',
     fSame: 'It stays the same',

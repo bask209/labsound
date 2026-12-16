@@ -1519,7 +1519,7 @@ const es: Dict = {
     zoom: 'Zoom',
     zoomOut: '{n} muestras a la vista ({ms} ms)',
     hear: 'Escuchar a {bits} bits',
-    hearNote: 'Reproduce un tono de amplitud 0,5 cuantizado con esta profundidad de bits (a 48 kHz, los tonos por encima de 20 kHz se limitan a 20 kHz). Con muy pocos bits, el error se oye como distorsión o siseo.',
+    hearNote: 'La reproducción a bajo volumen reconstruye las muestras cuantizadas a la tasa elegida. Con muy pocos bits, el error se puede oír como distorsión o siseo.',
     errorSpectrum: 'Espectro del error de cuantización para un tono de 997,3 Hz a escala completa (8192 muestras, ventana rectangular)',
     explore: 'Sube la señal por encima de la mitad de la frecuencia de muestreo y mira cómo se convierte en un tono más grave. Baja la profundidad de bits para ver aparecer el error de redondeo.',
     understand: 'El teorema de muestreo dice que una señal que solo contiene frecuencias por debajo de fs/2 queda determinada por completo por sus muestras. La cuantización es un paso aparte: cada bit adicional reduce el paso a la mitad, unos 6 dB menos de ruido.',
@@ -1997,6 +1997,14 @@ const es: Dict = {
   //
   engRoomsA: {
     _lane: 'engRoomsA',
+    mQuestion: '¿Puede bajar el tono si tomas menos muestras?',
+    mYes: 'Sí, puede bajar',
+    mNo: 'No, se mantiene',
+    mDemo: 'Probar muestreo a 8 kHz',
+    mPlay: 'Reproducir el tono muestreado',
+    mReveal: 'Muestreaste un tono de {input} Hz a {rate} kHz. Al superar la mitad de esa tasa, el tono se pliega a {heard} Hz.',
+    mBits: 'Escuchaste el tono con muestras de {bits} bits. Con menos bits, cada muestra tiene menos niveles posibles.',
+    mRate: 'Muestreaste a {rate} kHz. El tono se mantuvo porque su frecuencia está por debajo de la mitad de esa tasa.',
     fQuestion: '¿Puede un tono extra cambiar esta onda?',
     fChange: 'Cambia de forma',
     fSame: 'Sigue igual',
