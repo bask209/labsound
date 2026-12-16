@@ -7,14 +7,18 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
-import { translate, pathFor, formatFixed } from '../../lib/i18n';
+import { translate, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { averageSpectrum, bandEdge } from '../../lib/dsp/avgspec';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 
+import { recordPractice } from '../../lib/engagement/practice';
+import PracticeResult, { type PracticeResultData } from './PracticeResult';
+
 const SUSPECTS = ['flac', 'mp3-128', 'mp3-320', 'aac-128', 'opus-64', 'vorbis-q3'];
-const LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'vorbis-q3': 'Vorbis q3' };
+const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'vorbis-q3': 'Vorbis q3' };
 const ROUNDS = 5;
+const INCONCLUSIVE = 'inconclusive';
 const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const shuffle = <T,>(a: T[]) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = rnd(i + 1); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 type Spec = { freqs: Float64Array; db: Float64Array; edge: number };
@@ -38,30 +42,40 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
   const [mystery, setMystery] = useState<Spec | null>(null);
   const [master, setMaster] = useState<Spec | null>(null);
   const [clipId, setClipId] = useState('');
+  const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const cv = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
 
-  async function prepare() {
+  async function prepare(index: number) {
     setState('preparing'); setPicked(null); setErr(null);
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
-        const clip = clips[rnd(clips.length)], v = SUSPECTS[rnd(SUSPECTS.length)];
+        const clip = clips[rnd(clips.length)], v = index === 0 ? 'flac' : SUSPECTS[rnd(SUSPECTS.length)];
         const variant = clip.variants.find((x) => x.id === v); if (!variant) continue;
         const [m, x] = await Promise.all([loadVariant(clip, clip.variants.find((y) => y.id === 'flac')!), loadVariant(clip, variant)]);
         const sm = spec(m.float, m.sampleRate), sx = spec(x.float, x.sampleRate);
         if (!sm || !sx) continue;
-        setMaster(sm); setMystery(sx); setTruth(v); setClipId(clip.id);
-        setOptions(shuffle([v, ...shuffle(SUSPECTS.filter((s) => s !== v)).slice(0, 3)]));
+        setMaster(sm); setMystery(sx); setClipId(clip.id);
+        setTruth(index === 0 ? INCONCLUSIVE : v);
+        setOptions(index === 0
+          ? ['flac', 'mp3-320', INCONCLUSIVE]
+          : shuffle([v, ...shuffle(SUSPECTS.filter((s) => s !== v)).slice(0, 3)]));
         setState('case'); return;
       } catch { /* e.g. AAC not decodable in this browser: try another case */ }
     }
     setErr('E_DECODE_FAILED'); setState('idle');
   }
-  const start = () => { setRound(0); setScore(0); prepare(); };
+  const start = () => { setRound(0); setScore(0); void prepare(0); };
   const pick = (o: string) => { setPicked(o); if (o === truth) setScore((s) => s + 1); setState('feedback'); };
-  const next = () => { if (round + 1 < ROUNDS) { setRound(round + 1); prepare(); } else setState('done'); };
+  const next = () => {
+    if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(round + 1); }
+    else {
+      setResult(recordPractice({ game: 'detective', score: score, total: ROUNDS }));
+      setState('done');
+    }
+  };
 
   useEffect(() => {
     const c = cv.current; if (!c || !mystery || !master) return;
@@ -77,11 +91,15 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
   const kHz = (v: number) => formatFixed(v / 1000, 1, locale);
   const clue = () => {
     if (!mystery || !master) return '';
+    if (truth === INCONCLUSIVE) return t('engGames.detectiveWhy');
     if (truth === 'flac' && master.edge < 15000) return t('cdet.clueBandLimitedLossless', { e: kHz(master.edge) });
     if (mystery.edge > master.edge + 1500) return t('cdet.clueAdded', { e: kHz(mystery.edge), m: kHz(master.edge) });
     if (master.edge - mystery.edge > 1500) return t('cdet.clueCut', { e: kHz(mystery.edge), m: kHz(master.edge) });
     return t('cdet.clueSame', { e: kHz(mystery.edge) });
   };
+
+  const label = (id: string) => id === INCONCLUSIVE ? t('engGames.detectiveInconclusive') : id === 'flac' ? t('engGames.flac') : LABEL[id];
+  const question = t(truth === INCONCLUSIVE ? 'engGames.detectiveQuestion' : 'cdet.question');
 
   return (
     <section class="abx spot cdet" aria-live="polite">
@@ -96,27 +114,23 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
             <canvas ref={cv} class="ff__plot" role="img" aria-label={t('cdet.chartLabel', { e: kHz(mystery.edge), m: kHz(master.edge) })} />
             <figcaption class="small"><span class="k k--muted">{t('cdet.master')}</span> · <span class="k k--s">{t('cdet.mystery')}</span> · {t('cdet.edgeReadout', { e: kHz(mystery.edge), m: kHz(master.edge) })}</figcaption>
           </figure>
-          <p>{t('cdet.question')}</p>
-          <div class="cluster" role="group" aria-label={t('cdet.question')}>
-            {options.map((o) => <button type="button" class={`btn${state === 'feedback' && o === truth ? ' btn--solid' : ''}`} disabled={state === 'feedback'} onClick={() => pick(o)}>{LABEL[o]}</button>)}
+          <p>{question}</p>
+          <div class="cluster" role="group" aria-label={question}>
+            {options.map((o) => <button type="button" class={`btn${state === 'feedback' && o === truth ? ' btn--solid' : ''}`} disabled={state === 'feedback'} onClick={() => pick(o)}>{label(o)}</button>)}
           </div>
           {state === 'feedback' && (
             <div class="spot__fb">
-              <p class="ld__big">{picked === truth ? t('cdet.right', { c: LABEL[truth] }) : t('cdet.wrong', { c: LABEL[truth] })}</p>
+              <p class="ld__big">{truth === INCONCLUSIVE ? label(truth) : t(picked === truth ? 'cdet.right' : 'cdet.wrong', { c: label(truth) })}</p>
               <p>{clue()}</p>
-              <button type="button" class="btn btn--solid" onClick={next}>{t('spot.next')}</button>
+              <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
             </div>
           )}
         </>
       )}
-      {state === 'done' && (
-        <div class="spot__fb">
-          <p class="abx__score">{t('cdet.final', { k: score, n: ROUNDS })}</p>
-          <p>{t('cdet.explain')}</p>
-          <div class="cluster"><button type="button" class="btn btn--solid" onClick={start}>{t('spot.again')}</button>
-            <a class="btn" href={pathFor('exhibit.lossy', locale)}>{t('cdet.toRoom')}</a></div>
-        </div>
-      )}
+      {state === 'done' && result && <PracticeResult locale={locale} score={score} total={ROUNDS} result={result}
+        next="exhibit.lossy" invitation={t('cdet.toRoom')} onAgain={() => setState('idle')}>
+        <p>{t('cdet.explain')}</p>
+      </PracticeResult>}
     </section>
   );
 }

@@ -714,7 +714,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
 test('games: guess the codec gives feedback; frequency hunter scores in cents; memory plays a melody', async ({ page }) => {
   await page.goto('/en/challenges/guess-the-codec');
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByText('Which version is the mystery?')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Which codec made the mystery version?')).toBeVisible({ timeout: 45_000 });
   await page.locator('.game__options button').first().click();
   await expect(page.locator('.game__fb')).toContainText(/Correct|It was/);
   await page.goto('/en/challenges/frequency-hunter');
@@ -959,15 +959,19 @@ test('connected journey: Lossy room pair opens preloaded in the Audio Lab (no UR
   await expect(page.locator('.lab__list')).toContainText('Opus 64');
 });
 
-test('Volume illusion: five rounds of identical audio, then an honest reveal', async ({ page }) => {
+test('Volume illusion: preference and loudness are scored separately across five rounds', async ({ page }) => {
   await page.goto('/en/challenges/volume-illusion');
   await page.getByRole('button', { name: 'Start five rounds' }).click();
   for (let i = 0; i < 5; i++) {
     await expect(page.getByText(`Round ${i + 1} of 5`)).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: i % 2 ? 'Version 1 sounds better' : 'They sound the same' }).click();
+    await page.getByRole('button', { name: 'Version 1 is louder' }).click();
+    await expect(page.locator('.vi')).toContainText('exact same file');
+    await page.getByRole('button', { name: i === 4 ? 'See result' : 'Next round' }).click();
   }
-  await expect(page.locator('.vi')).toContainText('exact same file');
-  await expect(page.locator('.vi .abx__score')).toContainText('out of 2');
+  await expect(page.locator('.vi .game__finish')).toContainText(/preferred the louder copy .* out of 2/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'volume', total: 5 });
 });
 
 test('Stereo detective: four cases with find + name steps and a final score', async ({ page }) => {
@@ -978,9 +982,9 @@ test('Stereo detective: four cases with find + name steps and a final score', as
     await page.getByRole('button', { name: 'Version 1 was altered' }).click();
     await page.getByRole('button', { name: 'Folded to mono' }).click();
     await expect(page.locator('.sd .spot__fb')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: i === 3 ? 'See result' : 'Next round' }).click();
   }
-  await expect(page.locator('.sd .abx__score')).toContainText('of 4 cases');
+  await expect(page.locator('.sd .game__finish')).toContainText('of 4 cases');
 });
 
 test('Beyond CD: CD version is built in the browser and the measured difference is shown', async ({ page }) => {
@@ -1012,8 +1016,8 @@ test('Codec detective: evidence chart with measured band edges, then a clue', as
   await page.getByRole('button', { name: 'Open five cases' }).click();
   await expect(page.getByText('Case 1 of 5')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.cdet figcaption')).toContainText('measured upper band edge');
-  await page.locator('.cdet .cluster button').first().click();
-  await expect(page.locator('.cdet .spot__fb')).toContainText(/Clue|Trap/);
+  await page.getByRole('button', { name: 'Insufficient evidence' }).click();
+  await expect(page.locator('.cdet .spot__fb')).toContainText('the two curves overlap');
 });
 
 test('Audio Quality Center: library-rate row is labelled inferred and OS rate as unavailable', async ({ page }) => {

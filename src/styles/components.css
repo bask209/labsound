@@ -1127,3 +1127,15 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .spot__pad[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #1A0B47; }
 .spot__answer--right { --btn-bg: var(--mint); --btn-bd: var(--mint); --btn-fg: #1A0B47; }
 .spot__reveal { display: grid; gap: .25rem; }
+.game .btn, .spot .btn { min-height: 44px; }
+.game .btn[aria-pressed='true'] { outline: 2px solid var(--focus); outline-offset: 2px; }
+.game__slider input[type='range'] { min-height: 44px; }
+.memory__steps { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: .25rem 0 0; list-style: none; }
+.memory__steps li { background: var(--wall); border: 1px solid var(--line); min-width: 1.7em; text-align: center; border-radius: .4rem; font-weight: 700; }
+.memory__steps .memory__step--miss { background: var(--lemon); border-color: #1A0B47; color: #1A0B47; }
+.memory__pads { max-width: 410px; }
+.memory__pad { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .memory__pad, .spot__pad { transition: none; }
+  .memory__pad.is-lit, .spot__pad:hover, .spot__pad:active { transform: none; }
+}
