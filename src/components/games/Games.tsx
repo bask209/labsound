@@ -211,6 +211,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   const signedCents = `${roundedCents > 0 ? '+' : ''}${formatNumber(roundedCents, locale)}`;
   const score = history.filter((error) => error <= tolerance).length;
   const median = [...history].sort((a, b) => a - b)[Math.floor(history.length / 2)];
+  const previousRounds = done ? history.slice(0, -1) : history;
   function advance() {
     stopAll();
     if (history.length < ROUNDS) start();
@@ -274,6 +275,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
               </div>
             </div>
           )}
+          {previousRounds.length > 0 && <p class="small pitch__history">{t('games.pitchHistory')} {previousRounds.map((c) => `${formatNumber(Math.round(c), locale)} ¢`).join(' · ')}</p>}
         </>
       )}
     </section>
