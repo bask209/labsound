@@ -51,7 +51,6 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const [heardBoth, setHeardBoth] = useState(false);
   const [starting, setStarting] = useState(false);
   const [active, setActive] = useState<number | null>(null);
-  const [stamped, setStamped] = useState(false);
   const [guessReveal, setGuessReveal] = useState(false);
   const firstPlay = useRef<HTMLButtonElement>(null);
   const revealTitle = useRef<HTMLHeadingElement>(null);
@@ -162,7 +161,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
     if (idx + 1 < PAIRS) setIdx(idx + 1);
     else if (phase === 'r1') { setIdx(0); setPhase('r2'); }
     else {
-      if ([...r1, ...list].some((pair) => pair.choice === 1 || pair.choice === 2) && stampRoom('exhibit.loudness')) setStamped(true);
+      if ([...r1, ...list].some((pair) => pair.choice === 1 || pair.choice === 2)) stampRoom('exhibit.loudness');
       setGuessReveal(true);
       setPhase('reveal');
     }
@@ -198,10 +197,11 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         <div hidden={phase === 'r1' || phase === 'r2'} class="loudness-b-framing">
           <div class="rooms-b-opener">
             <Predict locale={locale} question={t('engRoomsB.loudness.question')} options={[
-              { id: 'choices', label: t('engRoomsB.loudness.choices') },
-              { id: 'volume', label: t('engRoomsB.loudness.volume') },
-            ]} correct="choices" revealed={guessReveal}>
-              {t('engRoomsB.loudness.summary', { n: answered1 + answered2 })}
+              { id: 'louder', label: t('engRoomsB.loudness.louder') },
+              { id: 'quieter', label: t('engRoomsB.loudness.quieter') },
+              { id: 'neither', label: t('engRoomsB.loudness.neither') },
+            ]} correct={answered1 > 0 ? (k1 * 2 > answered1 ? 'louder' : k1 * 2 < answered1 ? 'quieter' : 'neither') : undefined} revealed={guessReveal && answered1 > 0}>
+              {t('engRoomsB.loudness.summary', { k: k1, n: answered1, db: formatNumber(LOUD_DB - QUIET_DB, locale) })}
             </Predict>
             {phase === 'intro' && <div class="rooms-b-console">
               <p class="rooms-b-cue">{t('engRoomsB.loudness.rounds')}</p>
@@ -244,14 +244,13 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         {phase === 'reveal' && (
           <div class="ld__reveal">
             <h3 tabIndex={-1} ref={revealTitle}>{t('loudness.revealTitle')}</h3>
-            {stamped && <p class="rooms-b-status small" role="status" data-stamped="true">{t('engCore.passport.stamped')}</p>}
             <p class="ld__big">{t('loudness.reveal1', { db: formatNumber(LOUD_DB - QUIET_DB, locale), k: k1, n: answered1, skipped: skipped1 })}</p>
             <p class="small">{answered1 >= MIN_PROBABILITY_PAIRS
               ? t('loudness.pValue', { k: k1, n: answered1, p: formatNumber(binomialTail(k1, answered1), locale, { maximumSignificantDigits: 3 }) })
               : t('loudness.minimumPairs', { n: MIN_PROBABILITY_PAIRS })}</p>
             <p>{t('loudness.reveal2', { a: r2a, b: answered2 - r2a, n: answered2, skipped: skipped2 })}</p>
             <p class="note">{t('loudness.revealExplain')}</p>
-            <button type="button" class="btn" onClick={() => { setGuessReveal(false); setStamped(false); setPhase('intro'); }}>{t('loudness.restart')}</button>
+            <button type="button" class="btn" onClick={() => { setGuessReveal(false); setPhase('intro'); }}>{t('loudness.restart')}</button>
           </div>
         )}
         {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}

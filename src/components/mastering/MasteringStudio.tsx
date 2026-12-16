@@ -15,6 +15,7 @@ import { translate, formatDb, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { truePeakOversamplingFactor } from '../../lib/loudness/bs1770';
 import { useComparisonPlayback } from '../useComparisonPlayback';
+import { getEngine, currentOwner } from '../../lib/state/session';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
 import type { MasteringStage, GainStagingMeasurement } from '../../lib/mastering';
 
@@ -76,7 +77,6 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const { now, hear, stop, reset } = useComparisonPlayback('mastering', playingPair?.prepared ?? null, setErr);
   const [reveal, setReveal] = useState<Render | null>(null);
-  const [stamped, setStamped] = useState(false);
   const [starting, setStarting] = useState(false);
   const heard = useRef<{ render: Render; sides: Set<'O' | 'P'> } | null>(null);
 
@@ -140,7 +140,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
 
   // Keep the currently audible version stable while a preview or full render finishes.
   useEffect(() => {
-    if (now || starting || !src || !rendered || rendered.key !== key || !rendered.playback) return;
+    // A looping short preview is replaced as soon as the full render is ready; a full render is never swapped mid-play.
+    if ((now && !playingPair?.render.preview) || starting || !src || !rendered || rendered.key !== key || !rendered.playback) return;
     if (playingPair?.render === rendered) return;
     const side = (float: Float32Array[], gain: number) => ({
       audio: { sourceId: 'mastering', sampleRate: src.rate, channels: 2, frames: float[0].length, float, bitsPerSample: null },
@@ -160,9 +161,24 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     heard.current.sides.add(now);
     if (heard.current.sides.size === 2) {
       setReveal(current);
-      if (stampRoom('exhibit.mastering')) setStamped(true);
+      stampRoom('exhibit.mastering');
     }
   }, [now]);
+
+  // The 1.25 s preview loops (smoothed at the seam) while the visitor compares, instead of stopping by itself.
+  useEffect(() => {
+    if (!now || !playingPair?.render.preview) return;
+    const frames = playingPair.prepared.O.audio.frames, rate = playingPair.prepared.O.audio.sampleRate;
+    let dead = false, off: (() => void) | undefined;
+    getEngine().then((engine) => {
+      if (dead) return;
+      off = engine.onState((s) => {
+        if (s.status !== 'playing' || s.loop || currentOwner() !== 'mastering') return;
+        try { engine.setLoop({ start: 0, end: Math.floor((frames * s.contextRate) / rate) - 1, sampleRate: s.contextRate }, 'click-reduced'); } catch { /* the preview then plays once */ }
+      });
+    }).catch(() => {});
+    return () => { dead = true; off?.(); };
+  }, [now, playingPair]);
 
   async function listen(side: 'O' | 'P') {
     if (now === side) { stop(); return; }
@@ -237,8 +253,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!playingPair || starting} onClick={() => listen('P')}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
         </div>
           <p class="small note note--safety">{t('safety.short')}</p>
-          <p class="small rooms-b-status" role="status" data-stamped={stamped}>{stamped ? t('engCore.passport.stamped') : ''}</p>
-          <p class="small" aria-live="polite">{!playingPair ? (busy ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
+                    <p class="small" aria-live="polite">{!playingPair ? (busy ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
             ? t('engRoomsB.mastering.previous')
             : playingPair.render.preview
               ? t(match && playingPair.render.playback?.residual != null && playingPair.render.playback.residual <= 0.1

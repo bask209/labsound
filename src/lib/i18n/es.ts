@@ -2159,11 +2159,12 @@ const es: Dict = {
       measure: 'Medir la percepción del tono',
     },
     loudness: {
-      question: '¿Qué cuenta esta comparación?',
-      choices: 'Mis elecciones',
-      volume: 'El volumen del equipo',
+      question: 'Si dos copias solo difieren en 1 dB, ¿cuál elegirás?',
+      louder: 'La más fuerte',
+      quieter: 'La más suave',
+      neither: 'Sin un patrón claro',
       rounds: 'Dos rondas de seis pares',
-      summary: 'El resultado recoge tus {n} elecciones entre las dos rondas.',
+      summary: 'En la ronda 1 elegiste la copia más fuerte {k} de {n} veces. Solo sonaba {db} dB más fuerte. En la ronda 2 verás cómo eliges cuando las dos copias son idénticas.',
     },
     dsd: {
       question: '¿DSF y DFF guardan los mismos bits?',

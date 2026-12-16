@@ -78,14 +78,13 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
 
   const compared = useRef<{ pair: typeof prepared; sides: Set<'D' | 'V'> }>({ pair: null, sides: new Set() });
   const [reveal, setReveal] = useState<typeof prepared>(null);
-  const [stamped, setStamped] = useState(false);
   useEffect(() => {
     if (!now || !prepared) return;
     if (compared.current.pair !== prepared) compared.current = { pair: prepared, sides: new Set() };
     compared.current.sides.add(now);
     if (compared.current.sides.size === 2) {
       setReveal(prepared);
-      if (stampRoom('exhibit.hardware')) setStamped(true);
+      stampRoom('exhibit.hardware');
     }
   }, [now]);
 
@@ -117,8 +116,8 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
             <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready && now !== 'V'}
               onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
           </div>
-          <p class="small rooms-b-status" aria-live="polite" data-stamped={stamped}>
-            {stamped ? t('engCore.passport.stamped') : busy ? t('loudness.warMeasuring') : ''}
+          <p class="small rooms-b-status" aria-live="polite">
+            {busy ? t('loudness.warMeasuring') : ''}
           </p>
           <p class="small note note--safety">{t('safety.short')}</p>
         </div>

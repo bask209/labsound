@@ -2157,11 +2157,12 @@ const en = {
       measure: 'Pitch measurement',
     },
     loudness: {
-      question: 'What will this comparison count?',
-      choices: 'My choices',
-      volume: 'My device volume',
+      question: 'When two copies differ by just 1 dB, which will you pick?',
+      louder: 'The louder one',
+      quieter: 'The quieter one',
+      neither: 'No clear pattern',
       rounds: 'Two rounds of six pairs',
-      summary: 'Your result counts {n} choices across both rounds.',
+      summary: 'In round 1 you picked the louder copy {k} of {n} times. It was only {db} dB louder. Round 2 then shows how you chose when both copies were identical.',
     },
     dsd: {
       question: 'Do DSF and DFF carry the same bits?',

@@ -188,7 +188,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
   const [prepared, setPrepared] = useState<Record<'D' | 'P', ListenSide> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [stamped, setStamped] = useState(false);
+  const heardSides = useRef({ D: false, P: false });
   const { now, hear, stop } = useComparisonPlayback('dsd-listen', prepared, setErr);
 
   useEffect(() => {
@@ -245,7 +245,12 @@ export function DsdListen({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (now !== 'D') return;
     setRevealed(true);
-    if (stampRoom('exhibit.dsd')) setStamped(true);
+  }, [now]);
+  // The stamp needs the converted DSD heard and the PCM original heard to compare it with.
+  useEffect(() => {
+    if (now !== 'D' && now !== 'P') return;
+    heardSides.current[now] = true;
+    if (heardSides.current.D && heardSides.current.P) stampRoom('exhibit.dsd');
   }, [now]);
 
   const bits = res ? Array.from(res.info.bitsAt(0, Math.floor(res.info.sampleRate / 2), 48)) : [];
@@ -277,7 +282,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
               onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('dsd.hearPcm')}</button>}
           </div>
           <p class="small note note--safety">{t('safety.short')}</p>
-          <p class="small rooms-b-status" role="status" data-stamped={stamped}>{stamped ? t('engCore.passport.stamped') : !res && !err ? t('engRoomsB.dsd.loading') : ''}</p>
+          <p class="small rooms-b-status" role="status">{!res && !err ? t('engRoomsB.dsd.loading') : ''}</p>
           {!prepared && err && <button type="button" class="btn" onClick={() => retry(attempt + 1)}>{t('engRoomsB.dsd.retry')}</button>}
         </div>
       </div>
