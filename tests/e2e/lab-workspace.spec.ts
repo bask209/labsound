@@ -31,8 +31,8 @@ const locales = [
   { route: '/es/laboratorio', panes: ['Panel de archivos', 'Inspector de mediciones'], tabs: ['Archivo', 'Sonoridad', 'Espectro', 'Comparar', 'Procedencia'], window: 'Intervalo de tiempo visible', abx: /ABX/ },
 ] as const;
 
-async function visit(page: Page, route: string, width = 1440) {
-  await page.setViewportSize({ width, height: 900 });
+async function visit(page: Page, route: string, width = 1440, height = 900) {
+  await page.setViewportSize({ width, height });
   await page.addInitScript(() => localStorage.setItem('labsound.gpu-display', 'cpu'));
   await page.goto(route);
   await page.locator('.wf--files').click();
@@ -179,7 +179,10 @@ for (const locale of locales) {
     });
 
     test('wheel and keyboard preserve the grid probe and both views share the panned interval', async ({ page }) => {
-      await visit(page, locale.route);
+      // The probe is placed by pixel. At 900 px the plot is 224 px tall, so one pixel spans ~48 Hz near the tone,
+      // more than the one-bin tolerance below: the result then depended on sub-pixel placement (it flipped when
+      // content above the plot moved by 40 px). A 1,200 px window gives a 524 px plot, ~20 Hz per pixel.
+      await visit(page, locale.route, 1440, 1200);
       await upload(page);
       const canvas = page.locator('.spectro__canvas');
       const plot = page.locator('.lab__spectro-overlay');
