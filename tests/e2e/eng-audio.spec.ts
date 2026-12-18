@@ -166,3 +166,26 @@ for (const [width, height] of [[1440, 900], [1280, 800], [390, 844], [360, 780]]
     });
   }
 }
+
+test('a slow audio start still plays the key press (no second press needed)', async ({ page }) => {
+  // Busy devices and some Firefox builds take over a second to resume audio. The press must survive that.
+  await page.addInitScript(() => {
+    // Contexts report 'suspended' until a resume that takes 1.5 s has completed (CI Chromium would otherwise start running).
+    const stateOf = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+    const resumed = new WeakSet<object>();
+    Object.defineProperty(BaseAudioContext.prototype, 'state', {
+      configurable: true,
+      get(this: BaseAudioContext) { const s = stateOf.call(this); return s === 'running' && !resumed.has(this) ? 'suspended' : s; },
+    });
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = function (this: AudioContext) {
+      return new Promise<void>((done, fail) => setTimeout(() => resume.call(this).then(() => { resumed.add(this); done(); }, fail), 1500));
+    };
+  });
+  await page.goto('/en');
+  await expect(page.locator('astro-island:has(.pad)')).not.toHaveAttribute('ssr', { timeout: 15_000 });
+  const pad = page.getByRole('application', { name: /Sound pad/ });
+  await pad.focus();
+  await page.keyboard.press('Space');
+  await expect(pad).toHaveAttribute('aria-label', /Playing\./, { timeout: 5_000 });
+});

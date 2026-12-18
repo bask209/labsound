@@ -40,6 +40,7 @@ function padOutput(ctx: AudioContext): WaveShaperNode {
   return output;
 }
 const ACTIVATION_WAIT_MS = 650;
+const LATE_START_MS = 4000;
 const SLIDE_PX = 18;
 type Gesture = {
   mode: 'held' | 'released' | 'keyboard';
@@ -99,10 +100,13 @@ export default function SoundPad({ locale }: { locale: Locale }) {
   useEffect(() => () => { stop(); clearTimeout(settle.current); }, []);
 
   const activate = (request: Gesture) => {
+    const started = performance.now();
     const current = () => gesture.current === request && stopAllGeneration() === request.generation;
     // Call resume in the event handler's trusted turn, even if pointerdown's resume is still pending.
     void getAudioContext().then((ctx) => {
       if (!current() || ctx.state !== 'running' || voice.current) return;
+      // A slow audio start (seconds) should not surprise the visitor with a late tone: past the grace, they use the button.
+      if (performance.now() - started > LATE_START_MS) { gesture.current = null; return; }
       clearTimeout(activationTimer.current);
       if (document.activeElement === enable.current) surface.current?.focus();
       setBlocked(false);
@@ -126,7 +130,8 @@ export default function SoundPad({ locale }: { locale: Locale }) {
       clearTimeout(activationTimer.current);
       activationTimer.current = setTimeout(() => {
         if (!current() || voice.current) return;
-        gesture.current = null;
+        // Show the retry button, but keep this press alive: a slow resume (busy devices, some Firefox builds)
+        // still plays it if audio comes up within LATE_START_MS.
         setBlocked(true);
       }, ACTIVATION_WAIT_MS);
     }
@@ -304,7 +309,8 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     if (e.key === 'Escape') stop();
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
-      if (!e.repeat && e.isTrusted) gesture.current ? stop() : start('keyboard');
+      // Toggle only real sound: a press still waiting for audio to start is replaced by this one.
+      if (!e.repeat && e.isTrusted) voice.current ? stop() : start('keyboard');
       return;
     }
     const dx = e.shiftKey ? SEMI / 10 : SEMI, dy = 1 / (HMAX - 1);
