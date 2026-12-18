@@ -946,6 +946,8 @@ test('Lossless room: real recording round-trips exactly; noise barely compresses
 test('homepage sound pad: keyboard-only first minute completes and links onward', async ({ page }) => {
   await page.goto('/en');
   const pad = page.getByRole('application', { name: /Sound pad/ });
+  // A key pressed before the island hydrates is lost (slow CI Firefox): wait until Astro removes `ssr`.
+  await expect(page.locator('astro-island:has(.pad)')).not.toHaveAttribute('ssr', { timeout: 15_000 });
   await pad.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.pad__read')).toContainText('Hz');
