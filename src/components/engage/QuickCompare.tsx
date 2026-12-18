@@ -171,7 +171,9 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
     void getEngine().then((e) => { try { e.setLoop({ start: 0, end: ready.frames, sampleRate: ready.rate }); } catch { /* leave unlooped */ } }).catch(() => {});
   }, [ready, now !== null]);
   // Pressed before the clip was ready: play it as soon as it is (the press was the gesture).
-  useEffect(() => { if (ready && wanted) { const s = wanted; setWanted(null); void press(s); } }, [ready]);
+  // Also re-run when `wanted` changes: a press that lands between setReady and the next render still sees ready === null
+  // in its handler and only records `wanted`, after this effect already ran for `ready` (the press was then lost).
+  useEffect(() => { if (ready && wanted) { const s = wanted; setWanted(null); void press(s); } }, [ready, wanted]);
 
   async function press(side: Side) {
     if (!ready) { setWanted(side); setVisible(true); return; }
