@@ -166,6 +166,9 @@ for (const locale of locales) {
     test('keyboard moves, announces and seeks the desktop spectrogram probe', async ({ page }) => {
       await visit(page, locale.route);
       await upload(page);
+      // The pointer rests where the last click was; WebKit sends pointermove when the layout shifts under it,
+      // which moves the probe as a mouse would. Keep it off the plot so this test measures the keyboard only.
+      await page.mouse.move(1, 1);
       const canvas = page.locator('.spectro__canvas');
       const readout = page.locator('.spectro__readout');
       const spanish = locale.route.startsWith('/es');
