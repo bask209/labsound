@@ -1,20 +1,25 @@
 ---
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
+import QuickCompare from '../components/engage/QuickCompare';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
-const d = dict(locale), g = d.games;
+const d = dict(locale), g = d.games, nv = d.engNav;
+// Minutes are rough, first-play estimates; the cards are ordered from quickest to longest.
 const games = [
-  { id: 'challenge.spot', title: d.spot.title, body: d.spot.lede, color: 'pink', glyph: '1 · 2' },
-  { id: 'challenge.codec', title: g.codecTitle, body: g.codecLede, color: 'mint', glyph: 'MP3?' },
-  { id: 'challenge.pitch', title: g.pitchTitle, body: g.pitchLede, color: 'sky', glyph: 'Hz' },
-  { id: 'challenge.memory', title: g.memoryTitle, body: g.memoryLede, color: 'tangerine', glyph: '♪♪♪' },
-  { id: 'challenge.volume', title: d.volume.title, body: d.volume.lede, color: 'pink', glyph: '±1 dB' },
-  { id: 'challenge.stereo', title: d.sdet.title, body: d.sdet.lede, color: 'sky', glyph: 'L⇄R' },
-  { id: 'challenge.beyondcd', title: d.bcd.title, body: d.bcd.lede, color: 'mint', glyph: '16/44' },
-  { id: 'challenge.detective', title: d.cdet.title, body: d.cdet.lede, color: 'lilac', glyph: 'kHz?' },
+  { id: 'challenge.daily', key: 'daily', min: 1, title: d.engGames.dailyTitle, body: d.engGames.dailyLede, color: 'lilac', glyph: '24 h' },
+  { id: 'challenge.spot', key: 'spot', min: 1, title: d.spot.title, body: d.spot.lede, color: 'pink', glyph: '1 · 2' },
+  { id: 'challenge.pitch', key: 'pitch', min: 1, title: g.pitchTitle, body: g.pitchLede, color: 'sky', glyph: 'Hz' },
+  { id: 'challenge.codec', key: 'codec', min: 2, title: g.codecTitle, body: g.codecLede, color: 'mint', glyph: 'MP3?' },
+  { id: 'challenge.memory', key: 'memory', min: 2, title: g.memoryTitle, body: g.memoryLede, color: 'tangerine', glyph: '♪♪♪' },
+  { id: 'challenge.volume', key: 'volume', min: 3, title: d.volume.title, body: d.volume.lede, color: 'pink', glyph: '±1 dB' },
+  { id: 'challenge.stereo', key: 'stereo', min: 3, title: d.sdet.title, body: d.sdet.lede, color: 'sky', glyph: 'L⇄R' },
+  { id: 'challenge.beyondcd', key: 'beyondcd', min: 3, title: d.bcd.title, body: d.bcd.lede, color: 'mint', glyph: '16/44' },
+  { id: 'challenge.detective', key: 'detective', min: 4, title: d.cdet.title, body: d.cdet.lede, color: 'lilac', glyph: 'kHz?' },
 ] as const;
+const quick = games.filter((x) => x.min <= 2), longer = games.filter((x) => x.min > 2);
+const bestTpl = nv.hub.best;
 ---
 <Base locale={locale} routeId={routeId} title={d.challenges.metaTitle} description={d.challenges.lede} room="challenges">
   <header class="wrap page-head">
@@ -22,44 +27,83 @@ const games = [
     <p class="lede">{d.challenges.lede}</p>
   </header>
   <div class="wrap">
-    <a class="formal" href={pathFor('challenge.abx', locale)}>
-      <span class="formal__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
-      <span class="formal__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--ink">{d.challenges.start}</span></span>
-    </a>
-    <a class="hearing-link" href={pathFor('hearing', locale)} data-room="perception">
-      <strong>{d.nav.hearing}</strong><span>{d.hearingHub.lede}</span>
-    </a>
-    <h2 class="games-title">{d.challenges.casualTitle}</h2>
+    <h2 class="games-title">{nv.hub.quickTitle}</h2>
+    <p class="games-lede">{nv.hub.quickLede}</p>
     <ul class="games">
-      {games.map((x) => (
-        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span class="games__glyph" aria-hidden="true">{x.glyph}</span><strong>{x.title}</strong><span>{x.body}</span></a></li>
+      {quick.map((x) => (
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}>
+          <span class="games__time">{nv.hub.time.replace('{n}', String(x.min))}</span>
+          <span class="games__glyph" aria-hidden="true">{x.glyph}</span>
+          <strong>{x.title}</strong>
+          <span class="games__body">{x.body}</span>
+          <span class="games__learn"><b>{nv.hub.learn}</b> {nv.games[x.key]}</span>
+          <span class="games__best" data-best-game={x.key} data-best-tpl={bestTpl} hidden></span>
+        </a></li>
+      ))}
+    </ul>
+
+    <div class="hub-demo"><QuickCompare client:load locale={locale} headingLevel={3} /></div>
+
+    <h2 class="games-title games-title--more">{nv.hub.moreTitle}</h2>
+    <p class="games-lede">{nv.hub.moreLede}</p>
+    <ul class="games">
+      {longer.map((x) => (
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}>
+          <span class="games__time">{nv.hub.time.replace('{n}', String(x.min))}</span>
+          <span class="games__glyph" aria-hidden="true">{x.glyph}</span>
+          <strong>{x.title}</strong>
+          <span class="games__body">{x.body}</span>
+          <span class="games__learn"><b>{nv.hub.learn}</b> {nv.games[x.key]}</span>
+          <span class="games__best" data-best-game={x.key} data-best-tpl={bestTpl} hidden></span>
+        </a></li>
       ))}
     </ul>
     <p class="small games-note">{g.casual}</p>
+
+    <div class="formal-wrap">
+      <p class="formal-kicker">{nv.hub.formalKicker}</p>
+      <a class="formal" href={pathFor('challenge.abx', locale)}>
+        <span class="formal__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
+        <span class="formal__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--ink">{d.challenges.start}</span></span>
+      </a>
+      <a class="hearing-link" href={pathFor('hearing', locale)} data-room="perception">
+        <strong>{d.nav.hearing}</strong><span>{d.hearingHub.lede}</span>
+      </a>
+    </div>
   </div>
 </Base>
 <style>
   .page-head { padding-block: var(--s-8) var(--s-6); }
-  .formal { display: grid; grid-template-columns: auto 1fr; gap: var(--s-7); align-items: center; padding: clamp(24px, 4vw, 48px); border-radius: var(--radius-tile); background: var(--lemon); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
+  .formal { display: grid; grid-template-columns: auto 1fr; gap: var(--s-6); align-items: center; padding: clamp(20px, 3vw, 32px); border-radius: var(--radius-tile); background: var(--lemon); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
   .formal:hover { transform: translateY(-4px); }
   .formal__glyph { display: flex; gap: 10px; }
-  .formal__glyph b { width: clamp(60px, 9vw, 104px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 22px; border: 4px solid #1A0B47; font: 800 var(--step-3) var(--font-display); }
+  .formal__glyph b { width: clamp(48px, 6vw, 72px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 22px; border: 4px solid #1A0B47; font: 800 var(--step-3) var(--font-display); }
   .formal__glyph b:last-child { background: #1A0B47; color: var(--lemon); }
-  .formal h2 { font-size: var(--step-4); margin-bottom: var(--s-2); }
+  .formal h2 { font-size: var(--step-3); margin-bottom: var(--s-2); }
+  .formal-wrap { margin-top: var(--s-8); }
+  .formal-kicker { margin: 0 0 var(--s-3); font-weight: 700; color: var(--ink-2); }
   .hearing-link { display: grid; grid-template-columns: minmax(0, 14ch) 1fr; gap: var(--s-2) var(--s-5); align-items: center; margin-top: clamp(10px, 1.4vw, 18px); padding: clamp(18px, 2vw, 26px) clamp(24px, 4vw, 48px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; }
   .hearing-link strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
   .hearing-link span { font-weight: 500; }
   .formal .btn--ink { --btn-bg: #1A0B47; --btn-fg: #fff; --btn-bd: #1A0B47; }
-  .games-title { margin-top: var(--s-8); font-size: var(--step-3); }
+  .games-title { margin-top: var(--s-7); font-size: var(--step-3); }
+  .games-title--more { margin-top: var(--s-8); }
+  .games-lede { margin: 0 0 var(--s-4); color: var(--ink-2); }
   .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
-  .games a { display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 240px; }
+  .games a { display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 220px; }
   .games a:hover { transform: translateY(-4px) rotate(-.5deg); }
   .games [data-c='pink'] a { background: var(--pink); } .games [data-c='mint'] a { background: var(--mint); }
   .games [data-c='sky'] a { background: var(--sky); } .games [data-c='tangerine'] a { background: var(--tangerine); } .games [data-c='lemon'] a { background: var(--lemon); } .games [data-c='lilac'] a { background: var(--lilac, #C9B6FF); }
-  .games__glyph { font: 800 var(--step-3)/1 var(--font-display); letter-spacing: -.04em; margin-bottom: var(--s-4); }
+  .games__glyph { font: 800 var(--step-3)/1 var(--font-display); letter-spacing: -.04em; margin-block: var(--s-2) var(--s-3); }
   .games strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
-  .games span:last-child { font-weight: 500; }
+  .games__body { font-weight: 500; }
+  .games__time { justify-self: start; padding: .25em .75em; border-radius: 999px; background: #1A0B47; color: #fff; font: 700 var(--step--1)/1.2 var(--font-text); }
+  .games__learn { font-size: var(--step--1); font-weight: 500; margin-top: auto; padding-top: var(--s-2); }
+  .games__best { justify-self: start; padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.75); font: 700 var(--step--1)/1.2 var(--font-text); }
+  .games__best[hidden] { display: none; }
   .games-note { margin-top: var(--s-4); }
+  .hub-demo { margin-top: var(--s-7); }
+  .hub-demo :global(.qc) { margin-top: 0; }
   @media (max-width: 1000px) { .games { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 640px) { .hearing-link { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
 </style>

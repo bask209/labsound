@@ -77,3 +77,16 @@
   .sx__tick { transition: none; }
 }
 .sx:not([data-ready]) .sx__labels, .sx:not([data-ready]) .sx__leader { display: none; }
+
+/* The main map shares its frame with the optional 3D scene. */
+.sx__map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--paper); }
+.sx__map-line, .sx__map-probe { position: absolute; pointer-events: none; z-index: 1; }
+.sx__map-line { width: 2px; background: #ffe14d; box-shadow: 0 0 0 1px #1a0b47; }
+.sx__map-probe { width: 12px; height: 12px; border: 2px solid #fff; box-shadow: 0 0 0 2px #1a0b47; border-radius: 50%; translate: -50% -50%; }
+.sx__stage:not([data-cpu]) :is(.sx__map, .sx__map-line, .sx__map-probe),
+.sx__stage[data-cpu] :is(.sx__gl, .sx__labels, .sx__leader) { visibility: hidden; }
+.room-play .sx { padding: 0; box-shadow: none; }
+.room-play .sx__stage { height: clamp(190px, 33vh, 320px); }
+.room-play .sx__stage:has(.sx__card) { min-height: 300px; }
+.room-play .sx__dots { flex-wrap: wrap; }
+.room-play .sx__dots button { width: 44px; }

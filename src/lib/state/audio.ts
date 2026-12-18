@@ -19,6 +19,8 @@ let stopGeneration = 0;
 
 export const DEFAULT_VOLUME_DB = -18;
 export const MAX_VOLUME_DB = 0;
+/** Reserved by the header mute control, below the adjustable Settings range. */
+export const MUTED_VOLUME_DB = -60;
 
 export function hasWebAudio(): boolean {
   return typeof window !== 'undefined' && typeof window.AudioContext === 'function';
@@ -46,6 +48,7 @@ let lastPref: number | null = null;
 function busGain(): number {
   let pref = lastPref ?? DEFAULT_START_DB;
   if (lastPref === null) try { const v = localStorage.getItem('labsound.volumeDb'); if (v !== null && Number.isFinite(Number(v))) pref = Number(v); } catch { /* storage unavailable */ }
+  if (pref === MUTED_VOLUME_DB) return 0;
   // Lowering the preference lowers synthesized sounds by the same amount; raising it never boosts them past
   // their calibrated level (Astra 6.3 audit N3).
   return Math.min(1, 10 ** ((pref - DEFAULT_START_DB) / 20));

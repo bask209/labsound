@@ -81,7 +81,8 @@ test('Stereo Detective excludes both mono spot mics from seeded draws', async ({
     await expect(page.getByText(`Round ${i + 1} of 4`)).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Version 1 was altered' }).click();
     await page.getByRole('button', { name: 'Folded to mono' }).click();
-    await page.getByRole('button', { name: 'Next' }).click();
+    // The last of the four rounds now ends the set with "See result" instead of "Next round".
+    await page.getByRole('button', { name: i === 3 ? 'See result' : 'Next' }).click();
   }
   expect([...requested]).toEqual([jazz, 'piano-nocturne', 'guitar-spanish-chords-08', 'orchestra-figaro-musopen']);
 });

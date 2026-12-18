@@ -1,10 +1,13 @@
 /** @jsxImportSource preact */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import Predict from '../engage/Predict';
+import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
-import { compare, comparisonReport, type Comparison } from '../../lib/compare/pipeline';
+import { loadManifest, loadVariant, type Clip, type Variant, asReference } from '../../lib/state/library';
+import { AnalysisClient } from '../../lib/worker-client';
+import { comparisonReport, type Comparison } from '../../lib/compare/pipeline';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { getEngine, claim, currentOwner, onOwnerChange } from '../../lib/state/session';
 import { stopAllGeneration } from '../../lib/state/audio';
@@ -13,6 +16,7 @@ import SpectroView, { computeSpectro, DEFAULT_SPECTRO, type SpectroSettings } fr
 import { differenceSpectrogram } from '../spectro/difference';
 import { setPreset, takePreset } from '../../lib/state/journey';
 import CodecLens, { type Rung } from './CodecLens';
+import { bandChange } from './bandChange';
 
 const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const VARIANT_LABEL: Record<string, string> = {
@@ -46,7 +50,28 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   useEffect(() => { const p = takePreset('lossy'); if (p) setS({ ...s, clip: p.clip, variant: p.b }); }, []);
   const [clips, setClips] = useState<Clip[]>([]);
   const [cmp, setCmp] = useState<Comparison | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [full, setFull] = useState<Comparison | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [starting, setStarting] = useState(false);
+  /** Variant id of the comparison that is audible now (the previous one stays until a requested one is ready). */
+  const [audible, setAudible] = useState<string | null>(null);
+  /** Variant the visitor asked for while its comparison is still being prepared. */
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [heardBoth, setHeardBoth] = useState(false);
+  const [preparedCount, setPreparedCount] = useState(0);
+  const heardSlots = useRef<{ clip: string; a: boolean; b: boolean }>({ clip: '', a: false, b: false });
+  const heard = useRef<{ clip: string; variant: Variant } | null>(null);
+  const [plotsNear, setPlotsNear] = useState(false);
+  const plotsAnchor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!plotsAnchor.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setPlotsNear(true); observer.disconnect(); }
+    });
+    observer.observe(plotsAnchor.current);
+    return () => observer.disconnect();
+  }, []);
   const [err, setErr] = useState<string | null>(null);
   const [wipe, setWipe] = useState(55); // % of width showing the master (left); encoded on the right
   const [layout, setLayout] = useState<'wipe' | 'side'>('wipe');
@@ -62,8 +87,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       box.querySelectorAll<HTMLElement>('.lc__wipe-tag').forEach((el) => { el.style.top = `${top + 8}px`; });
     };
     place(); const ro = new ResizeObserver(place); ro.observe(box); return () => ro.disconnect();
-  }, [layout, cmp]);
-  const [slot, setSlot] = useState<Slot>('A');
+  }, [layout, full, plotsNear]);
+  const [slot, setSlot] = useState<Slot>('B');
   const [st, setSt] = useState<PlaybackState | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const loaded = useRef<{ cmp: Comparison; rg: number } | null>(null);
@@ -77,6 +102,35 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const resume = useRef<{ frame: number; gen: number } | null>(null);
   const stRef = useRef<PlaybackState | null>(null);
   const cmpRef = useRef(cmp); cmpRef.current = cmp;
+  /** Which clip the audible comparison belongs to, so a bitrate change keeps playing while the next one is prepared. */
+  const shownClip = useRef<string | null>(null);
+  /** Prepared full comparisons for the current clip, keyed `clip|variant`. Filled in the background after the first one. */
+  const prepared = useRef({
+    clip: '', done: new Map<string, Comparison>(), busy: new Map<string, Promise<Comparison>>(),
+    ac: new AbortController(), wanted: '', onProgress: (_key: string, _p: number) => {},
+  });
+  function prepare(c: Clip, m: Variant, v: Variant): Promise<Comparison> {
+    const k = prepared.current, key = `${c.id}|${v.id}`;
+    const hit = k.done.get(key); if (hit) return Promise.resolve(hit);
+    const pending = k.busy.get(key); if (pending) return pending;
+    const signal = k.ac.signal;
+    const analysis = new AnalysisClient();
+    const p = (async () => {
+      try {
+        const [a, b] = await Promise.all([loadVariant(c, m, signal), loadVariant(c, v, signal)]);
+        const r = await analysis.compare(a, b, { signal, onProgress: (x) => k.onProgress(key, x) });
+        if (!signal.aborted) { k.done.set(key, r); setPreparedCount(k.done.size); }
+        return r;
+      } finally { analysis.dispose(); k.busy.delete(key); }
+    })();
+    k.busy.set(key, p);
+    return p;
+  }
+  function resetPrepared(clipId: string) {
+    const k = prepared.current;
+    if (k.clip === clipId) return;
+    k.ac.abort(); k.ac = new AbortController(); k.done.clear(); k.busy.clear(); k.clip = clipId; setPreparedCount(0);
+  }
 
   function releasePlayback() {
     loadId.current++;
@@ -99,9 +153,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const master = clip?.variants.find((v) => v.id === 'flac');
   const variant = clip?.variants.find((v) => v.id === s.variant);
 
-  useLayoutEffect(() => {
-    const request = new AbortController();
-    // Resume the replacement at the previous position if playback was active.
+  /** Put a prepared comparison in place of the audible one; playback resumes at the same moment (review #10). */
+  function swapTo(c: Comparison, variantId: string) {
     const x = stRef.current;
     if (currentOwner() === me.current) {
       if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
@@ -110,22 +163,98 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       player.current?.stop();
     }
     releasePlayback();
-    cmpRef.current = null;
-    setCmp(null); setCursor(null); setErr(null);
-    if (!clip || !master || !variant) { setLoading(false); return; }
+    shownClip.current = clip?.id ?? null;
+    cmpRef.current = c;
+    setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null); setLoading(false);
+    setAudible(variantId);
+    setCmp(c); setFull(c);
+  }
+
+  useLayoutEffect(() => {
+    const request = new AbortController();
+    if (!clip || !master || !variant) {
+      releasePlayback(); cmpRef.current = null; shownClip.current = null;
+      setCmp(null); setFull(null); setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null);
+      setLoading(clips.length === 0);
+      return;
+    }
+    resetPrepared(clip.id);
+    const key = `${clip.id}|${variant.id}`;
+    prepared.current.wanted = key;
+    prepared.current.onProgress = (k, p) => { if (k === prepared.current.wanted && !request.signal.aborted) setProgress(p); };
+    const ready = prepared.current.done.get(key);
+    if (ready) { swapTo(ready, variant.id); return () => request.abort(); }
+    const sameClip = shownClip.current === clip.id && cmpRef.current !== null;
+    if (sameClip) {
+      // A bitrate change: the audible pair keeps playing while the new one is prepared.
+      setSwitching(variant.id); setProgress(0); setErr(null);
+      prepare(clip, master, variant).then((c) => {
+        if (!request.signal.aborted) swapTo(c, variant.id);
+      }).catch((e: any) => {
+        if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setSwitching(null); }
+      });
+      return () => request.abort();
+    }
+    const analysis = new AnalysisClient();
+    // A different clip replaces the audible one: stop it, and resume at the same place if it was playing.
+    const x = stRef.current;
+    if (currentOwner() === me.current) {
+      if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
+        resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
+      }
+      player.current?.stop();
+    }
+    releasePlayback();
+    cmpRef.current = null; shownClip.current = null;
+    heardSlots.current = { clip: '', a: false, b: false }; setHeardBoth(false);
+    setCmp(null); setFull(null); setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null);
     setLoading(true);
     (async () => {
       try {
         const [a, b] = await Promise.all([loadVariant(clip, master, request.signal), loadVariant(clip, variant, request.signal)]);
-        if (!request.signal.aborted) setCmp(compare(a, b));
+        if (request.signal.aborted) return;
+        const excerpt = (audio: DecodedAudio): DecodedAudio => {
+          const frames = Math.min(audio.frames, Math.round(audio.sampleRate * 1.6));
+          return { ...audio, int: undefined, frames, float: audio.float.map((c) => c.subarray(0, frames)) };
+        };
+        if (Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) > 1.6 && !resume.current) {
+          const preview = await analysis.compare(excerpt(a), excerpt(b), { signal: request.signal }).catch(() => null);
+          if (!request.signal.aborted && preview?.eligible && preview.gain.status !== 'refused') { shownClip.current = clip.id; setAudible(variant.id); setCmp(preview); }
+        }
+        const comparison = await prepare(clip, master, variant);
+        if (!request.signal.aborted) { shownClip.current = clip.id; setAudible(variant.id); setFull(comparison); }
       } catch (e: any) {
         if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED');
       } finally {
+        analysis.dispose();
         if (!request.signal.aborted) setLoading(false);
       }
     })();
-    return () => request.abort();
+    return () => { request.abort(); analysis.dispose(); };
   }, [clip?.id, variant?.id]);
+
+  // Prepare the other bitrates in the background once the first comparison is in, so switching later is instant.
+  useEffect(() => {
+    if (!full || !clip || !master || !variant) return;
+    const ac = new AbortController();
+    const cap = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 8 && (navigator.hardwareConcurrency ?? 4) >= 4 ? 8 : 3;
+    const peers = clip.variants.filter((v) => v.id !== variant.id && VARIANT_ORDER.includes(v.id));
+    peers.sort((x, y) => Number(y.codec === variant.codec) - Number(x.codec === variant.codec)
+      || Math.abs(x.effectiveFileBitrateBps - variant.effectiveFileBitrateBps) - Math.abs(y.effectiveFileBitrateBps - variant.effectiveFileBitrateBps));
+    const timer = window.setTimeout(async () => {
+      for (const v of peers) {
+        if (ac.signal.aborted || prepared.current.done.size >= cap) return;
+        try { await prepare(clip, master, v); } catch { /* the visitor can still switch the slow way */ }
+      }
+    }, 800);
+    return () => { clearTimeout(timer); ac.abort(); };
+  }, [full]);
+  useEffect(() => () => { prepared.current.ac.abort(); }, []);
+
+  // Upgrade after the currently audible excerpt ends. Never swap the source during a comparison.
+  useLayoutEffect(() => {
+    if (full && full !== cmp && !starting && st?.status !== 'playing') setCmp(full);
+  }, [full, cmp, starting, st?.status]);
 
   // Residual playback gain capped so the amplified difference never exceeds −1 dBFS sample peak.
   const residualPeak = useMemo(() => (cmp?.residual ? peak(cmp.residual) : 0), [cmp]);
@@ -155,7 +284,26 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       if (cmp.residual) await load('R', cmp.residual, rg);
       engine.switchTo(slot === 'R' && !cmp.residual ? 'A' : slot);
       loaded.current = { cmp, rg };
-      unsub.current = engine.onState((x) => { stRef.current = x; setSt({ ...x }); });
+      let previousPosition: number | null = null;
+      unsub.current = engine.onState((x) => {
+        stRef.current = x; setSt({ ...x });
+        const position = x.status === 'playing' && x.activeSlot === 'B' ? x.positionFrames : null;
+        if (clip && variant && position !== null && previousPosition !== null && position > previousPosition) {
+          const first = heard.current;
+          if (!first || first.clip !== clip.id) heard.current = { clip: clip.id, variant };
+          else if (first.variant.effectiveFileBitrateBps !== variant.effectiveFileBitrateBps) {
+            heard.current = { clip: clip.id, variant };
+            stampRoom('exhibit.lossy');
+          }
+        }
+        previousPosition = position;
+        if (clip && x.status === 'playing' && (x.activeSlot === 'A' || x.activeSlot === 'B')) {
+          const h = heardSlots.current;
+          if (h.clip !== clip.id) { h.clip = clip.id; h.a = false; h.b = false; setHeardBoth(false); }
+          if (x.activeSlot === 'A') h.a = true; else h.b = true;
+          if (h.a && h.b) setHeardBoth(true);
+        }
+      });
     }
     return engine;
   };
@@ -175,14 +323,25 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     })();
   }, [cmp]);
   const playPause = async () => {
+    if (starting) return;
+    if (stRef.current?.status === 'playing') { player.current?.pause(); return; }
+    setStarting(true);
     try {
       const e = await ensure();
-      if (stRef.current?.status === 'playing') e.pause(); else await e.play();
-    } catch (x: any) { if (x?.code !== 'E_CANCELLED') setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+      await e.play();
+    } catch (x: any) {
+      if (x?.code !== 'E_CANCELLED') setErr(x?.code ?? 'E_NO_AUDIO_CONTEXT');
+    } finally {
+      setStarting(false);
+    }
   };
-  const choose = async (x: Slot) => {
+  const choose = (x: Slot) => {
     setSlot(x);
-    try { const e = await ensure(); e.switchTo(x); } catch { /* engine not started yet: will switch on play */ }
+    if (currentOwner() === me.current && loaded.current?.cmp === cmp) player.current?.switchTo(x);
+  };
+  const chooseBitrate = (id: string) => {
+    choose('B');
+    setS({ ...s, variant: id });
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -196,24 +355,78 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
 
   // Spectrograms on identical settings and scale (spec 09: paired graphs share ranges)
   const settings = DEFAULT_SPECTRO;
-  const sourceDuration = cmp ? cmp.overlap.frames / cmp.sampleRate : 0;
-  const { specA, specB, specR } = useMemo(() => cmp
-    ? comparisonSpectrograms(cmp, settings)
-    : { specA: null, specB: null, specR: null }, [cmp, settings]);
+  const sourceDuration = full ? full.overlap.frames / full.sampleRate : 0;
+  const { specA, specB, specR } = useMemo(() => full && plotsNear
+    ? comparisonSpectrograms(full, settings)
+    : { specA: null, specB: null, specR: null }, [full, settings, plotsNear]);
   const specDiff = useMemo(() => specA && specB ? differenceSpectrogram(specA, specB, settings.dbMin) : null, [specA, specB, settings.dbMin]);
 
   const playing = st?.status === 'playing' && loaded.current?.cmp === cmp;
   const rungs: Rung[] = useMemo(() => (clip?.variants ?? []).filter((v) => VARIANT_ORDER.includes(v.id))
     .map((v) => ({ id: v.id, label: VARIANT_LABEL[v.id], kbps: Math.round(v.effectiveFileBitrateBps / 1000) })).sort((a, b) => a.kbps - b.kbps), [clip]);
-  const lensSignals = useMemo(() => cmp && cmp.eligible ? { a: mid(cmp.ref, cmp.gain.gainsDb.ref ?? 0), b: mid(cmp.cand, cmp.gain.gainsDb.cand ?? 0) } : null, [cmp]);
+  const lensSignals = useMemo(() => full && full.eligible ? { a: mid(full.ref, full.gain.gainsDb.ref ?? 0), b: mid(full.cand, full.gain.gainsDb.cand ?? 0) } : null, [full]);
+  const otherVariant = variant && clip?.variants.find((v) => v.id !== variant.id && v.codec === variant.codec
+    && v.effectiveFileBitrateBps !== variant.effectiveFileBitrateBps && VARIANT_ORDER.includes(v.id));
+  const rate = (v: Variant) => formatNumber(Math.round(v.effectiveFileBitrateBps / 1000), locale);
+  const audibleVariant = clip?.variants.find((v) => v.id === audible);
+  const band = useMemo(() => full?.residual ? bandChange(mid(full.ref), mid(full.residual), full.sampleRate, full.gain.gainsDb.ref ?? 0) : null, [full]);
   const ratio = master && variant ? (variant.byteLength / master.byteLength) * 100 : 0;
-  const exportJson = () => cmp && downloadText(`labsound-comparison-${s.clip}-${s.variant}.json`, JSON.stringify(comparisonReport(cmp, {
+  const exportJson = () => full && downloadText(`labsound-comparison-${s.clip}-${s.variant}.json`, JSON.stringify(comparisonReport(full, {
     clip: s.clip, master: master && { sha256: master.sha256, bytes: master.byteLength }, variant: variant && { id: variant.id, sha256: variant.sha256, bytes: variant.byteLength, encoder: variant.encoderVersion, args: variant.encoderArgs },
     limitations: ['Residual and spectra describe this master, encoder and setting only.', 'Alignment uses the integer part of the estimated lag; sub-sample remainder reported, not applied.'],
   }), null, 2));
 
   return (
-    <div class="lc">
+    <div class="lc" data-audible={audible ?? undefined} data-prepared={preparedCount}>
+      <div class="panel rooms-b-opener lossy-b-opener">
+        <Predict locale={locale} question={t('engRoomsB.lossy.question')} options={[
+          { id: 'low', label: t('engRoomsB.lossy.low') },
+          { id: 'high', label: t('engRoomsB.lossy.high') },
+        ]} correct={band?.most} revealed={!!band && heardBoth}>
+          {band && audibleVariant && t('engRoomsB.lossy.reveal', {
+            rate: rate(audibleVariant), lowDb: formatDb(band.lowDb, 'dB', locale, 0), highDb: formatDb(band.highDb, 'dB', locale, 0),
+            most: t(band.most === 'high' ? 'engRoomsB.lossy.mostHigh' : 'engRoomsB.lossy.mostLow'),
+          })}
+        </Predict>
+        <div class="rooms-b-console">
+          <p class="rooms-b-cue">{t('engRoomsB.lossy.size')}{variant && ` · ${rate(variant)} kbps`}</p>
+          <div class="lossy-b-sizes">
+            <span>A</span><meter min={0} max={Math.max(master?.byteLength ?? 1, variant?.byteLength ?? 1)}
+              value={master?.byteLength ?? 0} aria-label={t('lossy.listenA')} />
+            <span>B</span><meter min={0} max={Math.max(master?.byteLength ?? 1, variant?.byteLength ?? 1)}
+              value={variant?.byteLength ?? 0} aria-label={t('lossy.listenB')} />
+          </div>
+          <div class="lc__deck" role="group" aria-label={t('lossy.title')}>
+            <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing} disabled={!cmp || starting}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
+            <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
+              <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
+              <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
+              {cmp?.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
+            </div>
+            {slot === 'R' && (
+              <div class="lc__residual">
+                <div class="field">
+                  <label for="lc-rg">{t('lossy.residualGain')}</label>
+                  <div class="ff__row"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => setS({ ...s, residualGainDb: +(e.target as HTMLInputElement).value })} /><output for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
+                </div>
+              </div>
+            )}
+          </div>
+          {cmp?.residual && slot === 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
+          {otherVariant && <button type="button" class="btn lossy-b-bitrate" onClick={() => chooseBitrate(otherVariant.id)}>
+            {t('engRoomsB.lossy.switch', { rate: rate(otherVariant) })}
+          </button>}
+          <div class="lossy-b-feedback">
+            {loading && <progress aria-label={t('lossy.loading')} max={1} value={progress} />}
+            {switching && <progress aria-label={t('lossy.loading')} max={1} value={progress} />}
+            <p class="small rooms-b-status" role="status">
+              {switching && audibleVariant ? t('engRoomsB.lossy.switching', { rate: formatNumber(Math.round((variant?.effectiveFileBitrateBps ?? 0) / 1000), locale), old: rate(audibleVariant) })
+                : cmp && cmp !== full ? t('engRoomsB.lossy.preview')
+                : loading ? t('lossy.loading') : ''}
+            </p>
+          </div>
+        </div>
+      </div>
       <div class="lc__controls">
         <div class="field">
           <label for="lc-clip">{t('samples.choose')}</label>
@@ -233,40 +446,24 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         onClick={() => { try { sessionStorage.setItem('labsound.state.abx.preset', JSON.stringify({ clip: s.clip, variant: s.variant })); } catch { /* ignore */ } }}>{t('lossy.blindCta')}</a>
         {' · '}<a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: s.clip, a: 'flac', b: s.variant })}>{t('lossy.labCta')}</a></p>
 
-      {loading && <p role="status" class="lc__loading">{t('lossy.loading')}</p>}
+      <p class="small">{t('lossy.switchHint')}</p>
+      {cmp?.residual && slot !== 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
 
-      {cmp && (
+      <div ref={plotsAnchor} class="lossy-b-plots-anchor" />
+      {full && (
         <>
-          <div class="lc__deck" role="group" aria-label={t('lossy.title')}>
-            <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
-            <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
-              <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
-              <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
-              {cmp.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
-            </div>
-            <p class="small">{t('lossy.switchHint')}</p>
-            {cmp.residual && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
-            {slot === 'R' && (
-              <div class="lc__residual">
-                <div class="field">
-                  <label for="lc-rg">{t('lossy.residualGain')}</label>
-                  <div class="ff__row"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => setS({ ...s, residualGainDb: +(e.target as HTMLInputElement).value })} /><output for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
-                </div>
-              </div>
-            )}
-          </div>
-
+          <span class="visually-hidden" data-testid="lossy-full">{t('engRoomsB.lossy.complete')}</span>
           <dl class="readouts">
             <div><dt>{t('lossy.fileSize')}</dt><dd>{variant && formatBytes(variant.byteLength, locale)}</dd><dd class="small">{t('lossy.ratio', { value: formatFixed(ratio, 1, locale) })}</dd></div>
             <div><dt>{t('lossy.bitrate')}</dt><dd>{variant && `${formatNumber(Math.round(variant.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd><dd class="small">FLAC: {master && `${formatNumber(Math.round(master.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd></div>
-            <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.residualRmsDb !== null ? formatDb(cmp.residualRmsDb, 'dBFS', locale) : '—'}</dd><dd class="small">{cmp.residualRelDb !== null ? t('lossy.residualRel', { value: formatDb(cmp.residualRelDb, 'dB', locale) }) : t('lossy.noAlign')}</dd></div>
+            <div><dt>{t('lossy.residualLevel')}</dt><dd>{full.residualRmsDb !== null ? formatDb(full.residualRmsDb, 'dBFS', locale) : '—'}</dd><dd class="small">{full.residualRelDb !== null ? t('lossy.residualRel', { value: formatDb(full.residualRelDb, 'dB', locale) }) : t('lossy.noAlign')}</dd></div>
           </dl>
 
-          {lensSignals && <CodecLens locale={locale} refSig={lensSignals.a} candSig={lensSignals.b} sampleRate={cmp.sampleRate}
+          {lensSignals && <CodecLens locale={locale} refSig={lensSignals.a} candSig={lensSignals.b} sampleRate={full.sampleRate}
             rungs={rungs} current={s.variant} onRung={(id) => setS({ ...s, variant: id })} time={lensTime.current ?? undefined} onTime={(v) => { lensTime.current = v; }} />}
-          {cmp.residualRelDb !== null && cmp.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
-          {cmp.eligible ? (
+          {full.residualRelDb !== null && full.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
+          {full.eligible && plotsNear ? (
             <div class="lc__spectra">
               <div class="seg lc__layout" role="group" aria-label={t('lossy.layout')}>
                 <button type="button" aria-pressed={layout === 'wipe'} onClick={() => setLayout('wipe')}>{t('lossy.layoutWipe')}</button>
@@ -277,10 +474,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                   <div class="lc__wipe-stage" ref={wipeBox}
                     onPointerMove={(e) => { if (!dragWipe.current || !wipeBox.current) return; const r = wipeBox.current.getBoundingClientRect(); setWipe(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); }}
                     onPointerUp={() => { dragWipe.current = false; }} onPointerCancel={() => { dragWipe.current = false; }}>
-                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                    <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={full.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
                     {/* Same component, settings and colour scale; clipped so only the right part shows the encoded version. CSSOM (CSP-safe). */}
                     <div class="lc__wipe-top" ref={(el) => { if (el) { el.inert = true; el.style.clipPath = `inset(0 0 0 ${wipe}%)`; } }}>
-                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                      <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={full.sampleRate} sourceDuration={sourceDuration} settings={settings} title={`${t('lossy.spectroA')} ◀ ▶ ${t('lossy.spectroB')}`} cursor={cursor} onCursor={setCursor} allow3d={false} />
                     </div>
                     <span class="lc__wipe-line" aria-hidden="true" ref={(el) => { if (el) el.style.left = `${wipe}%`; }}
                       onPointerDown={(e) => { dragWipe.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}>
@@ -296,14 +493,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                 </figure>
               ) : (
                 <>
-                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
-                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specA} sampleRate={full.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroA')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+                  <SpectroView locale={locale} signal={null} spectrogram={specB} sampleRate={full.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroB')} cursor={cursor} onCursor={setCursor} allow3d={false} />
                 </>
               )}
-              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} />
-              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={cmp.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
+              <SpectroView locale={locale} signal={null} spectrogram={specDiff} sampleRate={full.sampleRate} sourceDuration={sourceDuration} settings={{ ...settings, dbMin: -24, dbMax: 24 }} title={t('lossy.spectroDiff')} cursor={cursor} onCursor={setCursor} allow3d={false} />
+              {specR && <SpectroView locale={locale} signal={null} spectrogram={specR} sampleRate={full.sampleRate} sourceDuration={sourceDuration} settings={settings} title={t('lossy.spectroResidual')} cursor={cursor} onCursor={setCursor} />}
             </div>
-          ) : <p class="note">{t('lossy.noAlign')}</p>}
+          ) : !full.eligible && <p class="note">{t('lossy.noAlign')}</p>}
 
           <div class="explain">
             <p>{t('lossy.explore')}</p>
@@ -315,14 +512,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             <div class="lc__details">
               <section class="panel">
                 <h3>{t('lossy.alignment')}</h3>
-                <p>{t('lossy.aligned', { lag: t('common.samples', { count: cmp.integerLag }), rate: formatRate(cmp.sampleRate, locale), corr: formatFixed(cmp.alignment.peakCorrelation, 5, locale) })}</p>
+                <p>{t('lossy.aligned', { lag: t('common.samples', { count: full.integerLag }), rate: formatRate(full.sampleRate, locale), corr: formatFixed(full.alignment.peakCorrelation, 5, locale) })}</p>
                 <h3>{t('lossy.levels')}</h3>
-                <p>{t('lossy.levelsBody', { a: formatDb(cmp.loudness.ref.integratedLufs, 'LUFS', locale, 2), b: formatDb(cmp.loudness.cand.integratedLufs, 'LUFS', locale, 2), gain: formatDb((cmp.gain.gainsDb.cand ?? 0) - (cmp.gain.gainsDb.ref ?? 0), 'dB', locale, 2) })}</p>
+                <p>{t('lossy.levelsBody', { a: formatDb(full.loudness.ref.integratedLufs, 'LUFS', locale, 2), b: formatDb(full.loudness.cand.integratedLufs, 'LUFS', locale, 2), gain: formatDb((full.gain.gainsDb.cand ?? 0) - (full.gain.gainsDb.ref ?? 0), 'dB', locale, 2) })}</p>
               </section>
               {atLeast(depth, 'investigate') && (
                 <section class="panel">
                   <div class="section-row"><h3>{t('lossy.processing')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('common.exportJson')}</button></div>
-                  <ol class="small mono-list">{cmp.processing.map((p) => <li><code>{p.kind}</code> {Object.entries(p.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(4) : v}`).join(', ')} <span class="evidence">{p.method}</span></li>)}</ol>
+                  <ol class="small mono-list">{full.processing.map((p) => <li><code>{p.kind}</code> {Object.entries(p.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(4) : v}`).join(', ')} <span class="evidence">{p.method}</span></li>)}</ol>
                   <h3>{t('lossy.codecDetails')}</h3>
                   <p class="small"><code>{variant?.encoderVersion.split(' Copyright')[0]}</code></p>
                   <p class="small"><code>ffmpeg {variant?.encoderArgs.join(' ')}</code></p>

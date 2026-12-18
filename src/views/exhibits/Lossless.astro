@@ -14,9 +14,9 @@ const refs = [
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.lossless" room="lossless" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
-  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  whyLabel={dict(locale).engRoomsA.why} question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.lossy', 'exhibit.microscope', 'exhibit.fourier', 'exhibit.frequency']}>
-  <section class="room-section" aria-label={f.title}><LosslessRoom client:load locale={locale} /></section>
+  <LosslessRoom slot="opener" client:load locale={locale} />
   <section class="room-section explain" data-glossary-scope>
     <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
   </section>

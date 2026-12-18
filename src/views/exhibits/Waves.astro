@@ -15,9 +15,9 @@ const refs = [
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.waves" room="waves" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
-  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  whyLabel={dict(locale).engRoomsA.why} question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.fourier', 'exhibit.frequency', 'exhibit.stereo', 'exhibit.perception']}>
-  <section class="room-section" aria-label={dict(locale).field.title}><InterferenceField client:load locale={locale} /></section>
+  <InterferenceField slot="opener" client:load locale={locale} />
   <section class="room-section" aria-label={f.title}><WaveRoom client:load locale={locale} /></section>
   <MethodCard locale={locale} room="waves" />
 </ExhibitShell>

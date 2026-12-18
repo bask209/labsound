@@ -33,7 +33,9 @@ async function engageThenPause(page: Page) {
   await ready(page, '/en/museum/digital-microscope');
   const island = page.locator('.room-body > .room-section astro-island').first();
   for (let i = 0; i < 6; i++) { await island.dispatchEvent('pointerdown'); await page.clock.runFor(1000); }
-  for (let i = 0; i < 66; i++) await page.clock.runFor(1000);
+  // The hint now arrives ~20 s after the last input (the room opens already playable, so the 6 inputs count at once) and
+  // leaves by itself after 40 s; step the fake clock until it shows instead of jumping past its lifetime.
+  for (let i = 0; i < 66 && !(await page.locator('.engage-hint[data-hint="challenge"]').count()); i++) await page.clock.runFor(1000);
   await expect(hint(page, 'challenge')).toBeVisible({ timeout: 10_000 });
 }
 /** Read the closing notes of a room for ~17 s, then scroll to the door. */
