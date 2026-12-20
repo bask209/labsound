@@ -18,6 +18,7 @@ test('feedback states the real two-down-one-up step, and the final chart circles
   await page.goto('/en/museum/perception');
   const task = page.locator('section[aria-labelledby="pt"]');
   await task.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('.perception-b-practice')).toBeHidden();
   const first = task.getByRole('button', { name: 'First', exact: true });
   const fb = task.locator('.pc__fb');
   for (let trial = 0; trial < 14; trial++) {
@@ -29,7 +30,11 @@ test('feedback states the real two-down-one-up step, and the final chart circles
     if (trial === 2) await expect(fb).toHaveText('Not this time: it was the first. The next one is easier.');
   }
   const result = task.getByRole('status');
-  await expect(result).toContainText('Usable reversals: 8.');
+  await expect(result).toContainText('Reversals: 8 (6 usable, 6 needed).');
+  // One stamp moment only: the global toast. No inline message in the room.
+  await expect(result).not.toContainText('Room stamp earned');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.perception'])).toEqual(expect.any(String));
+  await expect(page.locator('.perception-b-practice')).toBeVisible();
   await expect(result.locator('.sct__rev')).toHaveCount(8); // including the reversal that ended the run
 });
 

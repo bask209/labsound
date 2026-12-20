@@ -41,7 +41,8 @@ test('Lossy room: a new codec on the ladder replaces the one playing, it does no
   await page.goto('/en/museum/lossy');
   await page.locator('.lc').scrollIntoViewIfNeeded();
   const play = page.locator('.lc__play');
-  await expect(play).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByTestId('lossy-full')).toBeAttached({ timeout: 45_000 });
+  await expect(play).toBeEnabled();
   await page.locator('.lc__slots [role=radio]').nth(1).click();
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'true');

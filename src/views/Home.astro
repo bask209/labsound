@@ -4,6 +4,9 @@ import Base from '../layouts/Base.astro';
 import HeroWave from '../components/HeroWave';
 import SoundPad from '../components/SoundPad';
 import RoomArt from '../components/RoomArt.astro';
+import QuickCompare from '../components/engage/QuickCompare';
+import ResumeCard, { type ResumeTarget } from '../components/engage/ResumeCard';
+import PassportStrip from '../components/engage/PassportStrip';
 import { dict, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -12,17 +15,29 @@ const w = d.wayfind;
 const tour = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id));
 const firstRoom = tour[0];
 const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.museum.rooms; return { id, key, ...d.museum.rooms[key] }; });
+const nv = d.engNav;
+// Everything the resume card may point at: the live rooms and the casual games (never the formal ABX test).
+const gameTitles: Record<string, string> = {
+  'challenge.spot': d.spot.title, 'challenge.codec': d.games.codecTitle, 'challenge.pitch': d.games.pitchTitle, 'challenge.memory': d.games.memoryTitle,
+  'challenge.volume': d.volume.title, 'challenge.stereo': d.sdet.title, 'challenge.beyondcd': d.bcd.title, 'challenge.detective': d.cdet.title,
+};
+const resumeTargets: Record<string, ResumeTarget> = {};
+for (const r of rooms) resumeTargets[r.id] = { title: r.title, href: pathFor(r.id, locale), kind: 'room', key: r.key };
+for (const [id, title] of Object.entries(gameTitles)) resumeTargets[id] = { title, href: pathFor(id as RouteId, locale), kind: 'game' };
+const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }));
 ---
 <Base locale={locale} routeId={routeId} title={d.home.title} description={d.meta.description}>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'LabSound', url: new URL(pathFor('home', locale), Astro.site!).href, description: d.meta.description, inLanguage: locale, isAccessibleForFree: true, license: 'https://www.apache.org/licenses/LICENSE-2.0', publisher: { '@type': 'Organization', name: 'LabSound', url: 'https://labsound.org/' } })} />
   <section class="hero" data-room="fourier">
     <div class="wrap hero__inner">
       <div class="hero__top">
+        <h1>{d.home.headline}</h1>
+        <SoundPad client:load locale={locale} />
         <div class="hero__text">
-          <h1>{d.home.headline}</h1>
           <p class="hero__lede">{d.home.lede}</p>
+          <ResumeCard client:load locale={locale} targets={resumeTargets} />
           <div class="cluster hero__ctas">
-            <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.home.ctaChallenge}</a>
+            <a class="btn btn--lemon" href="#quick-compare">{nv.home.tryCta}</a>
             <a class="btn btn--white" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
             <a class="btn btn--on-wall" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
           </div>
@@ -32,12 +47,18 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
             <li class="sticker sticker--mint">{d.home.sticker3}</li>
           </ul>
         </div>
-        <SoundPad client:load locale={locale} />
       </div>
       <HeroWave client:load locale={locale} />
       <a class="hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
     </div>
   </section>
+
+  <div class="wrap qc-wrap" id="quick-compare">
+    <QuickCompare client:visible locale={locale} />
+  </div>
+  <div class="wrap passport-wrap">
+    <PassportStrip client:load locale={locale} rooms={passportRooms} museumHref={pathFor('museum', locale)} gamesHref={pathFor('challenges', locale)} />
+  </div>
 
   <section class="wrap start" aria-labelledby="start-title">
     <h2 id="start-title">{w.startTitle}</h2>
@@ -69,7 +90,7 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
   <section class="wrap roomstrip" aria-labelledby="rooms-title">
     <h2 id="rooms-title">{w.roomsTitle}</h2>
     <ol class="roomstrip__list">
-      {rooms.map((r) => <li data-room={r.key}><a href={pathFor(r.id, locale)} title={r.question}><RoomArt room={r.key} /><span>{r.title}</span></a></li>)}
+      {rooms.map((r) => <li data-room={r.key} data-stamp={r.id}><a href={pathFor(r.id, locale)} title={r.question}><RoomArt room={r.key} /><span>{r.title}</span><span class="stampmark" data-stampmark hidden role="img" aria-label={nv.passport.stamped}></span></a></li>)}
     </ol>
     <p class="roomstrip__also"><span>{w.alsoTitle}:</span>
       <a href={pathFor('hearing', locale)}>{d.nav.hearing}</a>
@@ -91,17 +112,59 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
 </Base>
 <style>
   .hero { background: var(--room); color: var(--room-fg); border-radius: 0 0 var(--radius-tile) var(--radius-tile); overflow: hidden; }
-  .hero__inner { padding-block: clamp(36px, 7vh, 88px) clamp(24px, 4vh, 48px); display: grid; gap: var(--s-5); }
-  .hero__top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
-  .hero__text { display: grid; gap: var(--s-5); align-content: start; }
-  @media (max-width: 960px) {
-    .hero__top { grid-template-columns: 1fr; }
-    /* mobile: the pad comes right after the headline (visual order only; DOM order is unchanged) */
-    .hero__text { display: contents; }
-    .hero__top :global(.pad) { order: 2; }
-    .hero__text > h1 { order: 1; } .hero__lede { order: 3; } .hero__ctas { order: 4; } .stickers { order: 5; }
+  .hero__inner { padding-block: clamp(20px, 4vh, 48px) clamp(24px, 4vh, 48px); display: grid; gap: var(--s-5); }
+  .hero__top {
+    display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(300px, 1fr);
+    grid-template-areas: 'title pad' 'text pad'; grid-template-rows: auto 1fr;
+    gap: var(--s-4) clamp(24px, 4vw, 64px); align-items: start;
   }
-  .hero h1 { max-width: 11ch; margin: 0; font-size: clamp(2.6rem, 1.4rem + 5.6vw, 6.6rem); }
+  .hero h1 {
+    grid-area: title; margin: 0; padding-top: clamp(36px, 4.5vw, 65px);
+    font-size: clamp(2.6rem, 5.05vw, 5rem); text-wrap: balance;
+  }
+  .hero__text { grid-area: text; display: grid; gap: var(--s-5); align-content: start; }
+  .hero__top :global(.pad) { grid-area: pad; gap: 8px; }
+  .hero :global(.pad__play) { position: relative; }
+  .hero :global(.pad__surface) { height: clamp(260px, 30vw, 410px); aspect-ratio: auto; }
+  .hero :global(.pad__enable) { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 24px); min-height: 44px; }
+  .hero :global(.pad__enable:focus-visible) { outline: 3px solid white; outline-offset: 4px; }
+  .hero :global(.pad__play:has(.pad__enable) .pad__hint) { visibility: hidden; }
+  .hero :global(.pad__hint) {
+    top: auto; bottom: 42px; padding: 8px 14px; transform: translateX(-50%);
+    color: #1a0b47; background: var(--lemon); border-radius: 999px;
+    font: 800 1rem/1.1 var(--font-text); text-shadow: none; letter-spacing: 0;
+  }
+  .hero :global(.pad__surface.is-dragging .pad__hint) { visibility: hidden; }
+  .hero :global(.pad__coach) {
+    display: grid; gap: 4px; padding: 10px 14px 4px; border: 1px solid #ffffff45;
+    border-radius: 18px; background: #1a0b47;
+  }
+  .hero :global(.pad__steps) { grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: .875rem; line-height: 1.25; }
+  .hero :global(.pad__steps li) { display: flex; align-items: baseline; gap: 5px; }
+  .hero :global(.pad__steps li span[aria-hidden]) { width: 1em; flex: none; }
+  .hero :global(.pad__win) {
+    min-height: 40px; margin: 0; padding: 0; border-radius: 0; background: transparent;
+    color: #fff; font-size: .9rem; line-height: 1.35; animation: pad-reveal .24s ease-out both;
+  }
+  .hero :global(.pad__win strong) { color: var(--lemon); }
+  .hero :global(.pad__next) {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content;
+    color: var(--lemon); font-weight: 750; font-size: .875rem; line-height: 1.2; text-underline-offset: .22em;
+  }
+  .hero :global(.pad__next:focus-visible) { outline: 3px solid white; outline-offset: 2px; }
+  @keyframes pad-reveal { from { opacity: .45; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hero :global(.pad__win) { animation: none; } }
+  @media (max-width: 960px) {
+    .hero__top { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'pad' 'text'; grid-template-rows: auto; }
+    .hero h1 { max-width: 17ch; padding-top: 0; font-size: clamp(1.85rem, 7vw, 3.6rem); }
+    .hero :global(.pad__surface) { height: clamp(186px, 52vw, 340px); border-radius: 24px; }
+  }
+  @media (max-width: 560px) {
+    .hero :global(.pad__bar) { gap: 4px; }
+    .hero :global(.pad__read) { flex-basis: 100%; font-size: .86rem; line-height: 1.3; }
+    .hero :global(.pad__ctl) { gap: 6px; }
+    .hero :global(.pad__steps) { font-size: .8rem; }
+  }
   .hero__lede { font-size: var(--step-1); max-width: 40ch; margin: 0; color: #E9E3FF; font-weight: 450; }
   .stickers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
   .sticker { font: 700 var(--step--1)/1.2 var(--font-display); letter-spacing: -.02em; padding: .7em 1.1em; border-radius: 999px; color: #1A0B47; white-space: nowrap; box-shadow: 0 10px 24px -14px rgba(0,0,0,.6); }
@@ -109,6 +172,8 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
   .sticker--pink { background: var(--pink); transform: rotate(3deg) translateX(-18px); }
   .sticker--mint { background: var(--mint); transform: rotate(-2deg); }
   .hero__ctas { margin-top: var(--s-2); }
+  .qc-wrap { padding-top: var(--s-6); scroll-margin-top: calc(var(--header-h) + 12px); }
+  .passport-wrap { padding-top: var(--s-4); }
   .hero__room { color: #fff; font-weight: 600; justify-self: end; }
   :global(.hero-inst__views.seg) { justify-self: start; background: rgba(255,255,255,.14); }
   :global(.hero-inst__views.seg button) { color: #fff; min-height: 44px; }
@@ -161,7 +226,7 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
   .roomstrip { padding-block: var(--s-8) var(--s-8); }
   .roomstrip h2 { font-size: var(--step-3); margin-bottom: var(--s-4); }
   .roomstrip__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-  .roomstrip__list a { display: grid; grid-template-rows: 64px auto; gap: 8px; align-content: start; height: 100%; padding: 12px 14px 14px; border-radius: 18px; background: var(--room); color: var(--room-fg); text-decoration: none; font: 720 .95rem/1.15 var(--font-display); letter-spacing: -.02em; transition: transform .2s var(--ease); }
+  .roomstrip__list a { position: relative; display: grid; grid-template-rows: 64px auto; gap: 8px; align-content: start; height: 100%; padding: 12px 14px 14px; border-radius: 18px; background: var(--room); color: var(--room-fg); text-decoration: none; font: 720 .95rem/1.15 var(--font-display); letter-spacing: -.02em; transition: transform .2s var(--ease); }
   .roomstrip__list a:hover { transform: translateY(-3px); }
   .roomstrip__list :global(.room-art) { width: 100%; height: 64px; }
   .roomstrip__also { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-4); margin: var(--s-5) 0 0; color: var(--ink-2); font-weight: 600; }

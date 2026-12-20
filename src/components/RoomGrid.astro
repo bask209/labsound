@@ -5,6 +5,7 @@ import { dict, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n
 interface Props { locale: Locale; liveOnly?: boolean }
 const { locale, liveOnly = false } = Astro.props;
 const d = dict(locale);
+const stampedWord = d.engNav.passport.stamped;
 const list = EXHIBIT_ORDER.filter((id) => !liveOnly || LIVE_ROUTES.has(id));
 // Layout: tile 0 is big (4×2), tiles 1–2 stack beside it, the rest flow in rows of three.
 // The last row is closed by widening its final tile so the grid never leaves a hole.
@@ -17,11 +18,12 @@ const rooms = list.map((id, i) => {
 ---
 <ul class="bento wrap">
   {rooms.map((r, i) => (
-    <li class:list={['tile', { 'is-soon': !r.live, 'tile--big': r.span === 'big', 'tile--wide': r.span === 'wide', 'tile--full': r.span === 'full' }]} data-room={r.key}>
+    <li class:list={['tile', { 'is-soon': !r.live, 'tile--big': r.span === 'big', 'tile--wide': r.span === 'wide', 'tile--full': r.span === 'full' }]} data-room={r.key} data-stamp={r.live ? r.id : undefined}>
       {r.live ? (
         <a href={pathFor(r.id, locale)}>
           <RoomArt room={r.key} />
           <span class="tile__text"><h3>{r.title}</h3><p>{r.question}</p></span>
+          <span class="stampmark" data-stampmark hidden role="img" aria-label={stampedWord}></span>
           <span class="tile__go">{d.museum.open}<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </a>
       ) : (

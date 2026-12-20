@@ -19,7 +19,10 @@ const refs = [
 <ExhibitShell locale={locale} routeId="exhibit.hardware" room="hardware" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
   question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.lossy', 'exhibit.perception', 'exhibit.dsd', 'exhibit.loudness']}>
-  <section class="room-section" aria-label={f.title}><HardwareRoom client:load locale={locale} /></section>
-  <section class="room-section" aria-label={f.dvTitle}><DigitalVolume client:visible locale={locale} /></section>
+  <section class="room-section rooms-b-stage" aria-label={f.dvTitle}><DigitalVolume client:load locale={locale} /></section>
+  <section class="room-section" aria-label={f.title}>
+    <div class="explain" data-glossary-scope><p><strong>{f.question}</strong></p><p>{f.intro}</p></div>
+    <HardwareRoom client:load locale={locale} />
+  </section>
   <MethodCard locale={locale} room="hardware" />
 </ExhibitShell>

@@ -14,7 +14,9 @@ import { translate, formatFixed } from '../../lib/i18n';
 import { parseDsf, parseDff, dsdSpectrum, createDeltaSigma, type ParsedDsd } from '../../lib/dsd';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import { loadManifest, loadVariant } from '../../lib/state/library';
-import { getEngine, claim } from '../../lib/state/session';
+import Predict from '../engage/Predict';
+import { useComparisonPlayback } from '../useComparisonPlayback';
+import { stampRoom } from '../../lib/engagement/progress';
 import NoiseLandscape from './NoiseLandscape';
 import DensityScope from './DensityScope';
 
@@ -25,8 +27,8 @@ const AVG = 64; // moving-average window for the density curve, in bits (≈ 23 
 const PCM_RATE = 88200;
 const PLAY_DB = -6;
 
-async function fetchBytes(url: string): Promise<Uint8Array> {
-  const r = await fetch(url); if (!r.ok) throw Object.assign(new Error('fetch'), { code: 'E_DECODE_FAILED' });
+async function fetchBytes(url: string, signal?: AbortSignal): Promise<Uint8Array> {
+  const r = await fetch(url, { signal }); if (!r.ok) throw Object.assign(new Error('fetch'), { code: 'E_DECODE_FAILED' });
   return new Uint8Array(await r.arrayBuffer());
 }
 const rms = (ch: Float32Array[]) => { let s = 0, n = 0; for (const c of ch) for (const v of c) { s += v * v; n++; } return Math.sqrt(s / Math.max(1, n)); };
@@ -169,7 +171,6 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <p class="small">{t(order === 1 ? 'dsd.order1Note' : 'dsd.order2Note')}</p>
       </section>
 
-      <DsdListen locale={locale} />
       <p class="small note"><span class="evidence" data-e="inferred">{t('common.illustrative')}</span> {t('dsd.modelNote')}</p>
     </div>
   );
@@ -177,71 +178,124 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
 
 interface Converted { dsd: Float32Array[]; src: Float32Array[]; srcRate: number; matchDb: number; ms: number; identical: boolean; info: ParsedDsd; dffInfo: ParsedDsd; sizes: [number, number] }
 
-function DsdListen({ locale }: { locale: Locale }) {
+type ListenSide = { audio: DecodedAudio; gain: number };
+
+export function DsdListen({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const fmt = (v: number, d: number) => formatFixed(v, d, locale);
-  const [state, setState] = useState<'idle' | 'busy' | 'ready'>('idle');
+  const [attempt, retry] = useState(0);
   const [res, setRes] = useState<Converted | null>(null);
-  const [now, setNow] = useState<'D' | 'P' | null>(null);
+  const [prepared, setPrepared] = useState<Record<'D' | 'P', ListenSide> | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const unsub = useRef<(() => void) | null>(null);
-  useEffect(() => () => unsub.current?.(), []);
+  const [revealed, setRevealed] = useState(false);
+  const heardSides = useRef({ D: false, P: false });
+  const { now, hear, stop } = useComparisonPlayback('dsd-listen', prepared, setErr);
 
-  async function convert() {
-    setState('busy'); setErr(null);
-    try {
-      const worker = new Worker(new URL('../../lib/dsd/convert.worker.ts', import.meta.url), { type: 'module' });
-      const pcm = new Promise<{ channels: Float32Array[]; ms: number }>((ok, bad) => {
-        worker.onmessage = (e) => { worker.terminate(); e.data.ok ? ok(e.data) : bad(Object.assign(new Error('dsd'), { code: e.data.code })); };
-        worker.onerror = () => { worker.terminate(); bad(Object.assign(new Error('dsd'), { code: 'E_DECODE_FAILED' })); };
-      });
-      worker.postMessage({ url: PIANO.dsf, rate: PCM_RATE });
-      const [dsfBytes, dffBytes, manifest] = await Promise.all([fetchBytes(PIANO.dsf), fetchBytes(PIANO.dff), loadManifest()]);
-      const info = parseDsf(dsfBytes), dffInfo = parseDff(dffBytes);
-      // bit-for-bit comparison of the two containers, every channel
-      let identical = info.channels === dffInfo.channels && info.sampleCount === dffInfo.sampleCount;
-      for (let c = 0; identical && c < info.channels; c++) for (let s = 0; identical && s < info.sampleCount; s += 2 ** 20) {
-        const k = Math.min(2 ** 20, info.sampleCount - s), a = info.bitsAt(c, s, k), b = dffInfo.bitsAt(c, s, k);
-        for (let i = 0; i < k; i++) if (a[i] !== b[i]) { identical = false; break; }
+  useEffect(() => {
+    const request = new AbortController();
+    const { signal } = request;
+    let worker: Worker | undefined;
+    async function prepare() {
+      setErr(null);
+      try {
+        worker = new Worker(new URL('../../lib/dsd/convert.worker.ts', import.meta.url), { type: 'module' });
+        const conversion = new Promise<{ channels: Float32Array[]; ms: number }>((resolve, reject) => {
+          worker!.onmessage = ({ data }) => data.ok ? resolve(data) : reject(Object.assign(new Error('dsd'), { code: data.code }));
+          worker!.onerror = worker!.onmessageerror = () => reject(new Error('DSD conversion failed'));
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+        const dsf = fetchBytes(PIANO.dsf, signal).then((bytes) => {
+          worker!.postMessage({ bytes, rate: PCM_RATE });
+          return bytes;
+        });
+        const original = loadManifest().then((manifest) => {
+          const clip = manifest.clips.find((c) => c.id === 'piano-nocturne')!;
+          return loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, signal);
+        });
+        const [dsfBytes, dffBytes, src, { channels, ms }] = await Promise.all([
+          dsf, fetchBytes(PIANO.dff, signal), original, conversion,
+        ]);
+        if (signal.aborted) return;
+        const info = parseDsf(dsfBytes), dffInfo = parseDff(dffBytes);
+        let identical = info.channels === dffInfo.channels && info.sampleCount === dffInfo.sampleCount;
+        for (let c = 0; identical && c < info.channels; c++) for (let s = 0; identical && s < info.sampleCount; s += 2 ** 20) {
+          const k = Math.min(2 ** 20, info.sampleCount - s), a = info.bitsAt(c, s, k), b = dffInfo.bitsAt(c, s, k);
+          for (let i = 0; i < k; i++) if (a[i] !== b[i]) { identical = false; break; }
+        }
+        const frames = Math.round(info.durationSeconds * src.sampleRate);
+        const srcCh = src.float.map((c) => c.slice(0, frames));
+        const matchDb = 20 * Math.log10(rms(srcCh) / rms(channels));
+        const side = (float: Float32Array[], sampleRate: number, gain: number): ListenSide => ({
+          audio: { sourceId: 'dsd-listen', sampleRate, channels: float.length, frames: float[0].length, float, bitsPerSample: null },
+          gain,
+        });
+        setPrepared({ D: side(channels, PCM_RATE, PLAY_DB + matchDb), P: side(srcCh, src.sampleRate, PLAY_DB) });
+        setRes({ dsd: channels, src: srcCh, srcRate: src.sampleRate, matchDb, ms, identical, info, dffInfo, sizes: [dsfBytes.length, dffBytes.length] });
+      } catch (error) {
+        if (!signal.aborted) setErr((error as { code?: string })?.code ?? 'E_DECODE_FAILED');
+        request.abort();
+      } finally {
+        worker?.terminate();
       }
-      const clip = manifest.clips.find((c) => c.id === 'piano-nocturne')!;
-      const src = await loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!);
-      const frames = Math.round(info.durationSeconds * src.sampleRate);
-      const srcCh = src.float.map((c) => c.slice(0, frames));
-      const { channels, ms } = await pcm;
-      const matchDb = 20 * Math.log10(rms(srcCh) / rms(channels));
-      const engine = await getEngine(); claim('dsd-listen'); engine.stop();
-      const mk = (ch: Float32Array[], rate: number): DecodedAudio => ({ sourceId: 'dsd-listen', sampleRate: rate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
-      await engine.load('DSD', mk(channels, PCM_RATE), PLAY_DB + matchDb);
-      await engine.load('PCM', mk(srcCh, src.sampleRate), PLAY_DB);
-      unsub.current?.(); unsub.current = engine.onState((s) => { if (s.status !== 'playing') setNow(null); });
-      setRes({ dsd: channels, src: srcCh, srcRate: src.sampleRate, matchDb, ms, identical, info, dffInfo, sizes: [dsfBytes.length, dffBytes.length] });
-      setState('ready');
-    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setState('idle'); }
-  }
-  async function hear(v: 'D' | 'P') { const e = await getEngine(); claim('dsd-listen'); e.switchTo(v === 'D' ? 'DSD' : 'PCM'); if (!now) await e.play(); setNow(v); }
-  async function stop() { (await getEngine()).pause(); setNow(null); }
+    }
+    void prepare();
+    return () => { request.abort(); worker?.terminate(); };
+  }, [attempt]);
 
+  useEffect(() => {
+    if (now !== 'D') return;
+    setRevealed(true);
+  }, [now]);
+  // The stamp needs the converted DSD heard and the PCM original heard to compare it with.
+  useEffect(() => {
+    if (now !== 'D' && now !== 'P') return;
+    heardSides.current[now] = true;
+    if (heardSides.current.D && heardSides.current.P) stampRoom('exhibit.dsd');
+  }, [now]);
+
+  const bits = res ? Array.from(res.info.bitsAt(0, Math.floor(res.info.sampleRate / 2), 48)) : [];
+  const same = res?.identical
+    ? t('dsd.identical', { n: (res.info.sampleCount * res.info.channels).toLocaleString(locale) })
+    : t('dsd.different');
   const mb = (b: number) => fmt(b / 1e6, 2);
   return (
-    <section class="panel" aria-labelledby="dsd-listen">
-      <h3 id="dsd-listen">{t('dsd.listenTitle')}</h3>
+    <section class="panel dsd-b-listen" aria-labelledby="dsd-listen">
+      <h2 id="dsd-listen" class="visually-hidden">{t('dsd.listenTitle')}</h2>
+      <div class="rooms-b-opener">
+        <Predict locale={locale} question={t('engRoomsB.dsd.question')} options={[
+          { id: 'same', label: t('engRoomsB.dsd.same') },
+          { id: 'different', label: t('engRoomsB.dsd.different') },
+        ]} correct={res?.identical ? 'same' : 'different'} revealed={revealed}>
+          {same}
+        </Predict>
+        <div class="rooms-b-console">
+          <figure>
+            <figcaption class="rooms-b-cue">{t('engRoomsB.dsd.strip')}</figcaption>
+            <div class="dsd-b-bits" aria-hidden="true" data-playing={now === 'D'}>
+              {bits.map((bit, i) => <span key={i} data-bit={bit} />)}
+            </div>
+          </figure>
+          <div class="rooms-b-transport">
+            <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!prepared}
+              onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('dsd.hearDsd')}</button>
+            {revealed && <button type="button" class="btn btn--solid" aria-pressed={now === 'P'}
+              onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('dsd.hearPcm')}</button>}
+          </div>
+          <p class="small note note--safety">{t('safety.short')}</p>
+          <p class="small rooms-b-status" role="status">{!res && !err ? t('engRoomsB.dsd.loading') : ''}</p>
+          {!prepared && err && <button type="button" class="btn" onClick={() => retry(attempt + 1)}>{t('engRoomsB.dsd.retry')}</button>}
+        </div>
+      </div>
       <p>{t('dsd.listenIntro')}</p>
-      <p class="small note note--safety">{t('safety.short')}</p>
-      {state !== 'ready' && <button type="button" class="btn btn--solid" disabled={state === 'busy'} onClick={convert}>{state === 'busy' ? t('dsd.converting') : t('dsd.convert')}</button>}
-      {res && <>
+      {res && revealed && <>
         <dl class="lw__nums dsd__facts">
           <div><dt>{t('dsd.fRate')}</dt><dd>{fmt(res.info.sampleRate / 1e6, 4)} MHz</dd></div>
           <div><dt>{t('dsd.fCh')}</dt><dd>{res.info.channels} · {fmt(res.info.durationSeconds, 2)} s</dd></div>
           <div><dt>DSF / DFF</dt><dd>{mb(res.sizes[0])} / {mb(res.sizes[1])} MB</dd></div>
-          <div><dt>{t('dsd.fSame')}</dt><dd data-testid="dsd-identical">{res.identical ? t('dsd.identical', { n: (res.info.sampleCount * res.info.channels).toLocaleString(locale) }) : t('dsd.different')}</dd></div>
+          <div><dt>{t('dsd.fSame')}</dt><dd data-testid="dsd-identical">{same}</dd></div>
           <div><dt>{t('dsd.fOut')}</dt><dd>{fmt(PCM_RATE / 1000, 1)} kHz · {fmt(res.ms / 1000, 2)} s</dd></div>
           <div><dt>{t('dsd.fMatch')}</dt><dd>{res.matchDb >= 0 ? '+' : '−'}{fmt(Math.abs(res.matchDb), 1)} dB</dd></div>
         </dl>
-        <div class="cluster">
-          <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('dsd.hearDsd')}</button>
-          <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('dsd.hearPcm')}</button>
-        </div>
         <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.listenMethod')}</p>
       </>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}

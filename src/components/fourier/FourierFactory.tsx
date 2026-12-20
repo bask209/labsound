@@ -14,6 +14,9 @@ import type { HelixState } from './helixScene';
 import { PhasorStage, MAX_AMP } from './PhasorStage';
 import { SpectrumPlot, WavePlot } from './FourierPlots';
 
+import { stampRoom } from '../../lib/engagement/progress';
+import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
+
 type Shape = 'sine' | 'square' | 'triangle' | 'sawtooth' | 'custom';
 const MAX_H = 24;
 const SR = 48000;
@@ -48,6 +51,8 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   const [selection, setSelection] = useState<number>();
   const [hover, setHover] = useState<number>();
   const labels = dict(locale).spatial;
+  const [edited, setEdited] = useState(false);
+  const [heardEdit, setHeardEdit] = useState(false);
 
   const partials = useMemo(() => mix.amps.map((a, i) => ({ n: i + 1, amp: a, phase: mix.phases[i] })).filter((p) => p.amp > 1e-6), [mix]);
   const focus = hover ?? selection;
@@ -73,6 +78,12 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
     return { sourceId: 'fourier-mix', sampleRate: SR, channels: 2, frames: pcm.length, float: [pcm, pcm], bitsPerSample: null };
   }, [partials, mix.f0]);
   const { playing, busy, error, toggle, stop, positions } = useRoomLoop('fourier-mix', audioSignal, -6);
+  useEffect(() => {
+    if (playing && edited && !heardEdit && partials.some((p) => p.n * mix.f0 < AUDIBLE_LIMIT)) {
+      setHeardEdit(true);
+      stampRoom('exhibit.fourier');
+    }
+  }, [playing, edited, heardEdit, partials, mix.f0]);
 
   // The 3D scene reads live state through a ref, so editing never rebuilds the WebGL scene.
   const helixState = useRef<HelixState>({ partials, focus, selected: selection });
@@ -91,19 +102,30 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   /* ---------- Edits ---------- */
   const choose = (shape: Shape) => {
     if (shape === 'custom') { setMix({ ...mix, shape }); return; }
+    if (shape !== mix.shape) setEdited(true);
     setMix({ ...mix, shape, ...preset(shape, mix.count) });
   };
   const setCount = (count: number) => {
+    if (count !== mix.count && mix.shape !== 'custom' && mix.shape !== 'sine') setEdited(true);
     setMix(mix.shape === 'custom' || mix.shape === 'sine' ? { ...mix, count } : { ...mix, count, ...preset(mix.shape, count) });
   };
-  const setAmp = (i: number, v: number) => setMix((m) => { const amps = [...m.amps]; amps[i] = Math.min(MAX_AMP, Math.max(0, v)); return { ...m, amps, shape: 'custom' }; });
-  const setPhase = (i: number, v: number) => setMix((m) => { const phases = [...m.phases]; phases[i] = wrapPhase(v); return { ...m, phases, shape: 'custom' }; });
-  const editPhasor = (n: number, amp: number, phase: number) => setMix((m) => {
-    const amps = [...m.amps], phases = [...m.phases];
-    amps[n - 1] = amp; phases[n - 1] = phase;
-    return { ...m, amps, phases, shape: 'custom' };
-  });
-  const reset = () => { stop(); setMix(INITIAL); setSelection(undefined); clock.set(0); };
+  const setAmp = (i: number, value: number) => {
+    const amp = Math.min(MAX_AMP, Math.max(0, value));
+    if (amp === mix.amps[i]) return;
+    setEdited(true);
+    setMix((m) => { const amps = [...m.amps]; amps[i] = amp; return { ...m, amps, shape: 'custom' }; });
+  };
+  const setPhase = (i: number, v: number) => editPhasor(i + 1, mix.amps[i], wrapPhase(v));
+  const editPhasor = (n: number, amp: number, phase: number) => {
+    if (amp === mix.amps[n - 1] && phase === mix.phases[n - 1]) return;
+    setEdited(true);
+    setMix((m) => {
+      const amps = [...m.amps], phases = [...m.phases];
+      amps[n - 1] = amp; phases[n - 1] = phase;
+      return { ...m, amps, phases, shape: 'custom' };
+    });
+  };
+  const reset = () => { stop(); setEdited(false); setMix(INITIAL); setSelection(undefined); clock.set(0); };
 
   /** Shared keyboard model for the stage and the spectrum. */
   const keyEdit = (e: KeyboardEvent, allowPhase: boolean) => {
@@ -139,7 +161,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
     }
     return null;
   }, [mix]);
-  const shown = Math.max(mix.count, mix.shape === 'custom' ? MAX_H : mix.count);
+  const shown = Math.max(mix.count, partials.at(-1)?.n ?? 1, selection ?? 1);
   const coefRows = partials.map((p) => {
     const ang = p.phase - Math.PI / 2;
     return { n: p.n, f: p.n * mix.f0, a: p.amp, ph: p.phase, re: (p.amp / 2) * Math.cos(ang), im: (p.amp / 2) * Math.sin(ang) };
@@ -171,6 +193,19 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
 
   return (
     <div class="ff">
+      <RoomOpening locale={locale} question={t('engRoomsA.fQuestion')} correct="change"
+        options={[{ id: 'change', label: t('engRoomsA.fChange') }, { id: 'same', label: t('engRoomsA.fSame') }]}
+        reveal={heardEdit ? t('engRoomsA.fReveal', { count: formatNumber(partials.length, locale) }) : undefined}
+        action={<>
+          <RoomPlayButton play={t('fourier.listen')} stop={t('common.stop')} disabled={busy} playing={playing} onClick={toggle} />
+          <button type="button" class="btn ff__extra" onClick={() => setAmp(1, mix.amps[1] > 0 ? 0 : 0.65)}>
+            {t(mix.amps[1] > 0 ? 'engRoomsA.fUndo' : 'engRoomsA.fEdit')}
+          </button>
+        </>}>
+        <WavePlot partials={partials} clock={clock} focus={focus} labels={plotLabels} showCursor />
+      </RoomOpening>
+      {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
+      <p class="small note note--safety">{t('fourier.listenNote')}</p>
       <div class="ff__stage">
         <figure class="ff__phasors panel">
           <figcaption class="ff__figtitle">
@@ -243,10 +278,10 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
               ))}
             </div>
           </div>
-          {mix.shape !== 'sine' && mix.shape !== 'custom' && (
+          {mix.shape !== 'sine' && (
             <div class="field">
               <label for="ff-count">{t('fourier.count')}</label>
-              <div class="ff__row"><input id="ff-count" type="range" min={1} max={MAX_H} value={mix.count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="ff-count">{mix.count}</output></div>
+              <div class="ff__row"><input id="ff-count" type="range" min={mix.shape === 'custom' ? partials.at(-1)?.n ?? 1 : 1} max={MAX_H} value={mix.shape === 'custom' ? shown : mix.count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="ff-count">{mix.count}</output></div>
             </div>
           )}
           <div class="ff__faders">
@@ -281,20 +316,12 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
               <div class="ff__row"><input id="ff-f0" type="range" min={55} max={880} step={1} value={mix.f0} onInput={(e) => setMix({ ...mix, f0: +(e.target as HTMLInputElement).value })} /><output for="ff-f0">{formatNumber(mix.f0, locale)} Hz</output></div>
             </div>
             {understand && <p class="small ff__stats">{t('fourier.ui.stats', { count: partials.length, hz: formatNumber(highest, locale) })}</p>}
-            <div class="cluster">
-              <button type="button" class="btn btn--solid" disabled={busy} aria-pressed={playing} onClick={toggle}>{playing ? t('common.stop') : t('fourier.listen')}</button>
-              <button type="button" class="btn" onClick={reset}>{t('common.reset')}</button>
-            </div>
-            {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
-            <p class="small note note--safety">{t('fourier.listenNote')}</p>
+            <div class="cluster"><button type="button" class="btn" onClick={reset}>{t('common.reset')}</button></div>
           </div>
         </div>
       </div>
 
-      <div class="ff__plots">
-        <figure class="panel"><h3>{t('fourier.waveTitle')}</h3>
-          <WavePlot partials={partials} clock={clock} focus={focus} labels={plotLabels} showCursor />
-        </figure>
+      <div class="ff__plots ff__plots--wide">
         <figure class="panel"><h3>{t('fourier.spectrumTitle')}</h3>
           <SpectrumPlot amps={mix.amps} maxH={MAX_H} focus={focus} selected={selection} labels={plotLabels} showValues={understand}
             formatTag={(n, a) => t('fourier.ui.stemTag', { n, amp: formatFixed(a, 3, locale) })}

@@ -7,12 +7,15 @@
  * processed audio, loudness-matched by default and verified by re-measurement; it never feeds pure playback.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import Predict from '../engage/Predict';
+import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
-import type { DecodedAudio, Locale, LoudnessReport, ProcessingRecord } from '../../contracts';
+import type { DecodedAudio, Locale, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
 import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { truePeakOversamplingFactor, measureLoudness, decideGain } from '../../lib/loudness/bs1770';
+import { truePeakOversamplingFactor } from '../../lib/loudness/bs1770';
 import { useComparisonPlayback } from '../useComparisonPlayback';
+import { getEngine, currentOwner } from '../../lib/state/session';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
 import type { MasteringStage, GainStagingMeasurement } from '../../lib/mastering';
 
@@ -40,7 +43,18 @@ export function buildChain(p: Params): MasteringStage[] {
   ];
 }
 
-interface Render { key: string; out: [Float32Array, Float32Array]; records: ProcessingRecord[]; staging: { input: GainStagingMeasurement; output: GainStagingMeasurement }; ltas: { freqs: Float64Array; before: Float64Array; after: Float64Array }; ms: number }
+type PlaybackGains = { O: number; P: number; residual: number | null };
+interface Render {
+  key: string;
+  preview: boolean;
+  out: [Float32Array, Float32Array];
+  records: ProcessingRecord[];
+  staging: { input: GainStagingMeasurement; output: GainStagingMeasurement };
+  ltas: { freqs: Float64Array; before: Float64Array; after: Float64Array } | null;
+  playback: PlaybackGains | null;
+  ms: number;
+}
+type Prepared = Record<'O' | 'P', { audio: DecodedAudio; gain: number }>;
 const PLAY_DB = -6;
 
 function envelope(ch: readonly Float32Array[], cols: number): Float32Array {
@@ -48,8 +62,6 @@ function envelope(ch: readonly Float32Array[], cols: number): Float32Array {
   for (let k = 0; k < cols; k++) { let p = 0; for (let i = Math.floor((k * n) / cols), e = Math.floor(((k + 1) * n) / cols); i < e; i++) for (const c of ch) { const v = Math.abs(c[i]); if (v > p) p = v; } env[k] = p; }
   return env;
 }
-const scaled = (ch: readonly Float32Array[], db: number) => { const g = 10 ** (db / 20); return ch.map((c) => Float32Array.from(c, (v) => v * g)); };
-
 export default function MasteringStudio({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const fmt = (v: number, d = 1) => formatFixed(v, d, locale);
@@ -60,13 +72,17 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const [r, setR] = useState<Render | null>(null);
   const [busy, setBusy] = useState(true);
   const [match, setMatch] = useState(true);
-  const [play, setPlay] = useState<{ O: number; P: number; residual: number | null; key: string } | null>(null);
+  const [rendered, setRendered] = useState<Render | null>(null);
+  const [playingPair, setPlayingPair] = useState<{ render: Render; prepared: Prepared } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [prepared, setPrepared] = useState<Record<'O' | 'P', { audio: DecodedAudio; gain: number }> | null>(null);
-  const { now, hear, stop, reset } = useComparisonPlayback('mastering', prepared, setErr);
+  const { now, hear, stop, reset } = useComparisonPlayback('mastering', playingPair?.prepared ?? null, setErr);
+  const [reveal, setReveal] = useState<Render | null>(null);
+  const [starting, setStarting] = useState(false);
+  const heard = useRef<{ render: Render; sides: Set<'O' | 'P'> } | null>(null);
 
   const envO = useRef<HTMLCanvasElement>(null), envP = useRef<HTMLCanvasElement>(null), spec = useRef<HTMLCanvasElement>(null);
-  const key = JSON.stringify(p) + clipId;
+  const key = JSON.stringify(p) + clipId + match;
+  const initialKey = JSON.stringify(PRESETS.gentle) + clipId + match;
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
@@ -75,7 +91,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     const clip = clips.find((c) => c.id === clipId); if (!clip) return;
     const request = new AbortController();
     reset();
-    setBusy(true); setSrc(null); setR(null); setPlay(null); setPrepared(null); setErr(null);
+    setBusy(true); setSrc(null); setR(null); setRendered(null); setPlayingPair(null); setReveal(null); setErr(null);
     loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
       if (request.signal.aborted) return;
       const ch = a.float.length === 1 ? [a.float[0], a.float[0]] : a.float;
@@ -100,53 +116,82 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     };
     const timer = setTimeout(() => {
       try {
-        worker = new Worker(new URL('../../lib/mastering/render.worker.ts', import.meta.url), { type: 'module' });
+        worker = new Worker(new URL('./preview.worker.ts', import.meta.url), { type: 'module' });
         worker.onerror = () => finish('E_INTERNAL');
         worker.onmessageerror = () => finish('E_INTERNAL');
         worker.onmessage = (e) => {
           if (!live) return;
           const d = e.data;
           if (!d.ok) { finish(d.code ?? 'E_INTERNAL'); return; }
-          setR({ key, out: [d.left, d.right], records: d.records, staging: d.staging, ltas: d.ltas, ms: d.ms });
-          finish();
+          const render: Render = { key, preview: d.preview, out: d.out, records: d.records, staging: d.staging, ltas: d.ltas, playback: d.playback, ms: d.ms };
+          if (render.playback) setRendered(render);
+          if (!render.preview) {
+            setR(render);
+            setBusy(false);
+            finish();
+          }
         };
         const left = src.ch[0].slice(), right = src.ch[1].slice();
-        worker.postMessage({ chain: buildChain(p), left, right, rate: src.rate }, [left.buffer, right.buffer]);
+        worker.postMessage({ chain: buildChain(p), left, right, rate: src.rate, match }, [left.buffer, right.buffer]);
       } catch { finish('E_INTERNAL'); }
-    }, 250);
+    }, playingPair ? 120 : 0);
     return () => { clearTimeout(timer); finish(); };
   }, [src, key]);
 
-  // playback gains: loudness-matched (verified by re-measurement) or both turned down together to −1 dBTP
+  // Keep the currently audible version stable while a preview or full render finishes.
   useEffect(() => {
-    if (!src || !r || r.key !== key) return;
-    const a = r.staging.input as LoudnessReport, b = r.staging.output as LoudnessReport;
-    let g = { O: 0, P: 0 };
-    if (match) {
-      const d = decideGain({ O: a, P: b }, 'O', { maxTruePeakDbtp: -1 });
-      if (d.status === 'refused' || !Number.isFinite(d.gainsDb.O) || !Number.isFinite(d.gainsDb.P)) {
-        setPrepared(null);
-        setPlay({ O: 0, P: 0, residual: null, key: key + match });
-        setBusy(false);
-        return;
-      }
-      g = { O: d.gainsDb.O, P: d.gainsDb.P };
-    } else { const att = Math.max(0, Math.max(a.truePeakDbtp, b.truePeakDbtp) + 1); g = { O: -att, P: -att }; }
-    const lo = measureLoudness(scaled(src.ch, g.O), src.rate).integratedLufs, lp = measureLoudness(scaled(r.out, g.P), src.rate).integratedLufs;
+    // A looping short preview is replaced as soon as the full render is ready; a full render is never swapped mid-play.
+    if ((now && !playingPair?.render.preview) || starting || !src || !rendered || rendered.key !== key || !rendered.playback) return;
+    if (playingPair?.render === rendered) return;
     const side = (float: Float32Array[], gain: number) => ({
       audio: { sourceId: 'mastering', sampleRate: src.rate, channels: 2, frames: float[0].length, float, bitsPerSample: null },
       gain: PLAY_DB + gain,
     });
-    setPrepared({ O: side(src.ch, g.O), P: side(r.out, g.P) });
-    setPlay({ ...g, residual: lo !== null && lp !== null ? Math.abs(lo - lp) : null, key: key + match });
-    setBusy(false);
-  }, [src, r, key, match]);
+    const source = src.ch.map((c) => c.subarray(0, rendered.out[0].length));
+    setPlayingPair({
+      render: rendered,
+      prepared: { O: side(source, rendered.playback.O), P: side(rendered.out, rendered.playback.P) },
+    });
+  }, [now, starting, rendered, src, key]);
+
+  useEffect(() => {
+    if (!now || !playingPair || playingPair.render.key !== key || key === initialKey) return;
+    const current = playingPair.render;
+    if (heard.current?.render !== current) heard.current = { render: current, sides: new Set() };
+    heard.current.sides.add(now);
+    if (heard.current.sides.size === 2) {
+      setReveal(current);
+      stampRoom('exhibit.mastering');
+    }
+  }, [now]);
+
+  // The 1.25 s preview loops (smoothed at the seam) while the visitor compares, instead of stopping by itself.
+  useEffect(() => {
+    if (!now || !playingPair?.render.preview) return;
+    const frames = playingPair.prepared.O.audio.frames, rate = playingPair.prepared.O.audio.sampleRate;
+    let dead = false, off: (() => void) | undefined;
+    getEngine().then((engine) => {
+      if (dead) return;
+      off = engine.onState((s) => {
+        if (s.status !== 'playing' || s.loop || currentOwner() !== 'mastering') return;
+        try { engine.setLoop({ start: 0, end: Math.floor((frames * s.contextRate) / rate) - 1, sampleRate: s.contextRate }, 'click-reduced'); } catch { /* the preview then plays once */ }
+      });
+    }).catch(() => {});
+    return () => { dead = true; off?.(); };
+  }, [now, playingPair]);
+
+  async function listen(side: 'O' | 'P') {
+    if (now === side) { stop(); return; }
+    setStarting(true);
+    try { await hear(side); }
+    finally { setStarting(false); }
+  }
 
   // drawing
   useEffect(() => {
-    if (!src || !r) return;
+    if (!src || !playingPair) return;
     const draw = () => {
-      for (const [ref, ch, color] of [[envO, src.ch, 'ink2'], [envP, r.out, 'room']] as const) {
+      for (const [ref, ch, color] of [[envO, playingPair.prepared.O.audio.float, 'ink2'], [envP, playingPair.prepared.P.audio.float, 'room']] as const) {
         const c = ref.current; if (!c) continue;
         const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
         c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
@@ -158,7 +203,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         }
         ctx.fillStyle = colors.axis; ctx.fillRect(0, 1, w, 1); ctx.fillRect(0, h - 2, w, 1);
       }
-      const c = spec.current; if (!c) return;
+      const c = spec.current; if (!c || !r?.ltas) return;
       const { freqs, before, after } = r.ltas;
       const xs: number[] = [], b: number[] = [], a: number[] = [];
       for (let k = 1; k < freqs.length; k++) if (freqs[k] >= 30 && freqs[k] <= 20000) { xs.push(freqs[k]); b.push(before[k]); a.push(after[k]); }
@@ -168,11 +213,16 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
       drawSeries(f, xs, a, f.colors.room, 2.5);
     };
     draw(); const ro = new ResizeObserver(draw); if (spec.current) ro.observe(spec.current); return () => ro.disconnect();
-  }, [r, src, locale]);
+  }, [r, src, playingPair, locale]);
 
   const set = (patch: Partial<Params>) => setP((q) => ({ ...q, ...patch }));
-  const ready = !busy && r?.key === key && play?.key === key + match;
-  const matched = ready && match && play!.residual !== null && play!.residual <= 0.1;
+  const ready = !busy && r?.key === key;
+  const residual = r?.playback?.residual ?? null;
+  const matched = ready && match && residual !== null && residual <= 0.1;
+  const currentReveal = reveal?.key === key ? reveal : null;
+  const crestBefore = currentReveal?.staging.input.crestFactorDb;
+  const crestAfter = currentReveal?.staging.output.crestFactorDb;
+  const crestChange = crestBefore == null || crestAfter == null ? 0 : crestAfter - crestBefore;
   const sl = (id: string, label: string, v: number, min: number, max: number, step: number, on: (v: number) => void, disabled = false, unit = 'dB') => (
     <div class="field ms__ctl"><label for={id}>{label}: <strong>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</strong></label>
       <input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /></div>
@@ -183,14 +233,41 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
 
   return (
     <section class="panel ms" aria-labelledby="ms-title">
-      <h3 id="ms-title">{t('mastering.studioTitle')}</h3>
+      <h2 id="ms-title" class="visually-hidden">{t('mastering.studioTitle')}</h2>
+      <div class="rooms-b-opener">
+        <Predict locale={locale} question={t('engRoomsB.mastering.question')} options={[
+          { id: 'sharp', label: t('engRoomsB.mastering.sharper') },
+          { id: 'flat', label: t('engRoomsB.mastering.flatter') },
+        ]} correct={crestChange < -0.1 ? 'flat' : crestChange > 0.1 ? 'sharp' : undefined} revealed={crestBefore != null && crestAfter != null}>
+          {crestBefore != null && crestAfter != null && t(Math.abs(crestChange) > 0.1 ? 'engRoomsB.mastering.reveal' : 'engRoomsB.mastering.same', {
+            before: fmt(crestBefore), after: fmt(crestAfter),
+          })}
+        </Predict>
+        <div class="rooms-b-console mastering-b-console ms__listen">
+        <div class="ms__waves">
+          <figure><figcaption class="small">{t('mastering.before')}</figcaption><canvas ref={envO} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.before') })} /></figure>
+          <figure><figcaption class="small">{t('mastering.after')}</figcaption><canvas ref={envP} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.after') })} /></figure>
+        </div>
+        <div class="rooms-b-transport">
+          <button type="button" class="btn btn--solid" aria-pressed={now === 'O'} disabled={!playingPair || starting} onClick={() => listen('O')}>{now === 'O' ? t('loudness.warStop') : t('mastering.hearO')}</button>
+          <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!playingPair || starting} onClick={() => listen('P')}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
+        </div>
+          <p class="small note note--safety">{t('safety.short')}</p>
+                    <p class="small" aria-live="polite">{!playingPair ? (busy ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
+            ? t('engRoomsB.mastering.previous')
+            : playingPair.render.preview
+              ? t(match && playingPair.render.playback?.residual != null && playingPair.render.playback.residual <= 0.1
+                ? 'engRoomsB.mastering.matchedPreview' : 'engRoomsB.mastering.preview')
+              : '')}</p>
+        <div class="seg" role="group" aria-label={t('mastering.presets')}>
+          {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => <button type="button" aria-pressed={JSON.stringify(PRESETS[k]) === JSON.stringify(p)} onClick={() => setP(PRESETS[k])}>{t(`mastering.preset_${k}`)}</button>)}
+        </div>
+        </div>
+      </div>
       <p>{t('mastering.studioIntro')}</p>
       <div class="cluster ms__top">
         <div class="field"><label for="ms-clip">{t('samples.choose')}</label>
           <select id="ms-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
-        <div class="seg" role="group" aria-label={t('mastering.presets')}>
-          {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => <button type="button" aria-pressed={JSON.stringify(PRESETS[k]) === JSON.stringify(p)} onClick={() => setP(PRESETS[k])}>{t(`mastering.preset_${k}`)}</button>)}
-        </div>
       </div>
       <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
       <ol class="ms__rack">
@@ -210,11 +287,12 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
       </ol>
 
       <div class="ms__out" aria-busy={!ready}>
-        <div class="ms__waves">
-          <figure><figcaption class="small">{t('mastering.before')}</figcaption><canvas ref={envO} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.before') })} /></figure>
-          <figure><figcaption class="small">{t('mastering.after')}</figcaption><canvas ref={envP} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.after') })} /></figure>
-        </div>
         <p class="small">{t('mastering.waveNote')}</p>
+        <p class="small note"><span class="evidence" data-e="inferred">{t('mastering.expBadge')}</span> {t('mastering.expNote')}</p>
+        {sw(t('mastering.match'), match, setMatch)}
+        <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? t('loudness.warMeasuring')
+          : match ? (matched ? t('mastering.matched', { r: fmt(residual!, 2) }) : t('mastering.noMatch'))
+          : t('mastering.unmatched', { d: fmt((r!.staging.output.integratedLufs ?? 0) - (r!.staging.input.integratedLufs ?? 0), 1) })}</p>
         <table class="ms__table" data-testid="ms-table">
           <caption class="visually-hidden">{t('mastering.tableCaption')}</caption>
           <thead><tr><th scope="col"></th><th scope="col">{t('mastering.before')}</th><th scope="col">{t('mastering.after')}</th></tr></thead>
@@ -231,18 +309,6 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <figcaption class="small"><span class="k k--o">{t('mastering.before')}</span> · <span class="k k--p">{t('mastering.after')}</span> · {t('mastering.specCaption')}</figcaption></figure>
       </div>
 
-      <div class="ms__listen">
-        <p class="small note"><span class="evidence" data-e="inferred">{t('mastering.expBadge')}</span> {t('mastering.expNote')}</p>
-        {sw(t('mastering.match'), match, setMatch)}
-        <div class="cluster">
-          <button type="button" class="btn btn--solid" aria-pressed={now === 'O'} disabled={!ready || !prepared} onClick={() => (now === 'O' ? stop() : hear('O'))}>{now === 'O' ? t('loudness.warStop') : t('mastering.hearO')}</button>
-          <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!ready || !prepared} onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
-        </div>
-        <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? t('loudness.warMeasuring')
-          : match ? (matched ? t('mastering.matched', { r: fmt(play!.residual!, 2) }) : t('mastering.noMatch'))
-          : t('mastering.unmatched', { d: fmt((r!.staging.output.integratedLufs ?? 0) - (r!.staging.input.integratedLufs ?? 0), 1) })}</p>
-        <p class="small note note--safety">{t('safety.short')}</p>
-      </div>
       <details class="ms__prov"><summary>{t('mastering.prov', { n: r?.records.length ?? 0 })}</summary>
         <ol>{r?.records.map((rec) => <li><code>{rec.kind}</code> {Object.entries(rec.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(', ')} <span class="small">({rec.method}, {rec.mode})</span></li>)}</ol>
         {r && <p class="small">{t('mastering.renderTime', { s: fmt(r.ms / 1000, 2) })}</p>}

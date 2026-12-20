@@ -20,12 +20,9 @@ const refs = [
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.fourier" room="fourier" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}
-  question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
+  whyLabel={dict(locale).engRoomsA.why} question={f.question} intro={f.intro} conclude={f.conclude} cannot={f.cannot} refs={refs}
   related={['exhibit.waves', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.lossy']}>
-  <section aria-labelledby="ff-main" class="room-section">
-    <h2 id="ff-main" class="visually-hidden">{f.title}</h2>
-    <FourierFactory client:load locale={locale} />
-  </section>
+  <FourierFactory slot="opener" client:load locale={locale} />
   <section aria-labelledby="gibbs-title" class="room-section room-section--split">
     <div><h2 id="gibbs-title">{f.gibbsTitle}</h2><p>{f.gibbsBody}</p></div>
     <GibbsPanel client:visible locale={locale} />

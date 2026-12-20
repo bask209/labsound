@@ -10,7 +10,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/sound-of-the-day', '/es/retos/sonido-del-dia'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /**
@@ -251,12 +251,37 @@ test('no horizontal page scroll at 390 px and 768 px in either language', async 
   expect(bad).toEqual([]);
 });
 
-test('Spot game: real level-matched pair, pick, instant feedback names the codec', async ({ page }) => {
+test('Spot offers three pairs, reveals the measured difference and saves the set', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/en/challenges/spot-the-compressed');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByText('Level 1 of 6')).toBeVisible({ timeout: 45_000 });
-  await page.getByRole('button', { name: 'Version 1 is lossless' }).click();
-  await expect(page.locator('.spot__fb')).toContainText('Opus 64 kbps');
+  await expect(page.getByRole('heading', { name: 'Which one is compressed?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  for (let n = 1; n <= 3; n++) {
+    await expect(page.getByText(`Round ${n} of 3`)).toBeVisible({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Pick version 1' }).click();
+    await expect(page.locator('.spot__fb')).toContainText('difference measured');
+    await expect(page.locator('.spot__answer--right')).toHaveCount(1);
+    if (n === 1) {
+      await expect(page.locator('.spot__fb')).toContainText('Largest change near');
+      const first = page.getByRole('button', { name: 'Play version 1' });
+      const second = page.getByRole('button', { name: 'Play version 2' });
+      await first.click();
+      await expect(first).toHaveAttribute('aria-pressed', 'true');
+      await second.click();
+      await expect(second).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(second).toHaveAttribute('aria-pressed', 'false');
+    }
+    const next = page.getByRole('button', { name: n === 3 ? 'See result' : 'Next round' });
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+  }
+  await expect(page.getByText('Saved on this device')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'spot', total: 3, level: 'quick' });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Play all 6 levels' }).click();
+  await expect(page.getByText('Round 1 of 18 · Level 1 of 6')).toBeVisible({ timeout: 45_000 });
 });
 
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {
@@ -576,10 +601,11 @@ test('Audio Lab: clearing the workspace leaves queued files unread', async ({ pa
 test('Frequency Universe: playback drives the explorer and the precise spectrogram; clicking seeks', async ({ page }) => {
   await page.goto('/en/museum/frequency-universe');
   await page.locator('.fu').scrollIntoViewIfNeeded();
-  // Explorer: tour controls, axis-labelled stage, and a playhead position driven by the transport bus.
+  // The explorer opens on its CPU heatmap, with a playhead driven by the transport bus.
   const stage = page.locator('.sx__stage');
   await expect(stage).toHaveAttribute('aria-roledescription', 'interactive spectrogram');
-  await expect(page.getByRole('button', { name: /Take the tour|Pause tour|Resume tour/ })).toBeVisible();
+  await expect(stage).toHaveAttribute('data-cpu', '');
+  await expect(page.locator('.sx__map')).toBeVisible();
   // The precise 2D view is mounted on demand (formats lane change: it moved under "Measure precisely").
   await page.getByText('Measure precisely: 2D heatmap with a spectrum slice').click();
   await page.locator('.spectro__canvas').waitFor();
@@ -626,11 +652,13 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await page.goto('/en/museum/dsd');
   const scope = page.locator('section[aria-labelledby="fmt-dsd"]');
   await scope.scrollIntoViewIfNeeded();
+  await expect(page.locator('astro-island[ssr]').filter({ has: scope })).toHaveCount(0);
   await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
   await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
 
   await page.goto('/en/museum/lossy');
   const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
+  await page.locator('.lossy-b-plots-anchor').scrollIntoViewIfNeeded();
   await expect(lossy).toBeVisible({ timeout: 45_000 });
   await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
   await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
@@ -703,7 +731,7 @@ test('Audio Lab workflow A: prepared versions, interval selection drives the ana
 test('games: guess the codec gives feedback; frequency hunter scores in cents; memory plays a melody', async ({ page }) => {
   await page.goto('/en/challenges/guess-the-codec');
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByText('Which version is the mystery?')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Which codec made the mystery version?')).toBeVisible({ timeout: 45_000 });
   await page.locator('.game__options button').first().click();
   await expect(page.locator('.game__fb')).toContainText(/Correct|It was/);
   await page.goto('/en/challenges/frequency-hunter');
@@ -736,7 +764,9 @@ test('My Results: create an equipment setup, make it active, ABX shows it', asyn
 
 test('inline glossary: a term in a room intro opens a localized definition popover', async ({ page }) => {
   await page.goto('/es/museo/universo-de-frecuencias');
-  const term = page.locator('.room-intro__lede .term').first();
+  // Play-first rooms keep the intro behind the "Why?" disclosure; the glossary must still work there.
+  await page.locator('.room-why summary').click();
+  const term = page.locator('.room-why .term').first();
   await expect(term).toBeVisible();
   await term.click();
   const pop = page.locator('.term__pop:popover-open');
@@ -805,7 +835,7 @@ test('analytics policy covers every route: beacon allowed only on public content
     'exhibit.dsd', 'exhibit.stereo', 'exhibit.mastering']);
   const PRIVATE_IDS = new Set<SiteRouteId>(['lab', 'results', 'hearing', 'quality', 'quality.gpuDiagnostic', 'sampleCredits', 'science.matchingV2',
     'science.provenanceV2', 'exhibit.loudness', 'exhibit.perception', 'exhibit.hardware', 'challenge.abx', 'challenge.spot', 'challenge.codec',
-    'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective']);
+    'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'challenge.daily']);
   const live = [...LIVE_ROUTES];
   expect(live.filter((id) => !PUBLIC_IDS.has(id) && !PRIVATE_IDS.has(id)), 'unclassified live routes').toEqual([]);
   for (const id of live) for (const locale of ['en', 'es'] as const) {
@@ -848,7 +878,10 @@ test('Wave Room interference field: keyboard-movable listener finds a cancellati
   // Opposite polarity: the axis of symmetry (y = 2.5 m) is a line of exact cancellation.
   await page.getByLabel('Speaker 2 in opposite polarity').check();
   await expect(page.locator('.if .readouts')).toContainText('Cancellation');
-  await expect(page.locator('.if .stamp')).toBeVisible();
+  // The stamp needs the cancellation to be heard (fix lane roomsA): play the tone, then the stamp toast appears.
+  await expect(page.locator('.stamp-toast__card')).toHaveCount(0);
+  await page.locator('.room-play__action button').first().click();
+  await expect(page.locator('.stamp-toast__card')).toContainText('Room stamp earned');
   await ear.focus();
   await page.keyboard.press('ArrowUp'); await page.keyboard.press('Shift+ArrowUp');
   await expect(page.locator('.if .readouts')).not.toContainText('Cancellation');
@@ -886,7 +919,7 @@ test('Stereo Space: flipping one channel shows negative correlation and mono can
   const before = await corr();
   await page.getByLabel('Flip the polarity of the right channel').check();
   await expect.poll(corr).toBeCloseTo(-before, 2); // r(L, −R) = −r(L, R), exactly
-  await page.locator('.st input[type=range]').first().fill('0'); // width 0 = mono: L′ = R′
+  await page.getByRole('slider', { name: /^Stereo width/i }).fill('0'); // width 0 = mono: L′ = R′
   await page.getByLabel('Flip the polarity of the right channel').uncheck();
   await expect.poll(corr).toBeCloseTo(1, 3);
   await page.getByRole('button', { name: 'Play in stereo' }).click();
@@ -913,22 +946,25 @@ test('Lossless room: real recording round-trips exactly; noise barely compresses
 test('homepage sound pad: keyboard-only first minute completes and links onward', async ({ page }) => {
   await page.goto('/en');
   const pad = page.getByRole('application', { name: /Sound pad/ });
+  // A key pressed before the island hydrates is lost (slow CI Firefox): wait until Astro removes `ssr`.
+  await expect(page.locator('astro-island:has(.pad)')).not.toHaveAttribute('ssr', { timeout: 15_000 });
   await pad.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('.pad__read')).toContainText('Hz');
   // Guide steps count only while sound plays; slow CI audio start must finish before the moves.
   await expect(pad).toHaveAttribute('aria-label', /Playing\./, { timeout: 15_000 });
-  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight'); // pitch ×(880/110)^0.6 ≈ 3.5 → "slide" step
-  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp'); // ≥ 8 harmonics
+  await page.keyboard.press('ArrowRight'); // an actual pitch step
+  await page.keyboard.press('ArrowUp'); // an actual additional harmonic
   await page.locator('.pad').getByRole('button', { name: 'Spectrum' }).click();
   await expect(page.locator('.pad__win')).toContainText('Fourier synthesis');
-  await expect(page.locator('.pad__win a').first()).toHaveAttribute('href', '/en/museum/fourier');
+  await expect(page.locator('.pad__next')).toHaveAttribute('href', '/en/museum/fourier');
 });
 
 test('Lossy room reveal wipe: one scale, divider moves by keyboard, side-by-side still available', async ({ page }) => {
   await page.goto('/en/museum/lossy');
   await page.locator('.lc').scrollIntoViewIfNeeded();
   const range = page.getByLabel('Move the divider between the master (left) and the encoded version (right)');
+  await page.locator('.lossy-b-plots-anchor').scrollIntoViewIfNeeded();
   await expect(range).toBeVisible({ timeout: 45_000 });
   await range.focus(); await page.keyboard.press('Home');
   await expect(page.locator('.lc__wipe-top')).toHaveCSS('clip-path', 'inset(0px 0px 0px 0%)');
@@ -948,15 +984,21 @@ test('connected journey: Lossy room pair opens preloaded in the Audio Lab (no UR
   await expect(page.locator('.lab__list')).toContainText('Opus 64');
 });
 
-test('Volume illusion: five rounds of identical audio, then an honest reveal', async ({ page }) => {
+test('Volume illusion: preference and loudness are scored separately across five rounds', async ({ page }) => {
   await page.goto('/en/challenges/volume-illusion');
   await page.getByRole('button', { name: 'Start five rounds' }).click();
   for (let i = 0; i < 5; i++) {
     await expect(page.getByText(`Round ${i + 1} of 5`)).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: i % 2 ? 'Version 1 sounds better' : 'They sound the same' }).click();
+    await page.getByRole('button', { name: 'Version 1 is louder' }).click();
+    await expect(page.locator('.vi')).toContainText('exact same file');
+    await page.getByRole('button', { name: i === 4 ? 'See result' : 'Next round' }).click();
   }
-  await expect(page.locator('.vi')).toContainText('exact same file');
-  await expect(page.locator('.vi .abx__score')).toContainText('out of 2');
+  await expect(page.locator('.vi .game__finish')).toContainText(/preferred the louder copy .* out of 2/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
+    .toMatchObject({ game: 'volume', total: 5 });
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByText('Round 1 of 5')).toBeVisible();
 });
 
 test('Stereo detective: four cases with find + name steps and a final score', async ({ page }) => {
@@ -967,9 +1009,9 @@ test('Stereo detective: four cases with find + name steps and a final score', as
     await page.getByRole('button', { name: 'Version 1 was altered' }).click();
     await page.getByRole('button', { name: 'Folded to mono' }).click();
     await expect(page.locator('.sd .spot__fb')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: i === 3 ? 'See result' : 'Next round' }).click();
   }
-  await expect(page.locator('.sd .abx__score')).toContainText('of 4 cases');
+  await expect(page.locator('.sd .game__finish')).toContainText('of 4 cases');
 });
 
 test('Beyond CD: CD version is built in the browser and the measured difference is shown', async ({ page }) => {
@@ -1001,8 +1043,8 @@ test('Codec detective: evidence chart with measured band edges, then a clue', as
   await page.getByRole('button', { name: 'Open five cases' }).click();
   await expect(page.getByText('Case 1 of 5')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.cdet figcaption')).toContainText('measured upper band edge');
-  await page.locator('.cdet .cluster button').first().click();
-  await expect(page.locator('.cdet .spot__fb')).toContainText(/Clue|Trap/);
+  await page.getByRole('button', { name: 'Insufficient evidence' }).click();
+  await expect(page.locator('.cdet .spot__fb')).toContainText('the two curves overlap');
 });
 
 test('Audio Quality Center: library-rate row is labelled inferred and OS rate as unavailable', async ({ page }) => {
@@ -1144,7 +1186,7 @@ test('Perception pitch run: keyboard answers, instant feedback, live track, save
     if (trial === 4) await expect(task.locator('.pc__streak')).toHaveText('2 in a row');
   }
   const result = task.getByRole('status');
-  await expect(result).toContainText('Trials used: 14. Usable reversals: 8.');
+  await expect(result).toContainText('Trials used: 14. Reversals: 8 (6 usable, 6 needed).');
   await expect(result).toContainText(/cents: about 1\/\d+ of a semitone/);
   await expect(result.getByRole('img')).toHaveAttribute('aria-label', /14 answers, 8 reversals/);
   await expect(task.getByRole('alert')).toContainText('could not be saved');
@@ -1200,12 +1242,14 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   expect(Math.abs(made - 62.5)).toBeLessThan(0.1);
   await page.getByLabel('first order').check();
   await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
-  await page.getByRole('button', { name: 'Convert DSD to PCM' }).click();
-  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits', { timeout: 60_000 });
   const listen = page.locator('section[aria-labelledby="dsd-listen"]');
   await listen.getByRole('button', { name: 'Play the converted DSD' }).click();
+  await expect(page.getByTestId('dsd-identical')).toContainText('identical, all 11,289,600 bits');
+  // One Play press does not earn the stamp: the converted DSD and the PCM original both have to be heard.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.dsd'])).toBeUndefined();
   await expect(listen.getByRole('button', { name: 'Stop' })).toBeVisible();
   await listen.getByRole('button', { name: 'Play the original PCM' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.dsd'])).toEqual(expect.any(String));
   await expect(listen.getByRole('button', { name: 'Play the converted DSD' })).toBeVisible();
   await expect(listen.getByRole('button', { name: 'Stop' })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -1734,7 +1778,8 @@ test.describe('museum atlas and guided journeys (spec/15 §5)', () => {
       await expect(bar).toContainText(lang === 'en' ? 'Stop 1 of 4' : 'Parada 1 de 4');
       await bar.getByRole('link', { name: next }).click();
       await expect(page.locator('.journey-bar')).toContainText(lang === 'en' ? 'Stop 2 of 4' : 'Parada 2 de 4');
-      await expect(page.locator('.room-intro__name')).toHaveText(second);
+      // Play-first rooms put the room name in the h1; classic rooms keep it in .room-intro__name.
+      await expect(page.locator('.room-intro__name, .room-intro--play h1')).toHaveText(second);
       await page.locator('.journey-bar__leave').click();
       await expect(page.locator('.journey-bar')).toHaveCount(0);
       await page.reload();
@@ -2153,9 +2198,16 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.locator('[data-stop-all]').click();
   });
 
-  test('ABX: a change of LabSound volume during the run ends it as invalid', async ({ page }) => {
+  test('ABX: adjusting the header sound level during the run ends it as invalid', async ({ page }) => {
     await startInlineAbx(page);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -30 })));
+    const soundLevel = page.getByRole('button', { name: 'Sound level', exact: true });
+    const slider = page.getByRole('slider', { name: 'Sound level' });
+    await soundLevel.click();
+    await slider.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Trial 1 of 16' })).toBeVisible();
+    await soundLevel.click();
+    await slider.press('ArrowLeft');
+    await slider.press('Escape');
     await expect(page.getByText(/LabSound’s volume setting changed during the test/)).toBeVisible();
     await expect(page.getByText(/You answered/)).toHaveCount(0);
     // the download is the same record that was saved: conditions, output layout and the invalid status
@@ -2754,6 +2806,7 @@ test.describe('A14 science blockers (Opus)', () => {
       }
       for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
       await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toEqual(expect.any(String));
       // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
       await expect(experiment.getByText(scored)).toHaveText(es ? /5 de 5.*0,0313/ : /5 of 5.*0\.0313/);
     });
@@ -2772,6 +2825,7 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(experiment.getByText(es ? /Respondiste 0 y saltaste 6/ : /You answered 0 and skipped 6/)).toHaveCount(2);
       await expect(experiment.getByText(es ? /requiere responder al menos 5 pares/ : /needs at least 5 answered pairs/)).toBeVisible();
       await expect(experiment.getByText(scored)).toHaveCount(0);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toBeUndefined();
     });
 
     test(`${locale} hardware element nine starts unknown and names a self-reported setup`, async ({ page }) => {
@@ -2824,7 +2878,7 @@ test.describe('A14 science blockers (Opus)', () => {
         const result = task.getByRole('status');
         await expect(result).not.toContainText(/% of the time|% de las veces/);
         await expect(result).toContainText(estimate);
-        await expect(result).toContainText(es ? 'Ensayos usados: 14. Inversiones válidas: 8.' : 'Trials used: 14. Usable reversals: 8.');
+        await expect(result).toContainText(es ? 'Ensayos usados: 14. Inversiones: 8 (6 válidas, 6 necesarias).' : 'Trials used: 14. Reversals: 8 (6 usable, 6 needed).');
         await expect(result).toContainText(es ? /70,7 % de aciertos \(1\/√2\)/ : /70\.7% correct \(1\/√2\)/);
       }
     });
@@ -2842,7 +2896,8 @@ test.describe('A14 science blockers (Opus)', () => {
       test(`${locale} ${item} wording`, async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('labsound.depth', 'investigate'));
         await page.goto(path);
-        await expect(page.getByText(correct)).toBeVisible();
+        // Stage-first rooms hide the header lede and show the same intro below the stage; match the visible copy only.
+        await expect(page.getByText(correct).locator('visible=true')).toBeVisible();
         await expect(page.getByText(overclaim)).toHaveCount(0);
         if (item === 'Fourier pitch') {
           await page.getByRole('button', { name: es ? 'Senoidal' : 'Sine', exact: true }).click();

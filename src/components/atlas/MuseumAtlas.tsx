@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { dict, pathFor, translate } from '../../lib/i18n';
+import { getProgress, onProgress } from '../../lib/engagement/progress';
 import { JOURNEYS, JOURNEY_KEY, STATIONS, journeyPaths, journeysThrough, type Station } from '../../lib/atlas';
 
 interface Props { locale: Locale }
@@ -14,6 +15,8 @@ export default function MuseumAtlas({ locale }: Props) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [sel, setSel] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
+  const [stamps, setStamps] = useState<Record<string, string>>({});
+  useEffect(() => { const read = () => setStamps(getProgress().stamps as Record<string, string>); read(); return onProgress(read); }, []);
   const paths = useMemo(() => journeyPaths(9), []);
   const mapRef = useRef<SVGSVGElement>(null);
   const lineRefs = useRef<Record<string, SVGPathElement | null>>({});
@@ -80,18 +83,20 @@ export default function MuseumAtlas({ locale }: Props) {
             {STATIONS.map((s) => {
               const lines = journeysThrough(s.id);
               const onJourney = journey?.stops.includes(s.id);
+              const stamped = !s.terminal && !!stamps[s.route];
               const line = onJourney ? journey?.color : lines[0]?.color;
               const [lx, ly, anchor] = s.label === 'n' ? [s.x, s.y - 28, 'middle'] : s.label === 's' ? [s.x, s.y + 42, 'middle'] : s.label === 'e' ? [s.x + 26, s.y + 7, 'start'] : [s.x - 26, s.y + 7, 'end'];
               return (
-                <a key={s.id} href={href(s)} class={`atlas__station${s.terminal ? ' atlas__station--terminal' : ''}${onJourney ? ' is-on' : ''}`}
+                <a key={s.id} href={href(s)} class={`atlas__station${s.terminal ? ' atlas__station--terminal' : ''}${onJourney ? ' is-on' : ''}${stamped ? ' is-stamped' : ''}`}
                   ref={(el) => { if (el && line) el.style.setProperty('--station-line', line); }}
-                  data-room={s.terminal ? 'challenges' : s.id} aria-label={`${t(`atlas.short.${s.id}`)}, ${name(s)}${s.terminal ? '' : `: ${question(s)}`}`}
+                  data-room={s.terminal ? 'challenges' : s.id} aria-label={`${t(`atlas.short.${s.id}`)}, ${name(s)}${s.terminal ? '' : `: ${question(s)}`}${stamped ? `. ${t('engNav.passport.stamped')}` : ''}`}
                   onMouseEnter={() => setHot(s.id)} onFocus={() => setHot(s.id)} onMouseLeave={() => setHot(null)} onBlur={() => setHot(null)}>
                   <rect class="atlas__hit" aria-hidden="true" />
                   <g class="atlas__station-art" aria-hidden="true">
                     {s.terminal
                       ? <rect class="atlas__marker" x={s.x - R} y={s.y - R} width={R * 2} height={R * 2} rx={6} />
                       : <circle class="atlas__marker" cx={s.x} cy={s.y} r={lines.length > 1 ? R + 4 : R} />}
+                    {stamped && <g class="atlas__stamp"><circle cx={s.x + R * 0.95} cy={s.y - R * 0.95} r={9} /><text x={s.x + R * 0.95} y={s.y - R * 0.95 + 4} text-anchor="middle">✓</text></g>}
                     <text class="atlas__label" x={lx} y={ly} text-anchor={anchor}>{t(`atlas.short.${s.id}`)}</text>
                   </g>
                 </a>
@@ -104,6 +109,7 @@ export default function MuseumAtlas({ locale }: Props) {
             )}
           </svg>
         </div>
+        <p class="atlas__count small" data-atlas-count>{Object.keys(stamps).length > 0 ? t('engNav.passport.mapCount', { n: STATIONS.filter((x) => !x.terminal && stamps[x.route]).length, total: STATIONS.filter((x) => !x.terminal).length }) : t('engNav.passport.mapNone')}</p>
         <p class="atlas__swipe small">{t('atlas.swipe')}</p>
         <p class="atlas__card" aria-live="polite">
           {hotStation ? (<><strong>{name(hotStation)}</strong>{question(hotStation) && <span>{question(hotStation)}</span>}

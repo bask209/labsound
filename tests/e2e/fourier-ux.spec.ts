@@ -126,3 +126,23 @@ test('formulas are MathML with a bundled math font, no raw TeX on screen', async
     expect(h).toBeLessThan(48);
   }
 });
+
+for (const width of [360, 390]) {
+  test(`the ${width}px mixer keeps all fader centres reachable after an edit`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, 'explore');
+    const sliders = page.locator('.ff__fader input');
+    await expect(sliders).toHaveCount(9);
+    await page.getByRole('button', { name: 'Add harmonic 2' }).click();
+    await expect(sliders).toHaveCount(9);
+    await page.locator('#ff-count').fill('24');
+    await expect(sliders).toHaveCount(24);
+    for (const slider of await sliders.all()) {
+      await slider.scrollIntoViewIfNeeded();
+      expect(await slider.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width >= 44 && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+      })).toBe(true);
+    }
+  });
+}

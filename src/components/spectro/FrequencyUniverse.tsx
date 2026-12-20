@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { Locale, WindowName } from '../../contracts';
@@ -9,6 +9,11 @@ import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
 import SpectroView, { DEFAULT_SPECTRO, type SpectroSettings } from './SpectroView';
 import ClipPlayer from '../ClipPlayer';
 import SpectroExplorer from './SpectroExplorer';
+
+import { stampRoom } from '../../lib/engagement/progress';
+import { onPosition, publishPosition } from '../../lib/state/transport';
+import { stopAll } from '../../lib/state/audio';
+import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
 
 interface S { clip: string; channel: 'mid' | 'left' | 'right'; settings: SpectroSettings }
 
@@ -20,6 +25,16 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   const [loaded, setLoaded] = useState<{ clip: string; audio: Awaited<ReturnType<typeof loadVariant>> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
+  const [reveal, setReveal] = useState<string>();
+  const earned = useRef(false);
+  // The stamp needs the visitor to move the probe or tap the map while the clip is playing: they must hear what they pointed at.
+  const record = (response: string) => {
+    if (!playing.current) return;
+    setReveal(response);
+    if (earned.current) return;
+    earned.current = true;
+    stampRoom('exhibit.frequency');
+  };
   const [precise, setPrecise] = useState(false);
   useEffect(() => { if (atLeast(depth, 'understand')) setPrecise(true); }, [depth]);
 
@@ -39,16 +54,40 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   }, [clip?.id]);
 
   const audio = loaded?.clip === clip?.id ? loaded?.audio : null;
+  const playing = useRef(false);
+  useEffect(() => {
+    setReveal(undefined);
+    if (!audio) return;
+    return onPosition((_time, active) => {
+      playing.current = active;
+      if (!active) return;
+      setReveal((current) => current ?? t('engRoomsA.uReveal'));
+    });
+  }, [audio, locale]);
   const workspaceBytes = audio?.float.reduce((bytes, channel) => bytes + channel.byteLength, 0);
   const signal = useMemo(() => (audio ? analysisChannel(audio, s.channel) : null), [audio, s.channel]);
   const set = (patch: Partial<SpectroSettings>) => setS({ ...s, settings: { ...s.settings, ...patch } });
 
   return (
     <div class="fu">
+      <RoomOpening locale={locale} question={t('engRoomsA.uQuestion')} correct="bright"
+        options={[{ id: 'bright', label: t('engRoomsA.uBright') }, { id: 'high', label: t('engRoomsA.uHigh') }]}
+        reveal={reveal} action={clip && audio
+          ? <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />
+          : <RoomPlayButton play={t('common.play')} stop={t('common.pause')} disabled playing={false} onClick={() => {}} />}>
+        <SpectroExplorer locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} clipId={s.clip}
+          log={s.settings.log} dbMin={s.settings.dbMin} dbMax={s.settings.dbMax}
+          onExplore={(point) => record(t('engRoomsA.uProbe', { point }))} />
+      </RoomOpening>
       <div class="fu__controls">
         <div class="field">
           <label for="fu-clip">{t('samples.choose')}</label>
-          <select id="fu-clip" value={s.clip} onChange={(e) => { setCursor(null); setS({ ...s, clip: (e.target as HTMLSelectElement).value }); }}>
+          <select id="fu-clip" value={s.clip} onChange={(e) => {
+            if (playing.current) stopAll();
+            publishPosition(0, false);
+            setCursor(null);
+            setS({ ...s, clip: e.currentTarget.value });
+          }}>
             <ClipOptions clips={clips} locale={locale} />
           </select>
         </div>
@@ -94,9 +133,6 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
       </div>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       <SampleCaveat clip={clip} locale={locale} />
-      {clip && audio && <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />}
-      <SpectroExplorer locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} clipId={s.clip}
-        log={s.settings.log} dbMin={s.settings.dbMin} dbMax={s.settings.dbMax} />
       <details class="fu__precise" open={precise} onToggle={(e) => setPrecise((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>{t('sx.precise')}</summary>
         {/* Mounted only when opened: its GPU display path is not needed for the explorer above. */}
