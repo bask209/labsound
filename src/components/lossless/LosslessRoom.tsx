@@ -108,10 +108,10 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
     const full = 2 ** (pcm.bits - 1);
     let m = 1; for (const v of x) m = Math.max(m, Math.abs(v));
     const idx = Array.from({ length: SPAN }, (_, i) => i);
-    const fx = setupPlot(cvX.current, { min: 0, max: SPAN, label: t('lossless.axisSample') }, { min: -m * 1.1, max: m * 1.1, label: t('lossless.axisValue') , format: (v) => (Math.abs(v) >= 1e6 ? `${formatFixed(v / 1e6, 1, locale)} M` : Math.abs(v) >= 1e3 ? `${formatFixed(v / 1e3, 0, locale)} k` : formatNumber(Math.round(v), locale)) });
+    const fx = setupPlot(cvX.current, { min: 0, max: SPAN, label: t('lossless.axisSample') }, { min: -m * 1.1, max: m * 1.1, label: t('lossless.axisValue') , format: (v) => (Math.abs(v) >= 1e6 ? `${formatFixed(v / 1e6, 1, locale)} M` : Math.abs(v) >= 1e3 ? `${formatFixed(v / 1e3, 0, locale)} k` : formatNumber(Math.round(v), locale)) }, { padding: { l: 76 } });
     drawSeries(fx, idx, x, fx.colors.a, 1.2);
     // Same vertical scale as the original so the shrinking is visible
-    const fe = setupPlot(cvE.current, { min: 0, max: SPAN, label: t('lossless.axisSample') }, { min: -m * 1.1, max: m * 1.1, label: t('lossless.axisValue'), format: (v) => (Math.abs(v) >= 1e6 ? `${formatFixed(v / 1e6, 1, locale)} M` : Math.abs(v) >= 1e3 ? `${formatFixed(v / 1e3, 0, locale)} k` : formatNumber(Math.round(v), locale)) });
+    const fe = setupPlot(cvE.current, { min: 0, max: SPAN, label: t('lossless.axisSample') }, { min: -m * 1.1, max: m * 1.1, label: t('lossless.axisValue'), format: (v) => (Math.abs(v) >= 1e6 ? `${formatFixed(v / 1e6, 1, locale)} M` : Math.abs(v) >= 1e3 ? `${formatFixed(v / 1e3, 0, locale)} k` : formatNumber(Math.round(v), locale)) }, { padding: { l: 76 } });
     drawSeries(fe, idx, e, fe.colors.room, 1.2);
     void full;
   }, [x, e, tick, locale]);

@@ -8,6 +8,7 @@ import StereoDetective from '../components/games/StereoDetective';
 import BeyondCd from '../components/games/BeyondCd';
 import DailyPuzzle from '../components/games/DailyPuzzle';
 import CodecDetective from '../components/games/CodecDetective';
+import GameStage from '../components/games/GameStage.astro';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: SiteRouteId }
 const { locale, routeId } = Astro.props;
@@ -17,8 +18,7 @@ const [title, lede] = meta[routeId];
 const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title }, { label: title }];
 ---
 <Base locale={locale} routeId={routeId} title={`${title} | LabSound`} description={lede} room="challenges" crumbs={crumbs}>
-  <header class="wrap abx-head"><h1>{title}</h1><p class="lede">{lede}</p></header>
-  <div class="wrap">
+  <GameStage routeId={routeId} title={title} lede={lede}>
     {routeId === 'challenge.codec' && <GuessCodec client:load locale={locale} />}
     {routeId === 'challenge.pitch' && <PitchHunter client:load locale={locale} />}
     {routeId === 'challenge.memory' && <AudioMemory client:load locale={locale} />}
@@ -27,6 +27,5 @@ const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title
     {routeId === 'challenge.beyondcd' && <BeyondCd client:load locale={locale} />}
     {routeId === 'challenge.daily' && <DailyPuzzle client:load locale={locale} />}
     {routeId === 'challenge.detective' && <CodecDetective client:load locale={locale} />}
-  </div>
+  </GameStage>
 </Base>
-<style>.abx-head { padding-block: var(--s-4) var(--s-3); } .abx-head h1 { font-size: var(--step-4); }</style>

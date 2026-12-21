@@ -2,22 +2,17 @@
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import QuickCompare from '../components/engage/QuickCompare';
+import { GAMES } from '../lib/games-meta';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), g = d.games, nv = d.engNav;
-// Minutes are rough, first-play estimates; the cards are ordered from quickest to longest.
-const games = [
-  { id: 'challenge.daily', key: 'daily', min: 1, title: d.engGames.dailyTitle, body: d.engGames.dailyLede, color: 'lilac', glyph: '24 h' },
-  { id: 'challenge.spot', key: 'spot', min: 1, title: d.spot.title, body: d.spot.lede, color: 'pink', glyph: '1 · 2' },
-  { id: 'challenge.pitch', key: 'pitch', min: 1, title: g.pitchTitle, body: g.pitchLede, color: 'sky', glyph: 'Hz' },
-  { id: 'challenge.codec', key: 'codec', min: 2, title: g.codecTitle, body: g.codecLede, color: 'mint', glyph: 'MP3?' },
-  { id: 'challenge.memory', key: 'memory', min: 2, title: g.memoryTitle, body: g.memoryLede, color: 'tangerine', glyph: '♪♪♪' },
-  { id: 'challenge.volume', key: 'volume', min: 3, title: d.volume.title, body: d.volume.lede, color: 'pink', glyph: '±1 dB' },
-  { id: 'challenge.stereo', key: 'stereo', min: 3, title: d.sdet.title, body: d.sdet.lede, color: 'sky', glyph: 'L⇄R' },
-  { id: 'challenge.beyondcd', key: 'beyondcd', min: 3, title: d.bcd.title, body: d.bcd.lede, color: 'mint', glyph: '16/44' },
-  { id: 'challenge.detective', key: 'detective', min: 4, title: d.cdet.title, body: d.cdet.lede, color: 'lilac', glyph: 'kHz?' },
-] as const;
+const text = {
+  daily: [d.engGames.dailyTitle, d.engGames.dailyLede], spot: [d.spot.title, d.spot.lede], pitch: [g.pitchTitle, g.pitchLede],
+  codec: [g.codecTitle, g.codecLede], memory: [g.memoryTitle, g.memoryLede], volume: [d.volume.title, d.volume.lede],
+  stereo: [d.sdet.title, d.sdet.lede], beyondcd: [d.bcd.title, d.bcd.lede], detective: [d.cdet.title, d.cdet.lede],
+} as const;
+const games = GAMES.map((x) => ({ ...x, title: text[x.key][0], body: text[x.key][1] }));
 const quick = games.filter((x) => x.min <= 2), longer = games.filter((x) => x.min > 2);
 const bestTpl = nv.hub.best;
 ---

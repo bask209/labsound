@@ -55,6 +55,8 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const engine = useRef<Awaited<ReturnType<typeof getEngine>> | null>(null);
   const pending = useRef<Promise<Pair | null> | null>(null);
+  /** Round 1, prepared while the start screen shows. Both modes open with the same codec, so either can use it. */
+  const warm = useRef<{ pair: Promise<Pair | null>; controller: AbortController } | null>(null);
   const analysis = useRef<AnalysisClient | null>(null);
   const unsubscribe = useRef<(() => void) | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -73,6 +75,13 @@ export default function SpotGame({ locale }: { locale: Locale }) {
       if (currentOwner() === 'spot') engine.current?.stop();
     };
   }, []);
+
+  function warmUp() {
+    const abort = new AbortController();
+    controller.current = abort;
+    warm.current = { pair: prepare(0, 'quick', abort.signal), controller: abort };
+  }
+  useEffect(() => { if (clips.length) warmUp(); }, [clips]);
 
   async function prepare(index: number, set: Mode, signal: AbortSignal, previous?: string): Promise<Pair | null> {
     const codec = codecAt(index, set);
@@ -135,12 +144,18 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   }
 
   function start(set: Mode) {
-    controller.current?.abort();
-    controller.current = new AbortController();
+    const ready = warm.current;
+    warm.current = null;
+    if (!ready || ready.controller.signal.aborted) {
+      controller.current?.abort();
+      controller.current = new AbortController();
+    }
+    const signal = controller.current!.signal;
     setMode(set);
     setScore(0);
     setResult(null);
-    void openRound(0, set);
+    // A failed background preparation (offline for a moment, say) is retried once on the press.
+    void openRound(0, set, ready?.pair.then((first) => first ?? prepare(0, set, signal)));
   }
 
   async function play(side: Side) {
@@ -149,6 +164,16 @@ export default function SpotGame({ locale }: { locale: Locale }) {
     setActivePad(side);
     transport.switchTo(slot(side));
     try { await transport.play(); } finally { setActivePad(null); }
+  }
+
+  /** After the answer: play the compressed version from just before the largest measured change. */
+  async function hearMoment() {
+    const transport = engine.current;
+    if (!transport || !pair || pair.strongestAt === null || busy || currentOwner() !== 'spot') return;
+    const rate = transport.diagnostics().contextRate.value ?? pair.comparison.sampleRate;
+    transport.switchTo(slot(pair.compressed));
+    transport.seek(Math.round(Math.max(0, pair.strongestAt - 0.6) * rate));
+    await transport.play();
   }
 
   function pick(side: Side) {
@@ -173,7 +198,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   return (
     <section class="game spot">
       {err && <p class="error" role="alert">{translate(locale, `errors.${err}`)}</p>}
-      {!pair && !result && <div class="cluster">
+      {!pair && !result && <div class="spot__start">
         <button type="button" class="btn btn--solid" disabled={!clips.length || busy} onClick={() => start('quick')}>{t('spotQuick')}</button>
         <button type="button" class="btn" disabled={!clips.length || busy} onClick={() => start('ladder')}>{t('spotLadder')}</button>
       </div>}
@@ -199,10 +224,13 @@ export default function SpotGame({ locale }: { locale: Locale }) {
               ? t('spotSync')
               : t('spotSyncAt', { seconds: formatNumber(pair.strongestAt, locale, { maximumFractionDigits: 1 }) })}</p>
           </div>
-          <button type="button" class="btn btn--solid" disabled={busy} onClick={next}>{t(round + 1 === total ? 'finish' : 'next')}</button>
+          <div class="cluster">
+            <button type="button" class="btn btn--solid" disabled={busy} onClick={next}>{t(round + 1 === total ? 'finish' : 'next')}</button>
+            {pair.strongestAt !== null && <button type="button" class="btn" disabled={busy} onClick={hearMoment}>{t('spotMoment')}</button>}
+          </div>
         </div>}
       </>}
-      {result && <PracticeResult locale={locale} game="spot" score={score} total={total} result={result} onAgain={() => setResult(null)}
+      {result && <PracticeResult locale={locale} game="spot" score={score} total={total} result={result} onAgain={() => { setResult(null); warmUp(); }}
         next="challenge.detective" invitation={t('toDetective')} />}
     </section>
   );

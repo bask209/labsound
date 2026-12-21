@@ -7,6 +7,7 @@ import RoomArt from '../components/RoomArt.astro';
 import QuickCompare from '../components/engage/QuickCompare';
 import ResumeCard, { type ResumeTarget } from '../components/engage/ResumeCard';
 import PassportStrip from '../components/engage/PassportStrip';
+import { GAMES } from '../lib/games-meta';
 import { dict, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -18,12 +19,14 @@ const rooms = tour.map((id) => { const key = ROOM_KEY[id] as keyof typeof d.muse
 const nv = d.engNav;
 // Everything the resume card may point at: the live rooms and the casual games (never the formal ABX test).
 const gameTitles: Record<string, string> = {
+  'challenge.daily': d.engGames.dailyTitle,
   'challenge.spot': d.spot.title, 'challenge.codec': d.games.codecTitle, 'challenge.pitch': d.games.pitchTitle, 'challenge.memory': d.games.memoryTitle,
   'challenge.volume': d.volume.title, 'challenge.stereo': d.sdet.title, 'challenge.beyondcd': d.bcd.title, 'challenge.detective': d.cdet.title,
 };
 const resumeTargets: Record<string, ResumeTarget> = {};
 for (const r of rooms) resumeTargets[r.id] = { title: r.title, href: pathFor(r.id, locale), kind: 'room', key: r.key };
 for (const [id, title] of Object.entries(gameTitles)) resumeTargets[id] = { title, href: pathFor(id as RouteId, locale), kind: 'game' };
+const quickGames = GAMES.slice(0, 3);
 const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }));
 ---
 <Base locale={locale} routeId={routeId} title={d.home.title} description={d.meta.description}>
@@ -39,7 +42,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
           <div class="cluster hero__ctas">
             <a class="btn btn--lemon" href="#quick-compare">{nv.home.tryCta}</a>
             <a class="btn btn--white" href={pathFor('museum', locale)}>{d.home.ctaMuseum}</a>
-            <a class="btn btn--on-wall" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
+            <a class="hero__lab" href={pathFor('lab', locale)}>{d.home.ctaLab}</a>
           </div>
           <ul class="stickers" aria-label={d.home.promiseTitle}>
             <li class="sticker sticker--lemon">{d.home.sticker1}</li>
@@ -109,6 +112,16 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
       </dl>
     </div>
   </section>
+
+  <section class="wrap playrow" aria-labelledby="play-title">
+    <h2 id="play-title">{nv.hub.quickTitle}</h2>
+    <p>{nv.hub.quickLede}</p>
+    <ul>
+      {quickGames.map((x) => (
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong></a></li>
+      ))}
+    </ul>
+  </section>
 </Base>
 <style>
   .hero { background: var(--room); color: var(--room-fg); border-radius: 0 0 var(--radius-tile) var(--radius-tile); overflow: hidden; }
@@ -166,12 +179,13 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
     .hero :global(.pad__steps) { font-size: .8rem; }
   }
   .hero__lede { font-size: var(--step-1); max-width: 40ch; margin: 0; color: #E9E3FF; font-weight: 450; }
-  .stickers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+  .stickers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px 12px; }
   .sticker { font: 700 var(--step--1)/1.2 var(--font-display); letter-spacing: -.02em; padding: .7em 1.1em; border-radius: 999px; color: #1A0B47; white-space: nowrap; box-shadow: 0 10px 24px -14px rgba(0,0,0,.6); }
-  .sticker--lemon { background: var(--lemon); transform: rotate(-4deg); }
-  .sticker--pink { background: var(--pink); transform: rotate(3deg) translateX(-18px); }
+  .sticker--lemon { background: var(--lemon); transform: rotate(-3deg); }
+  .sticker--pink { background: var(--pink); transform: rotate(2deg); }
   .sticker--mint { background: var(--mint); transform: rotate(-2deg); }
   .hero__ctas { margin-top: var(--s-2); }
+  .hero__lab { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--s-2); color: #fff; font-weight: 700; text-underline-offset: .25em; }
   .qc-wrap { padding-top: var(--s-6); scroll-margin-top: calc(var(--header-h) + 12px); }
   .passport-wrap { padding-top: var(--s-4); }
   .hero__room { color: #fff; font-weight: 600; justify-self: end; }
@@ -235,6 +249,16 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   @media (max-width: 640px) { .roomstrip__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .roomstrip__list a { grid-template-rows: 44px auto; } .roomstrip__list :global(.room-art) { height: 44px; } }
   @media (prefers-reduced-motion: reduce) { .roomstrip__list a:hover { transform: none; } }
   .promise { background: var(--lemon); color: #1A0B47; border-radius: var(--radius-tile); margin-inline: clamp(8px, 1.5vw, 20px); padding-block: var(--s-8); }
+  .playrow { padding-block: var(--s-8) var(--s-4); }
+  .playrow h2 { margin: 0; font-size: var(--step-3); }
+  .playrow > p { margin: var(--s-1) 0 var(--s-4); color: var(--ink-2); }
+  .playrow ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
+  .playrow a { display: grid; gap: var(--s-4); height: 100%; align-content: space-between; padding: clamp(18px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; }
+  .playrow a:hover strong { text-decoration: underline; text-underline-offset: .15em; }
+  .playrow [data-c='lilac'] a { background: var(--lilac); } .playrow [data-c='pink'] a { background: var(--pink); } .playrow [data-c='sky'] a { background: var(--sky); }
+  .playrow span { font: 800 var(--step-4)/1 var(--font-display); letter-spacing: -.05em; }
+  .playrow strong { font: 750 var(--step-1)/1.15 var(--font-display); letter-spacing: -.03em; }
+  @media (max-width: 640px) { .playrow ul { grid-template-columns: minmax(0, 1fr); } .playrow a { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .playrow span { order: 2; font-size: var(--step-2); } }
   .promise h2 { font-size: var(--step-4); max-width: 14ch; }
   .promise dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin: var(--s-6) 0 0; }
   .promise dt { font: 750 var(--step-1)/1.2 var(--font-display); letter-spacing: -.03em; margin-bottom: var(--s-2); }
