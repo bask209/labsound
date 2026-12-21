@@ -27,9 +27,8 @@ export default defineConfig({
         "form-action 'self'",
       ],
       // 'wasm-unsafe-eval' permits WebAssembly compilation only (no JS eval).
-      // The Cloudflare analytics beacon is NOT allowed here: src/lib/analytics-policy.ts adds it per page, only on
-      // public content routes. On private workflows (Lab, listening tests, results, hearing, equipment) the browser
-      // therefore refuses to run the beacon even though Cloudflare's edge injects it (ADR-007).
+      // No third-party script is allowed on any page, Cloudflare's Web Analytics beacon included: if the edge
+      // injects it, the browser refuses to run it (ADR-010, which supersedes ADR-006/007).
       scriptDirective: { resources: ["'self'", "'wasm-unsafe-eval'"] },
       styleDirective: { resources: ["'self'"] },
     },

@@ -3,7 +3,7 @@ import { test, expect, type Page, type Request } from '@playwright/test';
 import type { AnalysisRequest } from '../../src/lib/worker-client/protocol';
 import AxeBuilder from '@axe-core/playwright';
 import { wavPair } from './audio-harness/wav-pair';
-import { LIVE_ROUTES, pathFor, type SiteRouteId } from '../../src/lib/i18n/routes';
+import { LIVE_ROUTES, pathFor } from '../../src/lib/i18n/routes';
 
 const PAIRS: [string, string][] = [
   ['/en', '/es'], ['/en/museum', '/es/museo'], ['/en/challenges', '/es/retos'], ['/en/lab', '/es/laboratorio'],
@@ -14,13 +14,9 @@ const PAIRS: [string, string][] = [
 ];
 
 /**
- * Records every request. The ONLY permitted exceptions (owner addendum OD-2026-11-30, ADR-006):
- *  - GET of Cloudflare's official Web Analytics beacon script (https://static.cloudflareinsights.com/beacon.min.js/…)
- *  - same-origin POST to /cdn-cgi/rum whose body contains none of the private markers.
- * Anything else external, any other non-GET, or any other request body fails.
+ * Records every request. There are no exceptions: LabSound runs no analytics or other third-party script (ADR-010).
+ * Anything external, any method other than GET or HEAD, or any request body fails.
  */
-const BEACON_PREFIX = 'https://static.cloudflareinsights.com/beacon.min.js/';
-const PRIVATE_MARKERS = ['private-recording-name', '.wav', '.flac', 'sha256', 'fingerprint', 'profile', 'abx', 'answer'];
 /** Synthetic private file names used by the tests: never allowed anywhere in a request, URL or body, location included. */
 const METADATA_MARKER = 'sol-a63-private-wav-title';
 const NAME_MARKERS = [METADATA_MARKER, 'private-recording-name', 'zq-private', 'queued-',
@@ -28,13 +24,8 @@ const NAME_MARKERS = [METADATA_MARKER, 'private-recording-name', 'zq-private', '
   ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
 /** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
 const DIGEST = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/;
-const ROUTE = /^\/(en|es)(\/[a-z0-9-]+)*\/?$/;
-/** Analytics bodies the audit accepted, keyed by the audit's violation list. */
-const RUM_SEEN = new WeakMap<string[], any[]>();
 function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
-  const rum: any[] = [];
-  RUM_SEEN.set(bad, rum);
   page.on('request', (r: Request) => {
     const u = new URL(r.url());
     if (u.protocol === 'data:' || u.protocol === 'blob:') return;
@@ -43,30 +34,6 @@ function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 4
     if (u.host === origin && DIGEST.test(u.pathname)) bad.push(`digest in request path ${r.url()}`);
     if (r.postData() && DIGEST.test(r.postData()!)) bad.push(`digest in request body to ${r.url()}`);
     if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
-    if (r.url().startsWith(BEACON_PREFIX) && r.method() === 'GET' && !r.postData()) return;
-    if (u.host === origin && u.pathname === '/cdn-cgi/rum' && r.method() === 'POST') {
-      const raw = r.postData() || '';
-      let j: any;
-      try { j = JSON.parse(raw); } catch { bad.push('non-JSON analytics body'); return; }
-      if (!j || typeof j !== 'object' || Array.isArray(j)) { bad.push('analytics body is not a JSON object'); return; }
-      const body = raw.toLowerCase();
-      for (const m of NAME_MARKERS) if (body.includes(m)) bad.push(`private file name in analytics body`);
-      // location/referrer legitimately carry route words such as "abx"; every other field is checked for all markers
-      const { location, referrer, ...rest } = j ?? {};
-      const scrubbed = JSON.stringify(rest).toLowerCase();
-      for (const m of PRIVATE_MARKERS) if (scrubbed.includes(m)) bad.push(`private marker "${m}" in analytics body`);
-      for (const loc of [location, referrer]) {
-        if (loc === undefined || loc === '') continue;
-        try {
-          const lu = new URL(String(loc));
-          if (lu.search || lu.hash || /[?#]/.test(String(loc))) bad.push(`query/hash in analytics ${loc}`);
-          if (lu.host === origin && !ROUTE.test(lu.pathname)) bad.push(`non-canonical analytics location ${loc}`);
-          if (lu.host !== origin && loc === location) bad.push(`foreign analytics location ${loc}`);
-        } catch { bad.push(`unparseable analytics location ${loc}`); }
-      }
-      rum.push(j);
-      return;
-    }
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
     if (r.method() !== 'GET' && r.method() !== 'HEAD') bad.push(`${r.method()} ${r.url()}`);
     if (r.postData()) bad.push(`body sent to ${r.url()}`);
@@ -799,76 +766,51 @@ test('settings dialog: theme, detail level and language from one place', async (
   await expect(page).toHaveURL(/\/es\/museo\/fourier$/);
 });
 
-test('analytics exception is narrow: on a public page only the official beacon runs, any other external script is blocked by CSP', async ({ page }) => {
-  const bad = auditNetwork(page);
-  const ran: string[] = [];
-  await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
-  // Stand-ins for Cloudflare's edge: inject the beacon tag the way Cloudflare does, and a second, unauthorised script.
-  await page.route('https://static.cloudflareinsights.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' },
-    body: `window.__beaconRan(location.pathname.includes('beacon') ? 'x' : 'beacon'); navigator.sendBeacon ? fetch('/cdn-cgi/rum', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, pageloadId: 'test', firstPaint: 1 }) }) : 0;` }));
-  await page.route('https://evil.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.__beaconRan("evil")' }));
-  await page.route('**/cdn-cgi/rum*', (r) => r.fulfill({ status: 204 }));
-  await page.route('**/en/museum/fourier', async (r) => {
-    const res = await r.fetch(); let html = await res.text();
-    html = html.replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script><script src="https://evil.example/x.js"></script><script src="https://static.cloudflareinsights.com/other.js"></script></body>');
-    await r.fulfill({ response: res, body: html });
-  });
-  // CSP refusals, engine-neutral: Chromium starts then fails the request, Firefox/WebKit refuse before any request exists.
-  await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
-  await page.goto('/en/museum/fourier');
-  await expect.poll(() => ran).toEqual(['beacon']); // only the official beacon executed
-  await page.waitForTimeout(500);
-  expect(ran).toEqual(['beacon']);
-  // the unauthorised scripts were refused by CSP
-  await expect.poll(() => page.evaluate(() => (window as any).__csp as string[])).toEqual(expect.arrayContaining(['https://evil.example/x.js', 'https://static.cloudflareinsights.com/other.js']));
-  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
-  expect(bad.filter((x) => !/evil\.example|\/other\.js/.test(x))).toEqual([]);
-  // the beacon's report actually reached the same-origin endpoint and was audited (not merely allowed to run)
-  await expect.poll(() => RUM_SEEN.get(bad)!.length).toBeGreaterThan(0);
-  expect(RUM_SEEN.get(bad)![0]).toMatchObject({ eventType: 1, pageloadId: 'test' });
-});
-
-test('analytics policy covers every route: beacon allowed only on public content pages (ADR-007)', async ({ request }) => {
-  // Independent classification, kept here on purpose: a route added to the site but not to this list fails the test.
-  const PUBLIC_IDS = new Set<SiteRouteId>(['home', 'museum', 'challenges', 'science', 'glossary', 'privacy', 'guides', 'guide.flacmp3', 'guide.abx',
-    'guide.spectrogram', 'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.lossless', 'exhibit.lossy',
-    'exhibit.dsd', 'exhibit.stereo', 'exhibit.mastering']);
-  const PRIVATE_IDS = new Set<SiteRouteId>(['lab', 'results', 'hearing', 'quality', 'quality.gpuDiagnostic', 'sampleCredits', 'science.matchingV2',
-    'science.provenanceV2', 'exhibit.loudness', 'exhibit.perception', 'exhibit.hardware', 'challenge.abx', 'challenge.spot', 'challenge.codec',
-    'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'challenge.daily']);
-  const live = [...LIVE_ROUTES];
-  expect(live.filter((id) => !PUBLIC_IDS.has(id) && !PRIVATE_IDS.has(id)), 'unclassified live routes').toEqual([]);
-  for (const id of live) for (const locale of ['en', 'es'] as const) {
-    const path = pathFor(id, locale);
-    const html = await (await request.get(path)).text();
-    const csp = html.match(/<meta http-equiv="content-security-policy" content="([^"]+)"/i)?.[1] ?? '';
-    expect(csp, path).toContain("script-src 'self'");
-    expect(csp.includes('static.cloudflareinsights.com/beacon.min.js/'), path).toBe(PUBLIC_IDS.has(id));
+test('no page allows the Cloudflare analytics beacon or any other third-party script (ADR-010)', async ({ request }) => {
+  // Every token of the script policy must be one we put there ourselves: 'self', 'wasm-unsafe-eval' or a script hash.
+  const OK = /^('self'|'wasm-unsafe-eval'|'sha(256|384|512)-[A-Za-z0-9+/=]+')$/;
+  const paths = [...LIVE_ROUTES].flatMap((id) => [pathFor(id, 'en'), pathFor(id, 'es')]);
+  for (const [path, status] of [...paths.map((p) => [p, 200] as const), ['/', 200] as const, ['/en/no-such-page', 404] as const]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(status);
+    const html = await res.text();
+    const metas = [...html.matchAll(/<meta\s+http-equiv="content-security-policy"\s+content="([^"]+)"/gi)].map((m) => m[1]);
+    expect(metas.length, `${path}: one CSP meta`).toBe(1);
+    const directives = metas[0].split(';').map((d) => d.trim().split(/\s+/));
+    const scripts = directives.filter(([name]) => /^script-src(-elem|-attr)?$/i.test(name));
+    expect(scripts.map(([name]) => name.toLowerCase()), path).toEqual(['script-src']);
+    expect(scripts[0].slice(1).filter((t) => !OK.test(t)), path).toEqual([]);
+    expect(scripts[0], path).toContain("'self'");
   }
 });
 
-test('private workflows refuse the analytics beacon even when the edge injects it (ADR-007)', async ({ page }) => {
+test('the analytics beacon is refused on every kind of page even when the edge injects it (ADR-010)', async ({ page }) => {
   const bad = auditNetwork(page);
   const ran: string[] = [];
   await page.exposeFunction('__beaconRan', (w: string) => { ran.push(w); });
+  // Stand-in for Cloudflare's edge: inject the beacon tag the way Cloudflare's automatic setup does.
   await page.route('https://static.cloudflareinsights.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' },
     body: `window.__beaconRan('beacon'); fetch('/cdn-cgi/rum', { method: 'POST', body: JSON.stringify({ location: location.href, eventType: 1, pageloadId: 'p' }) });` }));
   let rum = 0;
   await page.route('**/cdn-cgi/rum*', (r) => { rum++; return r.fulfill({ status: 204 }); });
   const inject = async (r: any) => { const res = await r.fetch(); const html = (await res.text()).replace('</body>', '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vtest" crossorigin="anonymous"></script></body>'); await r.fulfill({ response: res, body: html }); };
-  const PRIVATE = ['/en/museum/hardware', '/es/museo/equipos', '/en/lab', '/es/laboratorio', '/en/challenges/abx', '/es/retos/abx', '/en/my-results', '/es/mis-resultados', '/en/your-hearing', '/es/tu-audicion', '/en/audio-quality', '/es/calidad-de-audio', '/en/challenges/guess-the-codec', '/es/retos/encuentra-la-comprimida', '/en/museum/perception', '/es/museo/percepcion', '/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'];
-  for (const path of PRIVATE) await page.route(`**${path}`, inject);
+  // Pages that used to run analytics (home, hub, rooms, challenges index, reading pages) and private workflows alike.
+  const PAGES = ['/en', '/es', '/en/museum', '/en/museum/fourier', '/es/museo/con-perdida', '/en/challenges', '/es/retos', '/en/glossary', '/en/privacy',
+    '/en/guides/flac-vs-mp3', '/en/challenges/sound-of-the-day', '/en/lab', '/es/laboratorio', '/en/challenges/abx', '/en/my-results', '/es/mis-resultados',
+    '/en/your-hearing', '/en/museum/perception', '/en/museum/hardware'];
+  for (const path of PAGES) await page.route(`**${path}`, inject);
   await page.addInitScript(() => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.blockedURI)); });
-  for (const path of PRIVATE) {
+  for (const path of PAGES) {
     await page.goto(path);
-    const csp = await page.locator('meta[http-equiv="content-security-policy" i]').getAttribute('content');
-    expect(csp, path).not.toContain('cloudflareinsights');
-    await expect.poll(() => page.evaluate(() => (window as any).__csp as string[]), { message: path }).toEqual(expect.arrayContaining([expect.stringContaining('static.cloudflareinsights.com')]));
+    await expect.poll(() => page.evaluate(() => (window as any).__csp as string[]), { message: path }).toEqual(expect.arrayContaining([expect.stringContaining('static.cloudflareinsights.com/beacon.min.js/vtest')]));
+    expect(await page.evaluate(() => crossOriginIsolated), path).toBe(true);
   }
+  await page.goto('about:blank'); // leaving the last page is when a running beacon would send its final report
   await page.waitForTimeout(300);
   expect(ran).toEqual([]);
   expect(rum).toBe(0);
-  expect(bad.filter((x) => !/cloudflareinsights/.test(x))).toEqual([]);
+  // Chromium starts the refused request before failing it; Firefox and WebKit never create it.
+  expect(bad.filter((x) => x !== 'external: https://static.cloudflareinsights.com/beacon.min.js/vtest')).toEqual([]);
 });
 
 test('Wave Room interference field: keyboard-movable listener finds a cancellation', async ({ page }) => {

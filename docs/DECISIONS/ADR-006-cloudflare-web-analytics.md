@@ -1,5 +1,7 @@
 # ADR-006 — Cloudflare Web Analytics with a narrow CSP exception
 
+> **Superseded by ADR-010 (2026-12-21): no analytics script on any page.**
+
 Status: accepted on `integration` 2026-11-30 (not yet deployed). Authority: OD-2026-11-30.
 
 ## Context

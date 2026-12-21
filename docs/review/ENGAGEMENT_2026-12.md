@@ -20,4 +20,4 @@ Owner goal (2026-12-16): engagement on the level of the best consumer apps, achi
 ## Storage and privacy
 Two new localStorage keys, both on the device only and cleared by Delete all results: `labsound.progress` (rooms stamped and when, last page) and `labsound.practice` (game, score, total, date, level; at most 200 runs). Neither is included in backups. The privacy page (EN/ES) documents both.
 
-Working files (research reports, rubric, audits, screenshots) were kept outside the repository under `.worktrees/prompts/engage/` and `.worktrees/engage-audit/audit-out/`.
+Working files (research reports, rubric, audits, screenshots) were kept outside the repository under `.worktrees/prompts/engage/` (audit screenshots and reports in `.worktrees/prompts/engage/audit-out/`).
