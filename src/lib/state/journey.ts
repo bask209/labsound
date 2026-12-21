@@ -1,7 +1,7 @@
 /**
  * Connected journeys: one-shot hand-off of a PUBLIC sample selection between tools
  * (room → Audio Lab → blind test → back). Only built-in clip/variant IDs are ever stored — never
- * personal files, names or results — and only in sessionStorage (never in the URL, so analytics never sees it).
+ * personal files, names or results — and only in sessionStorage (never in the URL, so it never appears in a page address).
  */
 export type Target = 'lab' | 'abx' | 'lossy';
 export interface Preset { clip: string; a?: string; b: string }

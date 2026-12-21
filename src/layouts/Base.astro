@@ -10,7 +10,6 @@ import { roomPlace, JOURNEYS, STATIONS } from '../lib/atlas';
 import Logo from '../components/Logo.astro';
 import SoundLevel from '../components/engage/SoundLevel';
 import StampToast from '../components/engage/StampToast';
-import { analyticsAllowed, BEACON_SOURCE } from '../lib/analytics-policy';
 import { engageRoute } from '../lib/engagement/routes';
 
 interface Crumb { href?: string; label: string }
@@ -24,8 +23,6 @@ interface Props {
 }
 const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
-// Public content pages only; private workflows keep the beacon blocked by CSP (ADR-007).
-if (analyticsAllowed(routeId)) Astro.csp.insertScriptResource(BEACON_SOURCE);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
 const canonical = new URL(pathFor(routeId, locale), site).href;

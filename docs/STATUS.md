@@ -17,7 +17,7 @@ Status words: **implemented** (code exists) → **integrated** (on `integration`
 | 8 | WebGPU integration + visitor diagnostic | **integrated, tested** | b75ad01: parity-verified GPU display only, CPU authoritative, CPU-only switch, EN/ES diagnostic with local JSON export (analytics off); real-GPU run pending (owner RTX 5080) |
 | 9 | ML improvements with a sealed fresh test set | **integrated, tested** (73a788c) | v2 frozen (weights 18bb6230…d241 / 90296e29…0aa7, unchanged); sealed set evaluated once (docs/ml/SEALED_EVALUATION.md): matching v2 P/R 100%, 0 false matches; provenance v2 0/56 false alarms, recall 50% [33–70], abstains on ~half. A10 fixes: model cards with EN/ES rights disclosure on Open Science, Lab confidence text + card links, fail-closed dev source identity |
 | 10 | Library to ~24 excerpts | **integrated, tested** (c73074f) | Astra A8 licence audit: 7 real recordings published (piano Bach/Ishizaka, Spanish guitar, Figaro orchestra + flute/trumpet stems as mono-with-bleed, jazz CC BY, Xedone never a reference) with CREDITS.txt and caveats; 5 held for rights (Scarlatti K10, BWV 1001, Suk, de Nava 1907, Clark 1913) and rain pending the owner's listening check. Squash-merged so held audio never entered `integration`. Gate: unit 653, Chromium 194, Firefox 114. Freesound charango/cajón need the owner's login. **Owner: delete remote branch `wp/opus-lib`** (contains held recordings) |
-| 11 | Analytics isolation | **integrated, tested** | ADR-007; Perception and Loudness Illusion also excluded after A7 (5dc1d95). Stronger options (separate origin) need the owner |
+| 11 | Analytics isolation | **superseded** | ADR-010 (2026-12-21): no analytics script on any page; the beacon is refused by CSP everywhere |
 | 12 | ALAC/WavPack, null tests, continuity under load, hardware validation | **integrated, tested** | f56516f: ALAC + WavPack decoders (PCM = FFmpeg on 9 fixtures), destination digital null (Chromium + Firefox), 0 underruns under encode + 3D load, hardware check with local export; physical DAC transparency still needs an external measurement |
 | 13 | Visitor-journey testing EN/ES | **done** | A14 (96 journey checks) → A16 cleared 8/10 P1 + 4/4 P2; last 3 wording P1s fixed (8ad426f) and CLEARED by A17; creative polish C1–C6 merged (1e3a571) and measured by A17; A17 journeys: 48/48 width checks, 1,511 loopback-only requests |
 | 14 | Release report | **final, awaiting owner** | docs/review/RELEASE_REPORT.md: recommendation RELEASE, no blockers, rollback path and owner decisions listed |
@@ -52,9 +52,9 @@ Codex packages run via `.worktrees/prompts/runone.sh` (one package per worktree,
 - **Audio Lab:** all three workflows. **B (new): make MP3/AAC/Opus/Vorbis/FLAC versions of your own file in the browser**, automatically paired with the source for alignment, level matching, difference and ABX; browser MP3/Vorbis match FFmpeg reference encodes on the jazz master. Plus a local provenance check (“was this lossless file ever lossy?”) and DSF/DFF input.
 - **Firefox MP3 timing (S-10) fixed:** 17-file LAME matrix, zero lag vs FFmpeg in Firefox 159 and Chromium (Sol).
 - **Other:** method cards in 12 rooms, equipment profiles, settings, guides, inline glossary.
-- **Cloudflare Web Analytics:** narrow CSP exception and bilingual disclosure (ADR-006, owner addendum OD-2026-11-30).
+- **Cloudflare Web Analytics:** dropped on 2026-12-21 (ADR-010); before that, a narrow CSP exception (ADR-006/007).
 - **Docked player (new):** a playing clip keeps pause/position on screen after you scroll away (phones especially).
-- **Tests:** 556 unit/reference tests; 158 Chromium e2e, including axe WCAG 2.2 AA scans, 390 px phone regressions and privacy network audits with the analytics allowlist. **Cross-browser: the full site suite passes in Chromium, Firefox and WebKit (Safari's engine) in CI** (blocking job; virtual audio device on the runners). It found and we fixed two real bugs: stereo refused on mono/unknown output devices (all playback broken in WebKit) and a homepage sound-pad start race. CI's `npm audit` gate was failing on a new `ws` advisory (dev tooling only) — fixed with an override.
+- **Tests:** 556 unit/reference tests; 158 Chromium e2e, including axe WCAG 2.2 AA scans, 390 px phone regressions and privacy network audits (no exceptions since ADR-010). **Cross-browser: the full site suite passes in Chromium, Firefox and WebKit (Safari's engine) in CI** (blocking job; virtual audio device on the runners). It found and we fixed two real bugs: stereo refused on mono/unknown output devices (all playback broken in WebKit) and a homepage sound-pad start race. CI's `npm audit` gate was failing on a new `ws` advisory (dev tooling only) — fixed with an override.
 
 ## Applied to the live Cloudflare zone (infrastructure only, reversible)
 - Always Use HTTPS.
@@ -74,7 +74,7 @@ Details and rollback steps: docs/infrastructure/CLOUDFLARE_FREE.md.
 
 ## Needs the owner
 - Approve or decline deploying `integration` (PR #1).
-- **Analytics vs. privacy (A5 P1):** the Cloudflare beacon runs with the page's own access, so no code can guarantee it cannot read private data on the page. The privacy page now says so honestly. A strict guarantee needs either no beacon on the Lab/ABX origin or moving private workflows to a beacon-free subdomain — your call.
+- **Analytics vs. privacy (A5 P1):** resolved by ADR-010 (2026-12-21): no analytics script runs on any page. A strict guarantee needs either no beacon on the Lab/ABX origin or moving private workflows to a beacon-free subdomain — your call.
 - Whether `mp3.wasm` must be rebuilt from source and checked byte for byte before release (needs emsdk 2.0.8 ≈ 1 GB).
 - Physical DAC/device validation (procedure in docs/review/RELEASE_READINESS.md).
 - Licence decisions for the real-recording library after Astra's audit.

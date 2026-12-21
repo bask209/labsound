@@ -1,5 +1,7 @@
 # ADR-007 — Analytics isolation: beacon refused on private workflows
 
+> **Superseded by ADR-010 (2026-12-21): no analytics script on any page.**
+
 Status: accepted on `integration` 2026-12-02 (not deployed). Refines ADR-006. Authority: OD-2026-11-30 (free Cloudflare Web Analytics allowed) and spec/15 §11 (stronger separation, prefer disabling analytics on sensitive routes, owner approval before infrastructure changes).
 
 ## Context

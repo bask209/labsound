@@ -6,7 +6,6 @@ import {
 import { advance, decide, emptyTally, FLOW_COOLDOWN_MS, MAX_TOASTS, type PolicyInput, type Tally } from '../../src/lib/engagement/policy';
 import { engageRoute, NEVER_ROUTES } from '../../src/lib/engagement/routes';
 import { LIVE_ROUTES } from '../../src/lib/i18n/routes';
-import { analyticsAllowed } from '../../src/lib/analytics-policy';
 
 const VH = 800;
 const base: Features = { visible: true, speed: 0, reversals: 0, inputs: 0, sinceInput: Infinity, sinceActive: 1000, textInView: false };
@@ -159,9 +158,10 @@ describe('where sensing may run', () => {
       if (id.startsWith('challenge.') || id.startsWith('quality') || id.startsWith('science')) expect(engageRoute(id), id).toBeNull();
     }
   });
-  it('only on pages that are already public reading pages, except Hardware which shows no test', () => {
-    for (const id of LIVE_ROUTES) {
-      if (engageRoute(id) && id !== 'exhibit.hardware') expect(analyticsAllowed(id as never), id).toBe(true);
-    }
+  it('only on the home page, the museum hub and museum rooms without personal listening exercises', () => {
+    // Independent list on purpose: adding sensing to any other page must be a deliberate change to this test.
+    const ALLOWED = new Set(['home', 'museum', 'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope',
+      'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.stereo', 'exhibit.mastering', 'exhibit.hardware']);
+    for (const id of LIVE_ROUTES) if (engageRoute(id)) expect(ALLOWED.has(id), id).toBe(true);
   });
 });
