@@ -82,7 +82,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.clock.setFixedTime(new Date('2026-12-16T23:45:00Z'));
   await page.goto('/en/challenges/sound-of-the-day');
-  await expect(page.getByText('2026-12-16', { exact: true })).toBeVisible();
+  await expect(page.getByText('December 16, 2026', { exact: true })).toBeVisible();
   const clues = [0.5, 1, 2, 4];
   // On this UTC date the band is Bass. Try all four other bands.
   const misses = ['Low mids', 'Mids', 'High mids', 'Treble'];
@@ -103,7 +103,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   // Visit the next day in Spanish. The completed UTC puzzle survives in the same local store.
   await page.clock.setFixedTime(new Date('2026-12-17T00:01:00Z'));
   await page.goto('/es/retos/sonido-del-dia');
-  await expect(page.getByText('2026-12-17', { exact: true })).toBeVisible();
+  await expect(page.getByText('17 de diciembre de 2026', { exact: true })).toBeVisible();
   await page.getByText('Archivo de retos', { exact: true }).click();
   await page.getByRole('button', { name: /2026-12-16 Completado/ }).click();
   await expect(page.locator('.daily__finish')).toContainText('Graves');
@@ -115,4 +115,21 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await expect(page.getByRole('heading', { name: 'Acertaste en el intento 1' })).toBeVisible();
   await expect(page.locator('.daily__grid [data-result="hit"]')).toHaveCount(1);
   await expect(page.locator('.daily__grid [data-result="empty"]')).toHaveCount(3);
+});
+
+test('Spot opens round 1 from the pair prepared on the start screen and replays the largest change', async ({ page }) => {
+  const clips: string[] = [];
+  page.on('request', (r) => { if (/\/audio\/.+\.(flac|opus|ogg|mp3|m4a)/.test(r.url())) clips.push(r.url()); });
+  await page.goto('/en/challenges/spot-the-compressed');
+  // Preparation starts before any press.
+  await expect.poll(() => clips.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  await expect(page.getByText('Round 1 of 3')).toBeVisible({ timeout: 30_000 });
+  const moment = page.getByRole('button', { name: 'Hear that moment' });
+  await expect(moment).toHaveCount(0); // never before the answer: it would give the round away
+  await page.getByRole('button', { name: 'Pick version 1' }).click();
+  await moment.click();
+  await expect(page.getByRole('button', { name: 'Play version 1' })).toHaveAttribute('aria-pressed', 'true'); // random is pinned: 1 is the compressed one
+  await page.getByRole('button', { name: 'Next round' }).click();
+  await expect(page.getByText('Round 2 of 3')).toBeVisible({ timeout: 30_000 });
 });

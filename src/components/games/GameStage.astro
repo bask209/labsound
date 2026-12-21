@@ -1,0 +1,41 @@
+---
+/** A game page's stage: the colour and glyph of the hub card the visitor came from, around the game itself. */
+import type { SiteRouteId } from '../../lib/i18n/routes';
+import { GAMES } from '../../lib/games-meta';
+interface Props { routeId: SiteRouteId; title: string; lede: string }
+const { routeId, title, lede } = Astro.props;
+const game = GAMES.find((x) => x.id === routeId)!;
+---
+<div class="wrap gstage-wrap">
+  <div class="gstage" data-c={game.color}>
+    <header class="gstage__head">
+      <h1>{title}</h1>
+      <p class="lede">{lede}</p>
+      <span class="gstage__glyph" aria-hidden="true">{game.glyph}</span>
+    </header>
+    <div class="gstage__play"><slot /></div>
+  </div>
+</div>
+<style>
+  .gstage-wrap { padding-top: var(--s-3); }
+  .gstage {
+    --stage: var(--lilac); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(20px, 3vw, 48px);
+    padding: clamp(16px, 2.6vw, 40px); border-radius: var(--radius-tile); background: var(--stage); color: #1A0B47;
+  }
+  .gstage[data-c='pink'] { --stage: var(--pink); } .gstage[data-c='sky'] { --stage: var(--sky); }
+  .gstage[data-c='mint'] { --stage: var(--mint); } .gstage[data-c='tangerine'] { --stage: var(--tangerine); }
+  .gstage__head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); min-width: 0; }
+  .gstage__head h1 { margin: 0; font-size: clamp(2rem, 3.25vw, 3.1rem); color: inherit; text-wrap: balance; overflow-wrap: normal; }
+  .gstage__head .lede { margin: 0; color: inherit; max-width: 34ch; font-weight: 500; }
+  .gstage__glyph { margin-top: auto; padding-top: var(--s-5); font: 800 clamp(3.4rem, 8vw, 7.5rem)/.9 var(--font-display); letter-spacing: -.05em; white-space: nowrap; opacity: .9; }
+  .gstage__play { min-width: 0; color: var(--ink); }
+  .gstage__play :global(:is(.game, .abx)) { max-width: none; box-shadow: none; padding: clamp(16px, 2.6vw, 32px); }
+  @media (max-width: 900px) {
+    .gstage-wrap { padding-top: 0; }
+    .gstage { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding: 12px; }
+    .gstage__head { gap: var(--s-1); padding: 4px 6px 0; }
+    .gstage__head .lede { max-width: none; font-size: var(--step-0); line-height: 1.35; }
+    .gstage__glyph { display: none; }
+    .gstage__head h1 { font-size: clamp(1.5rem, 6.4vw, 2.4rem); }
+  }
+</style>

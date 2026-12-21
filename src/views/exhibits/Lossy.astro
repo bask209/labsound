@@ -13,7 +13,9 @@ const refs = [
   { label: 'Xiph.Org Foundation, Vorbis I specification.', href: 'https://xiph.org/vorbis/' },
   { label: 'ITU-R BS.1770-5, Algorithms to measure audio programme loudness and true-peak audio level (2023).', href: 'https://www.itu.int/rec/R-REC-BS.1770/' },
   { label: 'ITU-R BS.1116-3, Methods for the subjective assessment of small impairments in audio systems (2015).', href: 'https://www.itu.int/rec/R-REC-BS.1116/' },
-  { label: 'FFmpeg 7.0.2 (static build) with libmp3lame, native AAC, libopus and libvorbis encoders; exact commands in the sample manifest.' },
+  { label: locale === 'es'
+    ? 'FFmpeg 7.0.2 (compilación estática) con los codificadores libmp3lame, AAC nativo, libopus y libvorbis; los comandos exactos están en el manifiesto de muestras.'
+    : 'FFmpeg 7.0.2 (static build) with libmp3lame, native AAC, libopus and libvorbis encoders; exact commands in the sample manifest.' },
 ];
 ---
 <ExhibitShell locale={locale} routeId="exhibit.lossy" room="lossy" title={f.title} metaTitle={f.metaTitle} metaDescription={f.metaDescription}

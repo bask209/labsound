@@ -129,10 +129,9 @@ export default function ResultsView({ locale }: { locale: Locale }) {
       {msg && <p class={msg.error ? 'error' : 'ok'} role="status">{msg.text}</p>}
 
       <section class="panel ears" aria-labelledby="ears-title">
-        <h2 id="ears-title" class="ears__title">{t('engResults.ears.title')}</h2>
+        <h2 id="ears-title" class="ears__title">{t(everythingEmpty ? 'engResults.empty.title' : 'engResults.ears.title')}</h2>
         {mine === null ? <p class="small">{t('common.loading')}</p> : everythingEmpty ? (
           <div class="ears__invite">
-            <p class="ears__invite-title">{t('engResults.empty.title')}</p>
             <p>{t('engResults.empty.body')}</p>
             <a class="btn btn--solid" href={pathFor('challenges', locale)}>{t('engResults.empty.cta')}</a>
           </div>

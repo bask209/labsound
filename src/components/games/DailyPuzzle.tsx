@@ -11,6 +11,12 @@ import { archiveDays, BANDS, clueSamples, DURATIONS, filteredExcerpt, puzzleFor,
 
 type Band = typeof BANDS[number]['id'];
 
+/** A small spectrum sketch: one hump whose place, left to right, is the band's place from low to high. */
+const bandShape = (i: number) => {
+  const x = 9 + i * 10.5;
+  return `M2 28H${x - 9}C${x - 4} 28 ${x - 5} 4 ${x} 4S${x + 4} 28 ${x + 9} 28H58`;
+};
+
 export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const t = (key: string, values?: Record<string, string | number>) => translate(locale, `engGames.${key}`, values);
   const [today, setToday] = useState('');
@@ -120,17 +126,21 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
     }
   }
 
+  const dayLabel = (value: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
   const bandLabel = (band: Band) => t(`dailyBands.${band}`);
   const playDuration = reveal ? DURATIONS[3] : DURATIONS[attempt];
 
   return (
     <section class="game daily">
-      {day && <p class="game__round"><time dateTime={day}>{day}</time> · {t('dailyUtc')}</p>}
+      {day && <p class="game__round"><time dateTime={day}>{dayLabel(day)}</time></p>}
+      {!reveal && <div class="daily__clues" aria-hidden="true">
+        {DURATIONS.map((seconds, i) => <span key={seconds} data-clue={i < choices.length ? 'used' : i === attempt ? 'now' : 'next'}>{formatNumber(seconds, locale)} s</span>)}
+      </div>}
       {!reveal && <p class="daily__attempt" role="status">
         {choices.length > 0 && `${t('dailyMiss', { band: bandLabel(choices[choices.length - 1]) })} `}
         {t('dailyAttempt', { n: attempt + 1, total: DURATIONS.length })}
       </p>}
-      <button type="button" class="btn btn--solid" disabled={!day || playing} aria-pressed={playing} onClick={play}>
+      <button type="button" class="btn btn--solid daily__play" disabled={!day || playing} aria-pressed={playing} onClick={play}>
         {playing ? t('dailyPlaying') : t('dailyPlay', { seconds: formatNumber(playDuration, locale) })}
       </button>
       {error && <p role="alert">{t('dailyError')}</p>}
@@ -157,8 +167,9 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
           <textarea rows={2} readOnly value={share} ref={(element) => { element?.focus(); element?.select(); }} />
         </label>}
       </div> : <div class="daily__bands" role="group" aria-label={t('dailyQuestion')}>
-        {BANDS.map(({ id }) => <button type="button" key={id} class="btn"
-          disabled={playing || lastHeard !== attempt || choices.includes(id)} onClick={() => guess(id)}>{bandLabel(id)}</button>)}
+        {BANDS.map(({ id }, i) => <button type="button" key={id} class="btn daily__band" data-band={id} data-missed={choices.includes(id) ? '' : undefined}
+          disabled={playing || lastHeard !== attempt || choices.includes(id)} onClick={() => guess(id)}>
+          <svg viewBox="0 0 60 30" aria-hidden="true"><path d={bandShape(i)} /></svg>{bandLabel(id)}</button>)}
       </div>}
       <details class="daily__archive">
         <summary>{t('dailyArchive')}</summary>

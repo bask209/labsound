@@ -11,6 +11,8 @@
   background: radial-gradient(120% 90% at 30% 10%, #2D1A7A 0%, #1C1145 45%, #120A2E 100%);
   color: #F4F1FF;
 }
+/* The flat map is paper on a dark stage: square corners, or the dark shows through as a broken outline. */
+.sx__stage[data-cpu] { border-radius: 0; }
 .sx__stage:active { cursor: grabbing; }
 .sx[data-mode='2d'] .sx__stage { cursor: crosshair; }
 .sx__stage:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
