@@ -985,8 +985,10 @@ test('Codec detective: evidence chart with measured band edges, then a clue', as
   await page.getByRole('button', { name: 'Open five cases' }).click();
   await expect(page.getByText('Case 1 of 5')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.cdet figcaption')).toContainText('measured upper band edge');
+  // Which kind of case comes first is random; "Insufficient evidence" is always an answer and always judged.
   await page.getByRole('button', { name: 'Insufficient evidence' }).click();
-  await expect(page.locator('.cdet .spot__fb')).toContainText('the two curves overlap');
+  await expect(page.locator('.cdet .game__verdict')).toContainText(/Right: Insufficient evidence|Wrong. The answer was: /);
+  await expect(page.locator('.cdet .spot__fb')).toContainText(/does not prove it|cannot separate them/);
 });
 
 test('Audio Quality Center: library-rate row is labelled inferred and OS rate as unavailable', async ({ page }) => {
