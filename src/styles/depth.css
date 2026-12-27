@@ -22,7 +22,7 @@ html[data-depth='investigate'] [data-depth-max='understand'] { display: none !im
 /* One slim row, in the same place in every room: directly under the title, before the stage. Wide screens add the
    question and a sentence about the current level; phones keep the three levels only. */
 .room-depth { position: relative; z-index: 3; }
-.depth-switch { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 0 var(--s-4); padding-block: 4px; }
+.depth-switch { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 0 var(--s-4); padding-block: 2px; }
 .depth-switch__label { font: 700 var(--step--1)/1.2 var(--font-text); }
 .depth-switch__lens { margin: 0; max-width: none; color: var(--ink-2); font-size: var(--step--1); line-height: 1.3; }
 .depth-switch__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: min(100%, 470px); }
@@ -71,6 +71,7 @@ html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-
 .room-intro--play .room-intro__inner { display: block; }
 .room-intro--play h1 { max-width: none; font-size: var(--step-2); }
 .room-body.room-body--play { padding-top: var(--s-2); }
+@media (max-width: 560px) { .room-intro.room-intro--play { padding-block: 8px; } .room-body.room-body--play { padding-top: 4px; } }
 .room-body > .room-section.room-opener:first-child { margin: 0; padding: 0 0 var(--s-4); background: none; color: var(--ink); box-shadow: none; }
 .room-why { margin-block: var(--s-3); }
 .room-why summary { width: fit-content; min-height: 44px; padding: 10px 16px; font-weight: 700; cursor: pointer; border-radius: var(--radius-control); background: var(--paper); border: 1px solid var(--line-strong); }
@@ -79,8 +80,8 @@ html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-
 .room-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); padding: clamp(12px, 2vw, 24px); border-radius: var(--radius-tile); background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-lift); }
 .room-play > .predict { display: contents; }
 .room-play .predict__q { font-size: var(--step-1); }
-.room-play .predict__hint { min-block-size: 1.65em; line-height: 1.65; }
-@media (max-width: 400px) { .room-play .predict__hint { min-block-size: 3.3em; } }
+.room-play .predict__hint { block-size: 1.65em; line-height: 1.65; }
+@media (max-width: 340px) { .room-play .predict__hint { block-size: 3.3em; } }
 .room-play__action { order: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 50px; }
 .room-play__toggle.btn { display: inline-grid; min-height: 50px; text-align: center; }
 .room-play__toggle > span { grid-area: 1 / 1; }

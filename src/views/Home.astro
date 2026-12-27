@@ -51,7 +51,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
           </ul>
         </div>
       </div>
-      <HeroWave client:visible locale={locale} />
+      <HeroWave client:visible={{ rootMargin: '600px' }} locale={locale} />
       <a class="hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
     </div>
   </section>

@@ -118,7 +118,7 @@ body.menu-open { overflow: hidden; }
 .roomnav__dots i.is-past { opacity: .75; }
 .roomnav__dots i.is-here { width: 22px; height: 14px; opacity: 1; box-shadow: 0 0 0 2px var(--wall), 0 0 0 4px var(--ink); }
 @media (max-width: 560px) {
-  .crumbbar { flex-wrap: nowrap; }
+  .crumbbar { flex-wrap: nowrap; padding-top: 4px; }
   /* Phones: one way back instead of a truncated trail; the page title is directly below. */
   .crumbs ol { white-space: nowrap; }
   .crumbs li:not(:nth-last-child(2), :only-child) { display: none; }
