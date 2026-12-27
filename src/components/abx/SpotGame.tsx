@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { formatNumber, translate } from '../../lib/i18n';
 import { loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { getEngine, claim, currentOwner, playbackIntent } from '../../lib/state/session';
 import { AnalysisClient } from '../../lib/worker-client';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { recordPractice } from '../../lib/engagement/practice';
@@ -74,7 +74,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
       controller.current?.abort();
       analysis.current?.dispose();
       unsubscribe.current?.();
-      if (currentOwner() === 'spot') engine.current?.stop();
+      if (currentOwner() === 'spot') void engine.current?.stopRamped();
     };
   }, []);
 
@@ -123,9 +123,11 @@ export default function SpotGame({ locale }: { locale: Locale }) {
         sourceId: 'spot', sampleRate: c.sampleRate, channels: float.length,
         frames: float[0].length, float, bitsPerSample: null,
       });
-      claim('spot');
       engine.current = transport;
-      transport.stop();
+      claim('spot');
+      await transport.stopRamped();
+      signal.throwIfAborted();
+      if (currentOwner() !== 'spot') return;
       transport.setLoop(null);
       await transport.load(slot(compressed), audio(c.cand), c.gain.gainsDb.cand ?? 0);
       await transport.load(slot(compressed === 1 ? 2 : 1), audio(c.ref), c.gain.gainsDb.ref ?? 0);
@@ -166,7 +168,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
     if (!transport || busy || currentOwner() !== 'spot') return;
     setActivePad(side);
     transport.switchTo(slot(side));
-    try { await transport.play(); } finally { setActivePad(null); }
+    try { await transport.play(playbackIntent('spot')); } finally { setActivePad(null); }
   }
 
   /** After the answer: play the compressed version from just before the largest measured change. */
@@ -176,19 +178,19 @@ export default function SpotGame({ locale }: { locale: Locale }) {
     const rate = transport.diagnostics().contextRate.value ?? pair.comparison.sampleRate;
     transport.switchTo(slot(pair.compressed));
     transport.seek(Math.round(Math.max(0, pair.strongestAt - 0.6) * rate));
-    await transport.play();
+    await transport.play(playbackIntent('spot'));
   }
 
   function pick(side: Side) {
     if (!pair || picked || busy) return;
-    if (currentOwner() === 'spot') engine.current?.stop();
+    if (currentOwner() === 'spot') void engine.current?.stopRamped();
     setPicked(side);
     setScore(score + Number(side === pair.compressed));
   }
 
   function next() {
     if (busy) return;
-    if (currentOwner() === 'spot') engine.current?.stop();
+    if (currentOwner() === 'spot') void engine.current?.stopRamped();
     if (round + 1 === total) {
       setResult(recordPractice({ game: 'spot', score, total, level: mode }));
       setPair(null);

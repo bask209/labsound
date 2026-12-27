@@ -153,6 +153,11 @@ export function identicalPlayback(ref: readonly Float32Array[], cand: readonly F
   return true;
 }
 
+export function renderedIdentity(pair: PlaybackPair): Pick<PreparedMaterial, 'gains' | 'nullTest'> {
+  const gains = { ref: pair.gain.gainsDb.ref ?? 0, cand: pair.gain.gainsDb.cand ?? 0 };
+  return { gains, nullTest: identicalPlayback(pair.ref, pair.cand, gains.ref, gains.cand) };
+}
+
 /** Resume requires the same procedure, aligned PCM, input identities, range and gains. */
 export function matchesRun(p: PreparedMaterial, config: ExperimentConfig, meta: ResumeMeta): boolean {
   if (!meta.preparationFingerprint || meta.preparationFingerprint !== p.fingerprint) return false;

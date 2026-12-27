@@ -219,8 +219,13 @@ export function PitchHunter({ locale }: { locale: Locale }) {
     nudge(way * (event.shiftKey ? FINE_CENTS : COARSE_CENTS));
   }
   const hz = (f: number) => `${formatNumber(f, locale)} Hz`;
-  const roundedCents = Math.round(cents);
-  const signedCents = `${roundedCents > 0 ? '+' : ''}${formatNumber(roundedCents, locale)}`;
+  const error = Math.abs(cents);
+  const withinTolerance = error <= tolerance;
+  const nearMiss = !withinTolerance && error - tolerance < 0.5;
+  const atDisplayedLimit = nearMiss && Math.round(error * 100) === tolerance * 100;
+  const signedCents = `${atDisplayedLimit ? (cents < 0 ? '<' : '>') : ''}${formatNumber(cents, locale, {
+    signDisplay: 'exceptZero', maximumFractionDigits: nearMiss ? 2 : 0,
+  })}`;
   const score = history.filter((error) => error <= tolerance).length;
   const median = [...history].sort((a, b) => a - b)[Math.floor(history.length / 2)];
   const previousRounds = done ? history.slice(0, -1) : history;
@@ -285,7 +290,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
                   <div><dt class="pitch__guess">{t('games.pitchGuess')}</dt><dd>{hz(mine)}</dd></div>
                 </dl>
               </div>
-              <div class="pitch__explanation"><Verdict ok={Math.abs(cents) <= tolerance}>{t(Math.abs(cents) <= tolerance ? 'engGames.pitchMatch' : 'engGames.pitchMiss', { cents: tolerance })}</Verdict></div>
+              <div class="pitch__explanation"><Verdict ok={withinTolerance}>{t(withinTolerance ? 'engGames.pitchMatch' : 'engGames.pitchMiss', { cents: tolerance })}</Verdict></div>
               <div class="cluster">
                 <button type="button" class="btn" aria-pressed={playing === 'compare'} onClick={() => hear('compare', phrase([tone(target), tone(mine)], 180))}>{t('engGames.pitchReplay')}</button>
                 <button type="button" class="btn btn--solid" onClick={advance}>{t(history.length === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>

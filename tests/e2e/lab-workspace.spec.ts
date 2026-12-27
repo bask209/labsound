@@ -341,3 +341,18 @@ test('two touch points pinch the time window around their center', async ({ page
   const window = page.getByRole('slider', { name: 'Visible time window' });
   await expect.poll(async () => Math.abs(Number(await window.getAttribute('aria-valuenow')) - 1)).toBeLessThanOrEqual(0.01);
 });
+
+test('Lab distinguishes mid-spectrum cancellation from a silent file', async ({ page }) => {
+  const [buffer] = wavPair();
+  for (let offset = 44; offset < buffer.length; offset += 4) {
+    buffer.writeInt16LE(-buffer.readInt16LE(offset), offset + 2);
+  }
+  await visit(page, '/en/lab');
+  await upload(page, { name: 'opposite.wav', mimeType: 'audio/wav', buffer });
+  const card = page.getByTestId('file-five');
+  await expect(card.locator('.five__num').nth(0)).toContainText('LUFS');
+  await expect(card.locator('.five__num').nth(2)).toHaveText('No measurable band');
+  await expect(card).not.toContainText(/\bsilent\b/i);
+  await page.getByRole('tab', { name: 'Spectrum' }).click();
+  await expect(page.getByRole('tabpanel', { name: 'Spectrum' })).toContainText('opposite signals can cancel');
+});

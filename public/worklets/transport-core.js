@@ -14,6 +14,7 @@ export class TransportCore {
     this.envelope = 0;
     this.target = 0;
     this.pendingSeek = null;
+    this.rampedStop = null;
     this.fade = null;
     this.pendingSwitch = null;
     this.underruns = 0;
@@ -49,6 +50,12 @@ export class TransportCore {
       case 'pause':
         this.target = 0;
         this.status = this.active === null ? 'idle' : 'paused';
+        break;
+      case 'stop-ramped':
+        this.rampedStop = message.revision;
+        this.pendingSeek = null;
+        this.target = 0;
+        if (!this.running || this.envelope === 0) this.halt();
         break;
       case 'stop':
       case 'interrupt':
@@ -95,6 +102,11 @@ export class TransportCore {
     if (this.pendingSwitch !== null) this.active = this.pendingSwitch;
     this.pendingSwitch = null;
     this.status = this.active === null ? 'idle' : 'paused';
+    if (this.rampedStop !== null) {
+      this.position = 0;
+      this.post({ type: 'stopped', revision: this.rampedStop });
+      this.rampedStop = null;
+    }
   }
 
   beginSwitch(slot) {
@@ -181,7 +193,7 @@ export class TransportCore {
           this.position = this.pendingSeek;
           this.pendingSeek = null;
         }
-        if (this.status === 'playing') this.target = 1;
+        if (this.status === 'playing' && this.rampedStop === null) this.target = 1;
         else this.halt();
       }
     }

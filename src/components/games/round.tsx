@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate } from '../../lib/i18n';
 import { loadManifest, type Clip } from '../../lib/state/library';
-import { claim, currentOwner, getEngine } from '../../lib/state/session';
+import { claim, currentOwner, getEngine, playbackIntent } from '../../lib/state/session';
 import { CONNECTION, failureCode } from './failure';
 
 export const SETTLE_MS = 400;
@@ -73,13 +73,16 @@ export function usePads(owner: string) {
   const [asked, setAsked] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const mine = () => currentOwner() === owner;
-  const stop = () => { if (mine()) engine.current?.stop(); };
-  useEffect(() => () => { unsubscribe.current?.(); stop(); }, []);
+  const alive = useRef(true);
+  const stop = () => mine() ? engine.current?.stopRamped() : undefined;
+  useEffect(() => () => { alive.current = false; unsubscribe.current?.(); void stop(); }, []);
 
   async function load(versions: { slot: string; audio: DecodedAudio; gainDb: number }[], first: string) {
     const transport = engine.current = await getEngine();
+    if (!alive.current) return;
     claim(owner);
-    transport.stop();
+    await transport.stopRamped();
+    if (!alive.current || !mine()) return;
     transport.setLoop(null);
     for (const { slot, audio, gainDb } of versions) await transport.load(slot, audio, gainDb);
     transport.switchTo(first);
@@ -90,8 +93,9 @@ export function usePads(owner: string) {
     const transport = engine.current;
     if (!transport || !mine()) return;
     setAsked(slot);
+    const valid = playbackIntent(owner);
     transport.switchTo(slot);
-    try { await transport.play(); } finally { setAsked(null); }
+    try { await transport.play(valid); } finally { setAsked(null); }
   }
   return { load, play, stop, playing: asked ?? playing };
 }

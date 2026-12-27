@@ -362,14 +362,19 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const { ref = 0, cand = 0 } = measurement.gain.gainsDb;
     return views && views.map((view, index) => ({ ...view, offsetSec: view.offsetSec + (excerpt ? base - (pair![0].audio!.excerpt?.startSeconds ?? 0) : 0), gainDb: index === 0 ? ref : cand }));
   }, [material, cmp, matched]);
+  const [listening, setListening] = useState<{ key: string; versions: typeof versions; excerpt?: Excerpt | null } | null>(null);
   const side = pair ? pair.findIndex((item) => item.key === current?.key) : -1;
-  const version = (side >= 0 && versions?.[side]) || (audio && { audio, gainDb: 0, offsetSec: 0 });
+  const playerKey = side >= 0 ? pairKey : current?.key;
+  const held = listening?.key === playerKey ? listening : null;
+  const playable = held ? held.versions : versions;
+  const playingExcerpt = held ? held.excerpt : measurement?.excerpt;
+  const version = (side >= 0 && playable?.[side]) || (audio && { audio, gainDb: 0, offsetSec: 0 });
   const admitPlayback = (bytes: number) => requireBudget(workspaceBytes() + bytes);
 
   /** Hear the other version from the same moment. The selected passage moves with it, so a loop goes on. */
   function hearSide(next: 0 | 1) {
-    if (!pair || side < 0 || side === next) return;
-    const shift = versions ? versions[next].offsetSec - versions[side].offsetSec : 0;
+    if (!pair || !playable || side < 0 || side === next) return;
+    const shift = playable[next].offsetSec - playable[side].offsetSec;
     const { frames, sampleRate } = pair[next].audio!;
     const bounds = selection && selection.map((sec) => Math.max(0, Math.min(frames / sampleRate, sec + shift))) as [number, number] | null;
     // Hold this pair: with several versions, selecting the source alone would pair it with the newest one.
@@ -677,16 +682,19 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           {current?.audio && (
             <div class="lab__ws">
               <div class="lab__transport">
-                {version && <ClipPlayer key={side >= 0 ? pairKey : current.key} locale={locale} {...version} partner={side >= 0 ? versions?.[1 - side] : null}
+                {version && <ClipPlayer key={playerKey} locale={locale} {...version} partner={side >= 0 ? playable?.[1 - side] : null}
+                  onListeningChange={(on) => setListening((previous) => on
+                    ? { key: playerKey!, versions, excerpt: measurement?.excerpt }
+                    : previous?.key === playerKey ? null : previous)}
                   admit={admitPlayback} label={label(current)} loopSec={loop ? selection : null} />}
                 {pair && side >= 0 && <div class="lab__ear" role="group" aria-label={t('lab.byEar')}>
                   <div class="seg">
-                    {([0, 1] as const).map((index) => <button type="button" aria-pressed={side === index} onClick={() => hearSide(index)}>
+                    {([0, 1] as const).map((index) => <button type="button" aria-pressed={side === index} disabled={!playable} onClick={() => hearSide(index)}>
                       <b>{index === 0 ? 'A' : 'B'}</b> <span>{label(pair[index])}</span></button>)}
                   </div>
-                  <p class="small" role="status">{versions
-                    ? t('lab.byEarMatched', { a: formatDb(versions[0].gainDb, 'dB', locale), b: formatDb(versions[1].gainDb, 'dB', locale) })
-                    : t(pairState ? 'lab.byEarUnmatched' : 'lab.byEarPending')}{versions && measurement?.excerpt && ` ${t('lab.byEarExcerpt', { excerpt: excerptLabel(locale, measurement.excerpt) })}`} {t('lab.byEarHint')}</p>
+                  <p class="small" role="status">{playable
+                    ? t('lab.byEarMatched', { a: formatDb(playable[0].gainDb, 'dB', locale), b: formatDb(playable[1].gainDb, 'dB', locale) })
+                    : t(held && versions ? 'lab.byEarStopToMatch' : pairState ? 'lab.byEarUnmatched' : 'lab.byEarPending')}{playable && playingExcerpt && ` ${t('lab.byEarExcerpt', { excerpt: excerptLabel(locale, playingExcerpt) })}`} {playable && t('lab.byEarHint')}</p>
                 </div>}
                 <div class="cluster">
                   <button type="button" class="btn btn--small" aria-pressed={loop} disabled={!selection} onClick={() => setLoop(!loop)}>{t('lab.playSelection')}</button>
@@ -767,7 +775,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   {!bench && <h4 class="lab__h4">{t('lab.avgSpectrum')}</h4>}
                   {spec && <canvas ref={specCanvas} class="ff__plot" role="img" aria-label={t('lab.avgSpectrum')} />}
                   {measurementMessage('lab.avgSpectrum', analysisStatus.averageSpectrum, measured?.specError)}
-                  <p class="small">{t('lab.avgSpectrumNote')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
+                  <p class="small">{t('lab.avgSpectrumNote')} {spec && audio && audio.channels > 1 && t('lab.midCancellation')} {spec && <span class="evidence" data-e="measured">{t('common.measured')}</span>}</p>
                 </div>
               </section>
               <section class="panel" {...inspectorPanel('file')}>

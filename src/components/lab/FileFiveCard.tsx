@@ -27,12 +27,13 @@ export default function FileFiveCard({ locale, loud, loudError, spec, specError,
   // `null` is a finished measurement without a result: the file is shorter than the measurement needs.
   const level = (value: (report: LoudnessReport) => string) =>
     loud ? loud.samplePeakDbfs <= -190 ? t('silent') : value(loud) : loudError ? na : loud === null ? t('tooShort') : t('pending');
-  const band = edge ? `${formatFixed(edge / 1000, 1, locale)} kHz` : edge === 0 ? t('silent')
+  const silent = loud && loud.samplePeakDbfs <= -190;
+  const band = edge ? `${formatFixed(edge / 1000, 1, locale)} kHz` : edge === 0 ? t(silent ? 'silent' : 'noBand')
     : specError ? na : spec === null ? t('tooShort') : t('pending');
   const items: { name: string; num: string; text: string }[] = [
     { name: t('loudness'), num: level((r) => r.integratedLufs === null ? na : formatDb(r.integratedLufs, 'LUFS', locale)), text: t('loudnessText') },
     { name: t('peak'), num: level((r) => formatDb(r.truePeakDbtp, 'dBTP', locale, 1, false)), text: loud && loud.truePeakDbtp > 0 ? t('peakHot') : t('peakText') },
-    { name: t('band'), num: band, text: t('bandText') },
+    { name: t('band'), num: band, text: t(float.length > 1 ? 'bandMidText' : 'bandText') },
     { name: t('width'), num: width === null ? na : `${Math.round(width * 100)}%`, text: width !== null && width < 0.005 ? t('widthMono') : t('widthText') },
     { name: t('dynamics'), num: level((r) => formatDb(r.crestFactorDb, 'dB', locale, 1, false)), text: t('dynamicsText') },
   ];
