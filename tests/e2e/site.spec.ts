@@ -122,6 +122,7 @@ test('Audio Lab: analyzing a local file sends nothing over the network (privacy 
   await expect(page.locator('.lab .readouts')).toContainText('−12.0 dBTP');
   // The name is on screen (this tab only), can be hidden, and never reaches the URL, storage or an export.
   await expect(page.locator('.lab__pick')).toContainText('private-recording-name.wav');
+  await page.getByRole('tab', { name: 'Loudness' }).click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export analysis (JSON)' }).click()]);
   expect(download.suggestedFilename()).not.toContain('private');
   const exported = readFileSync((await download.path())!, 'utf8');
@@ -538,7 +539,7 @@ test('Audio Lab: removing the source during version decode cancels it without ad
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
   await expect.poll(() => page.evaluate(gate).then((state) => state.held)).toBe(true);
-  await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove source.wav', exact: true }).click();
   await expect.poll(() => page.evaluate(gate).then((state) => state.cancelled)).toBe(true);
   await page.evaluate(() => (window as unknown as { labDecodeGate: { release: () => void } }).labDecodeGate.release());
   await expect(page.locator('.lab__list li')).toHaveCount(0);
@@ -1574,7 +1575,7 @@ test.describe('Audio Lab A6', () => {
       await expect(page.locator('[data-stop-all]')).toBeVisible();
 
       if (action === 'clear') await page.getByRole('button', { name: 'Clear all files' }).click();
-      if (action === 'remove') await page.getByRole('button', { name: 'Remove #2', exact: true }).click();
+      if (action === 'remove') await page.getByRole('button', { name: 'Remove playing-mono.wav', exact: true }).click();
       if (action === 'replace') await input.setInputFiles(stereo);
       await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: true }]);
       await expect(page.locator('[data-stop-all]')).toBeHidden();
@@ -1628,7 +1629,7 @@ test.describe('Audio Lab A6', () => {
     await expect.poll(attempts).toEqual([initial, initial]);
     await expect(retry).toBeVisible();
 
-    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove large-unrelated.wav', exact: true }).click();
     const readout = compare.locator('dl');
     await expect(readout.getByText('Level match', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(readout.getByText('0 samples', { exact: true })).toBeVisible();
@@ -1637,7 +1638,7 @@ test.describe('Audio Lab A6', () => {
     await expect(retry).toHaveCount(0);
 
     const result = await readout.innerText();
-    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove small-unrelated.wav', exact: true }).click();
     await expect(page.locator('.lab__pick')).toHaveCount(2);
     await expect(readout).toHaveText(result, { useInnerText: true });
     expect(await attempts()).toHaveLength(3);
@@ -3004,6 +3005,6 @@ test.describe('Laptop test follow-ups (Opus)', () => {
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
     await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
-    await expect(page.locator('[data-lag-direction]')).toHaveText("#2 starts 300 samples later than #1.");
+    await expect(page.locator('[data-lag-direction]')).toHaveText("y.wav starts 300 samples later than x.wav.");
   });
 });
