@@ -253,6 +253,8 @@ test('ABX with your own files: nothing readable differs between X = A and X = B,
     }
     await expect(page.locator('#abx-h')).toHaveText('Trial 3 of 10');
     await expect(page.getByRole('button', { name: 'Play X' })).toHaveAttribute('aria-pressed', 'false');
+    // The playhead rewinds after every answer, whatever X was; wait for it instead of ignoring where it stands.
+    await expect.poll(() => page.locator('.abx-tl').evaluate((el: HTMLElement) => el.style.getPropertyValue('--abx-p').trim())).toBe('0');
     const { markup, stored } = await exposed(page);
     expect(stored).toContain('"sealed"'); // the unfinished run is there, encrypted
     expect(stored).not.toMatch(/xIs/);
