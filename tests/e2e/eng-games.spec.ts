@@ -96,7 +96,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await expect(page.locator('.daily__finish')).toContainText('Bass');
   await page.getByRole('button', { name: 'Copy result' }).click();
   await expect(page.getByText('Result copied')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥\nhttps://labsound.org/en/challenges/sound-of-the-day');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'daily', score: 0, total: 4, level: '2026-12-16' });
 

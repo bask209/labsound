@@ -7,9 +7,11 @@ import ShareCard from '../engage/ShareCard';
 import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { playOnce } from '../../lib/state/synth';
-import { archiveDays, BANDS, clueSamples, DURATIONS, filteredExcerpt, puzzleFor, resultGrid, utcDate } from './daily-puzzle';
-
-type Band = typeof BANDS[number]['id'];
+import { archiveDays, BANDS, type Band, clueSamples, DURATIONS, filteredExcerpt, puzzleFor, readTries, resultGrid, saveTries, utcDate } from './daily-puzzle';
+import { CONNECTION, failureCode } from './failure';
+import { gameTitle } from './game-titles';
+import { nextGame } from './next-game';
+import { useStep } from './round';
 
 /** A small spectrum sketch: one hump whose place, left to right, is the band's place from low to high. */
 const bandShape = (i: number) => {
@@ -26,9 +28,11 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const [lastHeard, setLastHeard] = useState(-1);
   const [score, setScore] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const [moves, setMoves] = useState(0);
   const [copied, setCopied] = useState<'yes' | 'manual' | null>(null);
   const playback = useRef(0);
+  const stage = useStep(String(moves));
   const doneAt = useRef(new Date().toISOString());
   const clipCache = useRef<{ day: string; samples: Float32Array; sampleRate: number } | null>(null);
   const day = selected || today;
@@ -39,8 +43,11 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const reveal = finalScore !== null;
   const correctAt = DURATIONS.length - (finalScore ?? 0);
   const solvedIn = finalScore === null ? 0 : DURATIONS.length - finalScore + 1;
-  const share = `${t('dailyTitle')} · ${day}\n${resultGrid(finalScore ?? 0)}`;
+  /** Result and public page address only: no parameters, nothing about the visitor. */
+  const share = () => [`${t('dailyTitle')} · ${day}`, resultGrid(finalScore ?? 0),
+    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? location.origin + pathFor('challenge.daily', locale)].join('\n');
   const earlier = bestFor('daily', undefined, runs.filter((run) => run.level !== day));
+  const next = nextGame('daily', runs);
   const dates = today ? archiveDays(today, runs) : [];
 
   useEffect(() => {
@@ -60,28 +67,33 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
     };
   }, []);
 
-  function openDay(value: string) {
+  // Resume today's puzzle where it was left.
+  useEffect(() => { if (today && !selected) setChoices(readTries(today)); }, [today]);
+
+  function openDay(value: string, byButton = false) {
     if (!value || value > today || value === day || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
     if (!Number.isFinite(Date.parse(value)) || utcDate(new Date(value)) !== value) return;
     playback.current++;
     stopAll();
     setSelected(value);
-    setChoices([]);
+    setChoices(value === today ? readTries(value) : []);
     setScore(null);
     setLastHeard(-1);
     setPlaying(false);
-    setError(false);
+    setError('');
     setCopied(null);
+    if (byButton) setMoves(moves + 1);
   }
 
   async function play() {
+    if (!day || playing) return;
     // Keep the selected UTC date stable if the visitor starts just before midnight.
     setSelected(day);
     stopAll();
     const generation = stopAllGeneration();
     const id = ++playback.current;
     setPlaying(true);
-    setError(false);
+    setError('');
     try {
       await getAudioContext();
       if (playback.current !== id || stopAllGeneration() !== generation) return;
@@ -99,8 +111,8 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
       const samples = clueSamples(prepared.samples, prepared.sampleRate, reveal ? DURATIONS.length - 1 : attempt);
       const heard = await playOnce('daily-puzzle', samples, prepared.sampleRate, -26);
       if (playback.current === id && heard === 'completed') setLastHeard(attempt);
-    } catch {
-      if (playback.current === id) setError(true);
+    } catch (cause) {
+      if (playback.current === id) setError(failureCode(cause) === CONNECTION ? 'dailyLost' : 'dailyError');
     } finally {
       if (playback.current === id) setPlaying(false);
     }
@@ -110,7 +122,11 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
     if (reveal || playing || lastHeard !== attempt || choices.includes(band)) return;
     const answers = [...choices, band];
     setChoices(answers);
-    if (band === puzzle.band.id || answers.length === DURATIONS.length) {
+    setMoves(moves + 1);
+    const over = band === puzzle.band.id || answers.length === DURATIONS.length;
+    // Only today's puzzle is kept; archive days start fresh.
+    if (day === today) saveTries(day, over ? [] : answers);
+    if (over) {
       const points = band === puzzle.band.id ? DURATIONS.length - attempt : 0;
       setScore(points);
       recordPractice({ game: 'daily', level: day, score: points, total: DURATIONS.length });
@@ -119,7 +135,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(share);
+      await navigator.clipboard.writeText(share());
       setCopied('yes');
     } catch {
       setCopied('manual');
@@ -131,21 +147,21 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const playDuration = reveal ? DURATIONS[3] : DURATIONS[attempt];
 
   return (
-    <section class="game daily">
+    <section class="game daily" ref={stage}>
       {day && <p class="game__round"><time dateTime={day}>{dayLabel(day)}</time></p>}
       {!reveal && <div class="daily__clues" aria-hidden="true">
         {DURATIONS.map((seconds, i) => <span key={seconds} data-clue={i < choices.length ? 'used' : i === attempt ? 'now' : 'next'}>{formatNumber(seconds, locale)} s</span>)}
       </div>}
-      {!reveal && <p class="daily__attempt" role="status">
-        {choices.length > 0 && `${t('dailyMiss', { band: bandLabel(choices[choices.length - 1]) })} `}
+      {!reveal && <p class="daily__attempt" role="status" data-step tabIndex={-1}>
+        {choices.length > 0 && <><span class="game__mark" aria-hidden="true">✗</span> {t('dailyMiss', { band: bandLabel(choices[choices.length - 1]) })} </>}
         {t('dailyAttempt', { n: attempt + 1, total: DURATIONS.length })}
       </p>}
-      <button type="button" class="btn btn--solid daily__play" disabled={!day || playing} aria-pressed={playing} onClick={play}>
+      <button type="button" class="btn btn--solid daily__play" disabled={!day} aria-disabled={playing} aria-pressed={playing} onClick={play}>
         {playing ? t('dailyPlaying') : t('dailyPlay', { seconds: formatNumber(playDuration, locale) })}
       </button>
-      {error && <p role="alert">{t('dailyError')}</p>}
-      {reveal ? <div class="game__finish daily__finish">
-        <h2>{t(finalScore ? 'dailySolved' : 'dailyReveal', { n: solvedIn })}</h2>
+      {error && <p role="alert">{t(error)}</p>}
+      {reveal ? <div class="game__finish daily__finish" data-step-view="">
+        <h2 data-step="" tabIndex={-1}>{t(finalScore ? 'dailySolved' : 'dailyReveal', { n: solvedIn })}</h2>
         <p>{t('dailyAnswer', { band: bandLabel(puzzle.band.id), hz: formatNumber(puzzle.band.hz, locale) })}</p>
         <div class="daily__grid" aria-hidden="true">
           {DURATIONS.map((seconds, i) => <span key={seconds}
@@ -156,16 +172,18 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
         <p class="game__meaning">{t('dailyMeaning')}</p>
         {earlier && <p class="small game__previous" data-previous-best>{t('previousBest', { score: earlier.score, total: earlier.total })}</p>}
         <div class="cluster">
-          <a class="btn btn--solid" data-daily-next href={pathFor('challenge.spot', locale)}>{t('dailyNextGame')}</a>
-          <button type="button" class="btn" onClick={copy}>{t('dailyCopy')}</button>
+          <a class="btn btn--solid" data-daily-next href={pathFor(next.id, locale)}>{t('nextGame', { game: gameTitle(locale, next.key) })}</a>
+          <span class="daily__copy">
+            <button type="button" class="btn" onClick={copy}>{t('dailyCopy')}</button>
+            <span role="status">{copied === 'yes' && t('dailyCopied')}</span>
+          </span>
           <a class="btn" href={pathFor('exhibit.frequency', locale)}>{t('dailyNext')}</a>
         </div>
+        {copied === 'manual' && <label class="daily__manual">{t('dailyManual')}
+          <textarea rows={3} readOnly value={share()} ref={(element) => { element?.focus(); element?.select(); }} />
+        </label>}
         <p class="small note" data-daily-tomorrow>{t('dailyTomorrow')}</p>
         <ShareCard locale={locale} data={{ game: t('dailyTitle'), kind: 'practice', score: finalScore ?? 0, total: DURATIONS.length, at: saved?.at ?? doneAt.current }} />
-        {copied === 'yes' && <p role="status">{t('dailyCopied')}</p>}
-        {copied === 'manual' && <label class="daily__manual">{t('dailyManual')}
-          <textarea rows={2} readOnly value={share} ref={(element) => { element?.focus(); element?.select(); }} />
-        </label>}
       </div> : <div class="daily__bands" role="group" aria-label={t('dailyQuestion')}>
         {BANDS.map(({ id }, i) => <button type="button" key={id} class="btn daily__band" data-band={id} data-missed={choices.includes(id) ? '' : undefined}
           disabled={playing || lastHeard !== attempt || choices.includes(id)} onClick={() => guess(id)}>
@@ -175,8 +193,8 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
         <summary>{t('dailyArchive')}</summary>
         <p class="small note">{t('dailyArchiveNote')}</p>
         <div class="daily__dates">
-          {day !== today && <button type="button" class="btn" onClick={() => openDay(today)}>{t('dailyToday')}</button>}
-          {dates.map((date) => <button type="button" key={date} class="btn" onClick={() => openDay(date)} aria-current={day === date ? 'date' : undefined}>
+          {day !== today && <button type="button" class="btn" onClick={() => openDay(today, true)}>{t('dailyToday')}</button>}
+          {dates.map((date) => <button type="button" key={date} class="btn" onClick={() => openDay(date, true)} aria-current={day === date ? 'date' : undefined}>
             <time dateTime={date}>{date}</time>
             {runs.some((run) => run.game === 'daily' && run.level === date) && <span class="visually-hidden"> {t('dailyCompleted')}</span>}
           </button>)}

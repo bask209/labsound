@@ -134,7 +134,8 @@ for (const [route, start, play, stopName, guess, lock, next, highHz, below, abov
     await page.goto(route);
     await page.getByRole('button', { name: start, exact: true }).click();
     const slider = page.getByRole('slider', { name: guess, exact: true });
-    await expect(slider).toHaveAccessibleDescription(`200 Hz ${highHz}`);
+    // The limits, then how the arrow keys move the tone.
+    await expect(slider).toHaveAccessibleDescription(`200 Hz ${highHz} ${route.startsWith('/es') ? 'Las flechas mueven 25 cents; con Mayús, 5.' : 'Arrow keys move 25 cents; with Shift, 5.'}`);
     await expect(page.locator('.game__slider .pitch__scale span')).toHaveText(['200 Hz', highHz]);
     const difference = page.locator('.pitch__gap strong');
     const lockGuess = page.getByRole('button', { name: lock, exact: true });

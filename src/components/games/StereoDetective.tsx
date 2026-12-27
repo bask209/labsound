@@ -4,19 +4,19 @@
  * Step 2: name the change. Instant feedback (casual game). Both versions are RMS-matched (mono fold and
  * width change alter level), so loudness is not a clue.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
-import { translate } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, forStereoScoring } from '../../lib/state/library';
-import { getEngine, claim } from '../../lib/state/session';
-
+import { formatNumber, translate } from '../../lib/i18n';
+import { loadVariant, forStereoScoring } from '../../lib/state/library';
 import { recordPractice } from '../../lib/engagement/practice';
+import { failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
+import { drawClip, rnd } from './random';
+import { RoundError, useClips, usePads, useStep, Verdict } from './round';
 
 const MODS = ['swap', 'mono', 'polarity', 'narrow'] as const;
 type Mod = (typeof MODS)[number];
 const ROUNDS = 4;
-const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
 export function applyMod(L: Float32Array, R: Float32Array, m: Mod): [Float32Array, Float32Array] {
   const n = L.length, l = new Float32Array(n), r = new Float32Array(n);
@@ -33,25 +33,24 @@ const power = (ch: Float32Array[]) => { let s = 0, n = 0; for (const c of ch) { 
 
 export default function StereoDetective({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [clips, setClips] = useState<Clip[]>([]);
-  const [state, setState] = useState<'idle' | 'preparing' | 'find' | 'name' | 'feedback' | 'done'>('idle');
+  const { clips, failed, load } = useClips(forStereoScoring);
+  const pads = usePads('stereo-detective');
+  const [state, setState] = useState<'idle' | 'preparing' | 'failed' | 'find' | 'name' | 'feedback' | 'done'>('idle');
   const [round, setRound] = useState(0);
+  const [clipId, setClipId] = useState('');
   const [mod, setMod] = useState<Mod>('swap');
   const [altered, setAltered] = useState<1 | 2>(1);
   const [found, setFound] = useState<boolean | null>(null);
   const [named, setNamed] = useState<Mod | null>(null);
   const [score, setScore] = useState({ found: 0, named: 0 });
-  const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<PracticeResultData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const unsub = useRef<(() => void) | null>(null);
-
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forStereoScoring))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  const [err, setErr] = useState('');
+  const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
-    setState('preparing'); setFound(null); setNamed(null); setErr(null);
+    setState('preparing'); setFound(null); setNamed(null);
     try {
-      const clip = clips[rnd(clips.length)];
+      const clip = drawClip(clips, clipId);
       const a = await loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!);
       if (a.float.length < 2) throw { code: 'E_INTERNAL' };
       const m = MODS[rnd(MODS.length)];
@@ -61,20 +60,18 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
       const gOrig = -3 - Math.max(0, delta), gMod = gOrig + delta;
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'stereo-detective', sampleRate: a.sampleRate, channels: 2, frames: ch[0].length, float: ch, bitsPerSample: null });
       const alt: 1 | 2 = rnd(2) === 0 ? 1 : 2;
-      const engine = await getEngine(); claim('stereo-detective'); engine.stop(); engine.setLoop(null);
-      await engine.load(alt === 1 ? 'S1' : 'S2', mk([l, r]), gMod);
-      await engine.load(alt === 1 ? 'S2' : 'S1', mk(a.float), gOrig);
-      engine.switchTo('S1');
-      unsub.current?.(); unsub.current = engine.onState((s) => setPlaying(s.status === 'playing'));
-      setMod(m); setAltered(alt); setState('find');
-    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setState('idle'); }
+      await pads.load([
+        { slot: `S${alt}`, audio: mk([l, r]), gainDb: gMod },
+        { slot: alt === 1 ? 'S2' : 'S1', audio: mk(a.float), gainDb: gOrig },
+      ], 'S1');
+      setClipId(clip.id); setMod(m); setAltered(alt); setState('find');
+    } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
-  const start = () => { setRound(0); setScore({ found: 0, named: 0 }); prepare(); };
-  const play = async (v: 1 | 2) => { const e = await getEngine(); e.switchTo(v === 1 ? 'S1' : 'S2'); if (!playing) await e.play(); };
-  const pick = (v: 1 | 2) => { const ok = v === altered; setFound(ok); setScore((s) => ({ ...s, found: s.found + (ok ? 1 : 0) })); setState('name'); };
-  const name = (m: Mod) => { if (state !== 'name') return; void getEngine().then((e) => e.pause()); setNamed(m); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
+  const start = () => { setRound(0); setScore({ found: 0, named: 0 }); void prepare(); };
+  const pick = (v: 1 | 2) => { if (state !== 'find') return; const ok = v === altered; setFound(ok); setScore((s) => ({ ...s, found: s.found + (ok ? 1 : 0) })); setState('name'); };
+  const name = (m: Mod) => { if (state !== 'name') return; pads.stop(); setNamed(m); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
   const next = () => {
-    void getEngine().then((e) => e.stop());
+    pads.stop();
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
     else {
       setResult(recordPractice({ game: 'stereo', score: score.found + score.named, total: ROUNDS * 2 }));
@@ -83,31 +80,35 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
   };
 
   return (
-    <section class="abx spot sd" aria-live="polite">
+    <section class="abx spot sd" ref={stage}>
       <p class="small note">{t('sdet.note')}</p>
-      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      {state === 'idle' && <button type="button" class="btn btn--solid" disabled={!clips.length} onClick={start}>{t('sdet.start')}</button>}
-      {state === 'preparing' && <p role="status">{t('spot.preparing')}</p>}
+      {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
+      {state === 'idle' && !failed && <button type="button" class="btn btn--solid" data-step disabled={!clips.length} onClick={start}>{t('sdet.start')}</button>}
+      {state === 'preparing' && <p role="status" data-step tabIndex={-1}>{t('spot.preparing')}</p>}
+      {state === 'failed' && <RoundError locale={locale} code={err} onRetry={prepare} />}
       {(state === 'find' || state === 'name' || state === 'feedback') && (
         <>
-          <p class="spot__level"><strong>{t('spot.round', { n: round + 1, total: ROUNDS })}</strong></p>
-          <p>{state === 'find' ? t('sdet.find') : t('sdet.name')}</p>
+          <h2 class="game__round" data-step={state === 'find' ? 'round' : undefined} tabIndex={-1}>{t('spot.round', { n: round + 1, total: ROUNDS })}</h2>
+          {state !== 'feedback' && <p class="game__prompt" data-step={state === 'name' ? '' : undefined} tabIndex={-1}>{t(state === 'find' ? 'sdet.find' : 'sdet.name')}</p>}
           <div class="spot__pair">
             {([1, 2] as const).map((v) => (
-              <div class={`spot__side${state === 'feedback' && v === altered ? ' is-master' : ''}`}>
-                <button type="button" class="abx__pad spot__pad" onClick={() => play(v)}><b>{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
+              <div key={v} class="spot__side">
+                <button type="button" class="abx__pad spot__pad" aria-pressed={pads.playing === `S${v}`} onClick={() => pads.play(`S${v}`)}><b aria-hidden="true">{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
                 {state === 'find' && <button type="button" class="btn btn--solid" onClick={() => pick(v)}>{t('sdet.altered', { n: v })}</button>}
               </div>
             ))}
           </div>
           {state === 'name' && (
             <div class="cluster" role="group" aria-label={t('sdet.name')}>
-              {MODS.map((m) => <button type="button" class="btn" onClick={() => name(m)}>{t(`sdet.mod_${m}`)}</button>)}
+              {MODS.map((m) => <button key={m} type="button" class="btn" onClick={() => name(m)}>{t(`sdet.mod_${m}`)}</button>)}
             </div>
           )}
           {state === 'feedback' && (
-            <div class="spot__fb">
-              <p class="ld__big">{found ? t('sdet.foundYes', { n: altered }) : t('sdet.foundNo', { n: altered })} {named === mod ? t('sdet.namedYes') : t('sdet.namedNo', { mod: t(`sdet.mod_${mod}`) })}</p>
+            <div class="spot__fb" data-step-view="">
+              <div class="sd__verdicts" data-step tabIndex={-1}>
+                <Verdict ok={!!found} label={t('sdet.whichVersion')}>{t(found ? 'sdet.foundYes' : 'sdet.foundNo', { n: altered })}</Verdict>
+                <Verdict ok={named === mod} label={t('sdet.whichChange')}>{t(named === mod ? 'sdet.namedYes' : 'sdet.namedNo', { mod: t(`sdet.mod_${mod}`) })}</Verdict>
+              </div>
               <p>{t(`sdet.why_${mod}`)}</p>
               <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
             </div>
@@ -115,7 +116,8 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
         </>
       )}
       {state === 'done' && result && <PracticeResult locale={locale} game="stereo" score={score.found + score.named} total={ROUNDS * 2} result={result}
-        next="exhibit.stereo" invitation={t('sdet.toRoom')} onAgain={start}>
+        meaning={t('engGames.meaningChance', { n: formatNumber(ROUNDS / 2 + ROUNDS / MODS.length, locale), total: ROUNDS * 2 })}
+        room={{ id: 'exhibit.stereo', label: t('sdet.toRoom') }} onAgain={start}>
         <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
       </PracticeResult>}
     </section>

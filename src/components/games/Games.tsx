@@ -6,18 +6,19 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatNumber } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
+import { loadVariant, type Clip, forListening } from '../../lib/state/library';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { AnalysisClient } from '../../lib/worker-client';
 import { recordPractice } from '../../lib/engagement/practice';
+import { CONNECTION, failureCode } from './failure';
 import { listeningExcerpt } from './listening-excerpt';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
-import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { freshClips, rnd, shuffle } from './random';
+import { RoundError, useClips, usePads, useStep, Verdict } from './round';
 import { toneSamples } from '../../lib/dsp/stimuli';
 import { playOnce, ramp } from '../../lib/state/synth';
 import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
 
-const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const FS = 48000;
 const ROUNDS = 5;
 const T = (locale: Locale) => (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
@@ -26,9 +27,12 @@ const T = (locale: Locale) => (k: string, p?: Record<string, string | number>) =
 const CODECS = ['mp3-128', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const CODEC_LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 
+const usable = (clip: Clip) => forListening(clip) && clip.source.channels === 2;
+
 export function GuessCodec({ locale }: { locale: Locale }) {
   const t = T(locale);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const { clips, failed, load } = useClips(usable);
+  const pads = usePads('guess-codec');
   const [round, setRound] = useState<{ clip: Clip; answer: string; options: string[]; difference: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -36,30 +40,19 @@ export function GuessCodec({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const client = useRef<AnalysisClient | null>(null);
-  const session = useRef<Awaited<ReturnType<typeof getEngine>> | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    loadManifest().then((m) => {
-      if (!controller.signal.aborted) setClips(m.clips.filter((clip) => forListening(clip) && clip.source.channels === 2));
-    }).catch(() => { if (!controller.signal.aborted) setErr('E_INTERNAL'); });
-    return () => {
-      controller.abort();
-      client.current?.dispose();
-      if (currentOwner() === 'guess-codec') session.current?.stop();
-    };
-  }, []);
+  const previous = useRef('');
+  const stage = useStep(result ? 'done' : err ? 'failed' : round ? `${score.n} ${picked ? 'feedback' : 'round'}` : 'start');
+  useEffect(() => () => client.current?.dispose(), []);
 
   async function next() {
     if (busy) return;
-    setBusy(true); setErr(null);
+    setBusy(true);
     try {
       const answer = CODECS[rnd(CODECS.length)];
-      const others = CODECS.filter((c) => c !== answer).sort(() => (rnd(2) ? 1 : -1)).slice(0, 2);
-      const options = [answer, ...others].sort(() => (rnd(2) ? 1 : -1));
+      const options = shuffle([answer, ...shuffle(CODECS.filter((c) => c !== answer)).slice(0, 2)]);
       let c: Comparison | null = null, clip: Clip | null = null;
-      const pool = clips.map((clip) => ({ clip, order: rnd(2 ** 32) })).sort((a, b) => a.order - b.order);
-      const [engine, analysis] = await Promise.all([getEngine(), client.current ??= new AnalysisClient()]);
-      for (const { clip: candidate } of pool.slice(0, 6)) {
+      const analysis = client.current ??= new AnalysisClient();
+      for (const candidate of shuffle(freshClips(clips, previous.current)).slice(0, 6)) {
         const master = candidate.variants.find((v) => v.id === 'flac');
         const mystery = candidate.variants.find((v) => v.id === answer);
         if (!master || !mystery) continue;
@@ -67,65 +60,71 @@ export function GuessCodec({ locale }: { locale: Locale }) {
           const [a, b] = await Promise.all([loadVariant(candidate, master), loadVariant(candidate, mystery)]);
           const cc = await analysis.compare(listeningExcerpt(a), listeningExcerpt(b));
           if (cc.eligible && cc.gain.status !== 'refused') { c = cc; clip = candidate; break; }
-        } catch { /* Try the next recording if this format fails to decode. */ }
+        } catch (error) {
+          if (failureCode(error) === CONNECTION) throw error;
+          /* Try the next recording if this format fails to decode. */
+        }
       }
       if (!c || !clip) throw { code: 'E_ALIGNMENT_UNCERTAIN' };
-      const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'g', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
-      session.current = engine;
-      claim('guess-codec'); engine.stop(); engine.setLoop(null);
-      await engine.load('M', mk(c.ref), c.gain.gainsDb.ref ?? 0);
-      await engine.load('Q', mk(c.cand), c.gain.gainsDb.cand ?? 0);
-      engine.switchTo('M');
-      setRound({ clip, answer, options, difference: c.residualRelDb });
+      const { ref, cand, sampleRate, gain, residualRelDb } = c;
+      const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'g', sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
+      await pads.load([
+        { slot: 'M', audio: mk(ref), gainDb: gain.gainsDb.ref ?? 0 },
+        { slot: 'Q', audio: mk(cand), gainDb: gain.gainsDb.cand ?? 0 },
+      ], 'M');
+      previous.current = clip.id;
+      setRound({ clip, answer, options, difference: residualRelDb });
       setPicked(null);
-    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); } finally { setBusy(false); }
+      setErr(null);
+    } catch (e) { setErr(failureCode(e)); } finally { setBusy(false); }
   }
-  const play = async (slot: 'M' | 'Q') => {
-    if (!session.current || busy || currentOwner() !== 'guess-codec') return;
-    session.current.switchTo(slot);
-    await session.current.play();
-  };
 
   function choose(option: string) {
     if (picked || !round || busy) return;
     setPicked(option);
     setScore({ k: score.k + Number(option === round.answer), n: score.n + 1 });
-    if (currentOwner() === 'guess-codec') session.current?.stop();
+    pads.stop();
   }
 
   function advance() {
+    if (busy) return;
+    pads.stop();
     if (score.n < ROUNDS) void next();
-    else {
-      if (currentOwner() === 'guess-codec') session.current?.stop();
-      setResult(recordPractice({ game: 'codec', score: score.k, total: ROUNDS }));
-    }
+    else setResult(recordPractice({ game: 'codec', score: score.k, total: ROUNDS }));
   }
 
+  const pad = (slot: 'M' | 'Q', letter: string, text: string) =>
+    <button type="button" class={`abx__pad${slot === 'Q' ? ' abx__pad--x' : ''}`} aria-pressed={pads.playing === slot} disabled={busy} onClick={() => pads.play(slot)}><b aria-hidden="true">{letter}</b><span>{text}</span></button>;
+
   return (
-    <section class="game" data-game="codec">
+    <section class="game" data-game="codec" ref={stage}>
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
-      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
+      {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
       {result ? <PracticeResult locale={locale} game="codec" score={score.k} total={ROUNDS} result={result}
-        next="challenge.detective" invitation={t('engGames.toDetective')}
+        meaning={t('engGames.meaningChance', { n: formatNumber(ROUNDS / 3, locale, { maximumFractionDigits: 1 }), total: ROUNDS })}
         onAgain={() => { setRound(null); setPicked(null); setResult(null); setScore({ k: 0, n: 0 }); void next(); }} />
-        : !round ? <button type="button" class="btn btn--solid" disabled={!clips.length || busy} onClick={next}>{busy ? t('common.loading') : t('games.start')}</button> : (
+        : err ? <RoundError locale={locale} code={err} busy={busy} onRetry={next} />
+        : !round ? !failed && <button type="button" class="btn btn--solid" data-step disabled={!clips.length} aria-disabled={busy} onClick={next}>{busy ? t('common.loading') : t('games.start')}</button> : (
         <>
-          <p class="game__round">{t('engGames.round', { n: score.n + Number(!picked), total: ROUNDS })}</p>
+          <h2 class="game__round" data-step={picked ? undefined : 'round'} tabIndex={-1}>{t('engGames.round', { n: score.n + Number(!picked), total: ROUNDS })}</h2>
           <p class="game__clip">{t(`samples.${round.clip.id}`)}</p>
           <div class="game__pads">
-            <button type="button" class="abx__pad" disabled={busy} onClick={() => play('M')}><b>M</b><span>{t('games.codecPlayMaster')}</span></button>
-            <button type="button" class="abx__pad abx__pad--x" disabled={busy} onClick={() => play('Q')}><b>?</b><span>{t('games.codecPlayMystery')}</span></button>
+            {pad('M', 'M', t('games.codecPlayMaster'))}
+            {pad('Q', '?', t('games.codecPlayMystery'))}
           </div>
           <p class="abx__prompt">{t('games.codecQuestion')}</p>
           <div class="game__options" role="group" aria-label={t('games.codecQuestion')}>
-            {round.options.map((o) => <button type="button" class={`btn ${picked ? (o === round.answer ? 'is-right' : o === picked ? 'is-wrong' : '') : ''}`} disabled={!!picked || busy} onClick={() => choose(o)}>{CODEC_LABEL[o]}</button>)}
+            {round.options.map((o) => {
+              const mark = !picked ? '' : o === round.answer ? 'is-right' : o === picked ? 'is-wrong' : '';
+              return <button key={o} type="button" class={`btn ${mark}`} disabled={!!picked || busy} onClick={() => choose(o)}>{mark && <span aria-hidden="true">{mark === 'is-right' ? '✓' : '✗'}</span>}{CODEC_LABEL[o]}</button>;
+            })}
           </div>
           {picked && (
-            <div class="game__fb" role="status">
-              <p class="ld__big">{picked === round.answer ? t('games.codecRight', { codec: CODEC_LABEL[round.answer] }) : t('games.codecWrong', { codec: CODEC_LABEL[round.answer], choice: CODEC_LABEL[picked] })}</p>
+            <div class="game__fb" data-step-view="">
+              <Verdict ok={picked === round.answer} role="status" data-step>{picked === round.answer ? t('games.codecRight', { codec: CODEC_LABEL[round.answer] }) : t('games.codecWrong', { codec: CODEC_LABEL[round.answer], choice: CODEC_LABEL[picked] })}</Verdict>
               {round.difference !== null && <p class="small">{t('engGames.spotMeasured', { db: formatNumber(Math.round(round.difference), locale) })}</p>}
               <p class="small">{t(`engGames.codecCue.${round.answer}`)}</p>
-              <button type="button" class="btn btn--solid" onClick={advance} disabled={busy}>
+              <button type="button" class="btn btn--solid" onClick={advance} aria-disabled={busy}>
                 {busy ? t('common.loading') : t(score.n === ROUNDS ? 'engGames.finish' : 'engGames.next')}
               </button>
             </div>
@@ -140,6 +139,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
 const PITCH_MIN = 200;
 const PITCH_MAX = 6000;
 const PITCH_RATIO = PITCH_MAX / PITCH_MIN;
+const COARSE_CENTS = 25, FINE_CENTS = 5;
 const LEVELS = ['easy', 'normal', 'hard'] as const;
 type Level = typeof LEVELS[number];
 const PITCH_TOLERANCE: Record<Level, number> = { easy: 100, normal: 50, hard: 20 };
@@ -192,6 +192,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const playback = useRef(0);
+  const stage = useStep(result ? 'done' : target ? `${history.length} ${done ? 'feedback' : 'round'}` : 'start');
   function hear(id: string, samples: Float32Array) {
     stopAll();
     const request = ++playback.current;
@@ -206,6 +207,17 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   // slider in log-frequency so equal moves are equal musical steps
   const toPos = (f: number) => Math.log2(f / PITCH_MIN) / Math.log2(PITCH_RATIO);
   const fromPos = (p: number) => Math.round(PITCH_MIN * Math.pow(PITCH_RATIO, p) * 10) / 10;
+  function nudge(cents: number) {
+    const f = Math.min(PITCH_MAX, Math.max(PITCH_MIN, Math.round(mine * 2 ** (cents / 1200) * 10) / 10));
+    setMine(f);
+    hear('mine', tone(f));
+  }
+  function onKey(event: KeyboardEvent) {
+    const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+    if (!way || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    nudge(way * (event.shiftKey ? FINE_CENTS : COARSE_CENTS));
+  }
   const hz = (f: number) => `${formatNumber(f, locale)} Hz`;
   const roundedCents = Math.round(cents);
   const signedCents = `${roundedCents > 0 ? '+' : ''}${formatNumber(roundedCents, locale)}`;
@@ -219,19 +231,19 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   }
   const scale = <div id="pitch-range" class="pitch__scale"><span>{hz(PITCH_MIN)}</span><span>{hz(PITCH_MAX)}</span></div>;
   return (
-    <section class="game" data-game="pitch">
+    <section class="game" data-game="pitch" ref={stage}>
       <p class="small note">{t('games.casual')} {t('games.safety')}</p>
       {result ? <PracticeResult locale={locale} game="pitch" score={score} total={ROUNDS} result={result}
-        next="challenge.memory" invitation={t('engGames.toMemory')}
+        meaning={t('engGames.meaningPitch')}
         onAgain={() => { setTarget(null); setResult(null); setHistory([]); }}>
         <p>{t('engGames.pitchMedian', { cents: formatNumber(Math.round(median), locale) })}</p>
       </PracticeResult> : !target ? <>
         <LevelPicker locale={locale} game="pitch" level={level} onChange={setLevel}
           explanation={t('engGames.pitchRule', { cents: tolerance })} />
-        <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button>
+        <button type="button" class="btn btn--solid" data-step onClick={start}>{t('games.start')}</button>
       </> : (
         <>
-          <p class="game__round">{t('engGames.round', { n: history.length + Number(!done), total: ROUNDS })}</p>
+          <h2 class="game__round" data-step={done ? undefined : 'round'} tabIndex={-1}>{t('engGames.round', { n: history.length + Number(!done), total: ROUNDS })}</h2>
           <div class="cluster">
             <button type="button" class="btn btn--solid" aria-pressed={playing === 'target'} onClick={() => hear('target', tone(target))}>{t('games.pitchHidden')}</button>
             <button type="button" class="btn" aria-pressed={playing === 'mine'} onClick={() => hear('mine', tone(mine))}>{t('games.pitchMine')}</button>
@@ -241,15 +253,20 @@ export function PitchHunter({ locale }: { locale: Locale }) {
               <div class="field game__slider">
                 <label for="pitch-guess">{t('games.pitchGuess')}</label>
                 <span class="pitch__frequency" aria-hidden="true">{hz(mine)}</span>
-                <input id="pitch-guess" type="range" min={0} max={1} step={0.0005} value={toPos(mine)} aria-valuetext={hz(mine)} aria-describedby="pitch-range"
-                  onInput={(e) => setMine(fromPos(+e.currentTarget.value))} onChange={(e) => hear('mine', tone(fromPos(+e.currentTarget.value)))} />
+                <div class="pitch__tune">
+                  <button type="button" class="btn" aria-label={t('engGames.pitchLower', { cents: COARSE_CENTS })} onClick={() => nudge(-COARSE_CENTS)}><span aria-hidden="true">−</span></button>
+                  <input id="pitch-guess" type="range" min={0} max={1} step={0.0005} value={toPos(mine)} aria-valuetext={hz(mine)} aria-describedby="pitch-range pitch-keys"
+                    onKeyDown={onKey} onInput={(e) => setMine(fromPos(+e.currentTarget.value))} onChange={(e) => hear('mine', tone(fromPos(+e.currentTarget.value)))} />
+                  <button type="button" class="btn" aria-label={t('engGames.pitchHigher', { cents: COARSE_CENTS })} onClick={() => nudge(COARSE_CENTS)}><span aria-hidden="true">+</span></button>
+                </div>
                 {scale}
+                <p class="small note pitch__keys" id="pitch-keys">{t('engGames.pitchKeys', { cents: COARSE_CENTS, fine: FINE_CENTS })}</p>
               </div>
               <button type="button" class="btn btn--lemon" onClick={lock}>{t('games.pitchLock')}</button>
             </>
           ) : (
-            <div class="game__fb pitch__result">
-              <p role="status">{t('games.pitchResult', { target: formatNumber(target, locale), mine: formatNumber(mine, locale), cents: signedCents })}</p>
+            <div class="game__fb pitch__result" data-step-view="">
+              <p role="status" data-step tabIndex={-1}>{t('games.pitchResult', { target: formatNumber(target, locale), mine: formatNumber(mine, locale), cents: signedCents })}</p>
               <div class="pitch__comparison" aria-hidden="true">
                 <p class="pitch__gap"><strong>{t('games.pitchGap', { cents: signedCents })}</strong><span>{t('games.pitchDifference')}</span></p>
                 <div>
@@ -268,7 +285,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
                   <div><dt class="pitch__guess">{t('games.pitchGuess')}</dt><dd>{hz(mine)}</dd></div>
                 </dl>
               </div>
-              <p class="small pitch__explanation">{t(Math.abs(cents) <= tolerance ? 'engGames.pitchMatch' : 'engGames.pitchMiss', { cents: tolerance })}</p>
+              <div class="pitch__explanation"><Verdict ok={Math.abs(cents) <= tolerance}>{t(Math.abs(cents) <= tolerance ? 'engGames.pitchMatch' : 'engGames.pitchMiss', { cents: tolerance })}</Verdict></div>
               <div class="cluster">
                 <button type="button" class="btn" aria-pressed={playing === 'compare'} onClick={() => hear('compare', phrase([tone(target), tone(mine)], 180))}>{t('engGames.pitchReplay')}</button>
                 <button type="button" class="btn btn--solid" onClick={advance}>{t(history.length === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
@@ -304,6 +321,8 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
+  // Listening flows into the player's turn, so focus and the pads stay where they are.
+  const stage = useStep(result ? 'done' : `${round} ${phase === 'input' ? 'listen' : phase}`);
 
   const firstMiss = taps.findIndex((note, i) => seq[i] !== note);
   const newSequence = (n: number) => Array.from({ length: length(n) }, () => rnd(NOTES.length));
@@ -392,24 +411,26 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   </div>;
 
   return (
-    <section class="game" data-game="memory">
+    <section class="game" data-game="memory" ref={stage}>
       {result ? <PracticeResult locale={locale} game="memory" score={score} total={MEMORY_ROUNDS} result={result}
-        next="challenge.pitch" invitation={t('engGames.toPitch')} onAgain={reset} /> : <>
-        <p class="game__round">{t('engGames.round', { n: round, total: MEMORY_ROUNDS })}</p>
+        meaning={t('engGames.meaningMemory')} onAgain={reset} /> : <>
+        <h2 class="game__round" data-step={phase === 'idle' || phase === 'feedback' ? undefined : 'round'} tabIndex={-1}>{t('engGames.round', { n: round, total: MEMORY_ROUNDS })}</h2>
         {phase === 'idle' && <>
           <LevelPicker locale={locale} game="memory" level={level} onChange={setLevel}
             explanation={t('engGames.memoryRule', { min: length(1), max: length(MEMORY_ROUNDS) })} />
-          <button type="button" class="btn btn--solid" onClick={start}>{t('games.start')}</button>
+          <button type="button" class="btn btn--solid" data-step onClick={start}>{t('games.start')}</button>
         </>}
-        {phase === 'ready' && <button type="button" class="btn btn--solid" onClick={() => playSequence(seq, 'target', true)}>{t('games.memoryListen')}</button>}
-        {phase === 'listen' && <p role="status">{t('engGames.memoryListening')}</p>}
-        {phase === 'input' && <p role="status">{t('games.memoryYourTurn')} <span class="note">{t('engGames.memoryTaps', { n: taps.length, total: seq.length })}</span></p>}
+        {(phase === 'ready' || phase === 'listen' || phase === 'input') && <div class="memory__cue">
+          {phase === 'ready' && <button type="button" class="btn btn--solid" onClick={() => playSequence(seq, 'target', true)}>{t('games.memoryListen')}</button>}
+          {phase === 'listen' && <p role="status">{t('engGames.memoryListening')}</p>}
+          {phase === 'input' && <p role="status">{t('games.memoryYourTurn')} <span class="small">{t('engGames.memoryTaps', { n: taps.length, total: seq.length })}</span></p>}
+        </div>}
         {phase !== 'feedback' && <div class="memory__pads">
           {NOTES.map((_, i) => <button key={i} type="button" class={`memory__pad${lit === i ? ' is-lit' : ''}`} data-c={i}
             aria-label={t('games.note', { n: i + 1 })} disabled={phase !== 'input'} onClick={() => tap(i)}><span aria-hidden="true">{i + 1}</span></button>)}
         </div>}
-        {phase === 'feedback' && <div class="game__fb">
-          <p role="status"><strong>{firstMiss < 0 ? t('engGames.memoryMatch') : t('engGames.memoryMiss', { n: firstMiss + 1, target: seq[firstMiss] + 1, guess: taps[firstMiss] + 1 })}</strong></p>
+        {phase === 'feedback' && <div class="game__fb" data-step-view="">
+          <Verdict ok={firstMiss < 0} role="status" data-step>{firstMiss < 0 ? t('engGames.memoryMatch') : t('engGames.memoryMiss', { n: firstMiss + 1, target: seq[firstMiss] + 1, guess: taps[firstMiss] + 1 })}</Verdict>
           {row(seq, 'target')}
           {row(taps, 'mine')}
           <div class="cluster">

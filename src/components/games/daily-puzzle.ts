@@ -1,4 +1,4 @@
-import type { PracticeRun } from '../../lib/engagement/practice';
+import { DAILY_KEY, type PracticeRun } from '../../lib/engagement/practice';
 import { ramp } from '../../lib/state/synth';
 
 export const DURATIONS = [0.5, 1, 2, 4] as const;
@@ -9,6 +9,7 @@ export const BANDS = [
   { id: 'highMid', hz: 3000 },
   { id: 'treble', hz: 7200 },
 ] as const;
+export type Band = typeof BANDS[number]['id'];
 const CLIPS = ['castanets-transients', 'brushed-cymbals', 'plucked-guitar', 'piano-nocturne'] as const;
 const DAY_MS = 86_400_000;
 
@@ -22,6 +23,26 @@ export function puzzleFor(day: string) {
   for (const char of day) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
   const index = seed >>> 0;
   return { band: BANDS[index % BANDS.length], clip: CLIPS[Math.floor(index / BANDS.length) % CLIPS.length] };
+}
+
+/** Wrong tries of an unfinished puzzle, so a reload resumes at the same try. Anything unexpected counts as no tries. */
+export function readTries(day: string): Band[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DAILY_KEY) ?? 'null');
+    if (saved?.v !== 1 || saved.day !== day || !Array.isArray(saved.tries)) return [];
+    const wrong = BANDS.map(({ id }) => id).filter((id) => id !== puzzleFor(day).band.id);
+    const tries: Band[] = saved.tries;
+    const valid = tries.length < DURATIONS.length && new Set(tries).size === tries.length && tries.every((id) => wrong.includes(id));
+    return valid ? [...tries] : [];
+  } catch { return []; }
+}
+
+/** One day at a time; a finished puzzle lives in the practice results, so its tries are dropped. */
+export function saveTries(day: string, tries: Band[]): void {
+  try {
+    if (tries.length) localStorage.setItem(DAILY_KEY, JSON.stringify({ v: 1, day, tries }));
+    else localStorage.removeItem(DAILY_KEY);
+  } catch { /* storage blocked or full: the puzzle still works for this visit */ }
 }
 
 export function archiveDays(today: string, runs: PracticeRun[]): string[] {

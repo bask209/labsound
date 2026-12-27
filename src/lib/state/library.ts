@@ -49,7 +49,8 @@ let manifestP: Promise<Manifest> | null = null;
 const cache = new Map<string, Promise<FileAudio>>();
 
 export function loadManifest(): Promise<Manifest> {
-  manifestP ??= fetch('/audio/manifest.json').then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); });
+  manifestP ??= fetch('/audio/manifest.json').then((r) => { if (!r.ok) throw new Error('manifest'); return r.json(); })
+    .catch((error) => { manifestP = null; throw error; }); // a lost connection can be retried
   return manifestP;
 }
 
