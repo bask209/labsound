@@ -119,11 +119,16 @@ body.menu-open { overflow: hidden; }
 .roomnav__dots i.is-here { width: 22px; height: 14px; opacity: 1; box-shadow: 0 0 0 2px var(--wall), 0 0 0 4px var(--ink); }
 @media (max-width: 560px) {
   .crumbbar { flex-wrap: nowrap; }
-  .crumbs { min-width: 0; } .crumbs ol { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
-  .crumbs li:last-child { overflow: hidden; text-overflow: ellipsis; }
+  /* Phones: one way back instead of a truncated trail; the page title is directly below. */
+  .crumbs ol { white-space: nowrap; }
+  .crumbs li:not(:nth-last-child(2), :only-child) { display: none; }
+  .crumbs li + li::before { content: none; }
+  .crumbs li:nth-last-child(2) a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 650; color: var(--ink); }
+  .crumbs li:nth-last-child(2) a::before { content: ''; width: 8px; height: 8px; margin-left: 2px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
   .roomnav__dots i { width: 6px; } .roomnav__dots i.is-here { width: 14px; }
   .roomnav { gap: 2px; }
 }
+@media (max-width: 359px) { .roomnav__dots { gap: 2px; } .roomnav__dots i { width: 4px; } .roomnav__where { padding: 0 4px; } }
 
 /* End-of-room door to the next room (or, after the last room, to the ABX test). */
 .nextroom { margin-top: var(--s-8); display: grid; gap: var(--s-3); }
