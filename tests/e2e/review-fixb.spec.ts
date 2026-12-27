@@ -70,12 +70,14 @@ test('Lossy room: Pause pressed while the next version takes over stays paused',
     new MutationObserver((_, observer) => {
       if (readout.textContent!.includes(shown)) return;
       observer.disconnect();
-      document.querySelector<HTMLButtonElement>('.lc__play')!.click();
+      const button = document.querySelector<HTMLButtonElement>('.lc__play')!;
+      (window as any).pausedWhile = button.getAttribute('aria-pressed');
+      button.click();
     }).observe(readout, { childList: true, subtree: true, characterData: true });
   });
-  const before = await page.locator('.rooms-b-console').textContent();
   await page.locator('.fz__ticks button[aria-pressed="false"]').first().click();
-  await expect(page.locator('.rooms-b-console')).not.toHaveText(before!, { timeout: 45_000 });
+  // The readout also changes while the version is being prepared: wait for the press itself.
+  await expect.poll(() => page.evaluate(() => (window as any).pausedWhile), { timeout: 45_000 }).toBe('true');
   await page.waitForTimeout(1500);
   await expect(play).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-stop-all]')).not.toHaveAttribute('data-playing', '');

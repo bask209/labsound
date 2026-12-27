@@ -12,6 +12,10 @@ describe('DSD room measurements', () => {
       expect(Math.abs(s.level - x)).toBeLessThan(4 / 4096 + 1e-9);
     }
   });
+  it('knows the size of the piano file, so its progress is right when the response is compressed', () => {
+    const size = Number(readFileSync('src/components/dsd/DsdRoom.tsx', 'utf8').match(/dsfBytes: (\d+)/)![1]);
+    expect(size).toBe(readFileSync('public/audio/dsd/piano-nocturne.dsf').length);
+  });
   it('the real 1 kHz file averages to its sine: one period has mean ≈ 0 and the quarter-period peak ≈ +0.25', () => {
     const d = parseDsf(new Uint8Array(readFileSync('public/audio/dsd/sine-1khz.dsf')));
     const period = d.sampleRate / 1000; // 2822.4 bits

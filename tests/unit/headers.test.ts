@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 // Guards the security/privacy headers served by Cloudflare for every path.
 const raw = readFileSync('public/_headers', 'utf8');
@@ -30,5 +30,12 @@ describe('_headers caching', () => {
     expect(rule('/_assets/*')).toMatch(/immutable/);
     // the more specific rule must detach the inherited /audio/* value, or Cloudflare merges both
     expect(raw).toMatch(/\/audio\/manifest\.json\n  ! Cache-Control\n/);
+  });
+});
+
+describe('_headers DSD files', () => {
+  it('gives every DSD file a type Cloudflare compresses', () => {
+    for (const name of readdirSync('public/audio/dsd').filter((file) => /\.d[sf]f$/.test(file)))
+      expect(raw).toContain(`/audio/dsd/${name}\n  Content-Type: text/plain`);
   });
 });

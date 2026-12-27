@@ -253,6 +253,8 @@ test('ABX with your own files: nothing readable differs between X = A and X = B,
     }
     await expect(page.locator('#abx-h')).toHaveText('Trial 3 of 10');
     await expect(page.getByRole('button', { name: 'Play X' })).toHaveAttribute('aria-pressed', 'false');
+    // The playhead rewinds after every answer, whatever X was; wait for it instead of ignoring where it stands.
+    await expect.poll(() => page.locator('.abx-tl').evaluate((el: HTMLElement) => el.style.getPropertyValue('--abx-p').trim())).toBe('0');
     const { markup, stored } = await exposed(page);
     expect(stored).toContain('"sealed"'); // the unfinished run is there, encrypted
     expect(stored).not.toMatch(/xIs/);
@@ -283,8 +285,9 @@ test('ABX with your own files: nothing readable differs between X = A and X = B,
 async function holdWorkerOperation(page: Page, operation: string) {
   await page.addInitScript((op) => {
     const post = Worker.prototype.postMessage;
+    const w = window as unknown as { workerReleases?: Record<string, (() => void)[]> };
     const releases: (() => void)[] = [];
-    Object.assign(window, { workerReleases: releases });
+    (w.workerReleases ??= {})[op] = releases;
     let held = false;
     Worker.prototype.postMessage = function (message, ...args) {
       if (!held && message?.op === op) {
@@ -294,8 +297,8 @@ async function holdWorkerOperation(page: Page, operation: string) {
     };
   }, operation);
   return {
-    pending: () => page.evaluate(() => (window as unknown as { workerReleases: (() => void)[] }).workerReleases.length),
-    release: () => page.evaluate(() => (window as unknown as { workerReleases: (() => void)[] }).workerReleases.shift()!()),
+    pending: () => page.evaluate((op) => (window as unknown as { workerReleases: Record<string, (() => void)[]> }).workerReleases[op].length, operation),
+    release: () => page.evaluate((op) => (window as unknown as { workerReleases: Record<string, (() => void)[]> }).workerReleases[op].shift()!(), operation),
   };
 }
 
@@ -313,15 +316,18 @@ async function watchTransport(page: Page) {
   return () => page.evaluate(() => (window as unknown as { transportLog: string[] }).transportLog.splice(0));
 }
 
-test('a Lab load still in flight cannot touch the embedded blind test', async ({ page }) => {
-  const worker = await holdWorkerOperation(page, 'playbackRender');
-  const commands = await watchTransport(page);
-  await page.addInitScript(() => {
+const force44100Context = (page: Page) =>
+  page.addInitScript(() => {
     const Context = AudioContext;
     window.AudioContext = class extends Context {
       constructor(options?: AudioContextOptions) { super({ ...options, sampleRate: 44100 }); }
     };
   });
+
+test('a Lab load still in flight cannot touch the embedded blind test', async ({ page }) => {
+  const worker = await holdWorkerOperation(page, 'playbackRender');
+  const commands = await watchTransport(page);
+  await force44100Context(page);
   const [a, b] = wavPair(8);
   await openLab(page, [wav('master.wav', a), wav('copy.wav', b)]);
   await page.getByRole('tab', { name: 'Compare' }).click();
@@ -389,6 +395,30 @@ test('Lab stops an unmatched version when the other file is opened, instead of p
   await expect(play).toHaveText('Play');
 });
 
+test('Lab cancels a pending Play when the other unmatched file is opened', async ({ page }) => {
+  const compare = await holdWorkerOperation(page, 'compare');
+  const render = await holdWorkerOperation(page, 'playbackRender');
+  const commands = await watchTransport(page);
+  await force44100Context(page);
+  const [a, b] = wavPair(8);
+  await openLab(page, [wav('master.wav', a), wav('copy.wav', b)]);
+  await expect.poll(compare.pending).toBe(1);
+  const ear = page.getByRole('group', { name: 'Compare by ear' });
+  await expect(ear.getByRole('button', { name: /^B copy/ })).toHaveAttribute('aria-pressed', 'true');
+  const play = page.locator('.clip-player__play');
+  await play.click();
+  await expect.poll(render.pending).toBe(1);
+  await expect(play).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('button', { name: /^master\.wav/ }).first().click();
+  await expect(ear.getByRole('button', { name: /^A master/ })).toHaveAttribute('aria-pressed', 'true');
+  await render.release();
+  await compare.release();
+  await expect(ear).toContainText('Level-matched: A 0.0 dB, B +2.0 dB.', { timeout: 30_000 });
+  await expect(play).toHaveAttribute('aria-disabled', 'false');
+  await expect(play).toHaveText('Play');
+  expect(await commands()).not.toContain('play');
+});
+
 test('ABX still offers an excerpt after an oversized A is followed by a valid B', async ({ page }) => {
   await smallMemory(page, 0.5);
   const [a] = wavPair(180);
@@ -406,12 +436,7 @@ test('ABX still offers an excerpt after an oversized A is followed by a valid B'
 
 test('ClipPlayer keeps keyboard focus during its first Play and ignores repeated activation', async ({ page }) => {
   const worker = await holdWorkerOperation(page, 'playbackRender');
-  await page.addInitScript(() => {
-    const Context = AudioContext;
-    window.AudioContext = class extends Context {
-      constructor(options?: AudioContextOptions) { super({ ...options, sampleRate: 44100 }); }
-    };
-  });
+  await force44100Context(page);
   const [a] = wavPair();
   await openLab(page, [wav('master.wav', a)]);
   const play = page.locator('.clip-player__play');

@@ -12,6 +12,16 @@
   Cache-Control: public, max-age=31536000, immutable
 /audio/*
   Cache-Control: public, max-age=86400
+# DSD bits shrink to a third, but Cloudflare only compresses types it lists, and it knows no type for these files.
+# nosniff stays on, and the pages read them as bytes.
+/audio/dsd/piano-nocturne.dsf
+  Content-Type: text/plain; charset=x-user-defined
+/audio/dsd/piano-nocturne.dff
+  Content-Type: text/plain; charset=x-user-defined
+/audio/dsd/sine-1khz.dsf
+  Content-Type: text/plain; charset=x-user-defined
+/audio/dsd/sine-1khz.dff
+  Content-Type: text/plain; charset=x-user-defined
 /worklets/*
   Content-Security-Policy: connect-src 'self'
   Cache-Control: public, max-age=3600
