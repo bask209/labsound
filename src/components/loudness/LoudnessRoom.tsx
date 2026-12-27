@@ -59,6 +59,8 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const step = `${phase}:${idx}`;
   const stage = useStep(step);
   const answeredStep = useRef('');
+  /** The answered pair is still fading out: its last frames must not count as hearing the next pair. */
+  const fading = useRef<object | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const kCanvas = useRef<HTMLCanvasElement>(null);
   const unsub = useRef<(() => void) | null>(null);
@@ -136,7 +138,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
           ? SLOTS.find((name) => name === s.activeSlot) ?? null : null;
         // The engine announces play immediately. An advancing worklet position
         // on the same slot confirms that this version actually rendered.
-        if (slot && slot === previousSlot && s.positionFrames > previousFrame) {
+        if (!fading.current && slot && slot === previousSlot && s.positionFrames > previousFrame) {
           heard.current.add(slot);
           if (heard.current.size === 2) setHeardBoth(true);
         }
@@ -166,7 +168,10 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   function choose(v: Choice) {
     if (answeredStep.current === step || stage.current?.hasAttribute('data-settling') || (v !== 'skipped' && !heardBoth)) return;
     answeredStep.current = step;
-    if (currentOwner() === OWNER) void player.current?.stopRamped();
+    if (currentOwner() === OWNER && player.current) {
+      const fade = fading.current = {};
+      void player.current.stopRamped().finally(() => { if (fading.current === fade) fading.current = null; });
+    }
     heard.current.clear();
     setHeardBoth(false);
     const set = phase === 'r1' ? setR1 : setR2;

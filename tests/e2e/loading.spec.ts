@@ -325,6 +325,7 @@ test('loudness: back-to-back skips advance just one pair and focus its announcem
   const stage = page.locator('.ld__exp');
   await stage.locator('.rooms-b-transport button').click({ timeout: 40_000 });
   const skip = stage.getByRole('button', { name: 'Skip this pair' });
+  await expect(skip).toBeVisible(); // the pause before input counts starts with the first pair
   await expect(stage).not.toHaveAttribute('data-settling', '');
   await skip.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
   await expect(stage.locator('[data-step]')).toBeFocused();
