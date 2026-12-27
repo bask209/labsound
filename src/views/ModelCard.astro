@@ -23,7 +23,8 @@ const content = await card[locale]();
 const html = content.replace(
   /href="((?![a-z][a-z\d+.-]*:|[\/#])[^"]+)"/gi,
   (_, href: string) => `href="${new URL(href, repository)}"`,
-);
+// The page CSP refuses inline styles; the table rules below do this alignment.
+).replace(/ style="text-align: ?(?:left|right|center);?"/g, '');
 ---
 <Base locale={locale} routeId={routeId} title={`${title} | LabSound`} description={title}
   crumbs={[{ href: pathFor('science', locale), label: science.title }, { label: title }]}>
