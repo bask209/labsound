@@ -448,3 +448,16 @@ test('formal ABX cannot begin muted and muting during X cannot unlock an answer'
   await expect(page.locator('.abx--result')).toBeVisible();
   await expect(page.getByRole('button', { name: 'X is A' })).toHaveCount(0);
 });
+
+test('blind test on a phone: the suggested test starts from the first screen and shows its progress there', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/challenges/abx');
+  const start = page.getByRole('button', { name: 'Start with these settings' });
+  await expect(start).toBeEnabled();
+  expect((await start.boundingBox())!.y).toBeLessThan(1000);
+  await expect(page.locator('.abx-quick')).toContainText('Castanets and clicks: FLAC master against MP3 128 kbps CBR, 16 trials');
+  await page.locator('#abx-n').selectOption('10');
+  await expect(page.locator('.abx-quick')).toContainText('10 trials');
+  await start.click();
+  await expect(page.getByText('Ready. Both versions are aligned and level-matched.')).toBeVisible({ timeout: 45_000 });
+});

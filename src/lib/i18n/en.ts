@@ -553,6 +553,8 @@ const en = {
     versionB: 'Version B',
     trials: 'Number of trials (decided now, before you start)',
     trialsNote: 'The number of trials is fixed before you start so that stopping at a lucky moment cannot fake a result.',
+    quickStart: 'Start with these settings',
+    quickNow: '{clip}: FLAC master against {version}, {n} trials. You can change any of this below.',
     prepare: 'Load and check',
     preparing: 'Decoding, aligning and matching levels…',
     prepared: 'Ready. Both versions are aligned and level-matched.',

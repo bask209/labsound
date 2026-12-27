@@ -554,6 +554,8 @@ const es: Dict = {
     versionB: 'Versión B',
     trials: 'Número de ensayos (se decide ahora, antes de empezar)',
     trialsNote: 'El número de ensayos se fija antes de empezar para que detenerse en un momento de suerte no pueda fabricar un resultado.',
+    quickStart: 'Empezar con estos ajustes',
+    quickNow: '{clip}: original FLAC contra {version}, {n} ensayos. Puedes cambiar todo esto más abajo.',
     prepare: 'Cargar y verificar',
     preparing: 'Decodificando, alineando e igualando niveles…',
     prepared: 'Listo. Ambas versiones están alineadas y con el nivel igualado.',

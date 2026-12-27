@@ -927,12 +927,21 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       <Stepper t={t} current={0} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step1')}</h2>
       {notice && <p class="note" role="status">{t(`abx.${notice}`)}</p>}
+      {busy && progress && <div class="abx-prep">
+        <progress max={1} value={progress.fraction} aria-label={t('abx.prepProgress')} />
+        <span class="small">{t(`abx.${progress.step}`, { pct: Math.round(progress.fraction * 100) })}</span>
+        <button type="button" class="btn btn--small" onClick={cancelPreparation}>{t('abx.prepCancel')}</button>
+      </div>}
       <div class="abx-how" role="group" aria-label={t('abx.howTitle')}>
         <div class="abx-how__tile abx-how__tile--a"><b aria-hidden="true">A</b><span>{t('abx.howA')}</span></div>
         <div class="abx-how__tile abx-how__tile--b"><b aria-hidden="true">B</b><span>{t('abx.howB')}</span></div>
         <div class="abx-how__tile abx-how__tile--x"><b aria-hidden="true">X</b><span>{t('abx.howX')}</span></div>
         <p class="abx-how__goal">{t('abx.howGoal')}</p>
       </div>
+      {source === 'library' && !files && <div class="abx-quick">
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={busy || !clip}>{t('abx.quickStart')}</button>
+        <span class="small">{t('abx.quickNow', { clip: t(`samples.${clipId}`), version: variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId], n })}</span>
+      </div>}
       <div class="field">
         <span class="label" id="abx-src">{t('abx.source')}</span>
         <div class="abx-src" role="group" aria-labelledby="abx-src">
@@ -971,11 +980,6 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : fileBusy.some(Boolean) || !filesReady)}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
         <span class="small">{t('abx.prepareHint')}</span>
       </div>
-      {busy && progress && <div class="abx-prep">
-        <progress max={1} value={progress.fraction} aria-label={t('abx.prepProgress')} />
-        <span class="small">{t(`abx.${progress.step}`, { pct: Math.round(progress.fraction * 100) })}</span>
-        <button type="button" class="btn btn--small" onClick={cancelPreparation}>{t('abx.prepCancel')}</button>
-      </div>}
     </section>
   );
 
