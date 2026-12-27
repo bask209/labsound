@@ -279,3 +279,172 @@ test('ABX with your own files: nothing readable differs between X = A and X = B,
   expect(seen[1].markup).toBe(seen[0].markup);
   expect(names.join('\n')).not.toContain('mine-');
 });
+
+async function holdWorkerOperation(page: Page, operation: string) {
+  await page.addInitScript((op) => {
+    const post = Worker.prototype.postMessage;
+    const releases: (() => void)[] = [];
+    Object.assign(window, { workerReleases: releases });
+    let held = false;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (!held && message?.op === op) {
+        held = true;
+        releases.push(() => Reflect.apply(post, this, [message, ...args]));
+      } else Reflect.apply(post, this, [message, ...args]);
+    };
+  }, operation);
+  return {
+    pending: () => page.evaluate(() => (window as unknown as { workerReleases: (() => void)[] }).workerReleases.length),
+    release: () => page.evaluate(() => (window as unknown as { workerReleases: (() => void)[] }).workerReleases.shift()!()),
+  };
+}
+
+/** Commands reaching the audio thread since the last call: what the visitor hears cannot change without one. */
+async function watchTransport(page: Page) {
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    Object.assign(window, { transportLog: log });
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message, ...args) {
+      if (message?.revision !== undefined && message.type) log.push(message.type);
+      return Reflect.apply(post, this, [message, ...args]);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { transportLog: string[] }).transportLog.splice(0));
+}
+
+test('a Lab load still in flight cannot touch the embedded blind test', async ({ page }) => {
+  const worker = await holdWorkerOperation(page, 'playbackRender');
+  const commands = await watchTransport(page);
+  await page.addInitScript(() => {
+    const Context = AudioContext;
+    window.AudioContext = class extends Context {
+      constructor(options?: AudioContextOptions) { super({ ...options, sampleRate: 44100 }); }
+    };
+  });
+  const [a, b] = wavPair(8);
+  await openLab(page, [wav('master.wav', a), wav('copy.wav', b)]);
+  await page.getByRole('tab', { name: 'Compare' }).click();
+  await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+  const labPlay = page.locator('.clip-player__play');
+  await labPlay.click();
+  await expect.poll(worker.pending).toBe(1);
+  await begin(page);
+  const preview = page.locator('.abx').getByRole('button', { name: 'Play a short sample to set volume' });
+  await preview.click();
+  const pause = page.locator('.abx').getByRole('button', { name: 'Pause', exact: true });
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
+  await pause.click();
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+  await page.getByRole('button', { name: 'Begin test' }).click();
+  const x = page.getByRole('button', { name: 'Play X' });
+  await x.click();
+  await expect(x).toHaveAttribute('aria-pressed', 'true');
+  await commands();
+  await worker.release();
+  await page.waitForTimeout(1500);
+  expect(await commands()).toEqual([]);
+  await expect(labPlay).toHaveAttribute('aria-disabled', 'false');
+  await expect(labPlay).toHaveText('Play');
+  await expect(x).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Lab keeps unmatched playback at its starting level until Stop sound', async ({ page }) => {
+  const worker = await holdWorkerOperation(page, 'compare');
+  const commands = await watchTransport(page);
+  const [a, b] = wavPair(8);
+  await openLab(page, [wav('master.wav', a), wav('copy.wav', b)]);
+  const ear = page.getByRole('group', { name: 'Compare by ear' });
+  await expect.poll(worker.pending).toBe(1);
+  await expect(ear.getByRole('button', { name: /^A master/ })).toBeDisabled();
+  const play = page.locator('.clip-player__play');
+  await play.click();
+  await expect(play).toHaveText('Pause');
+  await commands();
+  await worker.release();
+  await expect(ear).toContainText('Stop sound, then play again', { timeout: 30_000 });
+  await page.waitForTimeout(500);
+  expect(await commands()).toEqual([]);
+  await expect(play).toHaveText('Pause');
+  await expect(ear.getByRole('button', { name: /^A master/ })).toBeDisabled();
+  await page.locator('.clip-player').getByRole('button', { name: 'Stop sound' }).click();
+  await expect(ear).toContainText('Level-matched: A 0.0 dB, B +2.0 dB.');
+  await play.click();
+  await expect(play).toHaveText('Pause');
+  await ear.getByRole('button', { name: /^A master/ }).click();
+  await expect(ear.getByRole('button', { name: /^A master/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toHaveText('Pause');
+});
+
+test('Lab stops an unmatched version when the other file is opened, instead of playing it louder', async ({ page }) => {
+  const worker = await holdWorkerOperation(page, 'compare');
+  const [a, b] = wavPair(8);
+  await openLab(page, [wav('master.wav', a), wav('copy.wav', b)]);
+  await expect.poll(worker.pending).toBe(1);
+  const play = page.locator('.clip-player__play');
+  await play.click();
+  await expect(play).toHaveText('Pause');
+  await page.getByRole('button', { name: /^master\.wav/ }).first().click();
+  await expect(page.getByRole('group', { name: 'Compare by ear' }).getByRole('button', { name: /^A master/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toHaveText('Play');
+});
+
+test('ABX still offers an excerpt after an oversized A is followed by a valid B', async ({ page }) => {
+  await smallMemory(page, 0.5);
+  const [a] = wavPair(180);
+  const [, b] = wavPair(31);
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  await page.getByLabel('File for A').setInputFiles(wav('large.wav', a));
+  const offer = page.getByLabel('Start of the excerpt');
+  await expect(offer).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel('File for B').setInputFiles(wav('short.wav', b));
+  await expect(page.locator('.abx__fname').last()).toContainText('48 kHz', { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Load and check' })).toBeDisabled();
+  await expect(offer).toBeVisible();
+});
+
+test('ClipPlayer keeps keyboard focus during its first Play and ignores repeated activation', async ({ page }) => {
+  const worker = await holdWorkerOperation(page, 'playbackRender');
+  await page.addInitScript(() => {
+    const Context = AudioContext;
+    window.AudioContext = class extends Context {
+      constructor(options?: AudioContextOptions) { super({ ...options, sampleRate: 44100 }); }
+    };
+  });
+  const [a] = wavPair();
+  await openLab(page, [wav('master.wav', a)]);
+  const play = page.locator('.clip-player__play');
+  await play.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(worker.pending).toBe(1);
+  await expect(play).toHaveAttribute('aria-disabled', 'true');
+  await expect(play).toBeFocused();
+  await expect(page.locator('.clip-player [role=status]')).toHaveText('Loading the recording');
+  await page.keyboard.press('Enter');
+  await worker.release();
+  await expect(play).toHaveText('Pause');
+  await expect(play).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(play).toHaveText('Play');
+});
+
+test('formal ABX cannot begin muted and muting during X cannot unlock an answer', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('labsound.volumeDb', '-60'));
+  const [a, b] = wavPair();
+  await pickOwnFiles(page, a, b);
+  await begin(page);
+  for (const box of await page.locator('.abx__checks input').all()) await box.check();
+  const start = page.getByRole('button', { name: 'Begin test' });
+  await expect(start).toBeDisabled();
+  await expect(page.getByText('Open Sound level in the header and choose Unmute to take the test.')).toBeVisible();
+  await page.locator('.sound-level__toggle').click();
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await start.click();
+  await page.getByRole('button', { name: 'Play X' }).click();
+  await page.locator('.sound-level__toggle').click();
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(page.locator('.abx--result')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'X is A' })).toHaveCount(0);
+});

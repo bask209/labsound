@@ -11,18 +11,19 @@ const seed = (page: Page) => page.addInitScript(() => {
   ] }));
 });
 /** Put two finished, non-imported blind runs straight into the local results database, then reload. */
-async function seedAbx(page: Page, path: string) {
+async function seedAbx(page: Page, path: string, includeNull = false) {
   await page.goto(path);
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+  await page.evaluate((withNull) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('labsound', 3);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result; const tx = db.transaction('results', 'readwrite'); const st = tx.objectStore('results');
       st.put({ id: 'a1', config: { id: 'a1' }, schema: 1, status: 'completed', n: 10, correct: 8, pValue: 56 / 1024, savedAt: '2026-12-09T10:00:00.000Z' });
       st.put({ id: 'a2', config: { id: 'a2' }, schema: 1, status: 'completed', n: 16, correct: 9, pValue: 0.4018, savedAt: '2026-12-08T10:00:00.000Z' });
+      if (withNull) st.put({ id: 'null-perfect', config: { id: 'null-perfect' }, schema: 1, status: 'completed', n: 16, correct: 16, pValue: 1 / 65536, nullTest: true, savedAt: '2026-12-10T10:00:00.000Z' });
       tx.oncomplete = () => { db.close(); resolve(); }; tx.onerror = () => reject(tx.error);
     };
-  }));
+  }), includeNull);
   await page.reload();
 }
 const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
@@ -125,3 +126,14 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await shot(page, `lab-five-${w}`);
   });
 }
+
+test('My Results localizes a perfect-score probability and labels null share cards', async ({ page }) => {
+  await seedAbx(page, '/en/my-results', true);
+  const row = page.locator('.ears__list li').filter({ hasText: '16 of 16 right' });
+  await expect(row).toContainText('<0.1%');
+  await expect(row).toContainText('Null test (A and B identical)');
+  await row.getByRole('button', { name: 'Make a card' }).click();
+  await expect(row.getByRole('img', { name: /Null test/ })).toBeVisible();
+  await page.goto('/es/mis-resultados');
+  await expect(page.locator('.ears__list li').filter({ hasText: '16 aciertos de 16' })).toContainText(/<0,1\s*%/);
+});

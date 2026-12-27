@@ -5,6 +5,7 @@ import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 import { listResults, displayResults, hasStoredResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
+import { isNullRun } from './abx/abx-material';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 import { getProgress, stampCount, nextUnstamped, clearProgress, onProgress, type Progress } from '../lib/engagement/progress';
 import { listPractice, bestFor, clearPractice, hasDailyTries, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
@@ -199,14 +200,20 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                 <p>{t('results.empty')} <a href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></p>
               ) : (
                 <ul class="ears__list">
-                  {latestFormal.map((r) => (
-                    <li>
-                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}</strong>
+                  {latestFormal.map((r) => {
+                    const p = r.pValue!;
+                    const pct = p < 0.001
+                      ? `<${formatNumber(0.001, locale, { style: 'percent', maximumFractionDigits: 1 })}`
+                      : formatNumber(p, locale, { style: 'percent', maximumFractionDigits: p < 0.1 ? 1 : 0 });
+                    const nullTest = 'sourceA' in r.config ? isNullRun({ config: r.config, nullTest: r.nullTest }) : r.nullTest;
+                    const title = t(nullTest ? 'results.nullTest' : 'engResults.card.blind');
+                    return <li>
+                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}{nullTest && ` · ${title}`}</strong>
                         <span class="small">{r.savedAt ? date(r.savedAt) : ''}{r.profile?.name ? ` · ${t('engResults.ears.formalSetup', { name: r.profile.name })}` : ''}</span>
-                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct: formatNumber((r.pValue as number) * 100, locale, { maximumFractionDigits: (r.pValue as number) < 0.1 ? 1 : 0 }) })}</span></span>
-                      {r.savedAt && <ShareCard locale={locale} data={{ game: t('engResults.card.blind'), kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
-                    </li>
-                  ))}
+                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct })}</span></span>
+                      {r.savedAt && <ShareCard locale={locale} data={{ game: title, kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
+                    </li>;
+                  })}
                 </ul>
               )}
               {rows !== null && rows.length > 0 && <p class="small">{t('engResults.ears.seeAll')}</p>}

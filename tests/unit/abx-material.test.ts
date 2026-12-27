@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { AnalysisClient } from '../../src/lib/worker-client';
 import type { ExperimentConfig } from '../../src/contracts';
 import type { ResumeMeta } from '../../src/lib/experiments/abx-resume';
-import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, preparationFingerprint, sourcesFor } from '../../src/components/abx/abx-material';
+import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, preparationFingerprint, renderedIdentity, renderPlaybackPair, sourcesFor } from '../../src/components/abx/abx-material';
 
 const lib = freezeMaterial({
   source: 'library', clipId: 'castanets-transients', variantId: 'mp3-128', n: 16, hashes: ['h-flac', 'h-mp3'], nullTest: false, playbackRate: 48_000, fingerprint: 'a'.repeat(64),
@@ -103,4 +104,25 @@ it('binds the preparation identity to the aligned samples, offsets, method and p
   expect(await preparationFingerprint({ ...comparison, method: 'compare@2' }, [], 48_000)).not.toBe(original);
   expect(await preparationFingerprint({ ...comparison, overlap: { ...comparison.overlap, refStart: 0 } }, [], 48_000)).not.toBe(original);
   expect(await preparationFingerprint({ ...comparison, cand: [reference.subarray(0, 2)] }, [], 48_000)).not.toBe(original);
+});
+
+it('freezes null classification from rendered samples for setup, resume and final results', async () => {
+  const sampleRate = 96_000;
+  const reference = Float32Array.from({ length: sampleRate }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 440 * i / sampleRate));
+  reference[1] = 0;
+  const candidate = reference.slice();
+  candidate[1] = 2 ** -149;
+  const gain = {
+    referenceId: 'ref', gainsDb: { ref: 0, cand: 0 }, commonAttenuationDb: 0, residualMismatchLu: 0,
+    headroomDbtp: 1, status: 'matched' as const, reasonCodes: [],
+  };
+  expect(identicalPlayback([reference], [candidate], 0, 0)).toBe(false);
+  const client = new AnalysisClient({ workerFactory: () => { throw new Error('no worker'); } });
+  const pair = await renderPlaybackPair(client, { sampleRate, ref: [reference], cand: [candidate], gain }, 48_000);
+  const prepared = freezeMaterial({ ...files, ...renderedIdentity(pair) });
+  expect(prepared.nullTest).toBe(true);
+  expect(renderedIdentity({ ...pair, gain: { ...gain, gainsDb: { cand: -1 } } }).nullTest).toBe(false);
+  expect(matchesRun(prepared, config(prepared), meta(prepared))).toBe(true);
+  expect(matchesRun(prepared, config(prepared), meta(prepared, { nullTest: false }))).toBe(false);
+  expect(isNullRun({ config: config(prepared) }, meta(prepared))).toBe(true);
 });
