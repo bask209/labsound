@@ -24,7 +24,9 @@ const TAU_F = 0.035, TAU_H = 0.06, TAU_XY = 0.045; // s; visual easing matches t
 type View = 'wave' | 'spectrum';
 /** Marker travel insets (px) so it never sits on the pitch ruler at the bottom. */
 const PAD_T = 18, PAD_B = 46;
-const PREVIEW_SECONDS = 0.13;
+/** A tap rings this long, counted from the press; a slide ends when the finger lifts. */
+const PREVIEW_SECONDS = 0.8;
+const MIN_SLIDE_SECONDS = 0.13;
 const PAD_PEAK = dbToGain(-18);
 const padOutputs = new WeakMap<AudioContext, WaveShaperNode>();
 function padOutput(ctx: AudioContext): WaveShaperNode {
@@ -302,7 +304,7 @@ export default function SoundPad({ locale }: { locale: Locale }) {
     const request = gesture.current;
     if (cancelled || !request || !e.isTrusted) { stop(); return; }
     request.mode = 'released';
-    if (voice.current) voice.current.releaseTap(PREVIEW_SECONDS);
+    if (voice.current) voice.current.releaseTap(request.slide || request.up ? MIN_SLIDE_SECONDS : PREVIEW_SECONDS);
     else activate(request);
   };
   const onKey = (e: KeyboardEvent) => {

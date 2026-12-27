@@ -11,6 +11,7 @@ const { locale, routeId } = Astro.props;
 const d = dict(locale), w = d.wayfind;
 const first = EXHIBIT_ORDER.find((id) => LIVE_ROUTES.has(id))!;
 const firstTitle = d.museum.rooms[ROOM_KEY[first] as keyof typeof d.museum.rooms].title;
+const pending = EXHIBIT_ORDER.some((id) => !LIVE_ROUTES.has(id));
 const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id) => { const key = ROOM_KEY[id]; return { id, key, title: d.museum.rooms[key as keyof typeof d.museum.rooms].title }; });
 ---
 <Base locale={locale} routeId={routeId} title={`${d.museum.title} | LabSound`} description={d.museum.lede}>
@@ -26,6 +27,7 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
   <div class="wrap museum-passport">
     <PassportStrip client:load locale={locale} rooms={passportRooms} gamesHref={pathFor('challenges', locale)} />
   </div>
+  <div class="museum-body">
   <section class="wrap atlas-wrap" aria-labelledby="atlas-title">
     <h2 id="atlas-title" class="atlas-title">{d.atlas.title}</h2>
     <p class="atlas-lede">{d.atlas.lede}</p>
@@ -35,7 +37,8 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
     <h2 id="rooms-title" class="wrap museum-rooms__title">{w.museumPick}</h2>
     <RoomGrid locale={locale} />
   </section>
-  <p class="wrap small museum-note">{d.museum.preparing}</p>
+  </div>
+  {pending && <p class="wrap small museum-note">{d.museum.preparing}</p>}
 </Base>
 <style>
   .page-head { padding-block: var(--s-8) var(--s-6); }
@@ -44,5 +47,12 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
   .museum-passport { padding-bottom: var(--s-5); }
   .museum-rooms { padding-top: var(--s-8); scroll-margin-top: calc(var(--header-h) + 16px); }
   .museum-rooms__title { font-size: var(--step-4); margin-bottom: var(--s-5); }
+  /* Phones: the short list of rooms first, then the map. */
+  @media (max-width: 560px) {
+    .page-head { padding-block: var(--s-6) var(--s-5); }
+    .museum-body { display: flex; flex-direction: column; }
+    .museum-rooms { order: -1; padding-top: var(--s-4); }
+    .museum-body :global(.atlas-wrap) { margin-block: var(--s-7) 0; }
+  }
   .museum-note { margin-top: var(--s-5); color: var(--ink-2); }
 </style>
