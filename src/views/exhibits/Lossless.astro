@@ -18,7 +18,7 @@ const refs = [
   related={['exhibit.lossy', 'exhibit.microscope', 'exhibit.fourier', 'exhibit.frequency']}>
   <LosslessRoom slot="opener" client:load locale={locale} />
   <section class="room-section explain" data-glossary-scope>
-    <p>{f.explore}</p><p>{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
+    <p>{f.explore}</p><p data-depth-min="understand">{f.understand}</p><details><summary>{dict(locale).depth.investigate}</summary><p>{f.investigate}</p></details>
   </section>
   <MethodCard locale={locale} room="lossless" />
 </ExhibitShell>

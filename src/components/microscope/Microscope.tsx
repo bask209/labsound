@@ -175,18 +175,18 @@ export default function Microscope({ locale }: { locale: Locale }) {
             onClick={() => { setFs(8000); setF(5000); setZoom(ALIAS_ZOOM); }}>{t('engRoomsA.mDemo')}</button>
         </>}>
         <div class="mic__scope">
-          <div class="mic__lens" aria-hidden="true"><span>×{formatNumber(Math.round(2000 / span), locale)}</span></div>
+          <div class="mic__lens" aria-hidden="true"><span>{t('microscope.zoomBadge', { factor: formatNumber(Math.round(2000 / span), locale) })}</span></div>
           <canvas ref={main} class="ff__plot ff__plot--tall" role="img"
             aria-label={`${t('microscope.analog')}, ${t('microscope.recon')}, ${span} ${t('microscope.samples').toLowerCase()}. ${aliasReadout}`} />
           <div class="wr__legend"><span class="k k--muted">{t('microscope.analog')}</span><span class="k k--s">{t('microscope.recon')}</span>{span <= 240 && <span class="k k--a">{t('microscope.samples')}</span>}{view.alias && <span class="k k--c">{t('engRoomsA.mAliasLegend', { f: apparent })}</span>}{stair && <span class="k k--b">{t('microscope.stair')}</span>}</div>
         </div>
       </RoomOpening>
       {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
-      <label class="field mic__zoom"><span class="label">{t('microscope.zoom')}: <output>{t('microscope.zoomOut', { n: formatNumber(span, locale), ms: formatFixed((span / fs) * 1000, 2, locale) })}</output></span>
-        <input type="range" aria-label={t('microscope.zoom')} min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></label>
+      <label class="field mic__zoom"><span class="label">{t('microscope.zoom')}</span>
+        <span class="room-range"><input type="range" aria-label={t('microscope.zoom')} min={0} max={1} step={0.001} value={zoom} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /><output>{t('microscope.zoomOut', { n: formatNumber(span, locale), ms: formatFixed((span / fs) * 1000, 2, locale) })}</output></span></label>
       <div class="mic__controls">
-        <label class="field"><span class="label">{t('microscope.signalF')}: <output>{formatNumber(f, locale)} Hz</output></span>
-          <input type="range" aria-label={t('microscope.signalF')} min={50} max={30000} step={10} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /></label>
+        <label class="field"><span class="label">{t('microscope.signalF')}</span>
+          <span class="room-range"><input type="range" aria-label={t('microscope.signalF')} min={50} max={30000} step={10} value={f} onInput={(e) => setF(+(e.target as HTMLInputElement).value)} /><output>{formatNumber(f, locale)} Hz</output></span></label>
         <div class="seg" role="group" aria-label={t('microscope.sampleRate')}>
           {RATES.map((r) => <button type="button" aria-pressed={fs === r} onClick={() => setFs(r)}>{formatNumber(r / 1000, locale)} kHz</button>)}
         </div>
@@ -201,8 +201,8 @@ export default function Microscope({ locale }: { locale: Locale }) {
         <div class="mic__qctl">
           <h3>{t('microscope.errorTitle')}</h3>
           <p>{t('microscope.errorBody')}</p>
-          <label class="field"><span class="label">{t('microscope.bits')}: <output>{bits}</output></span>
-            <input type="range" aria-label={t('microscope.bits')} min={2} max={24} step={1} value={bits} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /></label>
+          <label class="field"><span class="label">{t('microscope.bits')}</span>
+            <span class="room-range"><input type="range" aria-label={t('microscope.bits')} min={2} max={24} step={1} value={bits} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /><output>{bits}</output></span></label>
           <div class="seg" role="group" aria-label={t('microscope.dither')}>
             <button type="button" aria-pressed={dither === 'none'} onClick={() => setDither('none')}>{t('microscope.ditherNone')}</button>
             <button type="button" aria-pressed={dither === 'tpdf'} onClick={() => setDither('tpdf')}>{t('microscope.ditherTpdf')}</button>

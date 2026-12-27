@@ -217,7 +217,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
               </div>
             )}
           </div>
-          <details class="ll__details"><summary>{t('fmt.lens.flacTitle')}</summary><p>{t('fmt.lens.flacIntro')}</p></details>
+          <details class="ll__details" data-depth-min="understand"><summary>{t('fmt.lens.flacTitle')}</summary><p>{t('fmt.lens.flacIntro')}</p></details>
           <figure class="ll__residual panel"><figcaption>{t('lossless.residual')} · {t('lossless.orderN', { n: order })}</figcaption>
             <canvas ref={cvE} class="ff__plot" role="img" aria-label={`${t('lossless.residual')}, ${t('lossless.orderN', { n: order })}`} /></figure>
           {x && <PredictionLens locale={locale} x={x} order={order} bits={pcm.bits} />}
@@ -241,9 +241,9 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
               <p>{t('lossless.realBody')}</p>
               <dl class="readouts">
                 <div><dt>{t('lossless.realRatio')}</dt><dd>{formatFixed(real.ratio * 100, 1, locale)} %</dd></div>
-                <div><dt>{t('lossless.realFrames')}</dt><dd>{formatNumber(real.frames, locale)}</dd></div>
-                <div><dt>{t('lossless.realTypes')}</dt><dd>{Object.entries(real.types).map(([k, v]) => `${k} ${formatNumber(v, locale)}`).join(' · ')}</dd></div>
-                {real.meanOrder != null && <div><dt>{t('lossless.realOrder')}</dt><dd>{formatFixed(real.meanOrder, 1, locale)}</dd></div>}
+                <div data-depth-min="understand"><dt>{t('lossless.realFrames')}</dt><dd>{formatNumber(real.frames, locale)}</dd></div>
+                <div data-depth-min="understand"><dt>{t('lossless.realTypes')}</dt><dd>{Object.entries(real.types).map(([k, v]) => `${k} ${formatNumber(v, locale)}`).join(' · ')}</dd></div>
+                {real.meanOrder != null && <div data-depth-min="understand"><dt>{t('lossless.realOrder')}</dt><dd>{formatFixed(real.meanOrder, 1, locale)}</dd></div>}
               </dl>
               <p class="small">{t('lossless.toyNote')} {t('lossless.levelsNote')}</p>
             </section>
