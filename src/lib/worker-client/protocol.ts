@@ -3,6 +3,7 @@ import type { AlignmentSource } from '../alignment/recording';
 import type { RecordingMatch } from '../ml/recording-confidence';
 import type { ProvenanceExcerpt, RecordingProvenance } from '../provenance/recording';
 import type { FileAudio } from '../audio/decode';
+import type { DecodeRange } from '../audio/pcm';
 import type { Comparison } from '../compare/pipeline';
 import type { DiagnosticReport } from '../gpu/diagnostic';
 import type { DisplayRequest, DisplayResult, DisplayStatusRequest } from '../gpu/display';
@@ -15,8 +16,11 @@ export const MAIN_THREAD_AUDIO_REASON = 'offline-audio-context-required';
 
 export type LoudnessConfig = NonNullable<Parameters<typeof measureLoudness>[2]>;
 
+/** One source at the output rate, before gain. `report` measures it with the gain applied (null when no gain was given). */
+export interface PlaybackRender { rendered: Float32Array[]; report: LoudnessReport | null }
+
 interface Operations {
-  decode: { payload: { bytes: Uint8Array; workspaceBytes?: number }; result: FileAudio };
+  decode: { payload: { bytes: Uint8Array; workspaceBytes?: number; range?: DecodeRange }; result: FileAudio };
   stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig }; result: Spectrogram };
   displayStft: { payload: DisplayRequest; result: DisplayResult };
   gpuDiagnostic: { payload: null; result: DiagnosticReport };
@@ -28,6 +32,10 @@ interface Operations {
     result: RecordingMatch;
   };
   provenance: { payload: { excerpts: ProvenanceExcerpt[]; workspaceBytes: number }; result: RecordingProvenance };
+  playbackRender: {
+    payload: { channels: Float32Array[]; sampleRate: number; playbackRate: number; gainDb: number | null };
+    result: PlaybackRender;
+  };
   loudness: {
     payload: { channels: Float32Array[]; sampleRate: number; config?: LoudnessConfig };
     result: LoudnessReport;

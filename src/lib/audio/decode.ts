@@ -2,7 +2,7 @@ import { LabSoundError, type DecodedAudio, type SourceDescriptor } from '../../c
 import { parseAiff } from './aiff';
 import { decodeAlac } from './alac';
 import { decodeFlac } from './flac';
-import { allocateChannels, guardBytes, type NativeAudio } from './pcm';
+import { allocateChannels, guardBytes, rangeFrames, sliceAudio, type DecodeRange, type FileExcerpt, type NativeAudio } from './pcm';
 import { probeLossy, type LossyProbe } from './probe';
 import { probeMp4Audio } from './probe-mp4';
 import { sniffContainer } from './sniff';
@@ -12,7 +12,8 @@ import { requireBudget } from '../memory/budget';
 import { checkCancelled } from '../worker-client/checkpoint';
 import { MAIN_THREAD_AUDIO_REASON } from '../worker-client/protocol';
 
-export type FileAudio = DecodedAudio & { descriptor: SourceDescriptor };
+/** `excerpt` is set when `float` holds part of the file; the descriptor describes the whole file. */
+export type FileAudio = DecodedAudio & { descriptor: SourceDescriptor; excerpt?: FileExcerpt };
 
 const LOCAL_FILE_BYTE_BUDGET = 512 * 1024 * 1024;
 let localFileQueue = Promise.resolve();
@@ -88,7 +89,7 @@ function trimPlan(probe: LossyProbe, frames: number): { start: number; end: numb
   return match ? { ...match, removed: encoderDelay > 0 } : untouched;
 }
 
-async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext, signal?: AbortSignal) {
+async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudioContext, signal?: AbortSignal, range?: DecodeRange) {
   const { sampleRate, rawFrames, channels, verifiedEnd = bytes.length } = probe;
   guardBytes(bytes.length + verifiedEnd + (Math.max(rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * channels * 8);
   const globals = globalThis as typeof globalThis & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
@@ -115,16 +116,19 @@ async function decodeLossy(bytes: Uint8Array, probe: LossyProbe, ctx?: BaseAudio
   if (buffer.numberOfChannels !== channels) throw new LabSoundError('E_UNSUPPORTED_LAYOUT');
   if (!buffer.length || buffer.length > rawFrames + 8192) throw new LabSoundError('E_DECODE_FAILED');
   const { start, end, removed } = trimPlan(probe, buffer.length);
-  const frames = end - start;
+  const totalFrames = end - start;
+  const cut = rangeFrames(range, totalFrames, sampleRate);
+  const frames = cut.frames;
   const float = allocateChannels(channels, frames, Float32Array);
   for (let c = 0; c < channels; c++) {
-    const data = buffer.getChannelData(c).subarray(start, end);
+    const data = buffer.getChannelData(c).subarray(start + cut.start, start + cut.start + frames);
     for (const sample of data) {
       if (!Number.isFinite(sample)) throw new LabSoundError('E_DECODE_FAILED');
     }
     float[c].set(data);
   }
-  return { float, frames, delayRemoved: removed };
+  const excerpt = frames < totalFrames ? { startSeconds: cut.start / sampleRate, totalSeconds: totalFrames / sampleRate } : undefined;
+  return { float, frames, totalFrames, excerpt, delayRemoved: removed };
 }
 
 /** Decode at the native sample rate, without detaching or mutating the original bytes. */
@@ -133,11 +137,11 @@ export async function decodeFile(bytes: Uint8Array, ctx?: BaseAudioContext): Pro
 }
 
 /** Lab worker entry point. Account for caller-owned allocations alongside decode scratch. */
-export async function decodeFileWithinBudget(bytes: Uint8Array, workspaceBytes: number, signal: AbortSignal, inWorker = false): Promise<FileAudio> {
-  return decode(bytes, undefined, (estimate) => requireBudget(workspaceBytes + estimate), signal, inWorker);
+export async function decodeFileWithinBudget(bytes: Uint8Array, workspaceBytes: number, signal: AbortSignal, inWorker = false, range?: DecodeRange): Promise<FileAudio> {
+  return decode(bytes, undefined, (estimate) => requireBudget(workspaceBytes + estimate), signal, inWorker, range);
 }
 
-async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (bytes: number) => void, signal?: AbortSignal, inWorker = false): Promise<FileAudio> {
+async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (bytes: number) => void, signal?: AbortSignal, inWorker = false, range?: DecodeRange): Promise<FileAudio> {
   guardBytes(bytes.byteLength);
   checkBytes?.(bytes.byteLength * 2);
   const container = sniffContainer(bytes);
@@ -146,17 +150,18 @@ async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (b
   let native: NativeAudio | undefined;
   const checkPcm = (samples: number, bits: number, floating: boolean) =>
     checkBytes?.(bytes.byteLength * 2 + samples * (floating ? 4 : 8 + Math.ceil(bits / 8) * 2));
-  if (container === 'wav' || container === 'rf64') native = parseWav(bytes, checkPcm);
-  else if (container === 'aiff') native = parseAiff(bytes, checkPcm);
-  else if (container === 'flac') native = decodeFlac(bytes, { checkBytes: checkBytes && ((estimate: number) => checkBytes(estimate + bytes.byteLength)) });
+  if (container === 'wav' || container === 'rf64') native = parseWav(bytes, checkPcm, range);
+  else if (container === 'aiff') native = parseAiff(bytes, checkPcm, range);
+  else if (container === 'flac') native = decodeFlac(bytes, { range, checkBytes: checkBytes && ((estimate: number) => checkBytes(estimate + bytes.byteLength)) });
   else if (mp4?.codec === 'alac') native = decodeAlac(bytes, mp4, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'wv') native = decodeWavPack(bytes, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'unknown') throw new LabSoundError('E_UNSUPPORTED_FORMAT');
   if (native) {
+    if (range && !native.excerpt) native = sliceAudio(native, range);
     guardBytes(bytes.byteLength * 2 + native.channels * native.frames * (native.int ? 8 : 4));
     const sha = await sha256(bytes);
     if (signal) checkCancelled(signal);
-    const pcmSha = await hashIntegers(native, bytes.byteLength);
+    const pcmSha = native.excerpt ? undefined : await hashIntegers(native, bytes.byteLength);
     return {
       ...native,
       descriptor: { ...native.descriptor as SourceDescriptor, sha256: sha, ...(pcmSha && { pcmSha256: pcmSha }) },
@@ -167,20 +172,22 @@ async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (b
     throw new LabSoundError('E_UNSUPPORTED_CODEC', { reason: MAIN_THREAD_AUDIO_REASON, container });
   }
   const probe = (mp4?.codec === 'aac' ? mp4 : undefined) ?? probeLossy(bytes, container);
-  checkBytes?.(bytes.byteLength * 2 + (Math.max(probe.rawFrames, probe.maxDecodedFrames ?? 0) + 8192) * probe.channels * 8);
+  const decodedFrames = Math.max(probe.rawFrames, probe.maxDecodedFrames ?? 0) + 8192;
+  const keptFrames = range ? Math.min(decodedFrames, Math.ceil(range.seconds * probe.sampleRate)) : decodedFrames;
+  checkBytes?.(bytes.byteLength * 2 + (decodedFrames + keptFrames) * probe.channels * 4);
   const sha = await sha256(bytes);
   if (signal) checkCancelled(signal);
   const { codec, sampleRate, channels, encoderDelay, encoderPadding, trimNoteKey } = probe;
-  const { float, frames, delayRemoved } = await decodeLossy(bytes, probe, ctx, signal);
+  const { float, frames, totalFrames, excerpt, delayRemoved } = await decodeLossy(bytes, probe, ctx, signal, range);
   const encoderTiming = (value: number | null): SourceDescriptor['encoderDelay'] => trimNoteKey
     ? { value, evidence: 'unverified', noteKey: trimNoteKey }
     : { value, evidence: value === null ? 'unavailable' : 'reported' };
   const sourceId = crypto.randomUUID();
   return {
-    sourceId, float, sampleRate, channels, frames, bitsPerSample: null,
+    sourceId, float, sampleRate, channels, frames, bitsPerSample: null, ...(excerpt && { excerpt }),
     descriptor: {
-      id: sourceId, origin: 'user-file', container, codec, sampleRate, channels, frames,
-      bitsPerSample: null, durationSeconds: frames / sampleRate, byteLength: bytes.length,
+      id: sourceId, origin: 'user-file', container, codec, sampleRate, channels, frames: totalFrames,
+      bitsPerSample: null, durationSeconds: totalFrames / sampleRate, byteLength: bytes.length,
       encoderDelay: encoderTiming(encoderDelay),
       encoderPadding: encoderTiming(encoderPadding),
       delayRemoved, sha256: sha, valid: true,

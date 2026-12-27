@@ -12,6 +12,8 @@ import type { FileAudio } from '../../lib/audio/decode';
 import type { CodecCapability, EncodeSpec } from '../../lib/encode';
 import { estimateDecodeBytes, requireBudget } from '../../lib/memory/budget';
 import type { AnalysisClient } from '../../lib/worker-client';
+import { EXCERPT_SECONDS } from '../../lib/compare/excerpt';
+import ExcerptOffer from './ExcerptOffer';
 import { labVersionLabel, type LabItem } from '../../lib/state/lab-workspace';
 
 export interface MadeVersion { sourceId: string; format: string; audio: FileAudio }
@@ -37,9 +39,11 @@ interface EncodePanelProps {
   runJob: (signal: AbortSignal, work: (client: AnalysisClient) => Promise<void>) => Promise<void>;
   workspaceBytes: () => number;
   onDownloadSize: (bytes: number) => void;
+  /** Add part of the source as its own item; returns an error code when even that does not fit. */
+  onExcerpt: (startSeconds: number) => string | null;
 }
 
-export default function EncodePanel({ locale, sourceId, source, sourceLabel, items, onMade, runJob, workspaceBytes, onDownloadSize }: EncodePanelProps) {
+export default function EncodePanel({ locale, sourceId, source, sourceLabel, items, onMade, runJob, workspaceBytes, onDownloadSize, onExcerpt }: EncodePanelProps) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [caps, setCaps] = useState<CodecCapability[] | null>(null);
   const [preset, setPreset] = useState('mp3-128');
@@ -74,8 +78,24 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
   const supported = (codec: string) => caps?.find((c) => c.codec === codec)?.supported ?? false;
   const p = PRESETS.find((x) => x.id === preset)!;
 
+  /** Throws when encoding and reading back this version cannot fit in memory. */
+  function admitVersion(retained: number) {
+    const { frames, channels, sampleRate } = source;
+    const flac = p.spec.codec === 'flac';
+    const outputRate = flac ? sampleRate : Math.max(48000, sampleRate);
+    const durationSeconds = frames / sampleRate;
+    // Allow for container overhead, encoder priming and an output using PCM-sized storage.
+    const byteLength = Math.ceil(durationSeconds * outputRate) * channels * (flac ? 3 : 4) + 2 ** 20;
+    requireBudget(estimateDecodeBytes({
+      durationSeconds, sampleRate: outputRate, channels, bitsPerSample: flac ? 16 : null,
+      byteLength, codec: p.spec.codec, workspaceBytes: retained + 16 * 2 ** 20,
+    }));
+  }
+
   async function run() {
     if (ctl.current) return;
+    // Say so at once, instead of after waiting for other work.
+    try { admitVersion(workspaceBytes()); } catch { setErr('E_TOO_LARGE'); return; }
     setErr(null); setProgress(0);
     const ac = new AbortController(); ctl.current = ac;
     const isCurrent = () => ctl.current === ac && !ac.signal.aborted;
@@ -83,17 +103,10 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
       await runJob(ac.signal, async (client) => {
         const { encodeVariant } = await import('../../lib/encode');
         if (!isCurrent()) return;
-        const { frames, channels, sampleRate } = source;
+        const { sampleRate } = source;
         const flac = p.spec.codec === 'flac';
-        const outputRate = flac ? sampleRate : Math.max(48000, sampleRate);
-        const durationSeconds = frames / sampleRate;
-        // Allow for container overhead, encoder priming and an output using PCM-sized storage.
-        const byteLength = Math.ceil(durationSeconds * outputRate) * channels * (flac ? 3 : 4) + 2 ** 20;
         const retained = workspaceBytes();
-        requireBudget(estimateDecodeBytes({
-          durationSeconds, sampleRate: outputRate, channels, bitsPerSample: flac ? 16 : null,
-          byteLength, codec: p.spec.codec, workspaceBytes: retained + 16 * 2 ** 20,
-        }));
+        admitVersion(retained);
         const encoded = await encodeVariant({ channels: source.float, sampleRate }, p.spec, { signal: ac.signal, onProgress: (fraction) => { if (isCurrent()) setProgress(fraction); } });
         if (!isCurrent()) return;
         const audio = await client.decode(encoded.bytes, { signal: ac.signal, workspaceBytes: retained });
@@ -142,6 +155,10 @@ export default function EncodePanel({ locale, sourceId, source, sourceLabel, ite
       </p>}
       {busy && <div class="lab__make-progress"><progress max={1} value={progress ?? 0} aria-label={t('lab.makeProgressLabel')} /><span class="small" aria-live="polite">{t('lab.makeProgress', { pct: formatFixed((progress ?? 0) * 100, 0, locale) })}</span></div>}
       {err && <p class="error" role="alert">{err === 'E_UNSUPPORTED_CODEC' || err === 'E_UNSUPPORTED_LAYOUT' ? t('lab.makeUnsupported', { format: p.label }) : err === 'E_TOO_LARGE' ? t('lab.makeTooLarge') : t('lab.makeFailed')}</p>}
+      {err === 'E_TOO_LARGE' && source.frames / source.sampleRate > EXCERPT_SECONDS && <>
+        <p>{t('lab.excerptMake')}</p>
+        <ExcerptOffer locale={locale} totalSeconds={source.frames / source.sampleRate} onUse={(start) => { const code = onExcerpt(start); if (code) setErr(code); }} />
+      </>}
       {last && canDownload && !busy && (
         <p class="small" role="status">{t('lab.makeDone', { label: labVersionLabel(sourceLabel, last.format), size: formatBytes(last.bytes, locale) })} <a href={last.url} download={last.name}>{t('lab.makeDownload')}</a><br /><span class="evidence" data-e="reported">{t('evidence.reported')}</span> {t('lab.makeEncoder', { encoder: last.encoder })}
           {last.flacChanges && <><br />{t('lab.makeFlacChanges', {
