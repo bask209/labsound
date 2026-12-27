@@ -1,15 +1,25 @@
 /* Format visuals (formats lane): PCM ladder, prediction lens, codec lens, density scope, size map. */
-.fz { display: grid; gap: var(--s-3); min-width: 0; color: var(--ink); }
+.fz { container-type: inline-size; display: grid; gap: var(--s-3); min-width: 0; color: var(--ink); }
 .fz > * { min-width: 0; }
 .fz h3 { margin: 0; }
 .fz p { margin: 0; }
 .fz__stage { position: relative; }
-.fz__canvas { width: 100%; display: block; border-radius: 12px; background: var(--paper); touch-action: none; }
+.fz__canvas { width: 100%; height: 340px; display: block; border-radius: 12px; background: var(--paper); touch-action: none; }
 .fz__canvas--drag { cursor: ns-resize; }
 .fz__canvas--pan { cursor: grab; touch-action: pan-y; }
 .fz__canvas--pan:active { cursor: grabbing; }
-.fz__over { height: 64px; cursor: ew-resize; box-shadow: inset 0 0 0 2px var(--line); }
+.fz__over { cursor: ew-resize; box-shadow: inset 0 0 0 2px var(--line); }
 .fz__canvas:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* The heights the scripts draw at (prepCanvas), so nothing below moves when they start. */
+.fz--lens .fz__canvas--pan { height: 440px; }
+.fz--codec .fz__canvas--pan { height: 360px; }
+@container (width < 520px) {
+  .fz__canvas { height: 300px; }
+  .fz--lens .fz__canvas--pan { height: 380px; }
+  .fz--codec .fz__canvas--pan { height: 300px; }
+}
+.fz__canvas.fz__over { height: 64px; }
+.fz__canvas.fz__time { height: 46px; }
 .fz__hint { color: var(--ink-2); }
 .fz__controls { align-items: end; }
 .fz__nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-2) var(--s-4); margin: 0; }
@@ -39,7 +49,7 @@
 .fz__ticks { display: flex; justify-content: space-between; gap: 4px; font-size: var(--step--1); color: var(--ink-2); }
 .fz__ticks button { border: 0; background: none; color: inherit; font: inherit; min-height: 44px; min-width: 44px; padding: 0 2px; cursor: pointer; border-radius: 10px; }
 .fz__ticks button[aria-pressed='true'] { color: var(--ink); font-weight: 800; background: var(--wall); }
-.fz__time { height: 46px; cursor: ew-resize; box-shadow: inset 0 0 0 2px var(--line); }
+.fz__time { cursor: ew-resize; box-shadow: inset 0 0 0 2px var(--line); }
 /* density scope */
 .fz--dsd .fz__canvas { cursor: crosshair; }
 /* size map */

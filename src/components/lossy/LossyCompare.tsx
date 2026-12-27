@@ -255,18 +255,19 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       setPair(null); setCursor(null); setStarting(false);
     }
     setErr(null); setLoadError(null); setProgress(0); setSwitching(null); setLoading(true);
+    if (!again) analysis.warm();
     const whole = prepare(clip, master, variant);
     /** The start of both versions, level-matched, as soon as enough of the master has arrived. */
     const preview = async () => {
       const [a, b] = await Promise.all([
         new Promise<Pick<DecodedAudio, 'sampleRate' | 'channels' | 'frames' | 'float'>>((resolve, reject) => {
-          loadVariant(clip, master, request.signal, { prefixSeconds: 2, onPrefix: resolve }).then(resolve, reject);
+          loadVariant(clip, master, request.signal, { prefixSeconds: PREVIEW_SECONDS, onPrefix: resolve }).then(resolve, reject);
         }),
         loadVariant(clip, variant, request.signal),
       ]);
       // What was playing continues at the same place if the full pair is about to be ready.
       if (resume.current) await Promise.race([whole, new Promise((resolve) => { setTimeout(resolve, 1500); })]);
-      if (request.signal.aborted || prepared.current.done.has(key) || Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) <= PREVIEW_SECONDS) return;
+      if (request.signal.aborted || prepared.current.done.has(key) || Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) < PREVIEW_SECONDS) return;
       const excerpt = ({ sampleRate, channels, float }: typeof a): DecodedAudio => {
         const frames = Math.round(sampleRate * PREVIEW_SECONDS);
         return { sourceId: 'preview', bitsPerSample: null, sampleRate, channels, frames, float: float.map((c) => c.subarray(0, frames)) };
@@ -469,6 +470,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const rate = (v: Variant) => formatNumber(Math.round(v.effectiveFileBitrateBps / 1000), locale);
   const band = useMemo(() => full?.residual ? bandChange(mid(full.ref), mid(full.residual), full.sampleRate, full.gain.gainsDb.ref ?? 0) : null, [full]);
   const ratio = pair ? (pair.variant.byteLength / pair.master.byteLength) * 100 : 0;
+  // Nearly every pair has a difference to hear: its place is kept while one loads, so Play does not move under a finger.
+  const offersResidual = cmp ? !!cmp.residual : loading;
   const exportJson = () => pair?.full && downloadText(`labsound-comparison-${pair.clip.id}-${pair.variant.id}.json`, JSON.stringify(comparisonReport(pair.full, {
     clip: pair.clip.id, master: { sha256: pair.master.sha256, bytes: pair.master.byteLength },
     variant: { id: pair.variant.id, sha256: pair.variant.sha256, bytes: pair.variant.byteLength, encoder: pair.variant.encoderVersion, args: pair.variant.encoderArgs },
@@ -495,13 +498,13 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             <span>B</span><meter min={0} max={Math.max(audibleMaster?.byteLength ?? 1, audibleVariant?.byteLength ?? 1)}
               value={audibleVariant?.byteLength ?? 0} aria-label={t('lossy.listenB')} />
           </div>
-          {audibleVariant && <p class="small">{t('engRoomsB.lossy.sizeRate', { rate: rate(audibleVariant) })}</p>}
+          <p class="small lossy-b-rate">{audibleVariant && t('engRoomsB.lossy.sizeRate', { rate: rate(audibleVariant) })}</p>
           <div class="lc__deck room-key-scope" role="group" aria-label={t('lossy.title')}>
             <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing} disabled={!cmp} aria-disabled={starting}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
             <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
               <button type="button" role="radio" class="room-key-target" aria-describedby="lc-slot-keys" aria-checked={slot === 'A'} onClick={() => tap('A')}>A · {t('lossy.listenA')}</button>
               <button type="button" role="radio" class="room-key-target" aria-describedby="lc-slot-keys" aria-checked={slot === 'B'} onClick={() => tap('B')}>B · {t('lossy.listenB')}</button>
-              {cmp?.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
+              {offersResidual && <button type="button" role="radio" disabled={!cmp} aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
             </div>
             <p class="small room-key-hint lc__keys" id="lc-slot-keys">{t('lossy.switchKeys')}</p>
             {slot === 'R' && (
@@ -514,9 +517,9 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             )}
           </div>
           {cmp?.residual && slot === 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
-          {otherVariant && <button type="button" class="btn lossy-b-bitrate" onClick={() => chooseBitrate(otherVariant.id)}>
+          <div class="lossy-b-other">{otherVariant && <button type="button" class="btn lossy-b-bitrate" onClick={() => chooseBitrate(otherVariant.id)}>
             {t('engRoomsB.lossy.switch', { setting: VARIANT_LABEL[otherVariant.id] })}
-          </button>}
+          </button>}</div>
           <div class="lossy-b-feedback">
             {switching && <progress aria-label={t('lossy.loading')} max={1} value={progress} />}
             <p class="small rooms-b-status" role="status">
@@ -547,7 +550,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         {' · '}<a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: handOff.clip, a: 'flac', b: handOff.variant })}>{t('lossy.labCta')}</a></p>
 
       <p class="small">{t('lossy.switchHint')}</p>
-      {cmp?.residual && slot !== 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
+      {offersResidual && slot !== 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
       {switchError && <div>
         <p class="error" role="alert">{t(`errors.${switchError.code}`)}</p>
         <button type="button" class="btn btn--small" onClick={() => requestVariant(switchError.variant)}>{t('common.retry')}</button>

@@ -894,6 +894,9 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .dv__full { background: color-mix(in srgb, var(--room) 25%, transparent); }
 .dv__eff { background: var(--room); }
 @media (prefers-reduced-motion: reduce) { .dv__full, .dv__eff { transition: none; } }
+.dv__verdict { min-block-size: 3lh; }
+@media (max-width: 600px) { .dv__verdict { min-block-size: 5lh; } }
+:is(#dv-clip, #fu-clip) { inline-size: 20rem; max-inline-size: 100%; }
 .dv__fig { margin: 0; display: grid; gap: var(--s-2); }
 /* Masking map */
 .mm { display: grid; gap: var(--s-4); }
@@ -902,10 +905,17 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .mm__probe { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 3px solid #fff; background: #1A0B47; color: var(--lemon); font: 800 1.1rem/1 var(--font-display); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: grab; }
 .mm__readout { margin: 0; font-variant-numeric: tabular-nums; }
 
+/* The analysis below takes about this much room: keep it, so what follows does not jump when the recording arrives. */
+.ll__wait { block-size: 120rem; }
+@media (max-width: 600px) { .ll__wait { block-size: 130rem; } }
+.ll__wait p { position: sticky; inset-block-start: 40vh; margin: 0; }
+.fu__src { min-block-size: 3lh; }
+
 /* DSD World */
 .dsd { display: grid; gap: var(--s-4); }
 .dsd__plot { aspect-ratio: 16 / 7; }
-.dsd__cells { display: block; width: 100%; }
+.dsd__cells { display: block; width: 100%; aspect-ratio: 32; }
+@media (max-width: 600px) { .dsd__cells { aspect-ratio: 8; } }
 .dsd .k::before { content: ''; display: inline-block; width: 1.4em; height: 0.7em; margin-right: 0.4em; vertical-align: middle; }
 .dsd .k--a::before { background: var(--data-a); }
 .dsd .k--b::before { height: 0; border-top: 3px solid var(--data-b); }
@@ -1408,6 +1418,9 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .lossy-b-opener .lc__slots { display: flex; flex-wrap: wrap; justify-self: start; }
 .lossy-b-opener .lc__slots button { min-width: 44px; padding-inline: 8px; }
 .lossy-b-opener .lossy-b-bitrate { justify-self: start; min-height: 44px; }
+.lossy-b-opener .lc__slots button:disabled { opacity: .5; cursor: default; }
+.lossy-b-rate { min-block-size: 1lh; }
+.lossy-b-other { display: grid; min-block-size: 44px; }
 .lossy-b-sizes { display: grid; gap: 3px 8px; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .lossy-b-sizes meter { inline-size: 100%; block-size: 14px; accent-color: var(--data-a); }
 .lossy-b-plots-anchor { height: 1px; }
@@ -1419,7 +1432,7 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .mastering-b-console .lw__wave { height: clamp(40px, 7vw, 80px); }
 .mastering-b-console .seg { flex-wrap: wrap; justify-self: start; }
 .mastering-b-console .seg button { min-height: 44px; }
-.mastering-b-console p:empty { display: none; }
+.mastering-b-console .ms__what { min-block-size: 1lh; }
 .rooms-b-stage .rooms-b-status[data-stamped='true'] {
   justify-self: start; width: fit-content; padding: 4px 10px;
   background: var(--lemon); color: #1A0B47; border-radius: 999px;
@@ -1436,7 +1449,8 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .clip-load progress { flex: 1 0 100%; block-size: 6px; accent-color: var(--data-a); }
 .clip-load p { margin: 0; font-weight: 650; color: var(--ink); }
 .clip-load .btn { min-height: 44px; }
-.room-play__action .clip-load { flex: 1 1 9rem; inline-size: auto; min-block-size: 0; }
+.room-play__action .clip-load { flex: 1 1 9rem; inline-size: auto; min-block-size: 3.4em; }
+.fu .room-play__action .clip-load { min-block-size: 2.1em; }
 .lossy-b-sizes meter::-webkit-meter-bar { background: var(--wall); border: 1px solid var(--line-strong); }
 .lossy-b-sizes meter::-webkit-meter-optimum-value { background: var(--data-a); }
 .lossy-b-sizes meter::-moz-meter-bar { background: var(--data-a); }

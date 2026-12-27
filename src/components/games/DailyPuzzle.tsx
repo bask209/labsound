@@ -148,7 +148,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
 
   return (
     <section class="game daily" ref={stage}>
-      {day && <p class="game__round"><time dateTime={day}>{dayLabel(day)}</time></p>}
+      <p class="game__round">{day ? <time dateTime={day}>{dayLabel(day)}</time> : '\u00a0'}</p>
       {!reveal && <div class="daily__clues" aria-hidden="true">
         {DURATIONS.map((seconds, i) => <span key={seconds} data-clue={i < choices.length ? 'used' : i === attempt ? 'now' : 'next'}>{formatNumber(seconds, locale)} s</span>)}
       </div>}

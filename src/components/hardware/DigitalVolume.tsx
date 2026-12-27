@@ -135,7 +135,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         <div><dt>{t('hardware.dvEff')}</dt><dd>{formatFixed(eff, 1, locale)} bit</dd></div>
         <div><dt>{t('hardware.dvSnr')}</dt><dd>{!measured ? '…' : pair.snrDb === null ? '—' : pair.snrDb === Infinity ? t('hardware.dvIdentical') : `${formatFixed(pair.snrDb, 1, locale)} dB`}</dd></div>
       </dl>
-      <p aria-live="polite" role="status">{!measured ? load.error ? '' : t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
+      <p class="dv__verdict" aria-live="polite" role="status">{!measured ? load.error ? '' : t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
       <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>

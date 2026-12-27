@@ -2,20 +2,20 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
-import type { Locale, WindowName } from '../../contracts';
+import type { DecodedAudio, Locale, WindowName } from '../../contracts';
 import { translate, formatRate } from '../../lib/i18n';
 import { loadManifest, analysisChannel, type Clip } from '../../lib/state/library';
 import ClipLoadStatus from '../ClipLoadStatus';
-import { useClipLoad } from '../useClipLoad';
+import { useClipLoad, useHeld } from '../useClipLoad';
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
 import SpectroView, { DEFAULT_SPECTRO, type SpectroSettings } from './SpectroView';
-import ClipPlayer from '../ClipPlayer';
+import ClipPlayer, { ClipPlayerWaiting } from '../ClipPlayer';
 import SpectroExplorer from './SpectroExplorer';
 
 import { stampRoom } from '../../lib/engagement/progress';
 import { onPosition, publishPosition } from '../../lib/state/transport';
 import { stopAll } from '../../lib/state/audio';
-import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
+import RoomOpening from '../waves/RoomOpening';
 
 interface S { clip: string; channel: 'mid' | 'left' | 'right'; settings: SpectroSettings }
 
@@ -41,10 +41,16 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); }, []);
   const clip = clips.find((c) => c.id === s.clip);
-  // Only the whole recording: a map of its first seconds would mislead.
-  const load = useClipLoad(clip, 0);
+  const load = useClipLoad(clip, 2);
+  // Only the whole recording is drawn: a map of its first seconds would mislead.
   const audio = load.full;
   const playing = useRef(false);
+  const [sounding, setSounding] = useState(false);
+  // The first seconds can be heard before that; the whole recording takes over at the next Play.
+  const latest = useMemo<DecodedAudio | null>(() => load.full ?? (load.prefix && { ...load.prefix, sourceId: 'prefix' }), [load.full, load.prefix]);
+  const audible = useHeld(latest, sounding);
+  const excerpt = audible?.sourceId === 'prefix' ? audible.frames / audible.sampleRate : null;
+  useEffect(() => onPosition((_time, active) => setSounding(active)), []);
   useEffect(() => {
     setReveal(undefined);
     if (!audio) return;
@@ -62,10 +68,11 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
     <div class="fu">
       <RoomOpening locale={locale} question={t('engRoomsA.uQuestion')} correct="bright"
         options={[{ id: 'bright', label: t('engRoomsA.uBright') }, { id: 'high', label: t('engRoomsA.uHigh') }]}
-        reveal={reveal} action={clip && audio
-          ? <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />
-          : <><RoomPlayButton play={t('common.play')} stop={t('common.pause')} disabled playing={false} onClick={() => {}} />
-            <ClipLoadStatus locale={locale} load={load} /></>}>
+        reveal={reveal} action={<>
+          {clip && audible ? <ClipPlayer locale={locale} audio={audible} label={t(`samples.${clip.id}`)}
+            loopSec={excerpt ? [0, excerpt] : null} />
+            : <ClipPlayerWaiting locale={locale} seconds={clip && clip.source.frames / clip.source.sampleRate} />}
+          <ClipLoadStatus locale={locale} load={load} waiting={audible !== latest} /></>}>
         <SpectroExplorer locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} clipId={s.clip}
           log={s.settings.log} dbMin={s.settings.dbMin} dbMax={s.settings.dbMax}
           onExplore={(point) => record(t('engRoomsA.uProbe', { point }))} />
@@ -130,12 +137,12 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
         {precise && <SpectroView locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} settings={s.settings} workspaceBytes={workspaceBytes}
           title={clip ? t(`samples.${clip.id}`) : ''} cursor={cursor} onCursor={setCursor} showSlice linkTransport height={420} allow3d={false} />}
       </details>
-      {clip && audio && (
-        <p class="small fu__src">
-          {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(audio.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}
+      <p class="small fu__src">
+        {clip && <>
+          {t('spectro.computedFrom', { name: t(`samples.${clip.id}`), rate: formatRate(clip.variants.find((v) => v.id === 'flac')!.sampleRate, locale), channel: t(`frequency.channels.${s.channel}`) })}{' '}
           {!clip.kind && t('samples.credit')} <span class="evidence" data-e="measured">{t('common.measured')}</span>
-        </p>
-      )}
+        </>}
+      </p>
       <ClipCredit clip={clip} locale={locale} />
       <div class="explain">
         <p>{t('frequency.explore')}</p>

@@ -17,7 +17,7 @@ export type FromFlacWorker =
   | { type: 'other' }
   | { type: 'error'; code: string };
 
-const RETRY_BYTES = 64 * 1024;
+const RETRY_BYTES = 32 * 1024;
 let file = new Uint8Array(0);
 let received = 0;
 let detail = false;
@@ -48,7 +48,7 @@ function decodePrefix() {
   if (info.frames && frames >= info.frames) return; // The whole file is what was asked for.
   if (!tryAt && info.frames) {
     // First attempt once the average number of bytes for this many seconds is here.
-    tryAt = Math.ceil(1.1 * file.length * frames / info.frames);
+    tryAt = Math.ceil(1.03 * file.length * frames / info.frames);
     if (received < tryAt) return;
   }
   try {
