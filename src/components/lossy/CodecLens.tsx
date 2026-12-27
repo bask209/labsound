@@ -146,7 +146,7 @@ export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, 
   const ix = rungs.findIndex((r) => r.id === current);
 
   return (
-    <section class="panel fz room-key-scope" aria-labelledby="fmt-lossy" ref={box}>
+    <section class="panel fz fz--codec room-key-scope" aria-labelledby="fmt-lossy" ref={box}>
       <h3 id="fmt-lossy">{t('fmt.lossy.title')}</h3>
       <p>{t('fmt.lossy.intro')}</p>
       <div class="fz__rate">

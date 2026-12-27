@@ -54,8 +54,41 @@ const rooms = [
   { id: 'stereo', root: '.st', play: '.room-play__toggle', clip: '.st select', measured: (p: Page) => p.locator('.st .readouts dd').filter({ hasText: / dB$/ }) },
   { id: 'hardware', root: '.dv', play: '.rooms-b-transport button >> nth=1', clip: '#dv-clip', measured: (p: Page) => p.locator('.dv__nums dd').filter({ hasText: / dB$/ }) },
   { id: 'mastering', root: '.ms', play: '.rooms-b-transport button >> nth=1', clip: '#ms-clip', measured: (p: Page) => p.getByTestId('ms-table').filter({ hasText: 'LUFS' }) },
+  { id: 'frequency-universe', root: '.fu', play: '.clip-player__play', clip: '#fu-clip', measured: (p: Page) => p.locator('.sx__bar .seg button:enabled') },
   { id: 'lossy', root: '.lc', play: '.lc__play', clip: '#lc-clip', measured: (p: Page) => p.getByTestId('lossy-full') },
 ] as const;
+
+for (const width of [390, 1280]) {
+  test(`nothing moves when the list of recordings and the recording arrive (${width} px)`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height: 844 });
+    await gate(page, '/(master\\.flac|manifest\\.json)$', 0);
+    for (const [room, control, done] of [
+      ['stereo', '.room-play__toggle', '.st [role="meter"]:not([aria-valuetext="Loading…"])'],
+      ['hardware', '#dv-att', '.dv .rooms-b-transport button:enabled'],
+      ['mastering', '.ms .rooms-b-transport button', '.ms .rooms-b-transport button:enabled'],
+      ['lossy', '.lc__play', '[data-testid="lossy-full"]'],
+      ['lossless', '.ll__run', '.ll__real dd:has-text("%")'],
+      ['loudness-illusion', '#ld-clip', '#ld-clip option'],
+      ['frequency-universe', '#fu-clip', '.sx__bar .seg button:enabled'],
+    ]) {
+      await page.goto(`/en/museum/${room}`);
+      await expect(page.locator('main astro-island[ssr][client="load"]')).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => (window as any).__load.requests.length)).toBeGreaterThan(0);
+      await page.evaluate(async () => { await document.fonts.ready; });
+      await page.waitForTimeout(300);
+      const places = () => page.evaluate((selector) => [document.querySelector(selector)!, document.querySelector('main ~ footer, footer.site-footer, body > footer')!]
+        .map((element) => Math.round(element.getBoundingClientRect().top + scrollY)), control);
+      const before = await places();
+      await release(page);
+      await expect(page.locator(done).first()).toBeAttached({ timeout: 40_000 });
+      await page.waitForTimeout(500);
+      const after = await places();
+      expect(Math.abs(after[0] - before[0]), `${room}: the control`).toBeLessThan(5);
+      if (room !== 'lossy') expect(Math.abs(after[1] - before[1]), `${room}: the end of the page`).toBeLessThan(60);
+    }
+  });
+}
 
 for (const room of rooms) {
   test.describe(room.id, () => {
@@ -158,14 +191,14 @@ test('lossless: the experiment runs on the first seconds and the file’s own fi
   await page.getByRole('button', { name: 'Verify the round trip' }).click();
   await expect(page.locator('.ll__result')).toContainText('0 differences');
   const hash = await page.locator('.ll__result code').first().innerText();
-  await expect(page.locator('.ll__real')).toHaveCount(0);
+  await expect(page.locator('.ll__real dd').first()).toHaveText('…');
   await page.locator('.room-play__toggle').first().click();
   await pressed(page.locator('.room-play__toggle').first());
   await fail(page);
   await expect(page.locator('.ll')).toContainText('Couldn’t load the rest.');
   await page.evaluate(() => { (window as any).__load.open = true; });
   await page.locator('.ll').getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('.ll__real')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.ll__real dd').first()).toContainText('%', { timeout: 30_000 });
   await pressed(page.locator('.room-play__toggle').first());
   await expect(page.locator('.ll__result code').first()).toHaveText(hash);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -371,4 +404,36 @@ test('hardware: Play pressed just as the whole recording replaces its first seco
   await expect.poll(() => page.evaluate(() => (window as any).pressedReady), { timeout: 30_000 }).toBe(true);
   await expect(exhibit.locator('button[aria-pressed].btn--solid').first()).toHaveAttribute('aria-pressed', 'true');
   await expect(exhibit.getByRole('alert')).toHaveCount(0);
+});
+
+test('frequency: the whole recording arriving between the press on Play and its sound leaves Play in charge', async ({ page }) => {
+  await gate(page, MASTER, 600_000);
+  await page.addInitScript(() => {
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = async function () {
+      await new Promise<void>((resolve) => { (window as any).__start = resolve; });
+      return resume.call(this);
+    };
+    // Every context starts suspended, as on a phone before the first tap.
+    Object.defineProperty(AudioContext.prototype, 'state', { get() { return (window as any).__started ? 'running' : 'suspended'; } });
+  });
+  await page.goto('/en/museum/frequency-universe');
+  const play = page.locator('.clip-player__play');
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  await play.click();
+  await expect.poll(() => page.evaluate(() => typeof (window as any).__start)).toBe('function');
+  await release(page);
+  await expect(page.locator('.sx__bar .seg button').first()).toBeEnabled({ timeout: 30_000 });
+  await page.evaluate(() => { (window as any).__started = true; (window as any).__start(); });
+  await pressed(play);
+  await expect(page.locator('.fu')).toContainText('Full recording ready');
+  await page.waitForTimeout(2600);
+  await pressed(play);
+  await play.click();
+  await pressed(play, 'false');
+  const types = (await transport(page)).map(({ type }) => type);
+  expect(types.lastIndexOf('pause')).toBeGreaterThan(types.lastIndexOf('play'));
+  await play.click();
+  await pressed(play);
+  expect(await loadedSeconds(page, 0)).toBeGreaterThan(11.5);
 });

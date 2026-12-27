@@ -19,6 +19,8 @@ interface Props extends PlayerVersion {
    */
   partner?: PlayerVersion | null; admit?: (bytes: number) => void;
   onListeningChange?: (listening: boolean) => void;
+  /** True from the press on Play until the sound pauses or ends: a caller must not replace `audio` meanwhile. */
+  onEngaged?: (engaged: boolean) => void;
 }
 
 interface Loaded extends Required<PlayerVersion> { slot: string; release: () => void }
@@ -34,8 +36,20 @@ const checkIntent = (valid: () => boolean) => {
 
 let seq = 0;
 
+/** The player's place while its recording is on the way, so nothing below moves when it arrives. */
+export function ClipPlayerWaiting({ locale, seconds }: { locale: Locale; seconds?: number }) {
+  return (
+    <div class="clip-player">
+      <button type="button" class="btn btn--solid clip-player__play" disabled>{translate(locale, 'common.play')}</button>
+      <input type="range" class="clip-player__seek" min={0} max={1000} value={0} disabled aria-label={translate(locale, 'abx.position')} />
+      <span class="clip-player__time">{seconds ? `${formatFixed(0, 1, locale)} / ${formatFixed(seconds, 1, locale)} s` : '…'}</span>
+      <span class="small clip-player__safety">{translate(locale, 'safety.short')}</span>
+    </div>
+  );
+}
+
 /** Single-source transport on the shared engine (pure mode: no processing besides user volume). */
-export default function ClipPlayer({ locale, audio, label, gainDb = 0, offsetSec = 0, loopSec = null, partner = null, admit, onListeningChange }: Props) {
+export default function ClipPlayer({ locale, audio, label, gainDb = 0, offsetSec = 0, loopSec = null, partner = null, admit, onListeningChange, onEngaged }: Props) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const id = useRef(`clip-${++seq}`);
   const [st, setSt] = useState<PlaybackState | null>(null);
@@ -307,6 +321,13 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, offsetSec
   const onAir = active.current !== null && (!!admit || active.current.audio === audio);
   const pos = st && onAir ? st.positionFrames : 0;
   const playing = st?.status === 'playing' && onAir;
+
+  const engaged = busy || playing;
+  useLayoutEffect(() => {
+    if (!engaged || !onEngaged) return;
+    onEngaged(true);
+    return () => onEngaged(false);
+  }, [engaged]);
 
   const seek = async (frac: number) => {
     const { run, valid } = ensure();

@@ -65,12 +65,14 @@ function envelope(ch: readonly Float32Array[], cols: number): Float32Array {
   for (let k = 0; k < cols; k++) { let p = 0; for (let i = Math.floor((k * n) / cols), e = Math.floor(((k + 1) * n) / cols); i < e; i++) for (const c of ch) { const v = Math.abs(c[i]); if (v > p) p = v; } env[k] = p; }
   return env;
 }
+const newWorker = () => new Worker(new URL('./preview.worker.ts', import.meta.url), { type: 'module' });
+
 export default function MasteringStudio({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const fmt = (v: number, d = 1) => formatFixed(v, d, locale);
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('jazz-trio');
-  const load = useClipLoad(clips.find((c) => c.id === clipId), 2);
+  const load = useClipLoad(clips.find((c) => c.id === clipId), PREVIEW_SECONDS);
   const source = load.full ?? load.prefix;
   const src = useMemo(() => source && {
     ch: [source.float[0], source.float[1] ?? source.float[0]] as const, rate: source.sampleRate, partial: source === load.prefix,
@@ -100,6 +102,13 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     setBusy(true); setR(null); setRendered(null); setPlayingPair(null); setCompared(''); setErr(null);
   }, [clipId]);
 
+  // The first render's worker starts while the recording downloads.
+  const spare = useRef<Worker | null>(null);
+  useEffect(() => {
+    try { spare.current = newWorker(); } catch { /* the render reports it */ }
+    return () => { spare.current?.terminate(); spare.current = null; };
+  }, []);
+
   // Debounce parameter changes and terminate superseded renders, including work already in progress.
   useLayoutEffect(() => {
     if (!src) return;
@@ -114,7 +123,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     };
     const timer = setTimeout(() => {
       try {
-        worker = new Worker(new URL('./preview.worker.ts', import.meta.url), { type: 'module' });
+        worker = spare.current ?? newWorker();
+        spare.current = null;
         worker.onerror = () => finish('E_INTERNAL');
         worker.onmessageerror = () => finish('E_INTERNAL');
         worker.onmessage = (e) => {
@@ -233,7 +243,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!playingPair || starting} onClick={() => listen('P')}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
         </div>
           <p class="small note note--safety">{t('safety.short')}</p>
-                    <p class="small" aria-live="polite">{!playingPair ? (busy && load.full ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
+          <p class="small ms__what" aria-live="polite">{!playingPair ? (busy && load.full ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
             ? t('engRoomsB.mastering.previous')
             : playingPair.render.preview
               ? t(match && playingPair.render.playback?.residual != null && playingPair.render.playback.residual <= 0.1

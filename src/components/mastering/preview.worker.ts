@@ -46,7 +46,8 @@ function render({ chain, left, right, rate, match }: Request, preview: boolean) 
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   const frames = Math.round(PREVIEW_SECONDS * data.rate);
   try {
-    if (data.parts !== 'full' && data.left.length > frames) {
+    // Asked only for a preview, all there is may be exactly its length.
+    if (data.parts === 'preview' || (data.parts === 'both' && data.left.length > frames)) {
       render({ ...data, left: data.left.slice(0, frames), right: data.right.slice(0, frames) }, true);
     }
     if (data.parts !== 'preview') render(data, false);

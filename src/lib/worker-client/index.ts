@@ -196,6 +196,21 @@ export class AnalysisClient {
   /** Wait for the active worker to release its scratch after a cancellation. */
   async idle(): Promise<void> { await this.#queue; }
 
+  /** Start the worker before its first task, so its code downloads while the recording does. */
+  warm(): void {
+    if (this.#worker || this.#workerUnavailable || this.#lifetime.signal.aborted) return;
+    try {
+      const worker = this.#getWorker();
+      // A task that is already waiting has its own listener; one that comes later must not wait for a dead worker.
+      worker.addEventListener('error', (event) => {
+        if (this.#worker !== worker || this.#workerStarted) return;
+        event.preventDefault();
+        this.#workerUnavailable = true;
+        this.#terminate();
+      }, { once: true });
+    } catch { /* the first task falls back */ }
+  }
+
   dispose(): void {
     this.#lifetime.abort();
     this.#terminate();

@@ -226,14 +226,14 @@ export default function StereoStage({ locale }: { locale: Locale }) {
             </figure>
             {readout && <p role="status">{readout}</p>}
           </> : !whole && !load.error && <p role="status">{t(failed ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p>}
-        {whole && <details class="spatial__data"><summary>{text.stereoValues}</summary>
+        {(whole || !load.error) && <details class="spatial__data"><summary>{text.stereoValues}</summary>{whole && <>
           <label class="field">{text.stereoSample}
             <span class="room-range"><input type="range" min={0} max={Math.min(TRAIL_SIZE, whole.audio.frames) - 1}
               value={offset} onInput={(e) => inspect(e.currentTarget.valueAsNumber)} /><output aria-live="off">{formatNumber(offset, locale)}</output></span>
           </label>
           <button type="button" class="btn btn--small" onClick={() => inspect(offset)}>{text.stereoInspect}</button>
           <button type="button" class="btn btn--small" onClick={exportWindow}>{text.csv}</button>
-        </details>}
+        </>}</details>}
         <div class="st__meter" data-depth-min="understand" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-valuetext={c !== null ? formatFixed(c, 2, locale) : whole && !whole.partial ? t('stereo.correlationUndefined') : t('common.loading')} aria-label={t('stereo.correlation')}>
           <span class="st__needle" ref={(el) => { if (el) el.style.left = `${cPos}%`; }} />
           <span>−1</span><span>0</span><span>+1</span>

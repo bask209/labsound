@@ -92,3 +92,6 @@
 .room-play .sx__stage:has(.sx__card) { min-height: 300px; }
 .room-play .sx__dots { flex-wrap: wrap; }
 .room-play .sx__dots button { width: 44px; }
+
+/* The flat map sits on the page's own light or dark surface, not on the dark stage. */
+.sx__stage[data-cpu] .sx__status { color: var(--ink-2); }

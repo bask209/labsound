@@ -204,7 +204,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           <select value={clipId} onChange={(ev) => { clearCheck(); loop.current?.stop(); setClipId(ev.currentTarget.value); }}><ClipOptions clips={clips} locale={locale} /></select></label>}
       </div>
       {src === 'clip' && <><SampleCaveat clip={clip} locale={locale} /><ClipCredit clip={clip} locale={locale} /></>}
-      {!pcm ? !load.error && <p role="status">{t(listFailed ? 'errors.E_INTERNAL' : 'common.loading')}</p> : (
+      {!pcm ? !load.error && <div class={listFailed ? undefined : 'll__wait'}><p role="status">{t(listFailed ? 'errors.E_INTERNAL' : 'common.loading')}</p></div> : (
         <>
           <div class="ll__verify">
             {an && <p class="readout-line">{t('lossless.ratio', { value: formatFixed((an.totals.totalBits / 8 / pcmBytes) * 100, 1, locale) })}</p>}
@@ -235,15 +235,15 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           </div>
           <p class="readout-line" aria-live="polite">{x && e && rms(x) > 0 ? t('lossless.residualLevel', { db: formatFixed(20 * Math.log10(Math.max(1e-9, rms(e, order) / rms(x))), 1, locale), n: order }) : t('lossless.silent')}</p>
           <p class="small">{t('lossless.barsNote', { bits: pcm.bits })}</p>
-          {real && src === 'clip' && (
+          {src === 'clip' && (real || !load.error) && (
             <section class="ll__real panel" aria-labelledby="ll-real">
               <h3 id="ll-real">{t('lossless.realTitle')}</h3>
               <p>{t('lossless.realBody')}</p>
               <dl class="readouts">
-                <div><dt>{t('lossless.realRatio')}</dt><dd>{formatFixed(real.ratio * 100, 1, locale)} %</dd></div>
-                <div data-depth-min="understand"><dt>{t('lossless.realFrames')}</dt><dd>{formatNumber(real.frames, locale)}</dd></div>
-                <div data-depth-min="understand"><dt>{t('lossless.realTypes')}</dt><dd>{Object.entries(real.types).map(([k, v]) => `${k} ${formatNumber(v, locale)}`).join(' · ')}</dd></div>
-                {real.meanOrder != null && <div data-depth-min="understand"><dt>{t('lossless.realOrder')}</dt><dd>{formatFixed(real.meanOrder, 1, locale)}</dd></div>}
+                <div><dt>{t('lossless.realRatio')}</dt><dd>{real ? `${formatFixed(real.ratio * 100, 1, locale)} %` : '…'}</dd></div>
+                <div data-depth-min="understand"><dt>{t('lossless.realFrames')}</dt><dd>{real ? formatNumber(real.frames, locale) : '…'}</dd></div>
+                <div data-depth-min="understand"><dt>{t('lossless.realTypes')}</dt><dd>{real ? Object.entries(real.types).map(([k, v]) => `${k} ${formatNumber(v, locale)}`).join(' · ') : '…'}</dd></div>
+                {(!real || real.meanOrder != null) && <div data-depth-min="understand"><dt>{t('lossless.realOrder')}</dt><dd>{real ? formatFixed(real.meanOrder!, 1, locale) : '…'}</dd></div>}
               </dl>
               <p class="small">{t('lossless.toyNote')} {t('lossless.levelsNote')}</p>
             </section>
