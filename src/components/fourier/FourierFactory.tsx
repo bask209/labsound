@@ -9,6 +9,7 @@ import { useRoomLoop } from '../spatial/useRoomLoop';
 import { useDepth, atLeast, usePersisted, prefersReducedMotion, downloadText } from '../../lib/state/depth';
 import { Formula, Rich } from '../math/Rich';
 import { createClock } from './clock';
+import { observeVisibility } from './visibleAnimation';
 import { wrapPhase, type Harmonic } from './helixMath';
 import type { HelixState } from './helixScene';
 import { PhasorStage, MAX_AMP } from './PhasorStage';
@@ -43,7 +44,8 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   const understand = atLeast(depth, 'understand');
   const investigate = atLeast(depth, 'investigate');
   const [mix, setMix] = usePersisted<MixState>('fourier.mix', INITIAL);
-  const clock = useMemo(() => createClock(), []);
+  const clock = useMemo(() => createClock({ visible: false }), []);
+  const room = useRef<HTMLDivElement>(null);
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(2);
   const spatial = useSpatialView(locale);
@@ -67,6 +69,10 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
     const onPref = () => { if (mq.matches) clock.pause(); };
     mq.addEventListener('change', onPref);
     return () => { off(); mq.removeEventListener('change', onPref); clock.dispose(); };
+  }, [clock]);
+  useEffect(() => {
+    if (!room.current) return;
+    return observeVisibility(room.current.querySelectorAll('.ff__plot--scrub, .ff__phasors'), clock.setVisible);
   }, [clock]);
   useEffect(() => { clock.speed = SPEEDS[speed]; }, [speed, clock]);
   const toggleMotion = () => (clock.running ? clock.pause() : clock.play());
@@ -192,7 +198,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
   }), [locale]);
 
   return (
-    <div class="ff">
+    <div class="ff" ref={room}>
       <RoomOpening locale={locale} question={t('engRoomsA.fQuestion')} correct="change"
         options={[{ id: 'change', label: t('engRoomsA.fChange') }, { id: 'same', label: t('engRoomsA.fSame') }]}
         reveal={heardEdit ? t('engRoomsA.fReveal', { count: formatNumber(partials.length, locale) }) : undefined}
@@ -207,7 +213,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
       {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
       <p class="small note note--safety">{t('fourier.listenNote')}</p>
       <div class="ff__stage">
-        <figure class="ff__phasors panel">
+        <figure class="ff__phasors panel room-key-scope">
           <figcaption class="ff__figtitle">
             <h3>{t('fourier.phasorsTitle')}</h3>
             <SpatialToggle locale={locale} mode={mode} setMode={setMode} />
@@ -226,7 +232,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
             <PhasorStage partials={partials} f0={mix.f0} clock={clock} hover={hover} selected={selection}
               showLabels={understand} labels={stageLabels} formatHz={(hz) => formatNumber(hz, locale)}
               setHover={setHover} select={setSelection} onEdit={editPhasor} onKey={(e) => keyEdit(e, true)} />
-            <p id="ff-stage-keys" class="visually-hidden">{t('fourier.ui.stageKeys')}</p>
+            <p id="ff-stage-keys" class="small room-key-hint">{t('fourier.ui.stageKeys')}</p>
           </>}
           <div class="ff__transport">
             <button type="button" class="btn btn--small ff__play" aria-pressed={running} onClick={toggleMotion}>
@@ -235,9 +241,9 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
             </button>
             {understand && <label class="ff__speed">
               <span>{t('fourier.ui.speed')}</span>
-              <input type="range" min={0} max={SPEEDS.length - 1} step={1} value={speed}
+              <span class="room-range"><input type="range" min={0} max={SPEEDS.length - 1} step={1} value={speed}
                 aria-valuetext={t('fourier.ui.speedValue', { value: formatNumber(SPEEDS[speed], locale) })}
-                onInput={(e) => setSpeed(+(e.target as HTMLInputElement).value)} />
+                onInput={(e) => setSpeed(+(e.target as HTMLInputElement).value)} /><output aria-live="off">{t('fourier.ui.speedValue', { value: formatNumber(SPEEDS[speed], locale) })}</output></span>
             </label>}
           </div>
           {mode === '2d' && <p class="ff__readout" aria-live="polite" data-focus={fp ? fp.n : undefined}>{readout}</p>}
@@ -281,7 +287,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           {mix.shape !== 'sine' && (
             <div class="field">
               <label for="ff-count">{t('fourier.count')}</label>
-              <div class="ff__row"><input id="ff-count" type="range" min={mix.shape === 'custom' ? partials.at(-1)?.n ?? 1 : 1} max={MAX_H} value={mix.shape === 'custom' ? shown : mix.count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="ff-count">{mix.count}</output></div>
+              <div class="room-range"><input id="ff-count" type="range" min={mix.shape === 'custom' ? partials.at(-1)?.n ?? 1 : 1} max={MAX_H} value={mix.shape === 'custom' ? shown : mix.count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="ff-count">{mix.count}</output></div>
             </div>
           )}
           <div class="ff__faders">
@@ -302,9 +308,9 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
                 {partials.slice(0, investigate ? MAX_H : 12).map((p) => (
                   <label onPointerEnter={() => setHover(p.n)} onPointerLeave={() => setHover(undefined)}>
                     <span>{t('fourier.harmonicN', { n: p.n })}</span>
-                    <input type="range" min={-Math.PI} max={Math.PI} step={Math.PI / 36} value={p.phase} aria-label={t('fourier.harmonicPhase', { n: p.n })}
+                    <span class="room-range"><input type="range" min={-Math.PI} max={Math.PI} step={Math.PI / 36} value={p.phase} aria-label={t('fourier.harmonicPhase', { n: p.n })}
                       aria-valuetext={`${formatFixed(p.phase, 3, locale)} rad`} onInput={(e) => setPhase(p.n - 1, +(e.target as HTMLInputElement).value)} />
-                    <output>{formatFixed(p.phase, 2, locale)}</output>
+                    <output aria-live="off">{formatFixed(p.phase, 2, locale)} rad</output></span>
                   </label>
                 ))}
               </div>
@@ -313,7 +319,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           <div class="ff__listen">
             <div class="field">
               <label for="ff-f0">{t('fourier.f0')}</label>
-              <div class="ff__row"><input id="ff-f0" type="range" min={55} max={880} step={1} value={mix.f0} onInput={(e) => setMix({ ...mix, f0: +(e.target as HTMLInputElement).value })} /><output for="ff-f0">{formatNumber(mix.f0, locale)} Hz</output></div>
+              <div class="room-range"><input id="ff-f0" type="range" min={55} max={880} step={1} value={mix.f0} onInput={(e) => setMix({ ...mix, f0: +(e.target as HTMLInputElement).value })} /><output aria-live="off" for="ff-f0">{formatNumber(mix.f0, locale)} Hz</output></div>
             </div>
             {understand && <p class="small ff__stats">{t('fourier.ui.stats', { count: partials.length, hz: formatNumber(highest, locale) })}</p>}
             <div class="cluster"><button type="button" class="btn" onClick={reset}>{t('common.reset')}</button></div>

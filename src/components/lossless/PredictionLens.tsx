@@ -136,10 +136,10 @@ export default function PredictionLens({ locale, x, order, bits }: { locale: Loc
 
   const f = clamp(focus, order, x.length - 1), pv = predictAt(x, f, order), code = riceCode(residual[f], k);
   return (
-    <section class="fz fz--lens" aria-labelledby="fmt-lens" ref={box}>
+    <section class="fz fz--lens room-key-scope" aria-labelledby="fmt-lens" ref={box}>
       <h3 id="fmt-lens">{t('fmt.lens.title')}</h3>
       <p>{t('fmt.lens.intro')}</p>
-      <canvas ref={over} class="fz__canvas fz__canvas--drag fz__over" tabIndex={0} role="slider" aria-label={t('fmt.lens.where')}
+      <canvas ref={over} class="fz__canvas fz__canvas--drag fz__over room-key-target" tabIndex={0} role="slider" aria-label={t('fmt.lens.where')} aria-describedby="fmt-lens-keys"
         aria-valuemin={0} aria-valuemax={x.length - LENS} aria-valuenow={s0} aria-valuetext={t('fmt.lens.whereValue', { a: formatNumber(s0, locale), b: formatNumber(s0 + LENS - 1, locale) })}
         onPointerDown={(e) => { dragOver.current = true; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); fromOverview(e as PointerEvent); }}
         onPointerMove={(e) => dragOver.current && fromOverview(e as PointerEvent)} onPointerUp={() => { dragOver.current = false; }} onKeyDown={keyPan as any} />
@@ -156,10 +156,11 @@ export default function PredictionLens({ locale, x, order, bits }: { locale: Loc
       <p class="small"><span class="k k--a">{t('fmt.lens.kActual')}</span> · <span class="k k--d">{t('fmt.lens.kPredicted')}</span> · <span class="k k--pink">{t('fmt.lens.kResidual')}</span></p>
       <div class="fz__sample" aria-live="polite">
         <p><strong>{t('fmt.lens.sample', { n: formatNumber(f, locale) })}</strong> {t('fmt.lens.values', { x: formatNumber(x[f], locale), p: formatNumber(pv, locale), e: formatNumber(residual[f], locale) })}</p>
-        <p class="fz__bits"><span>{t('fmt.lens.code', { k })}</span> <code><span class="fz__unary">{code.unary}</span><span class="fz__rem">{code.rem}</span></code> <span>{t('fmt.lens.codeBits', { n: code.bits, pcm: bits })}</span></p>
+        <p class="fz__bits" data-depth-min="understand"><span>{t('fmt.lens.code', { k })}</span> <code><span class="fz__unary">{code.unary}</span><span class="fz__rem">{code.rem}</span></code> <span>{t('fmt.lens.codeBits', { n: code.bits, pcm: bits })}</span></p>
       </div>
       <p class="readout-line">{t('fmt.lens.window', { rice: formatFixed(lensBits, 1, locale), pcm: bits, pct: formatFixed((lensBits / bits) * 100, 0, locale) })}</p>
       <p class="small fz__hint">{t('fmt.lens.hint')}</p>
+      <p class="small room-key-hint" id="fmt-lens-keys">{t('fmt.lens.keys')}</p>
     </section>
   );
 }

@@ -203,8 +203,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const crestAfter = reveal?.staging.output.crestFactorDb;
   const crestChange = crestBefore == null || crestAfter == null ? 0 : crestAfter - crestBefore;
   const sl = (id: string, label: string, v: number, min: number, max: number, step: number, on: (v: number) => void, disabled = false, unit = 'dB') => (
-    <div class="field ms__ctl"><label for={id}>{label}: <strong>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</strong></label>
-      <input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /></div>
+    <div class="field ms__ctl"><label for={id}>{label}</label>
+      <div class="room-range"><input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for={id}>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</output></div></div>
   );
   const sw = (label: string, v: boolean, on: (v: boolean) => void) => <label class="lw__switch"><input type="checkbox" checked={v} onChange={(e) => on((e.target as HTMLInputElement).checked)} /> <span>{label}</span></label>;
   const row = (label: string, f: (m: GainStagingMeasurement) => string) => r && <tr><th scope="row">{label}</th><td>{f(r.staging.input)}</td><td>{f(r.staging.output)}</td></tr>;
@@ -214,7 +214,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     <section class="panel ms" aria-labelledby="ms-title">
       <h2 id="ms-title" class="visually-hidden">{t('mastering.studioTitle')}</h2>
       <div class="rooms-b-opener">
-        <Predict locale={locale} question={t('engRoomsB.mastering.question')} options={[
+        <Predict locale={locale} question={t('engRoomsB.mastering.question')}
+          nextAction={t('engRoomsB.mastering.next', { preset: t('mastering.preset_over'), before: t('mastering.hearO'), after: t('mastering.hearP') })} options={[
           { id: 'sharp', label: t('engRoomsB.mastering.sharper') },
           { id: 'flat', label: t('engRoomsB.mastering.flatter') },
         ]} correct={crestChange < -0.1 ? 'flat' : crestChange > 0.1 ? 'sharp' : undefined} revealed={crestBefore != null && crestAfter != null}>
@@ -273,7 +274,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? load.error ? '' : t('loudness.warMeasuring')
           : match ? (matched ? t('mastering.matched', { r: fmt(residual!, 2) }) : t('mastering.noMatch'))
           : t('mastering.unmatched', { d: fmt((r!.staging.output.integratedLufs ?? 0) - (r!.staging.input.integratedLufs ?? 0), 1) })}</p>
-        <table class="ms__table" data-testid="ms-table">
+        <table class="ms__table" data-depth-min="understand" data-testid="ms-table">
           <caption class="visually-hidden">{t('mastering.tableCaption')}</caption>
           <thead><tr><th scope="col"></th><th scope="col">{t('mastering.before')}</th><th scope="col">{t('mastering.after')}</th></tr></thead>
           <tbody>
@@ -289,11 +290,11 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <figcaption class="small"><span class="k k--o">{t('mastering.before')}</span> · <span class="k k--p">{t('mastering.after')}</span> · {t('mastering.specCaption')}</figcaption></figure>
       </div>
 
-      <details class="ms__prov"><summary>{t('mastering.prov', { n: r?.records.length ?? 0 })}</summary>
+      <details class="ms__prov" data-depth-min="understand"><summary>{t('mastering.prov', { n: r?.records.length ?? 0 })}</summary>
         <ol>{r?.records.map((rec) => <li><code>{rec.kind}</code> {Object.entries(rec.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(', ')} <span class="small">({rec.method}, {rec.mode})</span></li>)}</ol>
         {r && <p class="small">{t('mastering.renderTime', { s: fmt(r.ms / 1000, 2) })}</p>}
       </details>
-      {src && r?.key === key && <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
+      {src && r?.key === key && <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

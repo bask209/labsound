@@ -57,12 +57,15 @@ export function loadManifest(): Promise<Manifest> {
 }
 
 export function variantUrl(clip: Clip, v: Variant): string {
-  if (v.url) return v.url;
-  const ext: Record<string, string> = { flac: 'master.flac' };
-  if (v.file) return `/audio/${clip.id}/${v.file}`;
-  if (ext[v.id]) return `/audio/${clip.id}/${ext[v.id]}`;
-  const map: Record<string, string> = { aac: 'm4a', mp3: 'mp3', opus: 'opus', vorbis: 'ogg' };
-  return `/audio/${clip.id}/${v.id}.${map[v.codec] ?? v.codec}`;
+  const extensions: Record<string, string> = { aac: 'm4a', mp3: 'mp3', opus: 'opus', vorbis: 'ogg' };
+  const file = v.file ?? (v.id === 'flac' ? 'master.flac' : `${v.id}.${extensions[v.codec] ?? v.codec}`);
+  const url = v.url || `/audio/${clip.id}/${file}`;
+  if (!v.sha256) return url;
+  const hash = url.indexOf('#');
+  const path = hash < 0 ? url : url.slice(0, hash);
+  const fragment = hash < 0 ? '' : url.slice(hash);
+  const separator = path.endsWith('?') || path.endsWith('&') ? '' : path.includes('?') ? '&' : '?';
+  return `${path}${separator}v=${encodeURIComponent(v.sha256)}${fragment}`;
 }
 
 export type { DetailedAudio, FileAudio, PcmPrefix };

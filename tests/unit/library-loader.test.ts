@@ -21,7 +21,7 @@ beforeEach(async () => {
   const Native = globalThis.Worker;
   vi.stubGlobal('Worker', class extends Native { terminate() { terminated++; super.terminate(); } });
   vi.stubGlobal('fetch', async (url: string, init: { signal: AbortSignal }) => {
-    const bytes = new Uint8Array(readFileSync(new URL(url.slice(1), base)));
+    const bytes = new Uint8Array(readFileSync(new URL(new URL(url, 'https://labsound.org').pathname.slice(1), base)));
     const request = { url, signal: init.signal } as Request;
     const gate = new Promise<void>((resolve, reject) => {
       request.release = resolve; request.fail = () => reject(new TypeError('connection lost'));
@@ -161,4 +161,11 @@ it('keeps three decoded recordings, and never drops one in use', async () => {
   await library.loadVariant(e, flac(e));
   await library.loadVariant(a, flac(a));
   expect(requests).toHaveLength(7);
+});
+
+it('versions manifest paths and preserves existing queries and fragments', () => {
+  const variant = flac(piano);
+  expect(library.variantUrl(piano, variant)).toBe(`/audio/piano-nocturne/master.flac?v=${variant.sha256}`);
+  const url = '/audio/other.flac?download=1#sample';
+  expect(library.variantUrl(piano, { ...variant, url })).toBe(`/audio/other.flac?download=1&v=${variant.sha256}#sample`);
 });

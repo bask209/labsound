@@ -28,8 +28,9 @@ const VARIANT_LABEL: Record<string, string> = {
 type Slot = 'A' | 'B' | 'R';
 /** Length of the looping, level-matched excerpt that plays before the full comparison is ready. */
 const PREVIEW_SECONDS = 1.6;
-/** Other bitrates prepared ahead of a switch. */
-const BACKGROUND_VARIANTS = 3;
+const PREPARED_LIMIT = 3;
+const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+interface Pair { clip: Clip; master: Variant; variant: Variant; comparison: Comparison; full: Comparison | null }
 interface S { clip: string; variant: string; residualGainDb: number }
 
 function mid(ch: Float32Array[], gainDb = 0): Float32Array {
@@ -55,13 +56,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const [s, setS] = usePersisted<S>('lossy', { clip: 'jazz-trio', variant: 'mp3-128', residualGainDb: 12 });
   useEffect(() => { const p = takePreset('lossy'); if (p) setS({ ...s, clip: p.clip, variant: p.b }); }, []);
   const [clips, setClips] = useState<Clip[]>([]);
-  const [cmp, setCmp] = useState<Comparison | null>(null);
-  const [full, setFull] = useState<Comparison | null>(null);
+  const [pair, setPair] = useState<Pair | null>(null);
+  const cmp = pair?.comparison ?? null;
+  const full = pair?.full ?? null;
+  const audible = pair?.variant.id;
+  const [switchError, setSwitchError] = useState<{ variant: string; code: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
   const [starting, setStarting] = useState(false);
-  /** Variant id of the comparison that is audible now (the previous one stays until a requested one is ready). */
-  const [audible, setAudible] = useState<string | null>(null);
   /** Variant the visitor asked for while its comparison is still being prepared. */
   const [switching, setSwitching] = useState<string | null>(null);
   const [heardBoth, setHeardBoth] = useState(false);
@@ -114,8 +116,9 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const resume = useRef<{ frame: number; gen: number } | null>(null);
   const stRef = useRef<PlaybackState | null>(null);
   const cmpRef = useRef(cmp); cmpRef.current = cmp;
-  /** Which clip the audible comparison belongs to, so a bitrate change keeps playing while the next one is prepared. */
-  const shownClip = useRef<string | null>(null);
+
+  const currentKey = useRef('');
+  currentKey.current = pair ? `${pair.clip.id}|${pair.variant.id}` : '';
   /** Prepared full comparisons for the current clip, keyed `clip|variant`. Filled in the background after the first one. */
   const prepared = useRef({
     clip: '', done: new Map<string, Comparison>(), busy: new Map<string, Promise<Comparison>>(),
@@ -136,9 +139,16 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       try {
         const [a, b] = await Promise.all([loadVariant(c, m, signal, { onProgress }), loadVariant(c, v, encoded.signal)]);
         const r = await analysis.compare(a, b, { signal, onProgress: (x) => k.onProgress(key, 0.8 + 0.2 * x) });
-        if (!signal.aborted) { k.done.set(key, r); setPreparedCount(k.done.size); }
+        if (!signal.aborted) {
+          k.done.set(key, r);
+          if (k.done.size > PREPARED_LIMIT) {
+            const evict = [...k.done.keys()].find((id) => id !== k.wanted && id !== currentKey.current && id !== key);
+            if (evict) k.done.delete(evict);
+          }
+          setPreparedCount(k.done.size);
+        }
         return r;
-      } finally { analysis.dispose(); k.busy.delete(key); signal.removeEventListener('abort', cancel); encoded.abort(); }
+      } finally { analysis.dispose(); if (!signal.aborted) k.busy.delete(key); signal.removeEventListener('abort', cancel); encoded.abort(); }
     })();
     k.busy.set(key, p);
     return p;
@@ -171,7 +181,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const variant = clip?.variants.find((v) => v.id === s.variant);
 
   /** Put a prepared comparison in place of the audible one; playback resumes at the same moment (review #10). */
-  function swapTo(c: Comparison, variantId: string) {
+  function swapTo(next: Pair) {
     const x = stRef.current;
     if (currentOwner() === me.current) {
       if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
@@ -180,18 +190,16 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       player.current?.stop();
     }
     releasePlayback();
-    shownClip.current = clip?.id ?? null;
-    cmpRef.current = c;
+    cmpRef.current = next.comparison;
     setCursor(null); setErr(null); setLoadError(null); setStarting(false); setProgress(0); setSwitching(null); setLoading(false);
-    setAudible(variantId);
-    setCmp(c); setFull(c);
+    setPair(next);
   }
 
   useLayoutEffect(() => {
     const request = new AbortController();
     if (!clip || !master || !variant) {
-      releasePlayback(); cmpRef.current = null; shownClip.current = null;
-      setCmp(null); setFull(null); setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null);
+      releasePlayback(); cmpRef.current = null;
+      setPair(null); setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null);
       setLoading(clips.length === 0);
       return;
     }
@@ -199,17 +207,23 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     const key = `${clip.id}|${variant.id}`;
     prepared.current.wanted = key;
     prepared.current.onProgress = (k, p) => { if (k === prepared.current.wanted && !request.signal.aborted) setProgress(Math.floor(p * 25) / 25); };
-    const ready = prepared.current.done.get(key);
-    if (ready) { swapTo(ready, variant.id); return () => request.abort(); }
-    const sameClip = shownClip.current === clip.id && cmpRef.current !== null;
+    const sameClip = pair?.clip.id === clip.id;
     const again = sameClip && audible === variant.id;
+    if (again && full) { setSwitching(null); setProgress(0); return; }
+    const complete = (c: Comparison): Pair => ({ clip, master, variant, comparison: c, full: c });
+    const ready = prepared.current.done.get(key);
+    if (ready && !again) { swapTo(complete(ready)); return () => request.abort(); }
     if (sameClip && !again) {
       // A bitrate change: the audible pair keeps playing while the new one is prepared.
       setSwitching(variant.id); setProgress(0); setErr(null); setLoadError(null);
       prepare(clip, master, variant).then((c) => {
-        if (!request.signal.aborted) swapTo(c, variant.id);
+        if (!request.signal.aborted) swapTo(complete(c));
       }).catch((e: any) => {
-        if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setSwitching(null); }
+        if (!request.signal.aborted) {
+          setSwitchError({ variant: variant.id, code: e?.code ?? 'E_DECODE_FAILED' });
+          setSwitching(null);
+          setS((previous) => ({ ...previous, variant: pair.variant.id }));
+        }
       });
       return () => request.abort();
     }
@@ -224,9 +238,9 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         player.current?.stop();
       }
       releasePlayback();
-      cmpRef.current = null; shownClip.current = null;
+      cmpRef.current = null;
       heardSlots.current = { clip: '', a: false, b: false }; setHeardBoth(false);
-      setCmp(null); setFull(null); setCursor(null); setStarting(false);
+      setPair(null); setCursor(null); setStarting(false);
     }
     setErr(null); setLoadError(null); setProgress(0); setSwitching(null); setLoading(true);
     const whole = prepare(clip, master, variant);
@@ -247,13 +261,15 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       };
       const short = await analysis.compare(excerpt(a), excerpt(b), { signal: request.signal });
       if (!request.signal.aborted && !prepared.current.done.has(key) && short.eligible && short.gain.status !== 'refused') {
-        shownClip.current = clip.id; setAudible(variant.id); setCmp(short);
+        cmpRef.current = short; setPair({ clip, master, variant, comparison: short, full: null });
       }
     };
     if (!again) preview().catch(() => { /* the full comparison reports what went wrong */ });
     whole.then((comparison) => {
       if (request.signal.aborted) return;
-      shownClip.current = clip.id; setAudible(variant.id); setFull(comparison); setLoading(false);
+      setPair((previous) => previous?.clip.id === clip.id && previous.variant.id === variant.id
+        ? { ...previous, full: comparison } : complete(comparison));
+      setLoading(false);
     }).catch((e: any) => {
       if (!request.signal.aborted) { setLoadError(e?.code ?? 'E_DECODE_FAILED'); setLoading(false); }
     });
@@ -262,14 +278,15 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
 
   // Once the visitor has pressed Play and the first comparison is in, prepare the nearest other bitrates so switching is instant.
   useEffect(() => {
-    if (!full || !played || !clip || !master || !variant) return;
+    if (!full || !played || !pair || saveData()) return;
+    const { clip, master, variant } = pair;
     const ac = new AbortController();
     const peers = clip.variants.filter((v) => v.id !== variant.id && VARIANT_ORDER.includes(v.id));
     peers.sort((x, y) => Number(y.codec === variant.codec) - Number(x.codec === variant.codec)
       || Math.abs(x.effectiveFileBitrateBps - variant.effectiveFileBitrateBps) - Math.abs(y.effectiveFileBitrateBps - variant.effectiveFileBitrateBps));
     const timer = window.setTimeout(async () => {
-      for (const v of peers.slice(0, BACKGROUND_VARIANTS)) {
-        if (ac.signal.aborted || prepared.current.done.size > BACKGROUND_VARIANTS) return;
+      for (const v of peers) {
+        if (ac.signal.aborted || saveData() || prepared.current.done.size >= PREPARED_LIMIT) return;
         try { await prepare(clip, master, v); } catch { /* the visitor can still switch the slow way */ }
       }
     }, 800);
@@ -279,7 +296,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
 
   // Upgrade after the currently audible excerpt ends. Never swap the source during a comparison.
   useLayoutEffect(() => {
-    if (full && full !== cmp && !starting && st?.status !== 'playing') setCmp(full);
+    if (pair && full && full !== cmp && !starting && st?.status !== 'playing') {
+      cmpRef.current = full;
+      setPair({ ...pair, comparison: full });
+    }
   }, [full, cmp, starting, st?.status]);
 
   // Residual playback gain capped so the amplified difference never exceeds −1 dBFS sample peak.
@@ -288,10 +308,12 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const rg = Math.min(s.residualGainDb, maxResidualGain);
 
   const ensure = async () => {
-    if (!cmp || cmpRef.current !== cmp) throw { code: 'E_CANCELLED' };
+    if (!pair || !cmp || cmpRef.current !== cmp) throw { code: 'E_CANCELLED' };
+    const { clip, variant } = pair;
     const generation = stopAllGeneration();
+    const beforeLoad = loadId.current;
     const engine = await getEngine();
-    if (cmpRef.current !== cmp || generation !== stopAllGeneration()) throw { code: 'E_CANCELLED' };
+    if (beforeLoad !== loadId.current || cmpRef.current !== cmp || generation !== stopAllGeneration()) throw { code: 'E_CANCELLED' };
     player.current = engine;
     if (claim(me.current) || loaded.current?.cmp !== cmp || loaded.current?.rg !== rg) {
       engine.stop();
@@ -363,6 +385,13 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       setStarting(false);
     }
   };
+  const changeResidualGain = (value: number) => {
+    if (value === rg) return;
+    resume.current = null;
+    if (currentOwner() === me.current) player.current?.stop();
+    releasePlayback();
+    setS((previous) => ({ ...previous, residualGainDb: value }));
+  };
   const playPause = () => {
     if (!starting && stRef.current?.status === 'playing') player.current?.pause();
     else void start();
@@ -377,9 +406,13 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     choose(x);
     if (cmp && stRef.current?.status !== 'playing') void start();
   };
+  const requestVariant = (id: string) => {
+    setSwitchError(null);
+    setS((previous) => ({ ...previous, variant: id }));
+  };
   const chooseBitrate = (id: string) => {
     choose('B');
-    setS({ ...s, variant: id });
+    requestVariant(id);
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -403,14 +436,19 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const rungs: Rung[] = useMemo(() => (clip?.variants ?? []).filter((v) => VARIANT_ORDER.includes(v.id))
     .map((v) => ({ id: v.id, label: VARIANT_LABEL[v.id], kbps: Math.round(v.effectiveFileBitrateBps / 1000) })).sort((a, b) => a.kbps - b.kbps), [clip]);
   const lensSignals = useMemo(() => full && full.eligible ? { a: mid(full.ref, full.gain.gainsDb.ref ?? 0), b: mid(full.cand, full.gain.gainsDb.cand ?? 0) } : null, [full]);
-  const otherVariant = variant && clip?.variants.find((v) => v.id !== variant.id && v.codec === variant.codec
-    && v.effectiveFileBitrateBps !== variant.effectiveFileBitrateBps && VARIANT_ORDER.includes(v.id));
+  // Until a pair exists nothing is measured or audible, so the selection itself is shown.
+  const shownClip = pair ? pair.clip : clip;
+  const audibleVariant = pair ? pair.variant : variant;
+  const audibleMaster = pair ? pair.master : master;
+  const handOff = { clip: shownClip?.id ?? s.clip, variant: audibleVariant?.id ?? s.variant };
+  const otherVariant = audibleVariant && shownClip?.variants.find((v) => v.id !== audibleVariant.id && v.codec === audibleVariant.codec
+    && v.effectiveFileBitrateBps !== audibleVariant.effectiveFileBitrateBps && VARIANT_ORDER.includes(v.id));
   const rate = (v: Variant) => formatNumber(Math.round(v.effectiveFileBitrateBps / 1000), locale);
-  const audibleVariant = clip?.variants.find((v) => v.id === audible);
   const band = useMemo(() => full?.residual ? bandChange(mid(full.ref), mid(full.residual), full.sampleRate, full.gain.gainsDb.ref ?? 0) : null, [full]);
-  const ratio = master && variant ? (variant.byteLength / master.byteLength) * 100 : 0;
-  const exportJson = () => full && downloadText(`labsound-comparison-${s.clip}-${s.variant}.json`, JSON.stringify(comparisonReport(full, {
-    clip: s.clip, master: master && { sha256: master.sha256, bytes: master.byteLength }, variant: variant && { id: variant.id, sha256: variant.sha256, bytes: variant.byteLength, encoder: variant.encoderVersion, args: variant.encoderArgs },
+  const ratio = pair ? (pair.variant.byteLength / pair.master.byteLength) * 100 : 0;
+  const exportJson = () => pair?.full && downloadText(`labsound-comparison-${pair.clip.id}-${pair.variant.id}.json`, JSON.stringify(comparisonReport(pair.full, {
+    clip: pair.clip.id, master: { sha256: pair.master.sha256, bytes: pair.master.byteLength },
+    variant: { id: pair.variant.id, sha256: pair.variant.sha256, bytes: pair.variant.byteLength, encoder: pair.variant.encoderVersion, args: pair.variant.encoderArgs },
     limitations: ['Residual and spectra describe this master, encoder and setting only.', 'Alignment uses the integer part of the estimated lag; sub-sample remainder reported, not applied.'],
   }), null, 2));
 
@@ -427,37 +465,39 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           })}
         </Predict>
         <div class="rooms-b-console">
-          <p class="rooms-b-cue">{variant ? t('engRoomsB.lossy.sizeRate', { rate: rate(variant) }) : t('engRoomsB.lossy.size')}</p>
+          <p class="rooms-b-cue">{t('engRoomsB.lossy.size')}</p>
           <div class="lossy-b-sizes">
-            <span>A</span><meter min={0} max={Math.max(master?.byteLength ?? 1, variant?.byteLength ?? 1)}
-              value={master?.byteLength ?? 0} aria-label={t('lossy.listenA')} />
-            <span>B</span><meter min={0} max={Math.max(master?.byteLength ?? 1, variant?.byteLength ?? 1)}
-              value={variant?.byteLength ?? 0} aria-label={t('lossy.listenB')} />
+            <span>A</span><meter min={0} max={Math.max(audibleMaster?.byteLength ?? 1, audibleVariant?.byteLength ?? 1)}
+              value={audibleMaster?.byteLength ?? 0} aria-label={t('lossy.listenA')} />
+            <span>B</span><meter min={0} max={Math.max(audibleMaster?.byteLength ?? 1, audibleVariant?.byteLength ?? 1)}
+              value={audibleVariant?.byteLength ?? 0} aria-label={t('lossy.listenB')} />
           </div>
-          <div class="lc__deck" role="group" aria-label={t('lossy.title')}>
+          {audibleVariant && <p class="small">{t('engRoomsB.lossy.sizeRate', { rate: rate(audibleVariant) })}</p>}
+          <div class="lc__deck room-key-scope" role="group" aria-label={t('lossy.title')}>
             <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing} disabled={!cmp || starting}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
             <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
-              <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => tap('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
-              <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => tap('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
+              <button type="button" role="radio" class="room-key-target" aria-describedby="lc-slot-keys" aria-checked={slot === 'A'} onClick={() => tap('A')}>A · {t('lossy.listenA')}</button>
+              <button type="button" role="radio" class="room-key-target" aria-describedby="lc-slot-keys" aria-checked={slot === 'B'} onClick={() => tap('B')}>B · {t('lossy.listenB')}</button>
               {cmp?.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
             </div>
+            <p class="small room-key-hint lc__keys" id="lc-slot-keys">{t('lossy.switchKeys')}</p>
             {slot === 'R' && (
               <div class="lc__residual">
                 <div class="field">
                   <label for="lc-rg">{t('lossy.residualGain')}</label>
-                  <div class="ff__row"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => setS({ ...s, residualGainDb: +(e.target as HTMLInputElement).value })} /><output for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
+                  <div class="room-range"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => changeResidualGain(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
                 </div>
               </div>
             )}
           </div>
           {cmp?.residual && slot === 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
           {otherVariant && <button type="button" class="btn lossy-b-bitrate" onClick={() => chooseBitrate(otherVariant.id)}>
-            {t('engRoomsB.lossy.switch', { rate: rate(otherVariant) })}
+            {t('engRoomsB.lossy.switch', { setting: VARIANT_LABEL[otherVariant.id] })}
           </button>}
           <div class="lossy-b-feedback">
             {switching && <progress aria-label={t('lossy.loading')} max={1} value={progress} />}
             <p class="small rooms-b-status" role="status">
-              {switching && audibleVariant ? t('engRoomsB.lossy.switching', { rate: formatNumber(Math.round((variant?.effectiveFileBitrateBps ?? 0) / 1000), locale), old: rate(audibleVariant) }) : ''}
+              {switching && audibleVariant ? t('engRoomsB.lossy.switching', { setting: VARIANT_LABEL[switching], old: VARIANT_LABEL[audibleVariant.id] }) : ''}
             </p>
             {!switching && <ClipLoadStatus locale={locale} seconds={PREVIEW_SECONDS} ready={!!cmp} waiting={playing && !!full && cmp !== full}
               load={{ prefix: cmp, progress, loading, error: loadError, retry: () => setAttempt(attempt + 1) }} />}
@@ -467,38 +507,42 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       <div class="lc__controls">
         <div class="field">
           <label for="lc-clip">{t('samples.choose')}</label>
-          <select id="lc-clip" value={s.clip} onChange={(e) => setS({ ...s, clip: (e.target as HTMLSelectElement).value })}>
+          <select id="lc-clip" value={s.clip} onChange={(e) => { setSwitchError(null); setS({ ...s, clip: (e.target as HTMLSelectElement).value }); }}>
             <ClipOptions clips={clips} locale={locale} />
           </select>
         </div>
         <div class="field">
           <label for="lc-var">{t('lossy.candidate')}</label>
-          <select id="lc-var" value={s.variant} onChange={(e) => setS({ ...s, variant: (e.target as HTMLSelectElement).value })}>
+          <select id="lc-var" value={s.variant} onChange={(e) => requestVariant((e.target as HTMLSelectElement).value)}>
             {VARIANT_ORDER.filter((v) => clip?.variants.some((x) => x.id === v)).map((v) => <option value={v}>{VARIANT_LABEL[v]}</option>)}
           </select>
         </div>
       </div>
-      <ClipCredit clip={clip} locale={locale} />
-      <p class="lc__first">{t('lossy.listenFirst')} <a href={pathFor('challenge.abx', locale)} data-abx-preset={`${s.clip}|${s.variant}`}
-        onClick={() => { try { sessionStorage.setItem('labsound.state.abx.preset', JSON.stringify({ clip: s.clip, variant: s.variant })); } catch { /* ignore */ } }}>{t('lossy.blindCta')}</a>
-        {' · '}<a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: s.clip, a: 'flac', b: s.variant })}>{t('lossy.labCta')}</a></p>
+      <ClipCredit clip={shownClip} locale={locale} />
+      <p class="lc__first">{t('lossy.listenFirst')} <a href={pathFor('challenge.abx', locale)} data-abx-preset={`${handOff.clip}|${handOff.variant}`}
+        onClick={() => { try { sessionStorage.setItem('labsound.state.abx.preset', JSON.stringify(handOff)); } catch { /* ignore */ } }}>{t('lossy.blindCta')}</a>
+        {' · '}<a href={pathFor('lab', locale)} onClick={() => setPreset('lab', { clip: handOff.clip, a: 'flac', b: handOff.variant })}>{t('lossy.labCta')}</a></p>
 
       <p class="small">{t('lossy.switchHint')}</p>
       {cmp?.residual && slot !== 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
+      {switchError && <div>
+        <p class="error" role="alert">{t(`errors.${switchError.code}`)}</p>
+        <button type="button" class="btn btn--small" onClick={() => requestVariant(switchError.variant)}>{t('common.retry')}</button>
+      </div>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
 
       <div ref={plotsAnchor} class="lossy-b-plots-anchor" />
-      {full && (
+      {pair && full && (
         <>
           <span class="visually-hidden" data-testid="lossy-full">{t('engRoomsB.lossy.complete')}</span>
           <dl class="readouts">
-            <div><dt>{t('lossy.fileSize')}</dt><dd>{variant && formatBytes(variant.byteLength, locale)}</dd><dd class="small">{t('lossy.ratio', { value: formatFixed(ratio, 1, locale) })}</dd></div>
-            <div><dt>{t('lossy.bitrate')}</dt><dd>{variant && `${formatNumber(Math.round(variant.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd><dd class="small">FLAC: {master && `${formatNumber(Math.round(master.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd></div>
+            <div><dt>{t('lossy.fileSize')}</dt><dd>{audibleVariant && formatBytes(audibleVariant.byteLength, locale)}</dd><dd class="small">{t('lossy.ratio', { value: formatFixed(ratio, 1, locale) })}</dd></div>
+            <div><dt>{t('lossy.bitrate')}</dt><dd>{audibleVariant && `${formatNumber(Math.round(audibleVariant.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd><dd class="small">FLAC: {audibleMaster && `${formatNumber(Math.round(audibleMaster.effectiveFileBitrateBps / 1000), locale)} kbps`}</dd></div>
             <div><dt>{t('lossy.residualLevel')}</dt><dd>{full.residualRmsDb !== null ? formatDb(full.residualRmsDb, 'dBFS', locale) : '—'}</dd><dd class="small">{full.residualRelDb !== null ? t('lossy.residualRel', { value: formatDb(full.residualRelDb, 'dB', locale) }) : t('lossy.noAlign')}</dd></div>
           </dl>
 
           {lensSignals && <CodecLens locale={locale} refSig={lensSignals.a} candSig={lensSignals.b} sampleRate={full.sampleRate}
-            rungs={rungs} current={s.variant} onRung={(id) => setS({ ...s, variant: id })} time={lensTime.current ?? undefined} onTime={(v) => { lensTime.current = v; }} />}
+            rungs={rungs} current={pair.variant.id} onRung={requestVariant} time={lensTime.current ?? undefined} onTime={(v) => { lensTime.current = v; }} />}
           {full.residualRelDb !== null && full.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
           {full.eligible && plotsNear ? (
             <div class="lc__spectra">
@@ -524,8 +568,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                     <span class="lc__wipe-tag lc__wipe-tag--b" aria-hidden="true">{t('lossy.spectroB')}</span>
                   </div>
                   <label class="field lc__wipe-range"><span class="label">{t('lossy.wipeLabel')}</span>
-                    <input type="range" min={0} max={100} step={1} value={wipe} onInput={(e) => setWipe(+(e.target as HTMLInputElement).value)}
-                      aria-valuetext={t('lossy.wipeValue', { a: Math.round(wipe), b: 100 - Math.round(wipe) })} /></label>
+                    <span class="room-range"><input type="range" min={0} max={100} step={1} value={wipe} onInput={(e) => setWipe(+(e.target as HTMLInputElement).value)}
+                      aria-valuetext={t('lossy.wipeValue', { a: Math.round(wipe), b: 100 - Math.round(wipe) })} /><output aria-live="off">{formatNumber(wipe, locale)} %</output></span></label>
                   <figcaption class="small">{t('lossy.wipeNote')}</figcaption>
                 </figure>
               ) : (
@@ -558,8 +602,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                   <div class="section-row"><h3>{t('lossy.processing')}</h3><button type="button" class="btn btn--small" onClick={exportJson}>{t('common.exportJson')}</button></div>
                   <ol class="small mono-list">{full.processing.map((p) => <li><code>{p.kind}</code> {Object.entries(p.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(4) : v}`).join(', ')} <span class="evidence">{p.method}</span></li>)}</ol>
                   <h3>{t('lossy.codecDetails')}</h3>
-                  <p class="small"><code>{variant?.encoderVersion.split(' Copyright')[0]}</code></p>
-                  <p class="small"><code>ffmpeg {variant?.encoderArgs.join(' ')}</code></p>
+                  <p class="small"><code>{audibleVariant?.encoderVersion.split(' Copyright')[0]}</code></p>
+                  <p class="small"><code>ffmpeg {audibleVariant?.encoderArgs.join(' ')}</code></p>
                 </section>
               )}
             </div>

@@ -1,3 +1,4 @@
+import { findLandmarks } from '../../src/components/spectro/findLandmarks';
 import '@vitest/web-worker';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -253,8 +254,10 @@ describe('AnalysisClient', { timeout: 8_000 }, () => {
     expect(retried).toEqual(comparison);
     expect(comparison.ref[0].buffer).not.toBe(source.buffer);
 
-    const workerStft = await client.stft(source, rate, fft);
-    const localStft = await fallback.stft(source, rate, fft);
+    const workerStft = await client.stft(source, rate, fft, { landmarks: true });
+    const localStft = await fallback.stft(source, rate, fft, { landmarks: true });
+    expect(workerStft.landmarks).toEqual(findLandmarks(workerStft));
+    expect(localStft.landmarks).toEqual(workerStft.landmarks);
     expect(Buffer.from(localStft.db.buffer)).toEqual(Buffer.from(workerStft.db.buffer));
     expect(Buffer.from(localStft.frameCentres.buffer)).toEqual(Buffer.from(workerStft.frameCentres.buffer));
     expect(await client.loudness([new Float32Array(3600)], rate)).toMatchObject({

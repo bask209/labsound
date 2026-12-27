@@ -24,6 +24,10 @@ const NAME_MARKERS = [METADATA_MARKER, 'private-recording-name', 'zq-private', '
   ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
 /** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
 const DIGEST = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/;
+/** Library recordings carry their public manifest checksum, and nothing else, as a query. */
+const LIBRARY_VERSIONS = new Set(readFileSync('public/audio/manifest.json', 'utf8').match(/"sha256": "[\da-f]{64}"/g)!.map((entry) => entry.slice(11, -1)));
+const versionedRecording = (u: URL) => /^\/audio\/[\w-]+\/[\w.-]+$/.test(u.pathname) && u.search.startsWith('?v=') && LIBRARY_VERSIONS.has(u.search.slice(3));
+
 function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
   page.on('request', (r: Request) => {
@@ -33,7 +37,7 @@ function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 4
     for (const m of NAME_MARKERS) if (fullUrl.includes(m)) bad.push(`private file name in request URL ${r.url()}`);
     if (u.host === origin && DIGEST.test(u.pathname)) bad.push(`digest in request path ${r.url()}`);
     if (r.postData() && DIGEST.test(r.postData()!)) bad.push(`digest in request body to ${r.url()}`);
-    if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
+    if (u.host === origin && u.search && !versionedRecording(u)) bad.push(`query string on same-origin request ${r.url()}`);
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
     if (r.method() !== 'GET' && r.method() !== 'HEAD') bad.push(`${r.method()} ${r.url()}`);
     if (r.postData()) bad.push(`body sent to ${r.url()}`);
@@ -616,6 +620,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   // Keyboard on the ladder: ] adds a bit.
   await canvas.focus(); const v = Number(await pcm.getByLabel(/Bit depth/).inputValue()); await page.keyboard.press(']');
   await expect(pcm.getByLabel(/Bit depth/)).toHaveValue(String(Math.min(16, v + 1)));
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   // Prediction lens: arrow keys move the magnifier, the sample readout follows.
   const lens = page.locator('.fz--lens');
   await lens.scrollIntoViewIfNeeded();
@@ -630,7 +635,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await scope.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island[ssr]').filter({ has: scope })).toHaveCount(0);
   await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
-  await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
+  await expect(scope.locator('output[for="fmt-dsd-a"]')).toHaveText('0.35');
 
   await page.goto('/en/museum/lossy');
   const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
@@ -638,7 +643,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await expect(lossy).toBeVisible({ timeout: 45_000 });
   await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
   await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
-  await expect(lossy.getByRole('button', { name: '321' })).toBeVisible();
+  await expect(lossy.getByRole('button', { name: 'MP3 320 kbps CBR' })).toBeVisible();
 
   await page.goto('/en/audio-quality');
   await page.locator('.fm').scrollIntoViewIfNeeded();
@@ -871,6 +876,7 @@ test('Digital Microscope explains the phase-dependent samples at Nyquist', async
 test('Stereo Space: flipping one channel shows negative correlation and mono cancellation', async ({ page }) => {
   await page.goto('/en/museum/stereo');
   await expect(page.getByRole('button', { name: 'Play in stereo' })).toBeEnabled({ timeout: 30_000 });
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const corr = async () => Number((await page.locator('.st .readouts div').first().locator('dd').innerText()).replace('−', '-'));
   await expect.poll(corr).not.toBeNaN(); // measured on the whole recording, after Play is already possible
   const before = await corr();
@@ -1028,7 +1034,7 @@ test('true-peak method labels follow the audio sample rate', async ({ page }) =>
   const [wav] = wavPair(2);
   let rate = 48_000;
   await page.route('https://**/*', (route) => route.abort());
-  await page.route(/\/audio\/.+\.flac$/, async (route) => {
+  await page.route(/\/audio\/.+\.flac(?:\?|$)/, async (route) => {
     const body = Buffer.from(wav);
     body.writeUInt32LE(rate, 24);
     body.writeUInt32LE(rate * 4, 28);
@@ -1075,6 +1081,7 @@ test('Loudness level lab: dragging the wave moves loudness and peak together unt
   const ll = page.locator('.ll'); await ll.scrollIntoViewIfNeeded();
   const verdict = ll.locator('.ll__verdict');
   await expect(verdict).toContainText('Nothing reaches the ceiling', { timeout: 30_000 });
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const num = async (i: number) => Number((await ll.locator('.ll__nums dd').nth(i).innerText()).replace('−', '-').replace(/[^\d.-]/g, ''));
   const [l0, p0, g0] = [await num(0), await num(1), await num(2)];
   const wave = ll.getByRole('slider', { name: 'Turn it up or down' }).first();
@@ -1098,11 +1105,12 @@ test('Loudness level lab: dragging the wave moves loudness and peak together unt
 test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers it', async ({ page }) => {
   await page.goto('/en/museum/hardware');
   const dv = page.locator('.dv'); await dv.scrollIntoViewIfNeeded();
-  await expect(dv.getByRole('status')).toContainText('8.0 bits', { timeout: 30_000 });
+  await expect(dv.locator('p[role="status"]')).toContainText('8.0 bits', { timeout: 30_000 });
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const snr = async () => Number((await dv.locator('.dv__nums dd').nth(1).innerText()).replace(/[^\d.]/g, ''));
   const s16 = await snr();
   await dv.getByLabel('24-bit').check();
-  await expect(dv.getByRole('status')).toContainText('more than a CD', { timeout: 30_000 });
+  await expect(dv.locator('p[role="status"]')).toContainText('more than a CD', { timeout: 30_000 });
   expect(await snr()).toBeGreaterThan(s16 + 40);
   await dv.getByRole('button', { name: 'Listen: volume in software' }).click();
   await expect(dv.getByRole('button', { name: 'Stop' })).toBeVisible();
@@ -1240,7 +1248,7 @@ test('Mastering ignores a late failure from the previously selected recording', 
   await page.addInitScript(() => {
     const fetchOriginal = window.fetch.bind(window);
     window.fetch = (input, init) => {
-      if (!String(input).endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
+      if (!new URL(String(input), location.href).pathname.endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
       return new Promise((_, reject) => {
         Object.assign(window, {
           oldMasterRequest: {
@@ -1265,6 +1273,7 @@ test('Mastering ignores a late failure from the previously selected recording', 
 
 test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
   await page.goto('/en/museum/mastering');
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();
   await ms.getByRole('button', { name: 'Loud', exact: true }).click();
   await expect(page.getByTestId('ms-status')).toContainText('same measured loudness', { timeout: 60_000 });
@@ -2753,6 +2762,7 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(other).toBeDisabled();
       await expect(prefer).toHaveAccessibleDescription(es ? /Reproduce ambas versiones/ : /Play both versions/);
       for (let i = 0; i < 5; i++) {
+        await expect(experiment).not.toHaveAttribute('data-settling', '');
         await experiment.getByRole('button', { name: play(1) }).click();
         await expect.poll(() => page.evaluate(() => {
           const rendered = (window as Window & { a14Rendered?: { slot: string; frames: number } }).a14Rendered;
@@ -2766,7 +2776,10 @@ test.describe('A14 science blockers (Opus)', () => {
         await prefer.press('Enter');
         await expect(prefer).toBeDisabled();
       }
-      for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
+      for (let i = 0; i < 7; i++) {
+        await expect(experiment).not.toHaveAttribute('data-settling', '');
+        await experiment.getByRole('button', { name: skip }).click();
+      }
       await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toEqual(expect.any(String));
       // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
@@ -2783,7 +2796,10 @@ test.describe('A14 science blockers (Opus)', () => {
         await preference.evaluate((button: HTMLButtonElement) => button.click());
       }
       await expect(experiment.getByText(scored)).toHaveCount(0);
-      for (let i = 0; i < 12; i++) await experiment.getByRole('button', { name: skip }).click();
+      for (let i = 0; i < 12; i++) {
+        await expect(experiment).not.toHaveAttribute('data-settling', '');
+        await experiment.getByRole('button', { name: skip }).click();
+      }
       await expect(experiment.getByText(es ? /Respondiste 0 y saltaste 6/ : /You answered 0 and skipped 6/)).toHaveCount(2);
       await expect(experiment.getByText(es ? /requiere responder al menos 5 pares/ : /needs at least 5 answered pairs/)).toBeVisible();
       await expect(experiment.getByText(scored)).toHaveCount(0);
@@ -2945,6 +2961,7 @@ test.describe('A16 science wording (Opus)', () => {
 
     test(`${locale} hard pan exposes undefined correlation to assistive technology`, async ({ page }) => {
       await page.goto(`${museum}/${es ? 'estereo' : 'stereo'}`);
+      await page.locator('.depth-switch').getByRole('button', { name: es ? 'Comprende' : 'Understand' }).click();
       const meter = page.getByRole('meter', { name: es ? 'Correlación a desfase cero' : 'Zero-lag correlation' });
       await expect(meter).toHaveAttribute('aria-valuetext', /^[−-]?\d/, { timeout: 30_000 });
       await page.locator('.st input[type=range][min="-1"]').first().press('End');

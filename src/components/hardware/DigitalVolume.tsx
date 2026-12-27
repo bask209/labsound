@@ -123,20 +123,20 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
       <div class="lw__controls">
         <div class="field"><label for="dv-clip">{t('samples.choose')}</label>
           <select id="dv-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
-        <div class="field lw__drive"><label for="dv-att">{t('hardware.dvAtt', { db: formatFixed(pending, 0, locale) })}</label>
-          <input id="dv-att" type="range" min="0" max="72" step="6" value={pending} aria-valuetext={`−${formatFixed(pending, 0, locale)} dB`}
-            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setAtt(+(e.target as HTMLInputElement).value)} /></div>
+        <div class="field lw__drive"><label for="dv-att">{t('hardware.dvAtt')}</label>
+          <div class="room-range"><input id="dv-att" type="range" min="0" max="72" step="6" value={pending} aria-valuetext={`−${formatFixed(pending, 0, locale)} dB`}
+            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setAtt(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dv-att">{formatFixed(-pending, 0, locale)} dB</output></div></div>
         <fieldset class="dv__bits"><legend>{t('hardware.dvBits')}</legend>
           {[16, 24].map((b) => <label><input type="radio" name="dv-bits" checked={bits === b} onChange={() => setBits(b)} /> {b}-bit</label>)}</fieldset>
         <label class="lw__switch"><input type="checkbox" checked={dither} onChange={(e) => setDither((e.target as HTMLInputElement).checked)} /> <span>{t('hardware.dvDither')}</span></label>
       </div>
       <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
-      <dl class="lw__nums dv__nums">
+      <dl class="lw__nums dv__nums" data-depth-min="understand">
         <div><dt>{t('hardware.dvEff')}</dt><dd>{formatFixed(eff, 1, locale)} bit</dd></div>
         <div><dt>{t('hardware.dvSnr')}</dt><dd>{!measured ? '…' : pair.snrDb === null ? '—' : pair.snrDb === Infinity ? t('hardware.dvIdentical') : `${formatFixed(pair.snrDb, 1, locale)} dB`}</dd></div>
       </dl>
       <p aria-live="polite" role="status">{!measured ? load.error ? '' : t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
-      <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
+      <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

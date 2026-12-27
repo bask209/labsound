@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { Locale } from '../../contracts';
 import { correlation } from '../../lib/dsp/stereo';
-import { dict, translate, formatFixed } from '../../lib/i18n';
+import { dict, translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { requireBudget } from '../../lib/memory/budget';
 import { downloadText } from '../../lib/state/depth';
 import { loadManifest, type Clip } from '../../lib/state/library';
@@ -172,7 +172,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
 
   return (
     <div class="st">
-      <RoomOpening locale={locale} question={t('engRoomsA.sQuestion')}
+      <RoomOpening locale={locale} question={t('engRoomsA.sQuestion')} nextAction={t('engRoomsA.sNext')}
         options={[{ id: 'yes', label: t('engRoomsA.sYes') }, { id: 'no', label: t('engRoomsA.sNo') }]}
         correct={heard && moved !== undefined ? 'yes' : undefined}
         reveal={!heard ? undefined : cancelled !== undefined && p.inv && p.mono
@@ -189,8 +189,8 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <span class="st__image" ref={(el) => { if (el) { const wPct = Math.max(4, Math.min(1.8, p.mono ? 0 : p.w) * 34); el.style.width = `${wPct}%`; el.style.left = `${50 + p.b * 34}%`; } }} />
           <span class="st__head">◡</span>
         </div>
-        <label class="field"><span class="label">{t('stereo.balance')}: <output>{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span>
-          <input type="range" aria-label={t('stereo.balance')} min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /></label>
+        <label class="field"><span class="label">{t('stereo.balance')}</span>
+          <span class="room-range"><input type="range" aria-label={t('stereo.balance')} min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /><output aria-live="off">{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span></label>
         <p class="small st__gesture">{t('engRoomsA.sDrag')}</p>
       </RoomOpening>
       <div class="st__left">
@@ -201,8 +201,8 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           </select></label>
         {clip?.native?.channels === 1 && <p class="small note">{clip.concept[locale]}</p>}
         <ClipCredit clip={clip} locale={locale} />
-        <label class="field"><span class="label">{t('stereo.width')}: <output>{formatFixed(p.w * 100, 0, locale)} %</output></span>
-          <input type="range" aria-label={t('stereo.width')} min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /></label>
+        <label class="field"><span class="label">{t('stereo.width')}</span>
+          <span class="room-range"><input type="range" aria-label={t('stereo.width')} min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /><output aria-live="off">{formatFixed(p.w * 100, 0, locale)} %</output></span></label>
         <label class="if__check"><input type="checkbox" checked={p.inv} onChange={(e) => setP({ ...p, inv: (e.target as HTMLInputElement).checked })} /> {t('stereo.invert')}</label>
         <label class="if__check"><input type="checkbox" checked={p.mono} onChange={(e) => setP({ ...p, mono: (e.target as HTMLInputElement).checked })} /> {t('stereo.monoTry')}</label>
         {p.mono && <p class="small note">{t('stereo.monoWarn')}</p>}
@@ -228,21 +228,21 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           </> : !whole && !load.error && <p role="status">{t(failed ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p>}
         {whole && <details class="spatial__data"><summary>{text.stereoValues}</summary>
           <label class="field">{text.stereoSample}
-            <input type="range" min={0} max={Math.min(TRAIL_SIZE, whole.audio.frames) - 1}
-              value={offset} onInput={(e) => inspect(e.currentTarget.valueAsNumber)} />
+            <span class="room-range"><input type="range" min={0} max={Math.min(TRAIL_SIZE, whole.audio.frames) - 1}
+              value={offset} onInput={(e) => inspect(e.currentTarget.valueAsNumber)} /><output aria-live="off">{formatNumber(offset, locale)}</output></span>
           </label>
           <button type="button" class="btn btn--small" onClick={() => inspect(offset)}>{text.stereoInspect}</button>
           <button type="button" class="btn btn--small" onClick={exportWindow}>{text.csv}</button>
         </details>}
-        <div class="st__meter" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-valuetext={c !== null ? formatFixed(c, 2, locale) : whole && !whole.partial ? t('stereo.correlationUndefined') : t('common.loading')} aria-label={t('stereo.correlation')}>
+        <div class="st__meter" data-depth-min="understand" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-valuetext={c !== null ? formatFixed(c, 2, locale) : whole && !whole.partial ? t('stereo.correlationUndefined') : t('common.loading')} aria-label={t('stereo.correlation')}>
           <span class="st__needle" ref={(el) => { if (el) el.style.left = `${cPos}%`; }} />
           <span>−1</span><span>0</span><span>+1</span>
         </div>
-        <dl class="readouts" aria-live="polite">
+        <dl class="readouts" data-depth-min="understand" aria-live="polite">
           <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? whole?.partial ? '…' : '—' : formatFixed(c, 2, locale)}</dd>{c === null && whole && !whole.partial && <dd>{t('stereo.correlationUndefined')}</dd>}</div>
           <div><dt>{t('stereo.mono')}</dt><dd>{whole?.partial ? '…' : whole?.mono == null ? '—' : whole.mono === -Infinity ? '−∞ dB' : `${formatFixed(whole.mono, 1, locale)} dB`}</dd><dd>{t('stereo.monoNote')}</dd></div>
         </dl>
-        <p class="small">{t('stereo.vectorNote')}</p>
+        <p class="small" data-depth-min="understand">{t('stereo.vectorNote')}</p>
       </div>
     </div>
   );

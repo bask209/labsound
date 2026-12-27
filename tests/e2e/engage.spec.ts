@@ -134,6 +134,8 @@ test.describe('adaptive hints', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.engage-hint')).toHaveCount(0);
 
+    // Explore is too short here to be skimmed for five seconds.
+    await page.evaluate(() => localStorage.setItem('labsound.depth', 'understand'));
     await ready(page, '/en/museum/stereo');
     await skim(page);
     await expect(hint(page, 'try')).toBeVisible({ timeout: 10_000 });

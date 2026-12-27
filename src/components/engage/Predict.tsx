@@ -11,7 +11,7 @@ import { translate } from '../../lib/i18n';
 
 export interface PredictOption { id: string; label: string }
 
-export default function Predict({ locale, question, options, correct, revealed, onGuess, children }: {
+export default function Predict({ locale, question, options, correct, revealed, nextAction, onGuess, children }: {
   locale: Locale;
   question: string;
   options: PredictOption[];
@@ -19,6 +19,7 @@ export default function Predict({ locale, question, options, correct, revealed, 
   correct?: string;
   /** Show the answer/explanation (children). Parent sets this after the visitor acts. */
   revealed: boolean;
+  nextAction?: string;
   onGuess?: (id: string) => void;
   /** The reveal: what happened and why, in one or two sentences. */
   children?: ComponentChildren;
@@ -39,7 +40,7 @@ export default function Predict({ locale, question, options, correct, revealed, 
       <p class="predict__hint small" aria-live="polite">
         {revealed
           ? (verdict === 'right' ? t('engCore.predict.right') : verdict === 'wrong' ? t('engCore.predict.wrong') : null)
-          : guess ? t('engCore.predict.nowListen') : t('engCore.predict.optional')}
+          : guess ? (nextAction ?? t('engCore.predict.nowListen')) : t('engCore.predict.optional')}
       </p>
       {revealed && children && <div class="predict__reveal">{children}</div>}
     </div>

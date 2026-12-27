@@ -411,10 +411,10 @@ export default function SpectroView(p: Props) {
         {p.fullSourceDuration !== undefined && <span>{t('spectro.sourceRange', {
           start: formatFixed(offset, offset ? 3 : 0, p.locale), end: formatFixed(offset + duration, 3, p.locale), total: formatFixed(p.fullSourceDuration, 3, p.locale),
         })}</span>}
-        {p.settings.log && <span>{t('spectro.logNote')}</span>}
+        {p.settings.log && <span class="spectro__method">{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}
-        {spec && <span>{t('spectro.gridSpacing', { df: formatFixed(sr / p.settings.fftSize, 2, p.locale), dt: formatFixed((p.settings.hop / sr) * 1000, 2, p.locale) })}</span>}
+        {spec && <span class="spectro__method">{t('spectro.gridSpacing', { df: formatFixed(sr / p.settings.fftSize, 2, p.locale), dt: formatFixed((p.settings.hop / sr) * 1000, 2, p.locale) })}</span>}
       </figcaption>
       {p.showSlice && (
         <div class="spectro__slice">
