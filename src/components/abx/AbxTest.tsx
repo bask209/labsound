@@ -211,9 +211,6 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     return () => {
       alive.current = false; unsub.current?.(); unsubscribeVersion();
       void clientPromise.current?.then(client => client.dispose());
-      // Clear removes this inline instance's slots and unfinished snapshot.
-      releaseSlots();
-      if (files && owner.current) discardAbxResume(owner.current.id);
       releaseRun();
     };
   }, []);
@@ -380,7 +377,13 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       setPlaying(false);
       xTrack.current.last = null;
     });
-    return () => { alive.current = false; off(); releaseSlots(); };
+    return () => {
+      alive.current = false; off();
+      // Clear removes this inline instance's slots and unfinished snapshot. Here, not in a passive
+      // effect: Preact runs those cleanups after paint, when the panel is already gone.
+      releaseSlots();
+      if (files && owner.current) discardAbxResume(owner.current.id);
+    };
   }, []);
   async function liveChannels(): Promise<number> {
     try { outChannels.current = (await getAudioContext()).destination.maxChannelCount; } catch { outChannels.current = 0; }
