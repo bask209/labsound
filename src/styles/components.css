@@ -355,7 +355,15 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 .pc__exp { display: grid; gap: var(--s-3); justify-items: start; }
 .pc__exp .ld__pair { width: 100%; margin-top: 0; }
 .spot { gap: var(--s-4); } .ld__ver.is-master .abx__pad { border-color: var(--ok); box-shadow: inset 0 0 0 3px var(--ok); } .spot__fb { display: grid; gap: var(--s-3); justify-items: start; }
-.fm { display: grid; gap: var(--s-3); justify-items: start; } .fm .table-wrap { width: 100%; } .fm__table th[scope=row], .fm__table td { text-align: left; white-space: normal; } .fm__table tr[data-sup=none] { color: var(--ink-2); font-style: italic; }
+.fm { display: grid; gap: var(--s-3); justify-items: start; } .fm .table-wrap { width: 100%; } table.data.fm__table :is(th, td) { text-align: left; white-space: normal; vertical-align: top; } .fm__results { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); } .fm__table tr[data-sup=none] { color: var(--ink-2); font-style: italic; }
+@media (max-width: 760px) {
+  .fm__table, .fm__table tbody, .fm__table tr, .fm__table :is(th, td) { display: block; width: 100%; }
+  .fm__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fm__table tr { padding: var(--s-3) 0; border-bottom: 1px solid var(--line-strong); }
+  table.data.fm__table tbody :is(th, td) { border: 0; padding: 3px 10px; }
+  .fm__table tbody th { font-size: var(--step-0); }
+  .fm__table td::before { content: attr(data-label); display: block; color: var(--ink-2); font-weight: 600; }
+}
 .lab__abx { display: grid; gap: var(--s-2); justify-items: start; margin-top: var(--s-4); } .abx__file .btn { cursor: pointer; } .abx__fname { overflow-wrap: anywhere; }
 .spectro__stage { position: relative; }
 .spectro__playhead { position: absolute; left: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(26,11,71,.5), 0 0 12px rgba(255,255,255,.8); pointer-events: none; z-index: 2; will-change: transform; }
@@ -395,8 +403,8 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 .lab__table th { width: 38%; vertical-align: top; }
 table.data.lab__table td { white-space: normal; min-width: 0; }
 table.data.lab__table td:last-child { text-align: right; width: 34%; }
-.lab__table .evidence { white-space: normal; display: inline-block; }
-@media (max-width: 1280px) { .lab__table, .lab__table tbody { display: block; width: 100%; } .lab__table tr { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); } table.data.lab__table th, table.data.lab__table td { width: auto; min-width: 0; overflow-wrap: anywhere; } table.data.lab__table td:last-child { grid-column: 2; text-align: left; padding-top: 0; } }
+.lab__table .evidence { display: inline-block; }
+@media (max-width: 1280px) { .lab__table, .lab__table tbody { display: block; width: 100%; } .lab__table tr { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); } table.data.lab__table th, table.data.lab__table td { width: auto; min-width: 0; overflow-wrap: anywhere; } table.data.lab__table td:last-child { grid-column: 2; text-align: left; padding-top: 0; } .lab__table tr { border-bottom: 1px solid var(--line); } table.data.lab__table :is(th, td) { border: 0; } }
 
 .lab__bench, .lab__files-pane, .lab__stage, .lab__inspector { display: contents; }
 .lab__splitter { display: none; }
@@ -425,6 +433,8 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
     overflow: auto;
     overscroll-behavior: contain;
   }
+  /* Auto rows shrink a scroll container (the tab strip) to nothing once the pane is full. */
+  .lab__bench[data-ready] > .lab__inspector { grid-auto-rows: max-content; }
   .lab__bench[data-ready] > .lab__stage {
     background-color: var(--room-fg-microscope);
     background-image: linear-gradient(to right, var(--data-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--data-grid) 1px, transparent 1px);
