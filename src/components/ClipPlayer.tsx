@@ -85,6 +85,12 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, offsetSec
     if (heard) publishPosition(0, false);
   }
   const stopListening = useRef(stop).current;
+  const previousAudio = useRef(audio);
+  useLayoutEffect(() => {
+    const changed = previousAudio.current !== audio;
+    previousAudio.current = audio;
+    if (changed && admit && pendingToggle.current && !active.current && !partner) stopListening();
+  }, [audio]);
   useLayoutEffect(() => () => {
     alive.current = false;
     stopListening();

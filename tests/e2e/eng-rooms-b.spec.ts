@@ -64,6 +64,19 @@ test('Hardware earns its stamp after hearing both paths and keeps the transport 
   expect(await roomStamp(page, 'exhibit.hardware')).toBe(earned);
 });
 
+test('Lossy waits to reveal the comparison when the encoded version is played first', async ({ page }) => {
+  await page.goto('/en/museum/lossy');
+  await expect(page.getByTestId('lossy-full')).toBeAttached({ timeout: 45_000 });
+  const play = page.locator('.lc__play');
+  const reveal = page.locator('.lossy-b-opener .predict__reveal');
+  await page.getByRole('radio', { name: /Hear the encoded version/ }).click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(400);
+  await expect(reveal).toHaveCount(0);
+  await page.getByRole('radio', { name: /Hear the master/ }).click();
+  await expect(reveal).toContainText('changed most', { timeout: 20_000 });
+});
+
 test('Lossy earns its stamp by playing two encoded bitrates', async ({ page }) => {
   await page.goto('/en/museum/lossy');
   await page.getByRole('button', { name: 'In the high shimmer' }).click();

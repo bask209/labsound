@@ -345,12 +345,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       if (cmp !== full) loopExcerpt(engine, [{ frames: cmp.ref[0].length, sampleRate: cmp.sampleRate }]);
       engine.switchTo(slotRef.current === 'R' && !cmp.residual ? 'A' : slotRef.current);
       loaded.current = { cmp, rg };
-      let previousPosition: number | null = null;
+      let previousSlot: string | null = null;
+      let previousFrame = 0;
       unsub.current = engine.onState((x) => {
         stRef.current = x; setSt({ ...x });
         if (x.status === 'playing') setPlayed(true);
-        const position = x.status === 'playing' && x.activeSlot === 'B' ? x.positionFrames : null;
-        if (clip && variant && position !== null && previousPosition !== null && position > previousPosition) {
+        const slot = x.status === 'playing' ? x.activeSlot : null;
+        const advanced = slot === previousSlot && x.positionFrames > previousFrame;
+        if (advanced && slot === 'B') {
           const first = heard.current;
           if (!first || first.clip !== clip.id) heard.current = { clip: clip.id, variant };
           else if (first.variant.effectiveFileBitrateBps !== variant.effectiveFileBitrateBps) {
@@ -358,13 +360,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             stampRoom('exhibit.lossy');
           }
         }
-        previousPosition = position;
-        if (clip && x.status === 'playing' && (x.activeSlot === 'A' || x.activeSlot === 'B')) {
+        if (advanced && (slot === 'A' || slot === 'B')) {
           const h = heardSlots.current;
           if (h.clip !== clip.id) { h.clip = clip.id; h.a = false; h.b = false; setHeardBoth(false); }
-          if (x.activeSlot === 'A') h.a = true; else h.b = true;
+          if (slot === 'A') h.a = true; else h.b = true;
           if (h.a && h.b) setHeardBoth(true);
         }
+        previousSlot = slot;
+        previousFrame = x.positionFrames;
       });
     }
     return engine;

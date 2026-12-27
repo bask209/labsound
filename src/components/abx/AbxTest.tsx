@@ -209,9 +209,8 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
     } catch { /* ignore */ }
     return () => {
-      alive.current = false; unsub.current?.(); unsubscribeVersion();
+      unsub.current?.(); unsubscribeVersion();
       void clientPromise.current?.then(client => client.dispose());
-      releaseRun();
     };
   }, []);
   // Each trial is a new heading element, so focusing it announces the new number even if the old one had focus.
@@ -383,6 +382,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       // effect: Preact runs those cleanups after paint, when the panel is already gone.
       releaseSlots();
       if (files && owner.current) discardAbxResume(owner.current.id);
+      releaseRun();
     };
   }, []);
   async function liveChannels(): Promise<number> {
@@ -600,11 +600,11 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     }
   }
 
-  // Read through a ref: the keyboard listener is re-registered only after Preact's effects run, so a fast second
-  // key press would otherwise see the previous render's playing/pad state (Space replaying instead of pausing).
+  // Read the current transport state after async slot loading.
   const transportNow = useRef({ playing, activePad });
   transportNow.current = { playing, activePad };
   async function play(slot: 'A' | 'B' | 'X') {
+    if (!alive.current) return;
     const sess = session.current, run = owner.current;
     if (!run || run.writing || answering.current || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
     // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
@@ -832,7 +832,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   }
 
   // Shortcuts apply only to the trial and never to other controls, dialogs or consumed events (audit M10).
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (phase !== 'trial') return;
     const onKey = (e: KeyboardEvent) => {
       const action = trialShortcut(e, root.current);

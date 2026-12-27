@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed, pathFor } from '../../lib/i18n';
 import type { RecordingProvenance } from '../../lib/provenance/recording';
@@ -23,7 +23,7 @@ export default function ProvenancePanel({ locale, audio, analyze, onResult }: Pr
   const cv = useRef<HTMLCanvasElement>(null);
   const request = useRef<AbortController | null>(null);
   const [error, setError] = useState(false);
-  useEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => () => request.current?.abort(), []);
 
   async function run() {
     const controller = new AbortController();
