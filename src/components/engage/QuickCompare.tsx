@@ -15,6 +15,7 @@ import { translate, pathFor } from '../../lib/i18n';
 import { loadManifest, variantUrl, type Clip, type Variant } from '../../lib/state/library';
 import { estimateLag } from '../../lib/alignment/xcorr';
 import { AnalysisClient } from '../../lib/worker-client';
+import { getAudioContext } from '../../lib/state/audio';
 import { getEngine } from '../../lib/state/session';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 
@@ -148,6 +149,13 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   // Fetch and decode (not sound) once the card is near the screen, so the first press feels instant.
   useEffect(() => {
     const el = root.current;
+    const island = el?.closest<HTMLElement>('astro-island');
+    const early = island?.dataset.early;
+    if (early === 'A' || early === 'B') {
+      delete island!.dataset.early;
+      el!.querySelectorAll('[data-qc-play]').forEach((b) => b.removeAttribute('aria-busy'));
+      setWanted(early); setVisible(true);
+    }
     if (!el || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
     const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { setVisible(true); io.disconnect(); } }, { rootMargin: '300px' });
     io.observe(el);
@@ -176,7 +184,8 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   useEffect(() => { if (ready && wanted) { const s = wanted; setWanted(null); void press(s); } }, [ready, wanted]);
 
   async function press(side: Side) {
-    if (!ready) { setWanted(side); setVisible(true); return; }
+    // Open the audio session inside the gesture: the clip may be ready only after the browser stops counting this press.
+    if (!ready) { void getAudioContext().catch(() => {}); setWanted(side); setVisible(true); return; }
     if (now === side) { stop(); return; }
     setHeard((h) => ({ ...h, [side]: true }));
     await hear(side);

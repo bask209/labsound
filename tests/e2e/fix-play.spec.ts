@@ -129,3 +129,17 @@ test('My Results: real game titles, scores before the passport on phones, compac
   await page.waitForTimeout(500);
   expect(errors.filter((e) => /Content Security Policy|inline style/i.test(e))).toEqual([]);
 });
+
+test('QuickCompare: a press before its script has loaded still plays', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route(/QuickCompare[^/]*\.js/, async (route) => { await held; await route.continue(); });
+  await page.goto('/en');
+  const pad = page.locator('[data-qc-play=A]');
+  await pad.scrollIntoViewIfNeeded();
+  await pad.click();
+  await expect(pad).toHaveAttribute('aria-busy', 'true');
+  release();
+  await expect(pad).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  await expect(pad).not.toHaveAttribute('aria-busy', 'true');
+});

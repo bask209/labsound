@@ -111,6 +111,11 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <slot name="head" />
     <script is:inline>
       try { var t = localStorage.getItem('labsound.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+      // A press on the A/B demo before its script has loaded is kept on the island and played as soon as it is ready.
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-qc-play]'), i = b && b.closest('astro-island[ssr]');
+        if (i) { i.dataset.early = b.dataset.qcPlay; b.setAttribute('aria-busy', 'true'); }
+      }, true);
     </script>
   </head>
   <body data-locale={locale} data-route={routeId}>
