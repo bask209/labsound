@@ -1501,6 +1501,7 @@ test.describe('A6 regressions (Opus)', () => {
     await page.goto('/es/museo/universo-de-frecuencias');
     await page.locator('.fu').scrollIntoViewIfNeeded();
     const play = page.locator('.clip-player__play').first();
+    await expect(page.locator('.sx__bar .seg button').first()).toBeEnabled({ timeout: 30_000 }); // its first seconds alone would repeat until Stop
     await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     const dock = page.locator('.clip-dock');

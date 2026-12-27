@@ -896,7 +896,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 @media (prefers-reduced-motion: reduce) { .dv__full, .dv__eff { transition: none; } }
 .dv__verdict { min-block-size: 3lh; }
 @media (max-width: 600px) { .dv__verdict { min-block-size: 5lh; } }
-:is(#dv-clip, #fu-clip) { inline-size: 20rem; max-inline-size: 100%; }
+:is(#dv-clip, #fu-clip) { inline-size: min(20rem, 100vw - 5rem); max-inline-size: 100%; }
 .dv__fig { margin: 0; display: grid; gap: var(--s-2); }
 /* Masking map */
 .mm { display: grid; gap: var(--s-4); }
@@ -1450,7 +1450,10 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .clip-load p { margin: 0; font-weight: 650; color: var(--ink); }
 .clip-load .btn { min-height: 44px; }
 .room-play__action .clip-load { flex: 1 1 9rem; inline-size: auto; min-block-size: 3.4em; }
-.fu .room-play__action .clip-load { min-block-size: 2.1em; }
+/* Over the top of the map, which is empty until the recording is here: it takes no room of its own. */
+.fu .room-play__visual { position: relative; }
+.fu .clip-load { position: absolute; inset: 0 0 auto; z-index: 6; min-block-size: 0; background: var(--paper); pointer-events: none; }
+.fu .clip-load .btn { pointer-events: auto; }
 .lossy-b-sizes meter::-webkit-meter-bar { background: var(--wall); border: 1px solid var(--line-strong); }
 .lossy-b-sizes meter::-webkit-meter-optimum-value { background: var(--data-a); }
 .lossy-b-sizes meter::-moz-meter-bar { background: var(--data-a); }

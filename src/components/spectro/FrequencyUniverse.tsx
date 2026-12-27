@@ -45,12 +45,11 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   // Only the whole recording is drawn: a map of its first seconds would mislead.
   const audio = load.full;
   const playing = useRef(false);
-  const [sounding, setSounding] = useState(false);
+  const [engaged, setEngaged] = useState(false);
   // The first seconds can be heard before that; the whole recording takes over at the next Play.
   const latest = useMemo<DecodedAudio | null>(() => load.full ?? (load.prefix && { ...load.prefix, sourceId: 'prefix' }), [load.full, load.prefix]);
-  const audible = useHeld(latest, sounding);
+  const audible = useHeld(latest, engaged);
   const excerpt = audible?.sourceId === 'prefix' ? audible.frames / audible.sampleRate : null;
-  useEffect(() => onPosition((_time, active) => setSounding(active)), []);
   useEffect(() => {
     setReveal(undefined);
     if (!audio) return;
@@ -68,11 +67,10 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
     <div class="fu">
       <RoomOpening locale={locale} question={t('engRoomsA.uQuestion')} correct="bright"
         options={[{ id: 'bright', label: t('engRoomsA.uBright') }, { id: 'high', label: t('engRoomsA.uHigh') }]}
-        reveal={reveal} action={<>
-          {clip && audible ? <ClipPlayer locale={locale} audio={audible} label={t(`samples.${clip.id}`)}
-            loopSec={excerpt ? [0, excerpt] : null} />
-            : <ClipPlayerWaiting locale={locale} seconds={clip && clip.source.frames / clip.source.sampleRate} />}
-          <ClipLoadStatus locale={locale} load={load} waiting={audible !== latest} /></>}>
+        reveal={reveal} action={clip && audible
+          ? <ClipPlayer locale={locale} audio={audible} label={t(`samples.${clip.id}`)} loopSec={excerpt ? [0, excerpt] : null} onEngaged={setEngaged} />
+          : <ClipPlayerWaiting locale={locale} seconds={clip && clip.source.frames / clip.source.sampleRate} />}>
+        <ClipLoadStatus locale={locale} load={load} waiting={audible !== latest} />
         <SpectroExplorer locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} clipId={s.clip}
           log={s.settings.log} dbMin={s.settings.dbMin} dbMax={s.settings.dbMax}
           onExplore={(point) => record(t('engRoomsA.uProbe', { point }))} />
@@ -84,6 +82,7 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
             if (playing.current) stopAll();
             publishPosition(0, false);
             setCursor(null);
+            setEngaged(false);
             setS({ ...s, clip: e.currentTarget.value });
           }}>
             <ClipOptions clips={clips} locale={locale} />

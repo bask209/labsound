@@ -405,3 +405,35 @@ test('hardware: Play pressed just as the whole recording replaces its first seco
   await expect(exhibit.locator('button[aria-pressed].btn--solid').first()).toHaveAttribute('aria-pressed', 'true');
   await expect(exhibit.getByRole('alert')).toHaveCount(0);
 });
+
+test('frequency: the whole recording arriving between the press on Play and its sound leaves Play in charge', async ({ page }) => {
+  await gate(page, MASTER, 600_000);
+  await page.addInitScript(() => {
+    const resume = AudioContext.prototype.resume;
+    AudioContext.prototype.resume = async function () {
+      await new Promise<void>((resolve) => { (window as any).__start = resolve; });
+      return resume.call(this);
+    };
+    // Every context starts suspended, as on a phone before the first tap.
+    Object.defineProperty(AudioContext.prototype, 'state', { get() { return (window as any).__started ? 'running' : 'suspended'; } });
+  });
+  await page.goto('/en/museum/frequency-universe');
+  const play = page.locator('.clip-player__play');
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  await play.click();
+  await expect.poll(() => page.evaluate(() => typeof (window as any).__start)).toBe('function');
+  await release(page);
+  await expect(page.locator('.sx__bar .seg button').first()).toBeEnabled({ timeout: 30_000 });
+  await page.evaluate(() => { (window as any).__started = true; (window as any).__start(); });
+  await pressed(play);
+  await expect(page.locator('.fu')).toContainText('Full recording ready');
+  await page.waitForTimeout(2600);
+  await pressed(play);
+  await play.click();
+  await pressed(play, 'false');
+  const types = (await transport(page)).map(({ type }) => type);
+  expect(types.lastIndexOf('pause')).toBeGreaterThan(types.lastIndexOf('play'));
+  await play.click();
+  await pressed(play);
+  expect(await loadedSeconds(page, 0)).toBeGreaterThan(11.5);
+});
