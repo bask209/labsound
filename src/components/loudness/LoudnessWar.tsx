@@ -196,7 +196,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
           <select id="lw-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
         <div class="field lw__drive"><label for="lw-drive">{t('loudness.warDrive')}</label>
           <div class="room-range"><input id="lw-drive" type="range" min="0" max="18" step="1" value={pending} aria-valuetext={`${formatFixed(pending, 0, locale)} dB`}
-            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setDrive(+(e.target as HTMLInputElement).value)} /><output for="lw-drive">{formatFixed(pending, 0, locale)} dB</output></div></div>
+            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setDrive(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="lw-drive">{formatFixed(pending, 0, locale)} dB</output></div></div>
         <label class="lw__switch"><input type="checkbox" role="switch" aria-describedby="lw-norm-hint" checked={norm} onChange={(e) => setNorm((e.target as HTMLInputElement).checked)} /> <span>{t('loudness.warNorm')}</span></label>
       </div>
       <p class="small lw__hint" id="lw-norm-hint">{t('loudness.warNormHint')} {t('loudness.warDragHint')}</p>

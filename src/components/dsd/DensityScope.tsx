@@ -136,9 +136,9 @@ export default function DensityScope({ locale }: { locale: Locale }) {
       <p class="small room-key-hint" id="fmt-dsd-keys">{t('fmt.dsd.keys')}</p>
       <div class="lw__controls fz__controls">
         <div class="field"><label for="fmt-dsd-a">{t('fmt.dsd.amp')}</label>
-          <div class="room-range"><input id="fmt-dsd-a" type="range" min="0" max="0.5" step="0.01" value={amp} onInput={(e) => setAmp(+(e.target as HTMLInputElement).value)} /><output for="fmt-dsd-a">{formatFixed(amp, 2, locale)}</output></div></div>
+          <div class="room-range"><input id="fmt-dsd-a" type="range" min="0" max="0.5" step="0.01" value={amp} onInput={(e) => setAmp(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="fmt-dsd-a">{formatFixed(amp, 2, locale)}</output></div></div>
         <div class="field"><label for="fmt-dsd-p">{t('fmt.dsd.period')}</label>
-          <div class="room-range"><input id="fmt-dsd-p" type="range" min="48" max="768" step="1" value={period} onInput={(e) => setPeriod(+(e.target as HTMLInputElement).value)} /><output for="fmt-dsd-p">{formatNumber(period, locale)}</output></div></div>
+          <div class="room-range"><input id="fmt-dsd-p" type="range" min="48" max="768" step="1" value={period} onInput={(e) => setPeriod(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="fmt-dsd-p">{formatNumber(period, locale)}</output></div></div>
         <div class="seg" role="group" aria-label={t('dsd.order')}>
           {([1, 2] as const).map((o) => <button type="button" aria-pressed={order === o} onClick={() => setOrder(o)}>{t(`dsd.order${o}`)}</button>)}
         </div>

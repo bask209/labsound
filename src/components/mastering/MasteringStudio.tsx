@@ -204,7 +204,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const crestChange = crestBefore == null || crestAfter == null ? 0 : crestAfter - crestBefore;
   const sl = (id: string, label: string, v: number, min: number, max: number, step: number, on: (v: number) => void, disabled = false, unit = 'dB') => (
     <div class="field ms__ctl"><label for={id}>{label}</label>
-      <div class="room-range"><input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /><output for={id}>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</output></div></div>
+      <div class="room-range"><input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for={id}>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</output></div></div>
   );
   const sw = (label: string, v: boolean, on: (v: boolean) => void) => <label class="lw__switch"><input type="checkbox" checked={v} onChange={(e) => on((e.target as HTMLInputElement).checked)} /> <span>{label}</span></label>;
   const row = (label: string, f: (m: GainStagingMeasurement) => string) => r && <tr><th scope="row">{label}</th><td>{f(r.staging.input)}</td><td>{f(r.staging.output)}</td></tr>;

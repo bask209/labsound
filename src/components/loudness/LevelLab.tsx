@@ -198,7 +198,7 @@ export default function LevelLab({ locale }: { locale: Locale }) {
       </div>
       <div class="ll__controls">
         <div class="field ll__gain"><label for="ll-gain">{t('loudness.labGain')}</label>
-          <div class="room-range"><input id="ll-gain" type="range" min={GAIN_MIN} max={GAIN_MAX} step="1" value={gain} aria-valuetext={gainText} onInput={(e) => setGain(+(e.target as HTMLInputElement).value)} /><output for="ll-gain">{gainText}</output></div></div>
+          <div class="room-range"><input id="ll-gain" type="range" min={GAIN_MIN} max={GAIN_MAX} step="1" value={gain} aria-valuetext={gainText} onInput={(e) => setGain(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="ll-gain">{gainText}</output></div></div>
         <div class="field"><span class="label" id="ll-mode">{t('loudness.labModeLabel')}</span>
           <div class="seg" role="group" aria-labelledby="ll-mode">
             {(['limit', 'clip'] as const).map((m) => <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(m === 'limit' ? 'loudness.labModeLimit' : 'loudness.labModeClip')}</button>)}

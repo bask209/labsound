@@ -243,7 +243,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
               <span>{t('fourier.ui.speed')}</span>
               <span class="room-range"><input type="range" min={0} max={SPEEDS.length - 1} step={1} value={speed}
                 aria-valuetext={t('fourier.ui.speedValue', { value: formatNumber(SPEEDS[speed], locale) })}
-                onInput={(e) => setSpeed(+(e.target as HTMLInputElement).value)} /><output>{t('fourier.ui.speedValue', { value: formatNumber(SPEEDS[speed], locale) })}</output></span>
+                onInput={(e) => setSpeed(+(e.target as HTMLInputElement).value)} /><output aria-live="off">{t('fourier.ui.speedValue', { value: formatNumber(SPEEDS[speed], locale) })}</output></span>
             </label>}
           </div>
           {mode === '2d' && <p class="ff__readout" aria-live="polite" data-focus={fp ? fp.n : undefined}>{readout}</p>}
@@ -287,7 +287,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           {mix.shape !== 'sine' && (
             <div class="field">
               <label for="ff-count">{t('fourier.count')}</label>
-              <div class="room-range"><input id="ff-count" type="range" min={mix.shape === 'custom' ? partials.at(-1)?.n ?? 1 : 1} max={MAX_H} value={mix.shape === 'custom' ? shown : mix.count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="ff-count">{mix.count}</output></div>
+              <div class="room-range"><input id="ff-count" type="range" min={mix.shape === 'custom' ? partials.at(-1)?.n ?? 1 : 1} max={MAX_H} value={mix.shape === 'custom' ? shown : mix.count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="ff-count">{mix.count}</output></div>
             </div>
           )}
           <div class="ff__faders">
@@ -310,7 +310,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
                     <span>{t('fourier.harmonicN', { n: p.n })}</span>
                     <span class="room-range"><input type="range" min={-Math.PI} max={Math.PI} step={Math.PI / 36} value={p.phase} aria-label={t('fourier.harmonicPhase', { n: p.n })}
                       aria-valuetext={`${formatFixed(p.phase, 3, locale)} rad`} onInput={(e) => setPhase(p.n - 1, +(e.target as HTMLInputElement).value)} />
-                    <output>{formatFixed(p.phase, 2, locale)} rad</output></span>
+                    <output aria-live="off">{formatFixed(p.phase, 2, locale)} rad</output></span>
                   </label>
                 ))}
               </div>
@@ -319,7 +319,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
           <div class="ff__listen">
             <div class="field">
               <label for="ff-f0">{t('fourier.f0')}</label>
-              <div class="room-range"><input id="ff-f0" type="range" min={55} max={880} step={1} value={mix.f0} onInput={(e) => setMix({ ...mix, f0: +(e.target as HTMLInputElement).value })} /><output for="ff-f0">{formatNumber(mix.f0, locale)} Hz</output></div>
+              <div class="room-range"><input id="ff-f0" type="range" min={55} max={880} step={1} value={mix.f0} onInput={(e) => setMix({ ...mix, f0: +(e.target as HTMLInputElement).value })} /><output aria-live="off" for="ff-f0">{formatNumber(mix.f0, locale)} Hz</output></div>
             </div>
             {understand && <p class="small ff__stats">{t('fourier.ui.stats', { count: partials.length, hz: formatNumber(highest, locale) })}</p>}
             <div class="cluster"><button type="button" class="btn" onClick={reset}>{t('common.reset')}</button></div>

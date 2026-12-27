@@ -125,7 +125,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
           <select id="dv-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
         <div class="field lw__drive"><label for="dv-att">{t('hardware.dvAtt')}</label>
           <div class="room-range"><input id="dv-att" type="range" min="0" max="72" step="6" value={pending} aria-valuetext={`−${formatFixed(pending, 0, locale)} dB`}
-            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setAtt(+(e.target as HTMLInputElement).value)} /><output for="dv-att">{formatFixed(-pending, 0, locale)} dB</output></div></div>
+            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setAtt(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dv-att">{formatFixed(-pending, 0, locale)} dB</output></div></div>
         <fieldset class="dv__bits"><legend>{t('hardware.dvBits')}</legend>
           {[16, 24].map((b) => <label><input type="radio" name="dv-bits" checked={bits === b} onChange={() => setBits(b)} /> {b}-bit</label>)}</fieldset>
         <label class="lw__switch"><input type="checkbox" checked={dither} onChange={(e) => setDither((e.target as HTMLInputElement).checked)} /> <span>{t('hardware.dvDither')}</span></label>

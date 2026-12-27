@@ -50,7 +50,7 @@ export default function GibbsPanel({ locale }: { locale: Locale }) {
     <div class="gibbs">
       <div class="field">
         <label for="gibbs-n">{t('fourier.count')}</label>
-        <div class="room-range"><input id="gibbs-n" type="range" min={1} max={200} value={count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output for="gibbs-n">{count}</output></div>
+        <div class="room-range"><input id="gibbs-n" type="range" min={1} max={200} value={count} onInput={(e) => setCount(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="gibbs-n">{count}</output></div>
       </div>
       <canvas ref={canvas} class="ff__plot" role="img" aria-describedby={limitId} aria-label={t('fourier.gibbsReadout', { count, value: formatFixed(data.pct, 2, locale) })} />
       {atLeast(depth, 'understand')

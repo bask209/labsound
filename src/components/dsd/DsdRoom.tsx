@@ -170,9 +170,9 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <p>{t('dsd.microIntro')}</p>
         <div class="lw__controls">
           <div class="field"><label for="dsd-zoom">{t('dsd.zoom')}</label>
-            <div class="room-range"><input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /><output for="dsd-zoom">{ZOOMS[zoom].toLocaleString(locale)} · {fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0)} µs</output></div></div>
+            <div class="room-range"><input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dsd-zoom">{ZOOMS[zoom].toLocaleString(locale)} · {fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0)} µs</output></div></div>
           <div class="field"><label for="dsd-pos">{t('dsd.pos')}</label>
-            <div class="room-range"><input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /><output for="dsd-pos">{fmt(posUs, 0)} µs</output></div></div>
+            <div class="room-range"><input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dsd-pos">{fmt(posUs, 0)} µs</output></div></div>
         </div>
         <canvas ref={micro} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.microChart')} />
         <p class="small"><span class="k k--a">{t('dsd.legendBits')}</span> · <span class="k k--b">{t('dsd.legendDensity')}</span></p>
@@ -196,7 +196,7 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <p>{t('dsd.makeIntro')}</p>
         <div class="lw__controls">
           <div class="field"><label for="dsd-lvl">{t('dsd.level')}</label>
-            <div class="room-range"><input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /><output for="dsd-lvl">{fmt(lvl, 2)}</output></div></div>
+            <div class="room-range"><input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dsd-lvl">{fmt(lvl, 2)}</output></div></div>
           <fieldset class="dv__bits"><legend>{t('dsd.order')}</legend>
             {([1, 2] as const).map((o) => <label><input type="radio" name="dsd-order" checked={order === o} onChange={() => setOrder(o)} /> {t(`dsd.order${o}`)}</label>)}</fieldset>
         </div>

@@ -190,7 +190,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <span class="st__head">◡</span>
         </div>
         <label class="field"><span class="label">{t('stereo.balance')}</span>
-          <span class="room-range"><input type="range" aria-label={t('stereo.balance')} min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /><output>{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span></label>
+          <span class="room-range"><input type="range" aria-label={t('stereo.balance')} min={-1} max={1} step={0.05} value={p.b} onInput={(e) => balance(e.currentTarget.valueAsNumber)} /><output aria-live="off">{p.b === 0 ? t('stereo.centre') : p.b < 0 ? `${t('stereo.left')} ${formatFixed(-p.b * 100, 0, locale)} %` : `${t('stereo.right')} ${formatFixed(p.b * 100, 0, locale)} %`}</output></span></label>
         <p class="small st__gesture">{t('engRoomsA.sDrag')}</p>
       </RoomOpening>
       <div class="st__left">
@@ -202,7 +202,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
         {clip?.native?.channels === 1 && <p class="small note">{clip.concept[locale]}</p>}
         <ClipCredit clip={clip} locale={locale} />
         <label class="field"><span class="label">{t('stereo.width')}</span>
-          <span class="room-range"><input type="range" aria-label={t('stereo.width')} min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /><output>{formatFixed(p.w * 100, 0, locale)} %</output></span></label>
+          <span class="room-range"><input type="range" aria-label={t('stereo.width')} min={0} max={1.8} step={0.05} value={p.w} onInput={(e) => setP({ ...p, w: +(e.target as HTMLInputElement).value })} /><output aria-live="off">{formatFixed(p.w * 100, 0, locale)} %</output></span></label>
         <label class="if__check"><input type="checkbox" checked={p.inv} onChange={(e) => setP({ ...p, inv: (e.target as HTMLInputElement).checked })} /> {t('stereo.invert')}</label>
         <label class="if__check"><input type="checkbox" checked={p.mono} onChange={(e) => setP({ ...p, mono: (e.target as HTMLInputElement).checked })} /> {t('stereo.monoTry')}</label>
         {p.mono && <p class="small note">{t('stereo.monoWarn')}</p>}
@@ -229,7 +229,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
         {whole && <details class="spatial__data"><summary>{text.stereoValues}</summary>
           <label class="field">{text.stereoSample}
             <span class="room-range"><input type="range" min={0} max={Math.min(TRAIL_SIZE, whole.audio.frames) - 1}
-              value={offset} onInput={(e) => inspect(e.currentTarget.valueAsNumber)} /><output>{formatNumber(offset, locale)}</output></span>
+              value={offset} onInput={(e) => inspect(e.currentTarget.valueAsNumber)} /><output aria-live="off">{formatNumber(offset, locale)}</output></span>
           </label>
           <button type="button" class="btn btn--small" onClick={() => inspect(offset)}>{text.stereoInspect}</button>
           <button type="button" class="btn btn--small" onClick={exportWindow}>{text.csv}</button>

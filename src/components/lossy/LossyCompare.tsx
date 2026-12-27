@@ -485,7 +485,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
               <div class="lc__residual">
                 <div class="field">
                   <label for="lc-rg">{t('lossy.residualGain')}</label>
-                  <div class="room-range"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => changeResidualGain(+(e.target as HTMLInputElement).value)} /><output for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
+                  <div class="room-range"><input id="lc-rg" type="range" min={0} max={Math.max(0, maxResidualGain)} step={1} value={rg} onInput={(e) => changeResidualGain(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="lc-rg">{formatDb(rg, 'dB', locale, 0)}</output></div>
                 </div>
               </div>
             )}
@@ -569,7 +569,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
                   </div>
                   <label class="field lc__wipe-range"><span class="label">{t('lossy.wipeLabel')}</span>
                     <span class="room-range"><input type="range" min={0} max={100} step={1} value={wipe} onInput={(e) => setWipe(+(e.target as HTMLInputElement).value)}
-                      aria-valuetext={t('lossy.wipeValue', { a: Math.round(wipe), b: 100 - Math.round(wipe) })} /><output>{formatNumber(wipe, locale)} %</output></span></label>
+                      aria-valuetext={t('lossy.wipeValue', { a: Math.round(wipe), b: 100 - Math.round(wipe) })} /><output aria-live="off">{formatNumber(wipe, locale)} %</output></span></label>
                   <figcaption class="small">{t('lossy.wipeNote')}</figcaption>
                 </figure>
               ) : (

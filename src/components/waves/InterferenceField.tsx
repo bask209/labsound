@@ -226,7 +226,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
               </div>
             </div>
             <label class="field"><span class="label">{t('waves.frequency')}</span>
-              <span class="room-range"><input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /><output>{formatNumber(f, locale)} Hz</output></span></label>
+              <span class="room-range"><input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /><output aria-live="off">{formatNumber(f, locale)} Hz</output></span></label>
             <p class="small" data-depth-min="understand">λ = {formatFixed(lambda, 2, locale)} m</p>
             <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
             <dl class="readouts" aria-live="polite">
