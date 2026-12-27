@@ -90,15 +90,13 @@
 .ff__caption { font-size: var(--step--1); color: var(--ink-2); margin-top: var(--s-3); }
 .ff__mixer { display: flex; flex-direction: column; gap: var(--s-4); }
 .ff__mixer h3 { margin: 0; }
-.ff__row { display: flex; align-items: center; gap: var(--s-3); }
-.ff__row output { min-width: 10ch; white-space: nowrap; text-align: right; font-weight: 700; }
 .ff__faders { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 8px 4px; }
 .ff__fader { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .ff__fader input[type='range'] { writing-mode: vertical-lr; direction: rtl; width: 44px; height: 106px; min-height: 0; margin: 0; accent-color: var(--room); }
 .ff__fader span { font-size: .75rem; color: var(--ink-2); }
 .ff__phases summary { cursor: pointer; font-weight: 700; }
 .ff__phase-grid { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
-.ff__phase-grid label { display: grid; grid-template-columns: 9ch 1fr 5ch; gap: var(--s-2); align-items: center; font-size: var(--step--1); }
+.ff__phase-grid label { display: grid; grid-template-columns: 9ch minmax(0, 1fr); gap: var(--s-2); align-items: center; font-size: var(--step--1); }
 .ff__listen { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-3); }
 .ff__plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); margin-top: var(--s-5); }
 .ff__plots.ff__plots--wide { grid-template-columns: minmax(0, 1fr); }
@@ -118,8 +116,8 @@
 .ff__play { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; padding-inline: 16px 20px; }
 .ff__play-icon { width: 12px; height: 14px; flex: none; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .ff__play-icon[data-state='pause'] { clip-path: none; background: none; box-sizing: border-box; border-inline: 4px solid currentColor; }
-.ff__speed { display: inline-flex; align-items: center; gap: var(--s-3); font-size: var(--step--1); font-weight: 650; flex: 1 1 220px; }
-.ff__speed input { flex: 1; min-width: 100px; accent-color: var(--room); }
+.ff__speed { display: grid; align-items: center; gap: var(--s-3); font-size: var(--step--1); font-weight: 650; flex: 1 1 220px; }
+.ff__speed input { accent-color: var(--room); }
 .ff__readout { margin: var(--s-3) 0 0; min-height: 2.8em; font-weight: 650; font-variant-numeric: tabular-nums; }
 .ff__readout[data-focus] { color: var(--ink); }
 .ff__stats { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -203,7 +201,7 @@ table.data.qc__table td:last-child { text-align: right; }
 /* ---------- Lossy comparison ---------- */
 .lc { display: grid; gap: var(--s-5); }
 .lc__controls { display: flex; flex-wrap: wrap; gap: var(--s-4); }
-.lc__controls .field { min-width: 220px; }
+.lc__controls .field { min-width: min(100%, 220px); }
 .lc__first { font-weight: 700; }
 .lc__deck { position: sticky; top: calc(var(--header-h) + 8px); z-index: 5; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow-lift); padding: var(--s-4); display: grid; grid-template-columns: auto 1fr; gap: var(--s-3) var(--s-4); align-items: center; }
 .lc__deck > p, .lc__residual { grid-column: 1 / -1; margin: 0; }
@@ -815,7 +813,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__flow { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--s-3); align-items: center; }
 .ll__flow figure { margin: 0; } .ll__flow figcaption { font-weight: 700; margin-bottom: var(--s-2); }
 .ll__arrow { font: 800 var(--step-1) var(--font-display); color: var(--uv); }
-.ll__orders { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-2); }
+.ll__orders { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-2); }
 .ll__bar { position: relative; height: 170px; border: 0; border-radius: 18px; background: var(--paper); color: var(--ink); display: grid; align-content: end; justify-items: center; padding: 10px; overflow: hidden; cursor: pointer; font: inherit; box-shadow: inset 0 0 0 2px var(--line); }
 .ll__bar[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--uv); }
 .ll__fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, var(--lemon), var(--tangerine)); transition: height .35s var(--ease); }
@@ -910,15 +908,15 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .dsd .k--a::before { background: var(--data-a); }
 .dsd .k--b::before { height: 0; border-top: 3px solid var(--data-b); }
 .dsd .k--c::before { background: var(--data-c); opacity: 0.35; }
-.dsd__facts { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.dsd__facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 @media (max-width: 640px) { .dsd__plot { aspect-ratio: 4 / 3; } }
 
 /* Mastering Studio */
 .ms { display: grid; gap: var(--s-4); }
 .ms__top { align-items: end; }
-.ms__rack { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--s-3); counter-reset: stage; }
+.ms__rack { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s-3); counter-reset: stage; }
 .ms__rack > li { counter-increment: stage; }
-.ms__rack fieldset { height: 100%; margin: 0; display: grid; gap: var(--s-2); align-content: start; border: 2px solid var(--data-grid); border-radius: var(--radius-panel, 12px); padding: var(--s-3); }
+.ms__rack fieldset { min-inline-size: 0; height: 100%; margin: 0; display: grid; gap: var(--s-2); align-content: start; border: 2px solid var(--data-grid); border-radius: var(--radius-panel, 12px); padding: var(--s-3); }
 .ms__rack legend { font-weight: 700; padding: 0 .3em; }
 .ms__rack legend::before { content: counter(stage) ' '; color: var(--room); }
 .ms__ctl input[type='range'] { width: 100%; }
@@ -1401,7 +1399,7 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .perception-b-notes[data-revealed='true'] span:last-child { align-self: start; }
 .perception-b-practice a { display: inline-flex; align-items: center; min-height: 44px; }
 .lossy-b-opener .lc__deck {
-  position: static; padding: 0; border: 0; box-shadow: none; background: transparent;
+  position: relative; top: auto; padding: 0; border: 0; box-shadow: none; background: transparent;
   grid-template-columns: minmax(108px, 1fr) minmax(0, 2fr); z-index: auto;
 }
 .lossy-b-opener .lc__play { min-height: 50px; padding-inline: 10px; }
@@ -1494,3 +1492,36 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .room-body > .room-section.room-opener:first-child .room-play :is(.clip-player, .readouts > div),
 .room-body > .room-section.rooms-b-stage:first-child .rooms-b-opener .lc__deck { box-shadow: none; }
 .room-opener .if .readouts > div { background: var(--wall); }
+
+.room-body .room-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(42%, 10ch);
+  align-items: center;
+  gap: var(--s-2);
+  inline-size: min(100%, 28rem);
+  min-block-size: 44px;
+}
+.room-body .room-range output {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step--1);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.room-body input[type='range']:not(.ff__fader input) { min-inline-size: 0; min-block-size: 44px; margin: 0; }
+.room-body .lw__controls > .field:has(.room-range) { flex: 1 1 14rem; min-inline-size: 0; }
+.room-body :is(.if__check, .fu__check, .dv__bits label) { min-block-size: 44px; padding: 4px 8px; }
+.room-body :is(.if__check, .fu__check) input { flex: none; }
+.room-body .dv__bits { flex-wrap: wrap; gap: 0 var(--s-2); }
+@media (max-width: 380px) {
+  .room-body .ms__table { table-layout: fixed; }
+  .room-body .ms__table :is(th, td) { padding-inline: .25em; overflow-wrap: anywhere; }
+}
+
+/* The Lab has no reading depth, so only rooms hold back the spectrogram's method notes at Explore. */
+html:not([data-depth='understand']):not([data-depth='investigate']) .room-body .spectro__method { display: none; }
+/* Keyboard hints float over the content, so that showing or hiding one never moves what is about to be clicked. */
+.room-key-scope:not(.lc__deck) { position: relative; }
+.room-key-hint { display: none; position: absolute; z-index: 6; margin: 0; padding: 6px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-lift); pointer-events: none; }
+.room-key-scope:has(.room-key-target:focus-visible) .room-key-hint { display: block; }
+.lc__deck > .lc__keys { top: 100%; inset-inline-start: 0; }
