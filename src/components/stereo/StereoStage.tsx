@@ -179,8 +179,8 @@ export default function StereoStage({ locale }: { locale: Locale }) {
         reveal={!heard ? undefined : cancelled !== undefined && p.inv && p.mono
           ? cancelled === -Infinity ? t('engRoomsA.sCancelAll') : t('engRoomsA.sCancel', { db: formatFixed(-cancelled, 1, locale) })
           : moved === undefined ? undefined : t('engRoomsA.sReveal', {
-            quieter: t(moved > 0 ? 'stereo.left' : 'stereo.right').toLowerCase(),
-            louder: t(moved > 0 ? 'stereo.right' : 'stereo.left').toLowerCase(),
+            quieter: t(moved > 0 ? 'engRoomsA.sLeft' : 'engRoomsA.sRight'),
+            louder: t(moved > 0 ? 'engRoomsA.sRight' : 'engRoomsA.sLeft'),
           })}
         action={<RoomPlayButton play={t('stereo.play')} stop={t('waves.stop')} disabled={!whole || busy} playing={playing} onClick={toggle} />}>
         <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}

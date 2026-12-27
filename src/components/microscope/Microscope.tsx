@@ -23,7 +23,7 @@ const RATES = [8000, 16000, 44100, 48000];
 
 export default function Microscope({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [f, setF] = useState(1000);
+  const [f, setF] = useState(5000); // the 8 kHz step then folds this tone down to 3 kHz
   const [fs, setFs] = useState(48000);
   const [zoom, setZoom] = useState(0.35); // 0 = widest (2000 samples), 1 = closest (10 samples)
   const [bits, setBits] = useState(16);

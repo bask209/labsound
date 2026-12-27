@@ -389,7 +389,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           })}
         </Predict>
         <div class="rooms-b-console">
-          <p class="rooms-b-cue">{t('engRoomsB.lossy.size')}{variant && ` · ${rate(variant)} kbps`}</p>
+          <p class="rooms-b-cue">{variant ? t('engRoomsB.lossy.sizeRate', { rate: rate(variant) }) : t('engRoomsB.lossy.size')}</p>
           <div class="lossy-b-sizes">
             <span>A</span><meter min={0} max={Math.max(master?.byteLength ?? 1, variant?.byteLength ?? 1)}
               value={master?.byteLength ?? 0} aria-label={t('lossy.listenA')} />

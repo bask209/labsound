@@ -342,6 +342,7 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 .hw__result { font: 700 var(--step-2)/1.2 var(--font-display); margin-top: var(--s-4); }
 @media (max-width: 900px) { .hw__chain { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hw__bt td:last-child { white-space: normal; }
+@media (max-width: 600px) { table.data.hw__bt th, table.data.hw__bt td { white-space: normal; text-align: left; padding: 8px 6px; vertical-align: top; overflow-wrap: break-word; } table.data.hw__bt :is(th, td):last-child { width: 52%; } }
 .hw__chain li, .hw__node { min-width: 0; }
 .hw__node .evidence { white-space: normal; }
 .hw > *, .ld > *, .wr > *, .lc > *, .fu > *, .lab > * { min-width: 0; }
@@ -772,7 +773,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .st__scope canvas { width: min(100%, 420px); aspect-ratio: 1; border-radius: 50%; background: #08052A; justify-self: center; box-shadow: 0 0 0 6px rgba(20,224,176,.25), 0 30px 60px -30px rgba(0,0,0,.8); }
 .st__meter { position: relative; display: flex; justify-content: space-between; padding: 22px 4px 0; border-radius: 12px; background: linear-gradient(90deg, #FF3D8B, #FFE14D 50%, #14E0B0); color: #0B1B4A; font-weight: 800; font-size: var(--step--1); height: 46px; }
 .st__meter span:not(.st__needle) { padding: 0 6px; }
-.st__needle { position: absolute; top: 4px; width: 6px; height: 38px; margin-left: -3px; background: #0B1B4A; border-radius: 3px; transition: left .08s linear; }
+.st__needle { position: absolute; top: 3px; width: 6px; height: 18px; margin-left: -3px; background: #0B1B4A; border-radius: 3px; transition: left .08s linear; }
 @media (max-width: 900px) { .st { grid-template-columns: 1fr; } }
 
 /* ---------- Lossless Compression ---------- */
@@ -794,6 +795,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__result p { margin: 0 0 6px; } .ll__hash { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--step--1); }
 .ll__hash code { overflow-wrap: anywhere; }
 @media (max-width: 800px) { .ll__flow { grid-template-columns: 1fr; } .ll__arrow { justify-self: center; transform: rotate(90deg); } .ll__bar { height: 130px; } }
+@media (max-width: 600px) { .ll__orders { gap: 6px; } .ll__bar { padding-inline: 2px; } .ll__bar strong { font-size: 1rem; } .ll__bar span:not(.ll__fill) { font-size: .75rem; text-align: center; } }
 
 /* ---------- Homepage sound pad ---------- */
 .pad { display: grid; gap: var(--s-3); }
@@ -1088,7 +1090,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .ll__wave { width: 100%; height: 220px; display: block; cursor: ns-resize; touch-action: none; border-radius: 18px; }
 .ll__wave:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .ll__handle { position: absolute; top: 10px; right: 12px; padding: .2em .7em; border-radius: 999px; background: var(--ink); color: var(--wall); font: 750 var(--step-0)/1.3 var(--font-display); pointer-events: none; font-variant-numeric: tabular-nums; }
-.ll__hint { position: absolute; left: 12px; top: 10px; font-size: var(--step--1); font-weight: 650; color: var(--ink-2); pointer-events: none; }
+.ll__hint { position: absolute; left: 12px; top: 10px; max-width: calc(100% - 8rem); font-size: var(--step--1); font-weight: 650; color: var(--ink-2); pointer-events: none; }
 .ll__controls { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: end; }
 .ll__gain { flex: 1 1 240px; }
 .ll__meter { display: grid; gap: 4px; padding-top: 22px; }
