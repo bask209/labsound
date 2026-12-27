@@ -74,6 +74,63 @@ test('a long recording identifies the opening interval analyzed by the spectrogr
   // 1,023 hops of 1,024 samples at 48 kHz cover 21.824 seconds.
   await expect(page.locator('.spectro')).toContainText('0–21.824 s of 60.000 s');
   await expect(page.locator('.spectro__readout')).toContainText('At 7.637 s');
+
+  // A passage outside that interval moves the analysis there; the grid keeps the recording's own time.
+  const wave = page.locator('.wov__canvas');
+  await wave.scrollIntoViewIfNeeded();
+  const box = (await wave.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.7, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + 40, { steps: 4 });
+  await page.mouse.up();
+  // 42 s to 45 s, centred in 21.824 s: from about 32.6 s.
+  await expect(page.locator('.spectro__caption')).toContainText(/analyzes 3[23]\.\d+–5[34]\.\d+ s of 60\.000 s/, { timeout: 30_000 });
+  const selection = page.locator('.lab__spectro-selection');
+  expect(Number(await selection.getAttribute('data-start'))).toBeCloseTo(42, 0);
+  const left = await selection.evaluate((element) => parseFloat((element as HTMLElement).style.left));
+  expect(left).toBeGreaterThan(38);
+  expect(left).toBeLessThan(48);
+});
+
+for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+  test(`every inspector tab keeps its height at ${size.width}x${size.height}`, async ({ page }) => {
+    const [reference, candidate] = wavPair();
+    await visit(page, '/en/lab', size.width, size.height);
+    await page.locator('.lab input[type=file]').setInputFiles([
+      { name: 'reference.wav', mimeType: 'audio/wav', buffer: reference }, { name: 'candidate.wav', mimeType: 'audio/wav', buffer: candidate }]);
+    await expect(page.locator('.lab__compare .readouts')).toBeVisible({ timeout: 30_000 });
+    for (const name of locales[0].tabs) {
+      const tab = page.getByRole('tab', { name, exact: true });
+      await tab.click();
+      expect((await page.getByRole('tablist').boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    }
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`file details badges stay on one line at ${width}px`, async ({ page }) => {
+    await visit(page, '/en/lab', width, 844);
+    await upload(page);
+    const badges = page.locator('.lab__table .evidence');
+    await expect(badges.first()).toBeVisible();
+    for (const box of await badges.evaluateAll((all) => all.map((badge) => { const r = badge.getBoundingClientRect(); return [r.width, r.height]; }))) {
+      expect(box[0]).toBeGreaterThan(box[1]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
+test('silent and very short files say so instead of showing a number or waiting', async ({ page }) => {
+  await visit(page, '/en/lab');
+  const numbers = page.locator('.five__num');
+  await upload(page, tone('silent.wav', 0, 1));
+  await expect(numbers.nth(2)).toHaveText('silent');
+  await expect(numbers.nth(0)).toHaveText('silent');
+  await upload(page, tone('click.wav', 0.5, 0.05));
+  await expect(numbers.nth(2)).toHaveText('too short');
+  await expect(numbers.nth(0)).toHaveText('too short');
+  await expect(numbers.nth(4)).toHaveText('too short');
 });
 
 for (const locale of locales) {

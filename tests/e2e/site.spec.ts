@@ -120,7 +120,15 @@ test('Audio Lab: analyzing a local file sends nothing over the network (privacy 
   await expect(page.getByText('48 kHz').first()).toBeVisible();
   // True peak of a 0.25-amplitude 1 kHz sine at 48 kHz ≈ 20·log10(0.25) = −12.04 dBTP (closed form)
   await expect(page.locator('.lab .readouts')).toContainText('−12.0 dBTP');
-  // file name hidden by default and never in the URL
+  // The name is on screen (this tab only), can be hidden, and never reaches the URL, storage or an export.
+  await expect(page.locator('.lab__pick')).toContainText('private-recording-name.wav');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export analysis (JSON)' }).click()]);
+  expect(download.suggestedFilename()).not.toContain('private');
+  const exported = readFileSync((await download.path())!, 'utf8');
+  expect(exported).not.toContain('private-recording-name');
+  expect(JSON.parse(exported).source.name).toBe('(hidden)');
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain('private-recording-name');
+  await page.getByRole('checkbox', { name: 'Show file names' }).uncheck();
   await expect(page.locator('body')).not.toContainText('private-recording-name');
   expect(page.url()).not.toContain('private');
   await Promise.all(inspected);
@@ -359,7 +367,7 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   const make = page.locator('.lab__make');
   await expect(make).toBeVisible({ timeout: 30_000 });
   const showNames = page.getByRole('checkbox', { name: 'Show file names' });
-  await showNames.check();
+  await expect(showNames).toBeChecked();
   // Lossless control: FLAC 16-bit of a 16-bit source must align at 0 samples with no residual
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
@@ -398,7 +406,7 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(bad).toEqual([]);
 });
 
-test('Audio Lab revokes a removed version download and hides names after clearing', async ({ page }) => {
+test('Audio Lab revokes a removed version download and never exports file names', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 850 });
   const [audio] = wavPair();
   await page.goto('/en/lab');
@@ -410,16 +418,16 @@ test('Audio Lab revokes a removed version download and hides names after clearin
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
   const link = make.getByRole('link', { name: 'Download this version' });
   const url = (await link.getAttribute('href'))!;
-  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove first.wav → FLAC 16-bit', exact: true }).click();
   await expect(make).toBeVisible();
   await expect(link).toHaveCount(0);
   expect(await page.evaluate((url) => fetch(url).then(() => true, () => false), url)).toBe(false);
 
   const showNames = page.getByRole('checkbox', { name: 'Show file names' });
-  await showNames.check();
+  await expect(showNames).toBeChecked();
   await page.getByRole('button', { name: 'Clear all files' }).click();
   await input.setInputFiles({ name: 'second.wav', mimeType: 'audio/wav', buffer: audio });
-  await expect(showNames).not.toBeChecked();
+  await expect(page.locator('.lab__pick')).toContainText('second.wav');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),

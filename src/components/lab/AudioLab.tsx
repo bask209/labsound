@@ -802,14 +802,15 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           {(bench || ready.length >= 2) && (
             <section class="panel lab__compare" {...inspectorPanel('compare')}>
               <h3>{t('lab.compareTitle')}</h3>
-              {pair && ready.length >= 3 ? <div class="lab__picks">
+              {pair && ready.length >= 3 && <div class="lab__picks">
                 {(['a', 'b'] as const).map((which, index) => (
                   <div class="field"><label for={`lab-pick-${which}`}>{t(which === 'a' ? 'lab.pickA' : 'lab.pickB')}</label>
                     <select id={`lab-pick-${which}`} value={pair[index].key} onChange={(e) => pick(which, e.currentTarget.value)}>
                       {ready.map((item) => <option value={item.key} disabled={which === 'a' && item.referenceEligible === false}>{label(item)}</option>)}
                     </select></div>
                 ))}
-              </div> : pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
+              </div>}
+              {pair && <p class="small">{t('lab.comparePair', { a: label(pair[0]), b: label(pair[1]) })}</p>}
               {measurement?.excerpt && <p class="small" role="status">{t('lab.excerptPair', { excerpt: excerptLabel(locale, measurement.excerpt) })}</p>}
               {measurement?.identical && <p class="note" role="note">{t('lab.identicalPair')}</p>}
               {cmp?.match.condition === 'stable' && cmp.match.alignment.polarityInverted && <p class="note" role="note">{t('lab.invertedPair')}</p>}
