@@ -7,6 +7,12 @@
 @import '@fontsource-variable/unbounded/wght.css';
 @import '@fontsource-variable/onest/wght.css';
 
+/* Metric-matched fallbacks: text keeps its size and line breaks when the web fonts arrive (Arial, then Android's Roboto). */
+@font-face { font-family: 'Onest Fallback'; font-weight: 100 900; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 104.4%; ascent-override: 92.9%; descent-override: 29.2%; line-gap-override: 0%; }
+@font-face { font-family: 'Onest Fallback Roboto'; font-weight: 100 900; src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular'); size-adjust: 105.2%; ascent-override: 92.2%; descent-override: 29%; line-gap-override: 0%; }
+@font-face { font-family: 'Unbounded Fallback'; font-weight: 200 900; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 133.3%; ascent-override: 74.7%; descent-override: 18.4%; line-gap-override: 0%; }
+@font-face { font-family: 'Unbounded Fallback Roboto'; font-weight: 200 900; src: local('Roboto Bold'), local('Roboto-Bold'); size-adjust: 142.2%; ascent-override: 70%; descent-override: 17.2%; line-gap-override: 0%; }
+
 :root {
   color-scheme: light;
   /* Base */
@@ -33,6 +39,10 @@
   --sodium: var(--lemon);
   --teal: #00756F;
   --focus: #5B2EFF;
+  /* Focus ring: a line between two bands of the opposite tone, so one of them contrasts with any background. */
+  --ring: #1A0B47;
+  --ring-halo: #FFFFFF;
+  --field-line: #7F72BE;   /* input outlines: at least 3:1 on paper and wall */
   --danger: #D1144A;
   --ok: #087A5B;
 
@@ -60,8 +70,8 @@
   --room-challenges: #FFE14D; --room-fg-challenges: #1A0B47;
 
   /* Type: Unbounded (display) + Onest (text) */
-  --font-display: 'Unbounded Variable', 'Unbounded', system-ui, sans-serif;
-  --font-text: 'Onest Variable', 'Onest', system-ui, sans-serif;
+  --font-display: 'Unbounded Variable', 'Unbounded', 'Unbounded Fallback', 'Unbounded Fallback Roboto', system-ui, sans-serif;
+  --font-text: 'Onest Variable', 'Onest', 'Onest Fallback', 'Onest Fallback Roboto', system-ui, sans-serif;
   --step--1: clamp(0.84rem, 0.82rem + 0.1vw, 0.9rem);
   --step-0: clamp(1rem, 0.97rem + 0.15vw, 1.08rem);
   --step-1: clamp(1.15rem, 1.08rem + 0.35vw, 1.35rem);
@@ -90,14 +100,14 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --wall: #120A2E; --wall-2: #1C1145; --paper: #1F1350; --ink: #F4F1FF; --ink-2: #CFC6F5; --ink-3: #ABA0DA;
-    --line: #34266F; --line-strong: #5A4AA3; --focus: #FFE14D; --danger: #FF7A98; --ok: #4BE3B5;
+    --line: #34266F; --line-strong: #5A4AA3; --focus: #FFE14D; --ring: #FFE14D; --ring-halo: #1A0B47; --field-line: #8272CF; --danger: #FF7A98; --ok: #4BE3B5;
     --data-a: #56B4E9; --data-b: #F0A04B; --data-c: #3DD6A3; --data-d: #E59CC9; --data-grid: #2A1D60; --data-axis: #CFC6F5;
     --room-lossy: #2D1A7A; --shadow-lift: 0 18px 44px -20px rgba(0,0,0,.75);
   }
 }
 :root[data-theme='dark'] {
   --wall: #120A2E; --wall-2: #1C1145; --paper: #1F1350; --ink: #F4F1FF; --ink-2: #CFC6F5; --ink-3: #ABA0DA;
-  --line: #34266F; --line-strong: #5A4AA3; --focus: #FFE14D; --danger: #FF7A98; --ok: #4BE3B5;
+  --line: #34266F; --line-strong: #5A4AA3; --focus: #FFE14D; --ring: #FFE14D; --ring-halo: #1A0B47; --field-line: #8272CF; --danger: #FF7A98; --ok: #4BE3B5;
   --data-a: #56B4E9; --data-b: #F0A04B; --data-c: #3DD6A3; --data-d: #E59CC9; --data-grid: #2A1D60; --data-axis: #CFC6F5;
   --room-lossy: #2D1A7A; --shadow-lift: 0 18px 44px -20px rgba(0,0,0,.75);
 }
@@ -117,7 +127,11 @@ h3 { font-size: var(--step-1); font-weight: 650; letter-spacing: -0.02em; }
 p { margin: 0 0 1em; max-width: var(--measure); text-wrap: pretty; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 8px; }
+/* The halo has to win over component shadows; a shadow that carries a state is kept through --keep-shadow. */
+:where(:focus-visible:not([tabindex='-1'])) { box-shadow: 0 0 0 8px var(--ring-halo), var(--keep-shadow, 0 0 transparent) !important; }
+:is(.ll__bar, .spot__pad, .wf)[aria-pressed='true'], .qc__pad[data-playing] { --keep-shadow: inset 0 0 0 3px #1A0B47; }
+.nav-abx { --keep-shadow: inset 0 0 0 2px #1A0B47; }
 :focus { scroll-margin-top: calc(var(--header-h) + 24px); scroll-margin-bottom: 24px; }
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -158,9 +172,10 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .field output { font-variant-numeric: tabular-nums; }
 input[type='range'] { width: 100%; accent-color: var(--uv); min-height: 32px; }
 select, input[type='number'], input[type='text'] {
-  min-height: 46px; padding: 0 .9em; border-radius: var(--radius-field); border: 2px solid var(--line);
+  min-height: 46px; padding: 0 .9em; border-radius: var(--radius-field); border: 2px solid var(--field-line);
   background: var(--paper); color: var(--ink); font: inherit;
 }
+::placeholder { color: var(--ink-3); opacity: 1; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--wall-2); border-radius: 24px; max-width: 100%; }
 .seg button { background: transparent; color: var(--ink); border: 0; padding: .55em 1em; font: 600 var(--step--1) var(--font-text); cursor: pointer; min-height: 40px; border-radius: 999px; transition: background-color .15s; }
 .seg button:hover { background: color-mix(in srgb, var(--uv) 10%, transparent); }
@@ -175,6 +190,13 @@ select, input[type='number'], input[type='text'] {
 .evidence[data-e='measured'] { background: color-mix(in srgb, var(--ok) 10%, var(--paper)); box-shadow: inset 3px 0 0 var(--ok); }
 .evidence[data-e='reported'] { background: color-mix(in srgb, var(--cobalt) 9%, var(--paper)); box-shadow: inset 3px 0 0 var(--cobalt); }
 .evidence[data-e='unavailable'], .evidence[data-e='unverified'] { background: color-mix(in srgb, var(--danger) 9%, var(--paper)); box-shadow: inset 3px 0 0 var(--danger); }
+
+/* Forced colours drop backgrounds and shadows, so every selected state gets the system Highlight. */
+@media (forced-colors: active) {
+  :is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'], .crumbs *)),
+  .lw__switch input:checked, .game__levels input:checked + span { outline: 4px solid Highlight; outline-offset: -4px; border-color: Highlight; }
+  :is([aria-pressed], [aria-checked], [aria-selected], [aria-current], .lw__switch input):focus-visible, .game__levels input:focus-visible + span { outline: 3px solid CanvasText; outline-offset: 3px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
@@ -267,4 +289,4 @@ select, input[type='number'], input[type='text'] {
 .atlas__station.is-stamped .atlas__marker { fill: var(--station-line, var(--ink)); }
 .atlas__stamp circle { fill: var(--lemon); stroke: #1A0B47; stroke-width: 2; }
 .atlas__stamp text { fill: #1A0B47; font: 800 12px var(--font-text); pointer-events: none; }
-.atlas__count { margin: var(--s-2) 0 0; color: var(--ink-2); font-weight: 600; }
+.atlas__count { margin: 0; padding: var(--s-2) var(--s-4) 0; color: var(--ink-2); font-weight: 600; }

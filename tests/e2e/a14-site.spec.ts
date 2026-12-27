@@ -44,6 +44,11 @@ test.describe('A14 layout (Opus)', () => {
           await test.step(route, async () => {
             expect((await page.goto(route))?.status()).toBe(200);
             for (const island of await page.locator('astro-island[client="visible"]').all()) {
+              // The home harmonics toy is hidden on phones and never loads there.
+              if (width === 390 && await island.locator(':scope > .hero-inst').count()) {
+                await expect(island.locator('.hero-inst')).toBeHidden();
+                continue;
+              }
               await island.locator(':scope > :visible').first().scrollIntoViewIfNeeded();
               await expect(island).not.toHaveAttribute('ssr');
             }

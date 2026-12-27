@@ -31,13 +31,6 @@ const frames = (n: number) => new Promise<void>((done) => {
 
 interface Change { from: Depth; to: Depth; added: number; removed: number }
 
-/** One bar per level; filled bars show how deep this level goes. */
-function Meter({ level }: { level: number }) {
-  return <svg class="depth-meter" viewBox="0 0 18 16" width="18" height="16" aria-hidden="true" focusable="false">
-    {[0, 1, 2].map((i) => <rect x={i * 6 + 1} y={10 - i * 4} width="4" height={4 + i * 4} rx="1.5" class={i <= level ? 'on' : ''} />)}
-  </svg>;
-}
-
 export default function DepthSwitch({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth, setDepth] = useDepth();
@@ -98,18 +91,13 @@ export default function DepthSwitch({ locale }: { locale: Locale }) {
 
   return (
     <div class="depth-switch" role="group" aria-labelledby="depth-label" data-level={depth}>
-      <div class="depth-switch__head">
-        <span id="depth-label" class="depth-switch__label">{t('exhibit.depthLabel')}</span>
-        <p class="depth-switch__lens" key={depth}><Meter level={depthIndex(depth)} /> <span>{t(`depthUx.lens.${depth}`)}</span></p>
-      </div>
+      <span id="depth-label" class="depth-switch__label">{t('exhibit.depthLabel')}</span>
       <div class="depth-switch__options">
-        {DEPTHS.map((l, i) => (
-          <button type="button" aria-pressed={depth === l} onClick={() => choose(l)} data-level={l}>
-            <span class="depth-switch__name"><Meter level={i} /><strong>{t(`depth.${l}`)}</strong></span>
-            <span class="depth-switch__hint">{t(`depth.${l}Hint`)}</span>
-          </button>
+        {DEPTHS.map((l) => (
+          <button type="button" aria-pressed={depth === l} title={t(`depth.${l}Hint`)} onClick={() => choose(l)} data-level={l}>{t(`depth.${l}`)}</button>
         ))}
       </div>
+      <p class="depth-switch__lens">{t(`depthUx.lens.${depth}`)}</p>
       <p class="depth-switch__change" role="status" aria-live="polite">
         {summary && <span>{summary}</span>}
         {deeper && change.added > 0 && <button type="button" class="btn btn--small" onClick={show}>{t('depthUx.showFirst')}</button>}

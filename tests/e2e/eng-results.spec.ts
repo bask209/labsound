@@ -39,6 +39,7 @@ test('My Results leads with Your ears: passport, practice, share card, no overfl
   await expect(page.getByText('3 of 12 rooms stamped')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Practice' })).toBeVisible();
   await expect(page.locator('.ears__list li').filter({ hasText: 'Spot the compressed version' })).toContainText('Best 7 of 10');
+  await expect(page.locator('.ears__list').getByRole('link', { name: 'Spot the compressed version' })).toHaveAttribute('href', /^\/en\/challenges\//);
   await expect(page.getByRole('link', { name: /^Next: / })).toBeVisible();
   // The heading comes before the setups form.
   const ears = await page.locator('.ears').boundingBox(); const setups = await page.locator('.setups').boundingBox();
@@ -60,18 +61,26 @@ test('Delete all results also clears the passport and practice stores; the note 
   await seed(page);
   await page.goto('/en/my-results');
   await expect(page.getByText('3 of 12 rooms stamped')).toBeVisible();
+  await page.getByText('Manage data').click();
   await expect(page.locator('.results__deletenote')).toContainText('stamps and practice scores');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Delete all results' }).click();
   await expect(page.getByRole('status')).toContainText('All results were deleted');
   expect(await page.evaluate(() => [localStorage.getItem('labsound.progress'), localStorage.getItem('labsound.practice')])).toEqual([null, null]);
   await expect(page.getByText('No results yet.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete all results' })).toHaveCount(0);
 });
 
 test('empty state is one invitation with one button (EN and ES)', async ({ page }) => {
   await page.goto('/en/my-results');
   await expect(page.locator('.ears__invite a.btn')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Your ears' })).toBeVisible();
+  // Everything else waits behind two closed disclosures, and there is nothing to delete.
+  await expect(page.locator('.results details[open]')).toHaveCount(0);
+  await expect(page.locator('button', { hasText: 'Import results (JSON)' })).toBeHidden();
+  await page.getByText('Manage data').click();
+  await expect(page.locator('button', { hasText: 'Import results (JSON)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete all results' })).toHaveCount(0);
   await shot(page, 'results-empty');
   await page.goto('/es/mis-resultados');
   await expect(page.getByText('Todavía no hay resultados')).toBeVisible();

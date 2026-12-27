@@ -96,6 +96,11 @@ export async function listResults(): Promise<any[]> {
   return (rows ?? []).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
 }
 
+/** Whether "Delete all" has anything to erase here: saved results or ABX runs, finished or not. */
+export async function hasStoredResults(): Promise<boolean> {
+  return Boolean(await tx<number>(STORE, 'readonly', (s) => s.count()) || await tx<number>(RUNS, 'readonly', (s) => s.count()));
+}
+
 export function clearResults(): Promise<string[]> {
   return write([STORE, RUNS], (tx, done) => {
     tx.objectStore(STORE).clear();

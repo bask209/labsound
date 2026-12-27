@@ -105,7 +105,7 @@
 .predict__opt { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--ink); background: transparent; color: var(--ink); font: 650 var(--step--1) var(--font-text); cursor: pointer; transition: transform .08s var(--ease, ease-out), background-color .15s; }
 .predict__opt:active { transform: scale(.96); }
 .predict__opt[aria-pressed='true'] { background: var(--ink); color: var(--wall); }
-.predict__opt[data-correct] { box-shadow: 0 0 0 3px var(--lemon); }
+.predict__opt[data-correct] { box-shadow: 0 0 0 3px var(--lemon); --keep-shadow: inset 0 0 0 3px var(--lemon); }
 .predict__hint { margin: 0; min-height: 1.4em; color: var(--ink-2); }
 .predict[data-verdict='right'] .predict__hint { color: var(--ok, #1a7f37); font-weight: 700; }
 .predict__reveal { animation: predict-in .25s var(--ease, ease-out); }

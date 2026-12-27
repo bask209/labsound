@@ -51,7 +51,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
           </ul>
         </div>
       </div>
-      <HeroWave client:load locale={locale} />
+      <HeroWave client:visible={{ rootMargin: '600px' }} locale={locale} />
       <a class="hero__room" href={pathFor('exhibit.fourier', locale)}>{d.home.heroRoom}</a>
     </div>
   </section>
@@ -59,6 +59,15 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   <div class="wrap qc-wrap" id="quick-compare">
     <QuickCompare client:visible locale={locale} />
   </div>
+  <section class="wrap playrow" aria-labelledby="play-title">
+    <h2 id="play-title">{nv.hub.quickTitle}</h2>
+    <p>{nv.hub.quickLede}</p>
+    <ul>
+      {quickGames.map((x) => (
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong></a></li>
+      ))}
+    </ul>
+  </section>
   <div class="wrap passport-wrap">
     <PassportStrip client:load locale={locale} rooms={passportRooms} museumHref={pathFor('museum', locale)} gamesHref={pathFor('challenges', locale)} />
   </div>
@@ -112,16 +121,6 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
       </dl>
     </div>
   </section>
-
-  <section class="wrap playrow" aria-labelledby="play-title">
-    <h2 id="play-title">{nv.hub.quickTitle}</h2>
-    <p>{nv.hub.quickLede}</p>
-    <ul>
-      {quickGames.map((x) => (
-        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong></a></li>
-      ))}
-    </ul>
-  </section>
 </Base>
 <style>
   .hero { background: var(--room); color: var(--room-fg); border-radius: 0 0 var(--radius-tile) var(--radius-tile); overflow: hidden; }
@@ -140,7 +139,6 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   .hero :global(.pad__play) { position: relative; }
   .hero :global(.pad__surface) { height: clamp(260px, 30vw, 410px); aspect-ratio: auto; }
   .hero :global(.pad__enable) { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100% - 24px); min-height: 44px; }
-  .hero :global(.pad__enable:focus-visible) { outline: 3px solid white; outline-offset: 4px; }
   .hero :global(.pad__play:has(.pad__enable) .pad__hint) { visibility: hidden; }
   .hero :global(.pad__hint) {
     top: auto; bottom: 42px; padding: 8px 14px; transform: translateX(-50%);
@@ -164,7 +162,6 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
     display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content;
     color: var(--lemon); font-weight: 750; font-size: .875rem; line-height: 1.2; text-underline-offset: .22em;
   }
-  .hero :global(.pad__next:focus-visible) { outline: 3px solid white; outline-offset: 2px; }
   @keyframes pad-reveal { from { opacity: .45; transform: translateY(3px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .hero :global(.pad__win) { animation: none; } }
   @media (max-width: 960px) {
@@ -188,6 +185,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   .hero__lab { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--s-2); color: #fff; font-weight: 700; text-underline-offset: .25em; }
   .qc-wrap { padding-top: var(--s-6); scroll-margin-top: calc(var(--header-h) + 12px); }
   .passport-wrap { padding-top: var(--s-4); }
+  @media (max-width: 640px) { .hero :global(.hero-inst), .hero__room { display: none; } }
   .hero__room { color: #fff; font-weight: 600; justify-self: end; }
   :global(.hero-inst__views.seg) { justify-self: start; background: rgba(255,255,255,.14); }
   :global(.hero-inst__views.seg button) { color: #fff; min-height: 44px; }
@@ -249,7 +247,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   @media (max-width: 640px) { .roomstrip__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .roomstrip__list a { grid-template-rows: 44px auto; } .roomstrip__list :global(.room-art) { height: 44px; } }
   @media (prefers-reduced-motion: reduce) { .roomstrip__list a:hover { transform: none; } }
   .promise { background: var(--lemon); color: #1A0B47; border-radius: var(--radius-tile); margin-inline: clamp(8px, 1.5vw, 20px); padding-block: var(--s-8); }
-  .playrow { padding-block: var(--s-8) var(--s-4); }
+  .playrow { padding-block: var(--s-7) var(--s-4); }
   .playrow h2 { margin: 0; font-size: var(--step-3); }
   .playrow > p { margin: var(--s-1) 0 var(--s-4); color: var(--ink-2); }
   .playrow ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
