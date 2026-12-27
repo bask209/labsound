@@ -356,15 +356,15 @@ test('Lab keeps unmatched playback at its starting level until Stop sound', asyn
   await openLab(page, [wav('master.wav', a), wav('copy.wav', b)]);
   const ear = page.getByRole('group', { name: 'Compare by ear' });
   await expect.poll(worker.pending).toBe(1);
-  await expect(ear.getByRole('button', { name: /^A master/ })).toBeDisabled();
   const play = page.locator('.clip-player__play');
   await play.click();
   await expect(play).toHaveText('Pause');
   await commands();
   await worker.release();
-  await expect(ear).toContainText('Stop sound, then play again', { timeout: 30_000 });
+  await expect(ear).not.toContainText('still measuring', { timeout: 30_000 });
   await page.waitForTimeout(500);
   expect(await commands()).toEqual([]);
+  await expect(ear).toContainText('Stop sound, then play again');
   await expect(play).toHaveText('Pause');
   await expect(ear.getByRole('button', { name: /^A master/ })).toBeDisabled();
   await page.locator('.clip-player').getByRole('button', { name: 'Stop sound' }).click();

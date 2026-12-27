@@ -13,6 +13,8 @@ const seed = (page: Page) => page.addInitScript(() => {
 /** Put two finished, non-imported blind runs straight into the local results database, then reload. */
 async function seedAbx(page: Page, path: string, includeNull = false) {
   await page.goto(path);
+  // Opening the database before the page has created its stores would leave it empty.
+  await page.waitForFunction(async () => (await indexedDB.databases()).some((db) => db.name === 'labsound' && db.version === 3));
   await page.evaluate((withNull) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('labsound', 3);
     open.onerror = () => reject(open.error);
