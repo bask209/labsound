@@ -44,6 +44,7 @@ test('Hardware earns its stamp after hearing both paths and keeps the transport 
   const panel = page.locator('.dv');
   const [direct, software] = [panel.locator('.rooms-b-transport button').nth(0), panel.locator('.rooms-b-transport button').nth(1)];
   await panel.getByRole('button', { name: 'In software', exact: true }).click();
+  await expect(direct).toBeEnabled(); // a click that has to wait may scroll the page
   const before = await direct.boundingBox();
   await direct.click();
   await expect(direct).toHaveAttribute('aria-pressed', 'true');

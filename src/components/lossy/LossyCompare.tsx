@@ -114,6 +114,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const lensTime = useRef<number | null>(null);
   /** Set when a new clip or codec replaces the one playing: resume the replacement at the same place (review #10). */
   const resume = useRef<{ frame: number; gen: number } | null>(null);
+  const resumeRun = useRef<object | null>(null);
+  const [resuming, setResuming] = useState(false);
   const stRef = useRef<PlaybackState | null>(null);
   const cmpRef = useRef(cmp); cmpRef.current = cmp;
 
@@ -172,7 +174,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
     const off = onOwnerChange((owner) => {
-      if (owner !== me.current) { resume.current = null; releasePlayback(); }
+      if (owner !== me.current) { dropPlace(); releasePlayback(); }
     });
     return () => { off(); releasePlayback(); };
   }, []);
@@ -181,11 +183,21 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const variant = clip?.variants.find((v) => v.id === s.variant);
 
   /** Put a prepared comparison in place of the audible one; playback resumes at the same moment (review #10). */
+  /** Continue the replacement where the old version was. Until it sounds, the deck still says Pause, and Pause means pause. */
+  function holdPlace(frame: number) {
+    resume.current = { frame, gen: stopAllGeneration() };
+    setResuming(true);
+  }
+  function dropPlace() {
+    resume.current = null;
+    resumeRun.current = null;
+    setResuming(false);
+  }
   function swapTo(next: Pair) {
     const x = stRef.current;
     if (currentOwner() === me.current) {
       if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
-        resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
+        holdPlace(x.positionFrames);
       }
       player.current?.stop();
     }
@@ -233,7 +245,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       const x = stRef.current;
       if (currentOwner() === me.current) {
         if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
-          resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
+          holdPlace(x.positionFrames);
         }
         player.current?.stop();
       }
@@ -362,15 +374,18 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     const r = resume.current;
     if (!cmp || !r) return;
     resume.current = null;
-    if (r.gen !== stopAllGeneration() || currentOwner() !== me.current) return;
+    if (r.gen !== stopAllGeneration() || currentOwner() !== me.current) { setResuming(false); return; }
+    const run = resumeRun.current = {};
     void (async () => {
       try {
         const e = await ensure();
-        if (r.gen !== stopAllGeneration() || currentOwner() !== me.current || cmpRef.current !== cmp) return;
+        if (resumeRun.current !== run || r.gen !== stopAllGeneration() || currentOwner() !== me.current || cmpRef.current !== cmp) return;
         const frame = Math.round(r.frame);
         e.seek(cmp !== full && frame >= cmp.overlap.frames ? 0 : Math.max(0, Math.min(frame, cmp.overlap.frames - 1)));
         await e.play();
-      } catch { /* the visitor can press Play */ }
+      } catch { /* the visitor can press Play */ } finally {
+        if (resumeRun.current === run) { resumeRun.current = null; setResuming(false); }
+      }
     })();
   }, [cmp]);
   const start = async () => {
@@ -387,12 +402,17 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   };
   const changeResidualGain = (value: number) => {
     if (value === rg) return;
-    resume.current = null;
+    dropPlace();
     if (currentOwner() === me.current) player.current?.stop();
     releasePlayback();
     setS((previous) => ({ ...previous, residualGainDb: value }));
   };
   const playPause = () => {
+    if (resuming) {
+      dropPlace();
+      if (currentOwner() === me.current && stRef.current?.status === 'playing') player.current?.pause();
+      return;
+    }
     if (!starting && stRef.current?.status === 'playing') player.current?.pause();
     else void start();
   };
@@ -432,7 +452,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     : { specA: null, specB: null, specR: null }, [full, settings, plotsNear]);
   const specDiff = useMemo(() => specA && specB ? differenceSpectrogram(specA, specB, settings.dbMin) : null, [specA, specB, settings.dbMin]);
 
-  const playing = st?.status === 'playing' && loaded.current?.cmp === cmp;
+  const playing = (st?.status === 'playing' && loaded.current?.cmp === cmp) || (resuming && !!cmp);
   const rungs: Rung[] = useMemo(() => (clip?.variants ?? []).filter((v) => VARIANT_ORDER.includes(v.id))
     .map((v) => ({ id: v.id, label: VARIANT_LABEL[v.id], kbps: Math.round(v.effectiveFileBitrateBps / 1000) })).sort((a, b) => a.kbps - b.kbps), [clip]);
   const lensSignals = useMemo(() => full && full.eligible ? { a: mid(full.ref, full.gain.gainsDb.ref ?? 0), b: mid(full.cand, full.gain.gainsDb.cand ?? 0) } : null, [full]);
@@ -474,7 +494,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           </div>
           {audibleVariant && <p class="small">{t('engRoomsB.lossy.sizeRate', { rate: rate(audibleVariant) })}</p>}
           <div class="lc__deck room-key-scope" role="group" aria-label={t('lossy.title')}>
-            <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing} disabled={!cmp || starting}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
+            <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing} disabled={!cmp} aria-disabled={starting}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
             <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
               <button type="button" role="radio" class="room-key-target" aria-describedby="lc-slot-keys" aria-checked={slot === 'A'} onClick={() => tap('A')}>A · {t('lossy.listenA')}</button>
               <button type="button" role="radio" class="room-key-target" aria-describedby="lc-slot-keys" aria-checked={slot === 'B'} onClick={() => tap('B')}>B · {t('lossy.listenB')}</button>
