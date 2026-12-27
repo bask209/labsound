@@ -166,7 +166,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   function choose(v: Choice) {
     if (answeredStep.current === step || stage.current?.hasAttribute('data-settling') || (v !== 'skipped' && !heardBoth)) return;
     answeredStep.current = step;
-    if (currentOwner() === OWNER) player.current?.stop();
+    if (currentOwner() === OWNER) void player.current?.stopRamped();
     heard.current.clear();
     setHeardBoth(false);
     const set = phase === 'r1' ? setR1 : setR2;

@@ -942,6 +942,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         <button type="button" class="btn btn--solid" onClick={prepare} disabled={busy || !clip}>{t('abx.quickStart')}</button>
         <span class="small">{t('abx.quickNow', { clip: t(`samples.${clipId}`), version: variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId], n })}</span>
       </div>}
+      {source === 'library' && errorBlock()}
       <div class="field">
         <span class="label" id="abx-src">{t('abx.source')}</span>
         <div class="abx-src" role="group" aria-labelledby="abx-src">
@@ -974,7 +975,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       )}
       {trialsField}
       <p class="small">{t('abx.trialsNote')}</p>
-      {errorBlock(source === 'files' ? () => { setSource('library'); setErr(null); } : undefined)}
+      {source === 'files' && errorBlock(() => { setSource('library'); setErr(null); })}
       {excerptBlock}
       <div class="abx-go">
         <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : fileBusy.some(Boolean) || !filesReady)}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>

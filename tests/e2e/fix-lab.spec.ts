@@ -461,3 +461,18 @@ test('blind test on a phone: the suggested test starts from the first screen and
   await start.click();
   await expect(page.getByText('Ready. Both versions are aligned and level-matched.')).toBeVisible({ timeout: 45_000 });
 });
+
+test('blind test on a phone: a failed quick start explains itself next to the button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/challenges/abx');
+  const start = page.getByRole('button', { name: 'Start with these settings' });
+  await expect(start).toBeEnabled();
+  await page.route('**/audio/**', (route) => route.abort());
+  await start.click();
+  const error = page.locator('.abx [role=alert], .abx .refusal').first();
+  await expect(error).toBeVisible({ timeout: 30_000 });
+  const [above, below] = [(await page.locator('.abx-quick').boundingBox())!, (await page.locator('#abx-src').boundingBox())!];
+  const box = (await error.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(above.y + above.height);
+  expect(box.y).toBeLessThan(below.y);
+});

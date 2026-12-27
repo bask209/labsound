@@ -14,7 +14,7 @@ import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor } from '../../lib/i18n';
 import { loadManifest, variantUrl, type Clip, type Variant } from '../../lib/state/library';
 import { estimateLag } from '../../lib/alignment/xcorr';
-import { getAudioContext, registerSound, stopAllGeneration, unregisterSound } from '../../lib/state/audio';
+import { getAudioContext, peekAudioContext, registerSound, stopAllGeneration, unregisterSound } from '../../lib/state/audio';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 
 type Side = 'A' | 'B';
@@ -196,6 +196,8 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   }, [now]);
 
   function press(side: Side) {
+    // A press kept from before the script loaded may still be waiting for a gesture (Safari): this one unlocks the sound.
+    if (pending.current?.side === side && peekAudioContext()?.state !== 'running') { void getAudioContext().catch(() => {}); return; }
     if (now === side || pending.current?.side === side) { cancel(); return; }
     void getAudioContext().catch(() => {});
     enqueue(side);
