@@ -62,10 +62,6 @@
 @media (prefers-contrast: more) { [data-room] .room-intro::before, .room-intro__art { display: none; } }
 .crumbs + main .room-intro { margin-top: var(--s-3); }
 
-/* ---------- Depth switch ---------- */
-.room-depth { margin-top: calc(-1 * var(--s-6)); position: relative; z-index: 2; }
-/* The switch itself is styled in src/styles/depth.css (imported by DepthSwitch.tsx). */
-
 /* ---------- Room body ---------- */
 .room-body { padding-top: var(--s-7); }
 .room-section { padding-block: var(--s-7); border-bottom: 1px solid var(--line); }
@@ -303,7 +299,8 @@ table.data.lab__table td { text-align: left; white-space: normal; overflow-wrap:
 @media (max-width: 960px) { .wr__grid { grid-template-columns: 1fr; } }
 
 /* ---------- My Results ---------- */
-.results { display: grid; gap: var(--s-4); }
+/* The page keeps its height while the stores are read, so the footer never jumps. */
+.results { display: grid; gap: var(--s-4); align-content: start; min-height: 80vh; }
 .results__empty { border: 2px dashed var(--line-strong); padding: var(--s-7); display: grid; justify-items: start; gap: var(--s-3); background: var(--paper); }
 .ok { color: var(--ok); font-weight: 700; }
 
@@ -616,7 +613,6 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
 .room-body > .room-section:first-child .explain { background: var(--paper); color: var(--ink); border-radius: var(--radius-panel); padding: clamp(16px, 2vw, 26px); box-shadow: var(--stage-panel-shadow); }
 .room-body > .room-section:first-child .note:not(.panel .note) { color: inherit; border-color: currentColor; }
 .room-body > .room-section:first-child .lede-sm { color: inherit; }
-.room-depth { position: relative; z-index: 3; }
 
 [data-room='waves'] { --stage-bg: #FFD9E8; --stage-fg: #1A0B47; }
 [data-room='waves'] .room-body > .room-section:first-child { background-image: repeating-radial-gradient(circle at 18% 30%, transparent 0 34px, rgba(255,61,139,.16) 34px 37px); }
@@ -704,8 +700,17 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .memory__pad[data-c='3'] { background: #FF7A1A; } .memory__pad[data-c='4'] { background: #38A8FF; } .memory__pad[data-c='5'] { background: #C9B6FF; }
 .memory__pad:disabled { cursor: default; filter: saturate(.55); }
 .memory__pad.is-lit { filter: brightness(1.18) saturate(1.2); transform: scale(1.06); box-shadow: 0 0 0 6px var(--ink); }
-.setups { display: grid; gap: var(--s-3); }
-.setups h2 { font-size: var(--step-2); margin: 0; }
+/* Two quiet disclosures at the end of My Results: equipment, and backup or deletion. */
+.fold > summary { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: '+'; margin-left: auto; font: 700 1.5rem/1 var(--font-display); }
+.fold[open] > summary::after { content: '−'; }
+.fold > :not(summary, :last-child) { margin-block: 0 var(--s-3); }
+.fold[open] > summary { margin-bottom: var(--s-2); }
+.fold.panel { padding-block: var(--s-3); }
+.fold h2 { font-size: var(--step-1); margin: 0; }
+.setups__offer { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: 18px; background: var(--wall-2); }
+.setups__offer p { margin: 0; }
 .setups__list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
 .setups__list li { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-radius: 18px; background: var(--wall); }
 .setups__list li.is-active { box-shadow: inset 0 0 0 2px var(--uv); }
@@ -913,7 +918,12 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .atlas__map { display: block; width: 100%; height: auto; }
 .atlas__scroll { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .atlas__swipe { display: none; margin: 0; padding: var(--s-2) var(--s-4); color: var(--ink-2); }
-@media (max-width: 720px) { .atlas__map { width: 820px; max-width: none; } .atlas__swipe { display: block; } }
+@media (max-width: 720px) {
+  /* The map pans inside its own framed window, clear of the screen edges. */
+  .atlas__scroll { margin: 12px 12px 0; border: 1.5px solid var(--line-strong); border-radius: 18px; }
+  .atlas__map { width: 820px; max-width: none; }
+  .atlas__swipe { display: block; }
+}
 .atlas__line { fill: none; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; transition: stroke-width .25s var(--ease); }
 .atlas__line.is-on { stroke-width: 11; }
 .atlas__station { cursor: pointer; outline: none; }
@@ -1279,21 +1289,9 @@ main:has(.rooms-b-stage) > .room-intro .room-intro__name {
   margin: 0; padding: 0; background: none; color: inherit; font-size: var(--step-1);
 }
 main:has(.rooms-b-stage) > .room-intro .room-intro__lede { display: none; }
-main:has(.rooms-b-stage) > .room-intro h1,
-main:has(.rooms-b-stage) > .room-depth .depth-switch__head {
+main:has(.rooms-b-stage) > .room-intro h1 {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-main:has(.rooms-b-stage) > .room-depth { margin-top: 0; }
-main:has(.rooms-b-stage) > .room-depth .depth-switch {
-  padding: 4px 0; grid-template-columns: minmax(0, 1fr); box-shadow: none; background: transparent;
-}
-main:has(.rooms-b-stage) > .room-depth .depth-switch__hint,
-main:has(.rooms-b-stage) > .room-depth .depth-meter { display: none; }
-main:has(.rooms-b-stage) > .room-depth .depth-switch__options { width: min(100%, 470px); }
-main:has(.rooms-b-stage) > .room-depth .depth-switch__options button {
-  min-height: 44px; padding: 4px; align-content: center; justify-items: center; border-radius: 999px;
-}
-main:has(.rooms-b-stage) > .room-depth .depth-switch__options strong { font-size: var(--step--1); }
 .room-body > .rooms-b-stage.room-section:first-child { padding-block: clamp(12px, 2vw, 26px); }
 .rooms-b-opener {
   display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

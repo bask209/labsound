@@ -718,10 +718,15 @@ test('ABX null option is offered and explained', async ({ page }) => {
 
 test('My Results: create an equipment setup, make it active, ABX shows it', async ({ page }) => {
   await page.goto('/en/my-results');
+  await page.getByText('Your listening setups').click();
   await page.getByLabel('Name').fill('Desk DAC + open headphones');
   await page.getByLabel('Type').selectOption('usb-dac');
   await page.getByRole('button', { name: 'Save setup' }).click();
   await expect(page.locator('.setups__list')).toContainText('Desk DAC + open headphones');
+  // Saving asks before it changes where results are filed.
+  await expect(page.locator('.setups__list')).not.toContainText('In use');
+  await expect(page.getByRole('button', { name: 'Yes, use this setup' })).toBeFocused();
+  await page.getByRole('button', { name: 'Yes, use this setup' }).click();
   await expect(page.locator('.setups__list')).toContainText('In use');
   await page.goto('/en/challenges/abx');
   await page.selectOption('#abx-n', '10');
@@ -1877,6 +1882,7 @@ test.describe('A15 (Opus)', () => {
     await history.goto('/en/my-results');
     await expect(history.getByRole('cell', { name: 'Invalid', exact: true })).toBeVisible();
     history.once('dialog', (dialog) => dialog.accept());
+    await history.getByText('Manage data').click();
     await history.getByRole('button', { name: 'Delete all results' }).click();
     await expect(history.getByRole('status')).toContainText('All results were deleted');
     expect(await abxHistory(history)).toEqual([]);
@@ -1905,6 +1911,7 @@ test.describe('A15 (Opus)', () => {
     await upload(other, 'second');
     await expect(table).toHaveCount(1);
     const dl = page.waitForEvent('download');
+    await page.getByText('Manage data').click();
     await page.getByRole('button', { name: 'Export all (JSON)' }).click();
     const { results } = JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
     expect(results.map(({ id }: { id: string }) => id).sort()).toEqual(['first', 'second']);
@@ -2780,9 +2787,11 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(chain).not.toContainText(/You confirmed|Lo confirmaste|Confirmado por ti/i);
 
       await page.goto(es ? '/es/mis-resultados' : '/en/my-results');
+      await page.getByText(es ? 'Tus equipos de escucha' : 'Your listening setups').click();
       await page.getByLabel(es ? 'Nombre' : 'Name', { exact: true }).fill('A14 headphones');
       await page.getByLabel(es ? 'Tipo' : 'Type').selectOption('wired');
       await page.getByRole('button', { name: es ? 'Guardar equipo' : 'Save setup' }).click();
+      await page.getByRole('button', { name: es ? 'Sí, usar este equipo' : 'Yes, use this setup' }).click();
       await expect(page.locator('.setups__list')).toContainText(es ? 'En uso' : 'In use');
       await page.goto(hardware);
       await transducer.click();
@@ -2948,6 +2957,7 @@ test.describe('A17 follow-ups (Opus)', () => {
       expect(dialog.message()).toContain('unfinished ABX test');
       void dialog.accept();
     });
+    await history.getByText('Manage data').click();
     await history.getByRole('button', { name: 'Delete all results' }).click();
     await expect(history.getByRole('status')).toContainText('All results were deleted');
     expect(await abxRunRecord(history, id)).toBeNull();
