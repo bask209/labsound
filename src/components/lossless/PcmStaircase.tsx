@@ -191,19 +191,20 @@ export default function PcmStaircase({ locale }: { locale: Locale }) {
   const levels = 2 ** bits;
   const label = t('fmt.pcm.chart', { bits, levels: formatNumber(levels, locale), spc, code: codes[cur], i: cur + 1 });
   return (
-    <section class="panel fz" aria-labelledby="fmt-pcm">
+    <section class="panel fz room-key-scope" aria-labelledby="fmt-pcm">
       <h3 id="fmt-pcm">{t('fmt.pcm.title')}</h3>
       <p>{t('fmt.pcm.intro')}</p>
       <div class="fz__stage" ref={box}>
-        <canvas ref={cv} class="fz__canvas fz__canvas--drag" tabIndex={0} role="img" aria-label={label} aria-describedby="fmt-pcm-hint"
+        <canvas ref={cv} class="fz__canvas fz__canvas--drag room-key-target" tabIndex={0} role="img" aria-label={label} aria-describedby="fmt-pcm-hint fmt-pcm-keys"
           onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={onKey as any} />
       </div>
       <p class="small fz__hint" id="fmt-pcm-hint">{t('fmt.pcm.hint')}</p>
+      <p class="small room-key-hint" id="fmt-pcm-keys">{t('fmt.pcm.keys')}</p>
       <div class="lw__controls fz__controls">
-        <div class="field"><label for="fmt-bits">{t('fmt.pcm.bits', { bits, levels: formatNumber(levels, locale) })}</label>
-          <input id="fmt-bits" type="range" min="1" max="16" step="1" value={bits} aria-valuetext={`${bits} bit`} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /></div>
-        <div class="field"><label for="fmt-spc">{t('fmt.pcm.spc', { n: spc })}</label>
-          <input id="fmt-spc" type="range" min="3" max="32" step="1" value={spc} onInput={(e) => setSpc(+(e.target as HTMLInputElement).value)} /></div>
+        <div class="field"><label for="fmt-bits">{t('lab.bits')}</label>
+          <div class="room-range"><input id="fmt-bits" type="range" min="1" max="16" step="1" value={bits} aria-valuetext={`${bits} bit`} onInput={(e) => setBits(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="fmt-bits">{t('fmt.pcm.bits', { bits, levels: formatNumber(levels, locale) })}</output></div></div>
+        <div class="field"><label for="fmt-spc">{t('fmt.pcm.spc')}</label>
+          <div class="room-range"><input id="fmt-spc" type="range" min="3" max="32" step="1" value={spc} onInput={(e) => setSpc(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="fmt-spc">{formatNumber(spc, locale)}</output></div></div>
         <label class="fu__check"><input type="checkbox" checked={dither} onChange={(e) => setDither((e.target as HTMLInputElement).checked)} /> {t('fmt.pcm.dither')}</label>
         {Object.keys(edits).length > 0 && <button type="button" class="btn btn--small" onClick={() => setEdits({})}>{t('fmt.pcm.resetDots')}</button>}
       </div>

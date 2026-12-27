@@ -4,19 +4,19 @@
  * so both play through the identical path at the same level. The difference level is measured and shown.
  * Casual game with instant feedback; expect results near chance (the change is ≤ about −90 dB plus content above ~20 kHz).
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { forBeyondCd, loadManifest, loadVariant, type Clip } from '../../lib/state/library';
-import { getEngine, claim } from '../../lib/state/session';
+import { forBeyondCd, loadVariant } from '../../lib/state/library';
 import { resample } from '../../lib/dsp/resample';
 import { quantize } from '../../lib/dsp/quantize';
-
 import { recordPractice } from '../../lib/engagement/practice';
+import { failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
+import { drawClip, rnd } from './random';
+import { RoundError, useClips, usePads, useStep, Verdict } from './round';
 
 const ROUNDS = 5, PRE = Math.pow(10, -1 / 20);
-const rnd = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
 /** Returns [master scaled by −1 dB, CD-spec version at the same rate and length], per channel. */
 export function makeCdVersion(ch: Float32Array, rate: number, seed: number): { ref: Float32Array; cd: Float32Array } {
@@ -30,25 +30,23 @@ export function makeCdVersion(ch: Float32Array, rate: number, seed: number): { r
 
 export default function BeyondCd({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [clips, setClips] = useState<Clip[]>([]);
-  const [state, setState] = useState<'idle' | 'preparing' | 'round' | 'feedback' | 'done'>('idle');
+  const { clips, failed, load } = useClips(forBeyondCd);
+  const pads = usePads('beyond-cd');
+  const [state, setState] = useState<'idle' | 'preparing' | 'failed' | 'round' | 'feedback' | 'done'>('idle');
   const [round, setRound] = useState(0);
   const [cdIs, setCdIs] = useState<1 | 2>(1);
   const [picked, setPicked] = useState<1 | 2 | null>(null);
   const [score, setScore] = useState(0);
   const [diffDb, setDiffDb] = useState<number | null>(null);
   const [clipId, setClipId] = useState('');
-  const [playing, setPlaying] = useState(false);
   const [result, setResult] = useState<PracticeResultData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const unsub = useRef<(() => void) | null>(null);
-
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forBeyondCd))).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  const [err, setErr] = useState('');
+  const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
-    setState('preparing'); setPicked(null); setErr(null);
+    setState('preparing'); setPicked(null);
     try {
-      const clip = clips[rnd(clips.length)];
+      const clip = drawClip(clips, clipId);
       const a = await loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!);
       await new Promise((r) => setTimeout(r, 30)); // let the "preparing" state paint before the CPU work
       const seed = rnd(2 ** 31);
@@ -58,18 +56,17 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
       setDiffDb(10 * Math.log10(Math.max(se, 1e-30) / Math.max(ss, 1e-30)));
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'beyond-cd', sampleRate: a.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
       const c: 1 | 2 = rnd(2) === 0 ? 1 : 2;
-      const engine = await getEngine(); claim('beyond-cd'); engine.stop(); engine.setLoop(null);
-      await engine.load(c === 1 ? 'S1' : 'S2', mk(outs.map((o) => o.cd)), -2);
-      await engine.load(c === 1 ? 'S2' : 'S1', mk(outs.map((o) => o.ref)), -2);
-      engine.switchTo('S1');
-      unsub.current?.(); unsub.current = engine.onState((s) => setPlaying(s.status === 'playing'));
+      await pads.load([
+        { slot: `S${c}`, audio: mk(outs.map((o) => o.cd)), gainDb: -2 },
+        { slot: c === 1 ? 'S2' : 'S1', audio: mk(outs.map((o) => o.ref)), gainDb: -2 },
+      ], 'S1');
       setCdIs(c); setClipId(clip.id); setState('round');
-    } catch (e: any) { setErr(e?.code ?? 'E_DECODE_FAILED'); setState('idle'); }
+    } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
-  const start = () => { setRound(0); setScore(0); prepare(); };
-  const play = async (v: 1 | 2) => { const e = await getEngine(); e.switchTo(v === 1 ? 'S1' : 'S2'); if (!playing) await e.play(); };
-  const pick = (v: 1 | 2) => { if (state !== 'round') return; void getEngine().then((e) => e.pause()); setPicked(v); if (v === cdIs) setScore((s) => s + 1); setState('feedback'); };
+  const start = () => { setRound(0); setScore(0); void prepare(); };
+  const pick = (v: 1 | 2) => { if (state !== 'round') return; pads.stop(); setPicked(v); if (v === cdIs) setScore((s) => s + 1); setState('feedback'); };
   const next = () => {
+    pads.stop();
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
     else {
       setResult(recordPractice({ game: 'beyondcd', score: score, total: ROUNDS }));
@@ -78,26 +75,27 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
   };
 
   return (
-    <section class="abx spot bcd" aria-live="polite">
+    <section class="abx spot bcd" ref={stage}>
       <p class="small note">{t('bcd.note')}</p>
-      {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
-      {state === 'idle' && <button type="button" class="btn btn--solid" disabled={!clips.length} onClick={start}>{t('bcd.start')}</button>}
-      {state === 'preparing' && <p role="status">{t('bcd.preparing')}</p>}
+      {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
+      {state === 'idle' && !failed && <button type="button" class="btn btn--solid" data-step disabled={!clips.length} onClick={start}>{t('bcd.start')}</button>}
+      {state === 'preparing' && <p role="status" data-step tabIndex={-1}>{t('bcd.preparing')}</p>}
+      {state === 'failed' && <RoundError locale={locale} code={err} onRetry={prepare} />}
       {(state === 'round' || state === 'feedback') && (
         <>
-          <p class="spot__level"><strong>{t('spot.round', { n: round + 1, total: ROUNDS })}</strong> · {t(`samples.${clipId}`)}</p>
-          <p>{t('bcd.question')}</p>
+          <h2 class="game__round" data-step={state === 'round' ? 'round' : undefined} tabIndex={-1}>{t('spot.round', { n: round + 1, total: ROUNDS })} · {t(`samples.${clipId}`)}</h2>
+          <p class="game__prompt">{t('bcd.question')}</p>
           <div class="spot__pair">
             {([1, 2] as const).map((v) => (
-              <div class={`spot__side${state === 'feedback' && v === cdIs ? ' is-master' : ''}`}>
-                <button type="button" class="abx__pad spot__pad" onClick={() => play(v)}><b>{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
-                <button type="button" class="btn btn--solid" disabled={state === 'feedback'} onClick={() => pick(v)}>{t('bcd.pick', { n: v })}</button>
+              <div key={v} class="spot__side">
+                <button type="button" class="abx__pad spot__pad" aria-pressed={pads.playing === `S${v}`} onClick={() => pads.play(`S${v}`)}><b aria-hidden="true">{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
+                {state === 'round' && <button type="button" class="btn btn--solid" onClick={() => pick(v)}>{t('bcd.pick', { n: v })}</button>}
               </div>
             ))}
           </div>
           {state === 'feedback' && (
-            <div class="spot__fb">
-              <p class="ld__big">{picked === cdIs ? t('bcd.right', { n: cdIs }) : t('bcd.wrong', { n: cdIs })}</p>
+            <div class="spot__fb" data-step-view="">
+              <Verdict ok={picked === cdIs} data-step>{t(picked === cdIs ? 'bcd.right' : 'bcd.wrong', { n: cdIs })}</Verdict>
               {diffDb !== null && <p>{t('bcd.diff', { db: formatFixed(diffDb, 1, locale) })}</p>}
               <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
             </div>
@@ -105,7 +103,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
         </>
       )}
       {state === 'done' && result && <PracticeResult locale={locale} game="beyondcd" score={score} total={ROUNDS} result={result}
-        next="exhibit.microscope" invitation={t('bcd.toRoom')} onAgain={start}>
+        room={{ id: 'exhibit.microscope', label: t('bcd.toRoom') }} onAgain={start}>
         <p>{t('bcd.explain')}</p>
         <p>{t('bcd.caveat')}</p>
       </PracticeResult>}

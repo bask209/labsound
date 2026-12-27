@@ -243,3 +243,26 @@ describe('sample-clock transport', () => {
     expect(core.rendered.A ?? 0).toBe(0);
   });
 });
+
+it('keeps samples continuous during an ordinary stop and acknowledges only after the ramp', () => {
+  const { core, reports, load, command, render } = setup();
+  load('A', ones());
+  command('volume', { gain: 1 });
+  command('play');
+  const before = render(600);
+  command('stop-ramped', { revision: 2 });
+  const start = render(128);
+  expect(start[0]).toBe(before[599]);
+  expect(start[127]).toBeGreaterThan(0);
+  expect(reports.some((r) => r.message.type === 'stopped')).toBe(false);
+  const end = render(128);
+  expect(Math.abs(start[127] - end[0])).toBeCloseTo(1 / 239, 6);
+  expect(end[127]).toBe(0);
+  expect(core.position).toBe(0);
+  expect(reports.filter((r) => r.message.type === 'stopped')).toHaveLength(1);
+  load('A', ones().fill(0.5));
+  command('play');
+  expect(render(240)[239]).toBe(0.5);
+  command('interrupt');
+  expect(render(1)[0]).toBe(0);
+});

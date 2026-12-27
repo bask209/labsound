@@ -1,26 +1,36 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { formatStart } from '../lib/compare/excerpt';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
-import { listResults, displayResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
+import { listResults, displayResults, hasStoredResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
+import { isNullRun } from './abx/abx-material';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 import { getProgress, stampCount, nextUnstamped, clearProgress, onProgress, type Progress } from '../lib/engagement/progress';
-import { listPractice, bestFor, clearPractice, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
+import { listPractice, bestFor, clearPractice, hasDailyTries, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
 import ShareCard from './engage/ShareCard';
 import { gameTitle } from './games/game-titles';
+import { GAMES } from '../lib/games-meta';
 
 const KINDS: ProfileKind[] = ['wired', 'usb-dac', 'bluetooth', 'laptop', 'monitors', 'other'];
 
 export default function ResultsView({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [rows, setRows] = useState<ReturnType<typeof displayResults> | null>(null);
+  const [stored, setStored] = useState(false);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [form, setForm] = useState<{ name: string; kind: ProfileKind; notes: string }>({ name: '', kind: 'wired', notes: '' });
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [readFailed, setReadFailed] = useState(false);
   const [reload, setReload] = useState(false);
+  /** A setup that was just saved: the visitor decides whether new results use it. */
+  const [offer, setOffer] = useState<Profile | null>(null);
+  const offerUse = useRef<HTMLButtonElement>(null);
+  const setupsSummary = useRef<HTMLElement>(null);
+  const manageSummary = useRef<HTMLElement>(null);
+  useEffect(() => { if (offer) offerUse.current?.focus(); }, [offer]);
   const file = useRef<HTMLInputElement>(null);
   // Passport and practice live in localStorage; read after mount so the static page and the first client render match.
   const [mine, setMine] = useState<{ progress: Progress; practice: PracticeRun[] } | null>(null);
@@ -39,7 +49,8 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   };
   const refresh = async () => {
     try {
-      const [currentRows, currentProfiles] = await Promise.all([listResults(), listProfiles()]);
+      const [currentRows, currentProfiles, anything] = await Promise.all([listResults(), listProfiles(), hasStoredResults()]);
+      setStored(anything || hasDailyTries());
       setRows(displayResults(currentRows)); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
       setReadFailed(false);
     } catch (error) {
@@ -85,6 +96,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
       // Stamps and practice scores are stored apart from formal results; "Delete all" clears them too.
       clearProgress(); clearPractice();
       setMsg({ text: t('results.deleted') });
+      manageSummary.current?.focus(); // the delete button leaves with the data
       void refresh();
     } catch (error) {
       showStorageError(error, 'results.deleteStorageError');
@@ -95,7 +107,9 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     if (!form.name.trim()) return;
     try {
       const p = await saveProfile({ name: form.name.trim(), kind: form.kind, notes: form.notes });
-      setActiveProfile(p); setForm({ name: '', kind: 'wired', notes: '' });
+      setForm({ name: '', kind: 'wired', notes: '' });
+      await refresh();
+      setOffer(p);
     } catch (error) {
       showStorageError(error, 'results.importStorageError');
     }
@@ -118,8 +132,12 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     return { game, best, sets: sets.length, last: sets[0].at };
   });
   const gameName = (g: string) => gameTitle(locale, g);
+  const gameRoute = (g: string) => GAMES.find((x) => x.key === g)?.id;
   const latestFormal = (rows ?? []).filter((r) => !r.imported && r.status === 'completed' && typeof r.pValue === 'number' && r.n && typeof r.correct === 'number').slice(0, 3);
-  const everythingEmpty = mine !== null && rows !== null && stamps === 0 && games.length === 0 && rows.length === 0;
+  // Until both stores have answered, nothing below the first panel is drawn, so nothing jumps when they do.
+  const loading = mine === null || (rows === null && !readFailed && !reload);
+  const hasData = stamps > 0 || games.length > 0 || (rows?.length ?? 0) > 0;
+  const everythingEmpty = !loading && rows !== null && !hasData;
   const day = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(s));
 
   return (
@@ -130,7 +148,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
 
       <section class="panel ears" aria-labelledby="ears-title">
         <h2 id="ears-title" class="ears__title">{t(everythingEmpty ? 'engResults.empty.title' : 'engResults.ears.title')}</h2>
-        {mine === null ? <p class="small">{t('common.loading')}</p> : everythingEmpty ? (
+        {loading ? <p class="small">{t('common.loading')}</p> : everythingEmpty ? (
           <div class="ears__invite">
             <p>{t('engResults.empty.body')}</p>
             <a class="btn btn--solid" href={pathFor('challenges', locale)}>{t('engResults.empty.cta')}</a>
@@ -145,7 +163,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                 <ul class="ears__list">
                   {games.map((g) => (
                     <li>
-                      <span class="ears__what"><strong>{gameName(g.game)}</strong>
+                      <span class="ears__what"><strong>{gameRoute(g.game) ? <a href={pathFor(gameRoute(g.game)!, locale)}>{gameName(g.game)}</a> : gameName(g.game)}</strong>
                         <span class="small">{t('engResults.ears.practiceSets', { count: g.sets })} · {t('engResults.ears.practiceLast', { date: day(g.last) })}</span></span>
                       <span class="ears__score">{t('engResults.ears.practiceBest', { score: g.best.score, total: g.best.total })}</span>
                       <ShareCard locale={locale} data={{ game: gameName(g.game), kind: 'practice', score: g.best.score, total: g.best.total, at: g.best.at }} />
@@ -182,14 +200,20 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                 <p>{t('results.empty')} <a href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></p>
               ) : (
                 <ul class="ears__list">
-                  {latestFormal.map((r) => (
-                    <li>
-                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}</strong>
+                  {latestFormal.map((r) => {
+                    const p = r.pValue!;
+                    const pct = p < 0.001
+                      ? `<${formatNumber(0.001, locale, { style: 'percent', maximumFractionDigits: 1 })}`
+                      : formatNumber(p, locale, { style: 'percent', maximumFractionDigits: p < 0.1 ? 1 : 0 });
+                    const nullTest = 'sourceA' in r.config ? isNullRun({ config: r.config, nullTest: r.nullTest }) : r.nullTest;
+                    const title = t(nullTest ? 'results.nullTest' : 'engResults.card.blind');
+                    return <li>
+                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}{nullTest && ` · ${title}`}</strong>
                         <span class="small">{r.savedAt ? date(r.savedAt) : ''}{r.profile?.name ? ` · ${t('engResults.ears.formalSetup', { name: r.profile.name })}` : ''}</span>
-                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct: formatNumber((r.pValue as number) * 100, locale, { maximumFractionDigits: (r.pValue as number) < 0.1 ? 1 : 0 }) })}</span></span>
-                      {r.savedAt && <ShareCard locale={locale} data={{ game: t('engResults.card.blind'), kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
-                    </li>
-                  ))}
+                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct })}</span></span>
+                      {r.savedAt && <ShareCard locale={locale} data={{ game: title, kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
+                    </li>;
+                  })}
                 </ul>
               )}
               {rows !== null && rows.length > 0 && <p class="small">{t('engResults.ears.seeAll')}</p>}
@@ -198,17 +222,19 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         )}
       </section>
 
-      {readFailed || reload ? null : rows === null ? <p>{t('common.loading')}</p> : rows.length === 0 ? (
+      {loading || readFailed || reload ? null : rows!.length === 0 ? (
         everythingEmpty ? null : <div class="results__empty"><p>{t('results.empty')}</p><a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></div>
       ) : (
         <>
           <h2 class="results__h">{t('engResults.history.title')}</h2>
           <div class="table-wrap results__table" role="region" tabIndex={0} aria-label={t('results.title')}><table class="data">
             <thead><tr><th scope="col">{t('results.colDate')}</th><th scope="col">{t('results.colMaterial')}</th><th scope="col">{t('results.colSetup')}</th><th scope="col">{t('results.colScore')}</th><th scope="col">{t('results.colP')}</th><th scope="col">{t('results.colStatus')}</th></tr></thead>
-            <tbody>{rows.map((r) => (
+            <tbody>{rows!.map((r) => (
               <tr>
                 <td data-label={t('results.colDate')}>{r.savedAt ? date(r.savedAt) : '—'}</td>
-                <td data-label={t('results.colMaterial')}>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
+                <td data-label={t('results.colMaterial')}>{r.material ? [t(`samples.${r.material.clip}`), String(r.material.b),
+                  ...(r.material.excerpt ? [t('lab.excerptLabel', { n: Math.round(r.material.excerpt.seconds), start: formatStart(r.material.excerpt.startSeconds) })] : []),
+                  ...(r.nullTest ? [t('results.nullTest')] : [])].join(' · ') : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
                 <td data-label={t('results.colSetup')}>{r.profile?.name ?? '—'}</td>
                 <td data-label={t('results.colScore')}>{r.status === 'completed' && r.n && (r.pValue !== null || (!r.imported && r.kind)) ? `${r.correct}/${r.n}` : '—'}</td>
                 <td data-label={t('results.colP')}>{r.pValue !== null && r.pValue !== undefined ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 3 }) : '—'}</td>
@@ -219,40 +245,54 @@ export default function ResultsView({ locale }: { locale: Locale }) {
           {completed > 1 && <p class="small">{t('results.multiple', { count: completed, expected: formatNumber(completed * 0.05, locale, { maximumFractionDigits: 2 }) })}</p>}
         </>
       )}
-      <section class="panel setups" aria-labelledby="setups-title">
-        <h2 id="setups-title">{t('results.setupsTitle')}</h2>
-        <p>{t('results.setupsLede')}</p>
-        {profiles.length > 0 && (
-          <ul class="setups__list">
-            {profiles.map((p) => (
-              <li class={active === p.id ? 'is-active' : ''}>
-                <span class="setups__name"><strong>{p.name}</strong><span class="small">{t(`results.kinds.${p.kind}`)}{p.notes ? ` · ${p.notes}` : ''}</span></span>
-                {active === p.id ? <span class="badge">{t('results.inUse')}</span>
-                  : <button type="button" class="btn btn--small" onClick={() => setActiveProfile(p)}>{t('results.useSetup')}</button>}
-                <button type="button" class="btn btn--small" onClick={async () => {
-                  try { await deleteProfile(p.id); }
-                  catch (error) { showStorageError(error, 'results.deleteStorageError'); }
-                }} aria-label={`${t('results.deleteSetup')} ${p.name}`}>{t('results.deleteSetup')}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form class="setups__form" onSubmit={addSetup}>
-          <label class="field"><span class="label">{t('results.setupName')}</span><input type="text" required maxLength={80} value={form.name} placeholder={t('results.setupNamePh')} onInput={(e) => setForm({ ...form, name: (e.target as HTMLInputElement).value })} /></label>
-          <label class="field"><span class="label">{t('results.setupKind')}</span>
-            <select value={form.kind} onChange={(e) => setForm({ ...form, kind: (e.target as HTMLSelectElement).value as ProfileKind })}>{KINDS.map((k) => <option value={k}>{t(`results.kinds.${k}`)}</option>)}</select></label>
-          <label class="field"><span class="label">{t('results.setupNotes')}</span><input type="text" maxLength={500} value={form.notes} onInput={(e) => setForm({ ...form, notes: (e.target as HTMLInputElement).value })} /></label>
-          <button type="submit" class="btn btn--solid">{t('results.addSetup')}</button>
-        </form>
-        {perSetup.some((x) => x.runs > 0) && <ul class="small setups__summary">{perSetup.filter((x) => x.runs > 0).map((x) => <li>{t('results.perSetup', { name: x.p.name, runs: x.runs, sig: x.sig })}</li>)}</ul>}
-      </section>
-      <p class="small results__deletenote">{t('engResults.delete.note')}</p>
-      <div class="cluster">
-        <button type="button" class="btn" disabled={rows === null} onClick={exportAll}>{t('results.exportAll')}</button>
-        <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
-        <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} aria-label={t('results.importLabel')} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
-        <button type="button" class="btn btn--danger" disabled={rows === null} onClick={del}>{t('results.deleteAll')}</button>
-      </div>
+      {!loading && <>
+        <details class="panel fold setups" open={profiles.length > 0}>
+          <summary ref={setupsSummary}><h2>{t('results.setupsTitle')}</h2></summary>
+          <p>{t('results.setupsLede')}</p>
+          {profiles.length > 0 && (
+            <ul class="setups__list">
+              {profiles.map((p) => (
+                <li class={active === p.id ? 'is-active' : ''}>
+                  <span class="setups__name"><strong>{p.name}</strong><span class="small">{t(`results.kinds.${p.kind}`)}{p.notes ? ` · ${p.notes}` : ''}</span></span>
+                  {active === p.id ? <span class="badge">{t('results.inUse')}</span>
+                    : <button type="button" class="btn btn--small" onClick={() => { setActiveProfile(p); setOffer(null); }}>{t('results.useSetup')}</button>}
+                  <button type="button" class="btn btn--small" onClick={async () => {
+                    try { await deleteProfile(p.id); if (offer?.id === p.id) setOffer(null); }
+                    catch (error) { showStorageError(error, 'results.deleteStorageError'); }
+                  }} aria-label={`${t('results.deleteSetup')} ${p.name}`}>{t('results.deleteSetup')}</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {offer && active !== offer.id && (
+            <div class="setups__offer" role="group" aria-labelledby="setup-offer">
+              <p id="setup-offer"><strong>{t('results.savedAsk', { name: offer.name })}</strong> {t(active ? 'results.savedAskSwap' : 'results.savedAskNone')}</p>
+              <div class="cluster">
+                <button ref={offerUse} type="button" class="btn btn--solid" onClick={() => { setActiveProfile(offer); setOffer(null); setupsSummary.current?.focus(); }}>{t('results.savedUse')}</button>
+                <button type="button" class="btn" onClick={() => { setOffer(null); setupsSummary.current?.focus(); }}>{t('results.savedNotNow')}</button>
+              </div>
+            </div>
+          )}
+          <form class="setups__form" onSubmit={addSetup}>
+            <label class="field"><span class="label">{t('results.setupName')}</span><input type="text" required maxLength={80} value={form.name} placeholder={t('results.setupNamePh')} onInput={(e) => setForm({ ...form, name: (e.target as HTMLInputElement).value })} /></label>
+            <label class="field"><span class="label">{t('results.setupKind')}</span>
+              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: (e.target as HTMLSelectElement).value as ProfileKind })}>{KINDS.map((k) => <option value={k}>{t(`results.kinds.${k}`)}</option>)}</select></label>
+            <label class="field"><span class="label">{t('results.setupNotes')}</span><input type="text" maxLength={500} value={form.notes} onInput={(e) => setForm({ ...form, notes: (e.target as HTMLInputElement).value })} /></label>
+            <button type="submit" class="btn btn--solid">{t('results.addSetup')}</button>
+          </form>
+          {perSetup.some((x) => x.runs > 0) && <ul class="small setups__summary">{perSetup.filter((x) => x.runs > 0).map((x) => <li>{t('results.perSetup', { name: x.p.name, runs: x.runs, sig: x.sig })}</li>)}</ul>}
+        </details>
+        <details class="panel fold results__manage" onToggle={(e) => { if (e.currentTarget.open) void refresh(); }}>
+          <summary ref={manageSummary}><h2>{t('results.manageTitle')}</h2></summary>
+          <p class="small results__deletenote">{t('engResults.delete.note')}</p>
+          <div class="cluster">
+            <button type="button" class="btn" disabled={rows === null} onClick={exportAll}>{t('results.exportAll')}</button>
+            <button type="button" class="btn" onClick={() => file.current?.click()}>{t('results.importLabel')}</button>
+            <input ref={file} type="file" accept="application/json,.json" class="visually-hidden" tabIndex={-1} aria-label={t('results.importLabel')} onChange={(e) => onImport((e.target as HTMLInputElement).files?.[0])} />
+            {(hasData || stored) && rows !== null && <button type="button" class="btn btn--danger" onClick={del}>{t('results.deleteAll')}</button>}
+          </div>
+        </details>
+      </>}
     </div>
   );
 }

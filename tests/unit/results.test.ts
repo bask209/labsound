@@ -42,6 +42,14 @@ describe('results import validation', () => {
       { ...completed, profile: { id: 'old', name: 'Invalid kind', kind: 'unknown' } },
     ]) expect(parseImport(exportPayload([row]))).toBeNull();
   });
+  it('keeps which part of the files was tested, and nothing else about it', () => {
+    const material = { ...completed.material, excerpt: { startSeconds: 65, seconds: 30 } };
+    const [row] = parseImport(exportPayload([{ ...completed, material: { ...material, excerpt: { ...material.excerpt, name: 'private.wav' } } }]))!;
+    expect(row.material).toEqual(material);
+    for (const excerpt of [{ startSeconds: -1, seconds: 30 }, { startSeconds: 0, seconds: 0 }, { startSeconds: '0', seconds: 30 }, 'x', null]) {
+      expect(parseImport(exportPayload([{ ...completed, material: { ...material, excerpt } }]))).toBeNull();
+    }
+  });
   it('quarantines malformed historical rows from history while retaining valid rows', () => {
     expect(displayResults([{ ...completed, savedAt: 'invalid' }, completed])).toMatchObject([
       { id: good.id, correct: 0, pValue: 1 },

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { bitStats, bandRiseDb, constantStream } from '../../src/components/dsd/DsdRoom';
-import { parseDsf, dsdSpectrum } from '../../src/lib/dsd';
+import { parseDff, parseDsf, dsdSpectrum } from '../../src/lib/dsd';
+import { sameBits } from '../../src/lib/dsd/compare';
 
 describe('DSD room measurements', () => {
   it('pulse density equals (1 + level) / 2 for both educational modulators', () => {
@@ -28,5 +29,12 @@ describe('DSD room measurements', () => {
     const rise = bandRiseDb(s.freqs, s.db, [2000, 20000], [100000, 500000]);
     expect(rise).toBeGreaterThan(30);
     expect(rise).toBeLessThan(80);
+  });
+  it('finds the same bits in the piano DSF and DFF, and one flipped bit', () => {
+    const file = (name: string) => new Uint8Array(readFileSync(`public/audio/dsd/piano-nocturne.${name}`));
+    const dsf = parseDsf(file('dsf')), dff = file('dff');
+    expect(sameBits(dsf, parseDff(dff))).toBe(true);
+    dff[dff.length - 1000] ^= 8;
+    expect(sameBits(dsf, parseDff(dff))).toBe(false);
   });
 });

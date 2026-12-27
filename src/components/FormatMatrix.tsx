@@ -96,12 +96,17 @@ export default function FormatMatrix({ locale }: { locale: Locale }) {
       <SizeMap locale={locale} onRow={setRow} />
       <p>{t('quality.formatsIntro')}</p>
       <button type="button" class="btn" onClick={run} disabled={busy}>{busy ? t('common.loading') : t('quality.formatsRun')}</button>
+      <div role="status">
+        {Object.keys(here).length > 0 && <ul class="fm__results small">
+          {ROWS.filter((r) => here[r.format]).map((r) => <li><strong>{r.format}:</strong> {here[r.format]}</li>)}
+        </ul>}
+      </div>
       <div class="table-wrap" role="region" tabIndex={0} aria-label={t('quality.formatsTitle')}><table class="data fm__table">
         <thead><tr><th scope="col">{t('quality.colFormat')}</th><th scope="col">{t('quality.colDecode')}</th><th scope="col">{t('quality.colVerified')}</th><th scope="col">{t('quality.colHere')}</th></tr></thead>
         <tbody>{ROWS.map((r) => (
           <tr data-sup={r.sup} data-on={row === r.format ? '' : undefined}>
-            <th scope="row">{r.format}</th><td>{t(`quality.sup.${r.sup}`)}</td><td>{t(`quality.ver.${r.ver}`)}</td>
-            <td>{r.sup === 'native' ? t('quality.here.na') : r.sup === 'none' ? '—' : here[r.format] ?? t('quality.here.untested')}</td>
+            <th scope="row">{r.format}</th><td data-label={t('quality.colDecode')}>{t(`quality.sup.${r.sup}`)}</td><td data-label={t('quality.colVerified')}>{t(`quality.ver.${r.ver}`)}</td>
+            <td data-label={t('quality.colHere')}>{r.sup === 'native' ? t('quality.here.na') : r.sup === 'none' ? '—' : here[r.format] ?? t('quality.here.untested')}</td>
           </tr>
         ))}</tbody>
       </table></div>

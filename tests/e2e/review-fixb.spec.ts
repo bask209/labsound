@@ -43,8 +43,7 @@ test('Lossy room: a new codec on the ladder replaces the one playing, it does no
   const play = page.locator('.lc__play');
   await expect(page.getByTestId('lossy-full')).toBeAttached({ timeout: 45_000 });
   await expect(play).toBeEnabled();
-  await page.locator('.lc__slots [role=radio]').nth(1).click();
-  await play.click();
+  await page.locator('.lc__slots [role=radio]').nth(1).click(); // plays when stopped
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   const before = await page.locator('#lc-var').inputValue();
   const rung = page.locator('.fz__ticks button[aria-pressed="false"]').first();
@@ -55,6 +54,30 @@ test('Lossy room: a new codec on the ladder replaces the one playing, it does no
   await expect(page.locator('[data-stop-all]')).toHaveAttribute('data-playing', '');
   await page.locator('.lc__play').click();
   await expect(page.locator('.lc__play')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-stop-all]')).not.toHaveAttribute('data-playing', '');
+});
+
+test('Lossy room: Pause pressed while the next version takes over stays paused', async ({ page }) => {
+  await page.goto('/en/museum/lossy');
+  const play = page.locator('.lc__play');
+  await expect(page.getByTestId('lossy-full')).toBeAttached({ timeout: 45_000 });
+  await page.locator('.lc__slots [role=radio]').nth(1).click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  // Press Pause in the same task in which the deck shows the new version, before it can sound.
+  await page.evaluate(() => {
+    const readout = document.querySelector('.rooms-b-console')!;
+    const shown = readout.textContent!.match(/averages [\d,.]+ kbps/)![0];
+    new MutationObserver((_, observer) => {
+      if (readout.textContent!.includes(shown)) return;
+      observer.disconnect();
+      document.querySelector<HTMLButtonElement>('.lc__play')!.click();
+    }).observe(readout, { childList: true, subtree: true, characterData: true });
+  });
+  const before = await page.locator('.rooms-b-console').textContent();
+  await page.locator('.fz__ticks button[aria-pressed="false"]').first().click();
+  await expect(page.locator('.rooms-b-console')).not.toHaveText(before!, { timeout: 45_000 });
+  await page.waitForTimeout(1500);
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-stop-all]')).not.toHaveAttribute('data-playing', '');
 });
 

@@ -14,11 +14,12 @@ import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, pathFor } from '../../lib/i18n';
 import { loadManifest, variantUrl, type Clip, type Variant } from '../../lib/state/library';
 import { estimateLag } from '../../lib/alignment/xcorr';
-import { AnalysisClient } from '../../lib/worker-client';
-import { getEngine } from '../../lib/state/session';
+import { getAudioContext, peekAudioContext, registerSound, stopAllGeneration, unregisterSound } from '../../lib/state/audio';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 
 type Side = 'A' | 'B';
+const owner = 'quick-compare';
+type Intent = { side: Side; generation: number };
 interface Round { clip: string; variant: string }
 /** Clips and variants chosen so the difference is plain on ordinary speakers or headphones. */
 const ROUNDS: Round[] = [
@@ -38,8 +39,6 @@ const PROBE = 1.5;
 interface Ready {
   prepared: Record<Side, { audio: DecodedAudio; gain: number }>;
   compressed: Side;
-  frames: number;
-  rate: number;
   info: { codec: string; kbps: number; flacKbps: number; times: number };
 }
 
@@ -63,15 +62,6 @@ function loudestStart(ch: Float32Array[], rate: number): number {
   return Math.min(len - win, best * block);
 }
 
-function excerpt(ch: Float32Array[], start: number, frames: number, rate: number): Float32Array[] {
-  const fade = Math.round(0.02 * rate);
-  return ch.map((c) => {
-    const out = c.slice(start, start + frames);
-    for (let i = 0; i < fade && i < out.length; i++) { const g = i / fade; out[i] *= g; out[out.length - 1 - i] *= g; }
-    return out;
-  });
-}
-
 async function prepare(round: Round, signal: AbortSignal): Promise<Ready> {
   const manifest = await loadManifest();
   const clip: Clip | undefined = manifest.clips.find((c) => c.id === round.clip);
@@ -79,6 +69,8 @@ async function prepare(round: Round, signal: AbortSignal): Promise<Ready> {
   const lossy: Variant | undefined = clip?.variants.find((v) => v.id === round.variant);
   if (!clip || !master || !lossy) throw new Error('E_INTERNAL');
   // Fetch and decode inside the analysis worker (FLAC decoding is real work), so the page stays responsive.
+  const { AnalysisClient } = await import('../../lib/worker-client');
+  signal.throwIfAborted();
   const client = new AnalysisClient();
   const load = async (v: Variant): Promise<DecodedAudio> => {
     const res = await fetch(variantUrl(clip, v), { signal });
@@ -108,7 +100,8 @@ async function prepare(round: Round, signal: AbortSignal): Promise<Ready> {
   const lag = al.status === 'incompatible' ? 0 : Math.round(al.fineLag); // lossy[n + lag] matches master[n]
   const frames = Math.min(win, len - Math.abs(lag));
   const start = Math.min(Math.max(w0, Math.max(0, -lag)), len - frames - Math.max(0, lag));
-  const ref = excerpt(a.float, start, frames, rate), cand = excerpt(b.float, start + lag, frames, rate);
+  const ref = a.float.map((ch) => ch.slice(start, start + frames));
+  const cand = b.float.map((ch) => ch.slice(start + lag, start + lag + frames));
   const rms = (ch: Float32Array[]) => {
     let s = 0, n = 0;
     for (const c of ch) { for (let i = 0; i < c.length; i += 2) { s += c[i] * c[i]; n++; } }
@@ -123,7 +116,7 @@ async function prepare(round: Round, signal: AbortSignal): Promise<Ready> {
   const compressed: Side = Math.random() < 0.5 ? 'A' : 'B';
   return {
     prepared: compressed === 'A' ? { A: candSide, B: refSide } : { A: refSide, B: candSide },
-    compressed, frames, rate,
+    compressed,
     info: {
       codec: CODEC_NAME[lossy.codec] ?? lossy.codec,
       kbps: Math.round(lossy.effectiveFileBitrateBps / 1000),
@@ -140,14 +133,37 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   const [err, setErr] = useState<string | null>(null);
   const [heard, setHeard] = useState<Record<Side, boolean>>({ A: false, B: false });
   const [pick, setPick] = useState<Side | null>(null);
-  const [wanted, setWanted] = useState<Side | null>(null);
+  const [wanted, setWanted] = useState<Intent | null>(null);
+  const pending = useRef<Intent | null>(null);
   const [visible, setVisible] = useState(false);
   const root = useRef<HTMLElement>(null);
-  const { now, hear, stop, reset } = useComparisonPlayback('quick-compare', ready?.prepared ?? null, setErr);
+  const { now, hear, stop, reset } = useComparisonPlayback(owner, ready?.prepared ?? null, setErr, true);
+  const cancel = useRef(() => {
+    pending.current = null;
+    setWanted(null);
+    unregisterSound(owner, cancel);
+    stop();
+  }).current;
+
+  function enqueue(side: Side) {
+    const intent = { side, generation: stopAllGeneration() };
+    pending.current = intent;
+    registerSound(owner, cancel);
+    setWanted(intent);
+    setVisible(true);
+  }
+  useEffect(() => () => cancel(), []);
 
   // Fetch and decode (not sound) once the card is near the screen, so the first press feels instant.
   useEffect(() => {
     const el = root.current;
+    const island = el?.closest<HTMLElement>('astro-island');
+    const early = island?.dataset.early;
+    if (early === 'A' || early === 'B') {
+      delete island!.dataset.early;
+      el!.querySelectorAll('[data-qc-play]').forEach((b) => b.removeAttribute('aria-busy'));
+      enqueue(early);
+    }
     if (!el || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
     const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { setVisible(true); io.disconnect(); } }, { rootMargin: '300px' });
     io.observe(el);
@@ -161,32 +177,37 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
     const timer = setTimeout(() => {
       prepare(ROUNDS[round % ROUNDS.length], ctl.signal)
         .then((r) => { if (!ctl.signal.aborted) setReady(r); })
-        .catch((e) => { if (!ctl.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED'); });
+        .catch((e) => { if (!ctl.signal.aborted) { cancel(); setErr(e?.code ?? 'E_DECODE_FAILED'); } });
     }, 60);
     return () => { clearTimeout(timer); ctl.abort(); reset(); };
   }, [visible, round]);
-  // A short excerpt loops, so it keeps playing while the visitor compares A and B.
   useEffect(() => {
-    if (!ready || now === null) return;
-    void getEngine().then((e) => { try { e.setLoop({ start: 0, end: ready.frames, sampleRate: ready.rate }); } catch { /* leave unlooped */ } }).catch(() => {});
-  }, [ready, now !== null]);
-  // Pressed before the clip was ready: play it as soon as it is (the press was the gesture).
-  // Also re-run when `wanted` changes: a press that lands between setReady and the next render still sees ready === null
-  // in its handler and only records `wanted`, after this effect already ran for `ready` (the press was then lost).
-  useEffect(() => { if (ready && wanted) { const s = wanted; setWanted(null); void press(s); } }, [ready, wanted]);
+    if (!ready || !wanted || pending.current !== wanted || wanted.generation !== stopAllGeneration()) return;
+    setWanted(null);
+    void hear(wanted.side).finally(() => {
+      if (pending.current !== wanted) return;
+      pending.current = null;
+      unregisterSound(owner, cancel);
+    });
+  }, [ready, wanted]);
 
-  async function press(side: Side) {
-    if (!ready) { setWanted(side); setVisible(true); return; }
-    if (now === side) { stop(); return; }
-    setHeard((h) => ({ ...h, [side]: true }));
-    await hear(side);
+  useEffect(() => {
+    if (now) setHeard((heard) => heard[now] ? heard : { ...heard, [now]: true });
+  }, [now]);
+
+  function press(side: Side) {
+    // A press kept from before the script loaded may still be waiting for a gesture (Safari): this one unlocks the sound.
+    if (pending.current?.side === side && peekAudioContext()?.state !== 'running') { void getAudioContext().catch(() => {}); return; }
+    if (now === side || pending.current?.side === side) { cancel(); return; }
+    void getAudioContext().catch(() => {});
+    enqueue(side);
   }
   function guess(side: Side) {
     if (!ready || pick) return;
-    stop();
+    cancel();
     setPick(side);
   }
-  function again() { setWanted(null); setRound((r) => r + 1); }
+  function again() { cancel(); setRound((r) => r + 1); }
 
   const Heading = (headingLevel === 2 ? 'h2' : 'h3') as 'h2';
   const both = heard.A && heard.B;

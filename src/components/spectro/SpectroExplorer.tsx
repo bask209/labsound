@@ -12,7 +12,8 @@ import { onPosition, requestSeek } from '../../lib/state/transport';
 import { prefersReducedMotion } from '../../lib/state/depth';
 import { colormap, formatHz, niceTicks, setupPlot, type PlotFrame } from '../../lib/viz/plot2d';
 import type { AnalysisClient } from '../../lib/worker-client';
-import { findLandmarks, heightGrid, hzAt, nearestNote, uAt, type FreqAxis, type Landmarks } from './landmarks';
+import { heightGrid, hzAt, nearestNote, uAt, type FreqAxis } from './landmarks';
+import type { Landmarks } from './findLandmarks';
 import type { Explorer, Hit, Pose, Region } from './explorerScene';
 import './explorer.css';
 
@@ -82,7 +83,7 @@ export function regionPeak(grid: Float32Array, nx: number, nz: number, r: Region
 export default function SpectroExplorer(p: Props) {
   const t = (k: string, prm?: Record<string, string | number>) => translate(p.locale, k, prm);
   const reduce = useMemo(() => prefersReducedMotion(), []);
-  const [spec, setSpec] = useState<Spectrogram | null>(null);
+  const [spec, setSpec] = useState<(Spectrogram & { landmarks?: Landmarks }) | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [backend, setBackend] = useState<string | null>(null);
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
@@ -118,7 +119,7 @@ export default function SpectroExplorer(p: Props) {
     if (!p.signal) return;
     const controller = new AbortController();
     client.current ??= import('../../lib/worker-client').then(({ AnalysisClient }) => new AnalysisClient());
-    void client.current.then((c) => c.stft(p.signal!, p.sampleRate, { fftSize: 4096, hopSize: 512, window: 'hann', scaling: 'amplitude', center: true, dbFloor: -200 }, { signal: controller.signal }))
+    void client.current.then((c) => c.stft(p.signal!, p.sampleRate, { fftSize: 4096, hopSize: 512, window: 'hann', scaling: 'amplitude', center: true, dbFloor: -200 }, { signal: controller.signal, landmarks: true }))
       .then((s) => { if (!controller.signal.aborted) setSpec(s); })
       .catch((e) => { if (!controller.signal.aborted) setFailed(e?.code ?? 'E_INTERNAL'); });
     return () => controller.abort();
@@ -130,7 +131,7 @@ export default function SpectroExplorer(p: Props) {
   const dbLo = Math.max(p.dbMin, -100);
   const nx = spec ? Math.min(NX, spec.frames) : 0;
   const grid = useMemo(() => (spec ? heightGrid(spec, nx, NZ, axis, dbLo, p.dbMax) : null), [spec, nx, axis, dbLo, p.dbMax]);
-  const landmarks = useMemo(() => (spec ? findLandmarks(spec) : null), [spec]);
+  const landmarks = spec?.landmarks;
   const steps = useMemo(() => (landmarks ? tourSteps(landmarks, duration, axis, p.clipId.includes('piano'), p.locale) : []), [landmarks, duration, axis, p.clipId, p.locale]);
   const stepsRef = useRef(steps); stepsRef.current = steps;
 
@@ -481,9 +482,9 @@ export default function SpectroExplorer(p: Props) {
   const lastStep = steps.length - 1;
 
   return (
-    <figure class="sx" data-mode={mode} data-ready={backend ? '' : undefined} data-step={st?.id}>
-      <div class="sx__stage" data-cpu={mode === '2d' && !st ? '' : undefined} ref={stage} tabIndex={0} role="group" aria-roledescription={t('sx.roledesc')}
-        aria-label={t('sx.label')} aria-describedby="sx-hint"
+    <figure class="sx room-key-scope" data-mode={mode} data-ready={backend ? '' : undefined} data-step={st?.id}>
+      <div class="sx__stage room-key-target" data-cpu={mode === '2d' && !st ? '' : undefined} ref={stage} tabIndex={0} role="group" aria-roledescription={t('sx.roledesc')}
+        aria-label={t('sx.label')} aria-describedby="sx-hint sx-keys"
         onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={onUp as any}
         onPointerCancel={() => { pointers.current.clear(); drag.current = null; }} onKeyDown={onKey as any}>
         {!spec && !failed && <p class="sx__status" role="status">{t('spectro.computing')}</p>}
@@ -532,7 +533,8 @@ export default function SpectroExplorer(p: Props) {
         {flatOnly && <span role="status">{t('engRoomsA.uFlat')}</span>}
         <span class="sx__readout" aria-live="polite">{readout}</span>
         <span id="sx-hint">{t(mode === '3d' ? 'sx.hint3d' : 'engRoomsA.uHint')}</span>
-        <span>{t('spectro.legend', { min: dbLo, max: p.dbMax })} {t('sx.method')}</span>
+        <span id="sx-keys" class="room-key-hint">{t(mode === '3d' ? 'engRoomsA.uKeys3d' : 'engRoomsA.uKeys')}</span>
+        <span>{t('spectro.legend', { min: dbLo, max: p.dbMax })} <span data-depth-min="understand">{t('sx.method')}</span></span>
         {backend && <span class="small">{t('spectro.gpuNote', { backend })}</span>}
       </figcaption>
     </figure>

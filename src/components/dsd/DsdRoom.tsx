@@ -11,9 +11,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { parseDsf, parseDff, dsdSpectrum, createDeltaSigma, type ParsedDsd } from '../../lib/dsd';
+import { parseDsf, createDeltaSigma, type ParsedDsd } from '../../lib/dsd';
+import type { CheckRequest } from '../../lib/dsd/check.worker';
 import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
-import { loadManifest, loadVariant } from '../../lib/state/library';
+import { loadManifest, loadPrefix } from '../../lib/state/library';
 import Predict from '../engage/Predict';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 import { stampRoom } from '../../lib/engagement/progress';
@@ -21,15 +22,40 @@ import NoiseLandscape from './NoiseLandscape';
 import DensityScope from './DensityScope';
 
 const SINE_URL = '/audio/dsd/sine-1khz.dsf';
-const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff' };
+const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff', seconds: 2 };
 const ZOOMS = [64, 512, 4096, 32768];
 const AVG = 64; // moving-average window for the density curve, in bits (≈ 23 µs at DSD64)
 const PCM_RATE = 88200;
 const PLAY_DB = -6;
 
-async function fetchBytes(url: string, signal?: AbortSignal): Promise<Uint8Array> {
+async function fetchBytes(url: string, signal?: AbortSignal, onProgress?: (fraction: number) => void): Promise<Uint8Array> {
   const r = await fetch(url, { signal }); if (!r.ok) throw Object.assign(new Error('fetch'), { code: 'E_DECODE_FAILED' });
-  return new Uint8Array(await r.arrayBuffer());
+  const total = Number(r.headers.get('content-length')), reader = onProgress && total ? r.body?.getReader() : undefined;
+  if (!reader) return new Uint8Array(await r.arrayBuffer());
+  const parts: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); received += value.length;
+    onProgress!(received / total);
+  }
+  const bytes = new Uint8Array(received);
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.length; }
+  return bytes;
+}
+function check<T>(request: CheckRequest, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const worker = new Worker(new URL('../../lib/dsd/check.worker.ts', import.meta.url), { type: 'module' });
+    signal.addEventListener('abort', () => { worker.terminate(); reject(signal.reason); }, { once: true });
+    worker.onerror = worker.onmessageerror = () => { worker.terminate(); reject(new Error('DSD check failed')); };
+    worker.onmessage = ({ data }) => {
+      worker.terminate();
+      if (data.ok) resolve(data.result); else reject(Object.assign(new Error(data.code), { code: data.code }));
+    };
+    worker.postMessage(request);
+  });
 }
 const rms = (ch: Float32Array[]) => { let s = 0, n = 0; for (const c of ch) for (const v of c) { s += v * v; n++; } return Math.sqrt(s / Math.max(1, n)); };
 
@@ -57,12 +83,20 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
   const [order, setOrder] = useState<1 | 2>(2);
   const micro = useRef<HTMLCanvasElement>(null), specCv = useRef<HTMLCanvasElement>(null), cells = useRef<HTMLCanvasElement>(null);
 
+  // The sine serves this lower part of the page only, so it does not compete with the files the opener plays.
   useEffect(() => {
-    fetchBytes(SINE_URL).then((b) => {
-      const d = parseDsf(b); setSine(d);
-      const s = dsdSpectrum(d.channelBits(0), d.sampleRate, 262144);
-      setSpec({ ...s, rise: bandRiseDb(s.freqs, s.db, [2000, 20000], [100000, 500000]) });
-    }).catch((e) => setErr(e?.code ?? 'E_DECODE_FAILED'));
+    const request = new AbortController(), { signal } = request;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      fetchBytes(SINE_URL, signal).then(async (b) => {
+        setSine(parseDsf(b));
+        const s = await check<{ freqs: Float64Array; db: Float64Array }>({ dsf: b, fftSize: 262144 }, signal);
+        setSpec({ ...s, rise: bandRiseDb(s.freqs, s.db, [2000, 20000], [100000, 500000]) });
+      }).catch((e) => { if (!signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED'); });
+    }, { rootMargin: '600px' });
+    observer.observe(micro.current!);
+    return () => { observer.disconnect(); request.abort(); };
   }, []);
 
   // 1. pulse microscope
@@ -135,10 +169,10 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <h3 id="dsd-micro">{t('dsd.microTitle')}</h3>
         <p>{t('dsd.microIntro')}</p>
         <div class="lw__controls">
-          <div class="field"><label for="dsd-zoom">{t('dsd.zoom', { n: ZOOMS[zoom].toLocaleString(locale), us: fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0) })}</label>
-            <input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></div>
-          <div class="field"><label for="dsd-pos">{t('dsd.pos', { us: fmt(posUs, 0) })}</label>
-            <input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /></div>
+          <div class="field"><label for="dsd-zoom">{t('dsd.zoom')}</label>
+            <div class="room-range"><input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dsd-zoom">{ZOOMS[zoom].toLocaleString(locale)} · {fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0)} µs</output></div></div>
+          <div class="field"><label for="dsd-pos">{t('dsd.pos')}</label>
+            <div class="room-range"><input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dsd-pos">{fmt(posUs, 0)} µs</output></div></div>
         </div>
         <canvas ref={micro} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.microChart')} />
         <p class="small"><span class="k k--a">{t('dsd.legendBits')}</span> · <span class="k k--b">{t('dsd.legendDensity')}</span></p>
@@ -152,7 +186,7 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <canvas ref={specCv} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.noiseChart')} />
         <p class="small"><span class="k k--c">{t('dsd.legendAudible')}</span></p>
         <p aria-live="polite" data-testid="dsd-rise"><strong>{spec ? t('dsd.rise', { db: fmt(spec.rise, 1) }) : t('loudness.warMeasuring')}</strong></p>
-        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.noiseMethod')}</p>
+        <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.noiseMethod')}</p>
       </section>
 
       <NoiseLandscape locale={locale} />
@@ -161,8 +195,8 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <h3 id="dsd-make">{t('dsd.makeTitle')}</h3>
         <p>{t('dsd.makeIntro')}</p>
         <div class="lw__controls">
-          <div class="field"><label for="dsd-lvl">{t('dsd.level', { x: fmt(lvl, 2) })}</label>
-            <input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /></div>
+          <div class="field"><label for="dsd-lvl">{t('dsd.level')}</label>
+            <div class="room-range"><input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="dsd-lvl">{fmt(lvl, 2)}</output></div></div>
           <fieldset class="dv__bits"><legend>{t('dsd.order')}</legend>
             {([1, 2] as const).map((o) => <label><input type="radio" name="dsd-order" checked={order === o} onChange={() => setOrder(o)} /> {t(`dsd.order${o}`)}</label>)}</fieldset>
         </div>
@@ -176,7 +210,7 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
   );
 }
 
-interface Converted { dsd: Float32Array[]; src: Float32Array[]; srcRate: number; matchDb: number; ms: number; identical: boolean; info: ParsedDsd; dffInfo: ParsedDsd; sizes: [number, number] }
+interface Converted { dsd: Float32Array[]; src: Float32Array[]; srcRate: number; matchDb: number; ms: number; info: ParsedDsd; dsfBytes: Uint8Array }
 
 type ListenSide = { audio: DecodedAudio; gain: number };
 
@@ -185,6 +219,11 @@ export function DsdListen({ locale }: { locale: Locale }) {
   const fmt = (v: number, d: number) => formatFixed(v, d, locale);
   const [attempt, retry] = useState(0);
   const [res, setRes] = useState<Converted | null>(null);
+  /** The comparison with the DFF file, which loads once the piano can play. */
+  const [dff, setDff] = useState<{ identical: boolean; size: number } | null>(null);
+  const [dffFailed, setDffFailed] = useState(false);
+  const [dffAttempt, retryDff] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [prepared, setPrepared] = useState<Record<'D' | 'P', ListenSide> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -204,24 +243,17 @@ export function DsdListen({ locale }: { locale: Locale }) {
           worker!.onerror = worker!.onmessageerror = () => reject(new Error('DSD conversion failed'));
           signal.addEventListener('abort', () => reject(signal.reason), { once: true });
         });
-        const dsf = fetchBytes(PIANO.dsf, signal).then((bytes) => {
+        const dsf = fetchBytes(PIANO.dsf, signal, (f) => setProgress(Math.floor(f * 25) / 25)).then((bytes) => {
           worker!.postMessage({ bytes, rate: PCM_RATE });
           return bytes;
         });
         const original = loadManifest().then((manifest) => {
           const clip = manifest.clips.find((c) => c.id === 'piano-nocturne')!;
-          return loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, signal);
+          return loadPrefix(clip, clip.variants.find((v) => v.id === 'flac')!, PIANO.seconds, signal);
         });
-        const [dsfBytes, dffBytes, src, { channels, ms }] = await Promise.all([
-          dsf, fetchBytes(PIANO.dff, signal), original, conversion,
-        ]);
+        const [dsfBytes, src, { channels, ms }] = await Promise.all([dsf, original, conversion]);
         if (signal.aborted) return;
-        const info = parseDsf(dsfBytes), dffInfo = parseDff(dffBytes);
-        let identical = info.channels === dffInfo.channels && info.sampleCount === dffInfo.sampleCount;
-        for (let c = 0; identical && c < info.channels; c++) for (let s = 0; identical && s < info.sampleCount; s += 2 ** 20) {
-          const k = Math.min(2 ** 20, info.sampleCount - s), a = info.bitsAt(c, s, k), b = dffInfo.bitsAt(c, s, k);
-          for (let i = 0; i < k; i++) if (a[i] !== b[i]) { identical = false; break; }
-        }
+        const info = parseDsf(dsfBytes);
         const frames = Math.round(info.durationSeconds * src.sampleRate);
         const srcCh = src.float.map((c) => c.slice(0, frames));
         const matchDb = 20 * Math.log10(rms(srcCh) / rms(channels));
@@ -230,7 +262,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
           gain,
         });
         setPrepared({ D: side(channels, PCM_RATE, PLAY_DB + matchDb), P: side(srcCh, src.sampleRate, PLAY_DB) });
-        setRes({ dsd: channels, src: srcCh, srcRate: src.sampleRate, matchDb, ms, identical, info, dffInfo, sizes: [dsfBytes.length, dffBytes.length] });
+        setRes({ dsd: channels, src: srcCh, srcRate: src.sampleRate, matchDb, ms, info, dsfBytes });
       } catch (error) {
         if (!signal.aborted) setErr((error as { code?: string })?.code ?? 'E_DECODE_FAILED');
         request.abort();
@@ -241,6 +273,16 @@ export function DsdListen({ locale }: { locale: Locale }) {
     void prepare();
     return () => { request.abort(); worker?.terminate(); };
   }, [attempt]);
+  useEffect(() => {
+    if (!res) return;
+    const request = new AbortController(), { signal } = request;
+    setDffFailed(false);
+    fetchBytes(PIANO.dff, signal).then(async (bytes) => {
+      const size = bytes.length, identical = await check<boolean>({ dsf: res.dsfBytes, dff: bytes }, signal);
+      setDff({ identical, size });
+    }).catch(() => { if (!signal.aborted) setDffFailed(true); });
+    return () => request.abort();
+  }, [res, dffAttempt]);
 
   useEffect(() => {
     if (now !== 'D') return;
@@ -254,7 +296,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
   }, [now]);
 
   const bits = res ? Array.from(res.info.bitsAt(0, Math.floor(res.info.sampleRate / 2), 48)) : [];
-  const same = res?.identical
+  const same = !res || !dff ? '…' : dff.identical
     ? t('dsd.identical', { n: (res.info.sampleCount * res.info.channels).toLocaleString(locale) })
     : t('dsd.different');
   const mb = (b: number) => fmt(b / 1e6, 2);
@@ -265,7 +307,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
         <Predict locale={locale} question={t('engRoomsB.dsd.question')} options={[
           { id: 'same', label: t('engRoomsB.dsd.same') },
           { id: 'different', label: t('engRoomsB.dsd.different') },
-        ]} correct={res?.identical ? 'same' : 'different'} revealed={revealed}>
+        ]} correct={dff ? dff.identical ? 'same' : 'different' : undefined} revealed={revealed && !!dff}>
           {same}
         </Predict>
         <div class="rooms-b-console">
@@ -282,7 +324,11 @@ export function DsdListen({ locale }: { locale: Locale }) {
               onClick={() => (now === 'P' ? stop() : hear('P'))}>{now === 'P' ? t('loudness.warStop') : t('dsd.hearPcm')}</button>}
           </div>
           <p class="small note note--safety">{t('safety.short')}</p>
-          <p class="small rooms-b-status" role="status">{!res && !err ? t('engRoomsB.dsd.loading') : ''}</p>
+          <div class="clip-load">
+            {!res && !err && <progress aria-label={t('engRoomsB.dsd.loading')} max={1} value={progress} />}
+            <p class="small" role="status">{err && !res ? '' : !res ? t('engRoomsB.dsd.loading') : dffFailed ? t('engRoomsB.dsd.checkFailed') : !dff ? t('engRoomsB.dsd.checking') : ''}</p>
+            {dffFailed && <button type="button" class="btn btn--small" onClick={() => retryDff(dffAttempt + 1)}>{t('common.retry')}</button>}
+          </div>
           {!prepared && err && <button type="button" class="btn" onClick={() => retry(attempt + 1)}>{t('engRoomsB.dsd.retry')}</button>}
         </div>
       </div>
@@ -291,12 +337,12 @@ export function DsdListen({ locale }: { locale: Locale }) {
         <dl class="lw__nums dsd__facts">
           <div><dt>{t('dsd.fRate')}</dt><dd>{fmt(res.info.sampleRate / 1e6, 4)} MHz</dd></div>
           <div><dt>{t('dsd.fCh')}</dt><dd>{res.info.channels} · {fmt(res.info.durationSeconds, 2)} s</dd></div>
-          <div><dt>DSF / DFF</dt><dd>{mb(res.sizes[0])} / {mb(res.sizes[1])} MB</dd></div>
+          <div><dt>DSF / DFF</dt><dd>{mb(res.dsfBytes.length)} / {dff ? mb(dff.size) : '…'} MB</dd></div>
           <div><dt>{t('dsd.fSame')}</dt><dd data-testid="dsd-identical">{same}</dd></div>
           <div><dt>{t('dsd.fOut')}</dt><dd>{fmt(PCM_RATE / 1000, 1)} kHz · {fmt(res.ms / 1000, 2)} s</dd></div>
           <div><dt>{t('dsd.fMatch')}</dt><dd>{res.matchDb >= 0 ? '+' : '−'}{fmt(Math.abs(res.matchDb), 1)} dB</dd></div>
         </dl>
-        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.listenMethod')}</p>
+        <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.listenMethod')}</p>
       </>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>

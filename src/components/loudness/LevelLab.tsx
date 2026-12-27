@@ -197,8 +197,8 @@ export default function LevelLab({ locale }: { locale: Locale }) {
         <span class="ll__hint" aria-hidden="true">{t('loudness.labDragHint')}</span>
       </div>
       <div class="ll__controls">
-        <div class="field ll__gain"><label for="ll-gain">{t('loudness.labGain')}: {gainText}</label>
-          <input id="ll-gain" type="range" min={GAIN_MIN} max={GAIN_MAX} step="1" value={gain} aria-valuetext={gainText} onInput={(e) => setGain(+(e.target as HTMLInputElement).value)} /></div>
+        <div class="field ll__gain"><label for="ll-gain">{t('loudness.labGain')}</label>
+          <div class="room-range"><input id="ll-gain" type="range" min={GAIN_MIN} max={GAIN_MAX} step="1" value={gain} aria-valuetext={gainText} onInput={(e) => setGain(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for="ll-gain">{gainText}</output></div></div>
         <div class="field"><span class="label" id="ll-mode">{t('loudness.labModeLabel')}</span>
           <div class="seg" role="group" aria-labelledby="ll-mode">
             {(['limit', 'clip'] as const).map((m) => <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(m === 'limit' ? 'loudness.labModeLimit' : 'loudness.labModeClip')}</button>)}
@@ -214,7 +214,7 @@ export default function LevelLab({ locale }: { locale: Locale }) {
         </div>
         <div class="ll__ticks" aria-hidden="true">{[-40, -30, -20, -10, 0].map((v) => <span>{formatFixed(v, 0, locale)}</span>)}</div>
       </div>
-      <dl class="readouts ll__nums">
+      <dl class="readouts ll__nums" data-depth-min="understand">
         <div><dt>{t('loudness.labLoudTerm')}</dt><dd>{p ? formatDb(p.integratedLufs, 'LUFS', locale) : '…'}</dd></div>
         <div><dt>{t('loudness.samplePeak')}</dt><dd>{p ? formatDb(p.samplePeakDbfs, 'dBFS', locale) : '…'}</dd></div>
         <div><dt>{t('loudness.labGapTerm')}</dt><dd>{p && p.plrDb !== null ? formatDb(p.plrDb, 'dB', locale, 1, false) : '…'}</dd></div>
@@ -227,7 +227,7 @@ export default function LevelLab({ locale }: { locale: Locale }) {
         <ClipCredit clip={clips.find((c) => c.id === clipId)} locale={locale} />
       </div>
       <p class="small note note--safety">{t('loudness.labSafety')}</p>
-      <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.labMethod')}</p>
+      <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.labMethod')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

@@ -81,11 +81,11 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
     <fieldset class={`wr__tone wr__tone--${k}`}>
       <legend>{label}</legend>
       <label class="field"><span class="label">{t('waves.frequency')}</span>
-        <span class="ff__row"><input type="range" min={55} max={1760} step={1} value={s[k].f} onInput={(e) => setTone(k, { f: +(e.target as HTMLInputElement).value })} /><output>{formatNumber(s[k].f, locale)} Hz</output></span></label>
+        <span class="room-range"><input type="range" min={55} max={1760} step={1} value={s[k].f} onInput={(e) => setTone(k, { f: +(e.target as HTMLInputElement).value })} /><output aria-live="off">{formatNumber(s[k].f, locale)} Hz</output></span></label>
       <label class="field"><span class="label">{t('waves.amplitude')}</span>
-        <span class="ff__row"><input type="range" min={0} max={1} step={0.01} value={s[k].a} onInput={(e) => setTone(k, { a: +(e.target as HTMLInputElement).value })} /><output>{formatFixed(s[k].a, 2, locale)}</output></span></label>
+        <span class="room-range"><input type="range" min={0} max={1} step={0.01} value={s[k].a} onInput={(e) => setTone(k, { a: +(e.target as HTMLInputElement).value })} /><output aria-live="off">{formatFixed(s[k].a, 2, locale)}</output></span></label>
       <label class="field"><span class="label">{t('waves.phase')}</span>
-        <span class="ff__row"><input type="range" min={0} max={2 * Math.PI} step={Math.PI / 180} value={s[k].phase} onInput={(e) => setTone(k, { phase: +(e.target as HTMLInputElement).value })} /><output>{phaseShown(s[k].phase)}</output></span></label>
+        <span class="room-range"><input type="range" min={0} max={2 * Math.PI} step={Math.PI / 180} value={s[k].phase} onInput={(e) => setTone(k, { phase: +(e.target as HTMLInputElement).value })} /><output aria-live="off">{phaseShown(s[k].phase)}</output></span></label>
     </fieldset>
   );
 
@@ -140,7 +140,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
         {atLeast(depth, 'understand') && <p>{t('waves.understand')}</p>}
         {atLeast(depth, 'investigate') && <p>{t('waves.investigate')}</p>}
       </div>
-      <section class="wr__lambda panel" aria-labelledby="wl-title">
+      <section class="wr__lambda panel" data-depth-min="understand" aria-labelledby="wl-title">
         <h3 id="wl-title">{t('waves.wavelengthTitle')}</h3>
         <p>{t('waves.wavelengthBody')}</p>
         <ul class="wr__lambda-list">

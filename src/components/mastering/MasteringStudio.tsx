@@ -6,16 +6,19 @@
  * envelopes and long-term spectra are measured on the rendered audio. Listening is EXPERIMENTAL playback of
  * processed audio, loudness-matched by default and verified by re-measurement; it never feeds pure playback.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import Predict from '../engage/Predict';
 import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
+import { loadManifest, type Clip, forListening } from '../../lib/state/library';
+import ClipLoadStatus from '../ClipLoadStatus';
+import { useClipLoad } from '../useClipLoad';
+import { PREVIEW_SECONDS } from './preview';
+import type { Request } from './preview.worker';
 import { truePeakOversamplingFactor } from '../../lib/loudness/bs1770';
 import { useComparisonPlayback } from '../useComparisonPlayback';
-import { getEngine, currentOwner } from '../../lib/state/session';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
 import type { MasteringStage, GainStagingMeasurement } from '../../lib/mastering';
 
@@ -67,7 +70,11 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const fmt = (v: number, d = 1) => formatFixed(v, d, locale);
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('jazz-trio');
-  const [src, setSrc] = useState<{ ch: [Float32Array, Float32Array]; rate: number } | null>(null);
+  const load = useClipLoad(clips.find((c) => c.id === clipId), 2);
+  const source = load.full ?? load.prefix;
+  const src = useMemo(() => source && {
+    ch: [source.float[0], source.float[1] ?? source.float[0]] as const, rate: source.sampleRate, partial: source === load.prefix,
+  }, [source]);
   const [p, setP] = useState<Params>(PRESETS.gentle);
   const [r, setR] = useState<Render | null>(null);
   const [busy, setBusy] = useState(true);
@@ -75,10 +82,11 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const [rendered, setRendered] = useState<Render | null>(null);
   const [playingPair, setPlayingPair] = useState<{ render: Render; prepared: Prepared } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const { now, hear, stop, reset } = useComparisonPlayback('mastering', playingPair?.prepared ?? null, setErr);
-  const [reveal, setReveal] = useState<Render | null>(null);
-  const [starting, setStarting] = useState(false);
-  const heard = useRef<{ render: Render; sides: Set<'O' | 'P'> } | null>(null);
+  // The short preview loops (smoothed at the seam) while the visitor compares, instead of stopping by itself.
+  const { now, active, hear, stop, reset } = useComparisonPlayback('mastering', playingPair?.prepared ?? null, setErr, playingPair?.render.preview);
+  const starting = active && !now;
+  const [compared, setCompared] = useState('');
+  const heard = useRef<{ key: string; sides: Set<'O' | 'P'> }>({ key: '', sides: new Set() });
 
   const envO = useRef<HTMLCanvasElement>(null), envP = useRef<HTMLCanvasElement>(null), spec = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(p) + clipId + match;
@@ -88,19 +96,9 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
   }, []);
   useLayoutEffect(() => {
-    const clip = clips.find((c) => c.id === clipId); if (!clip) return;
-    const request = new AbortController();
     reset();
-    setBusy(true); setSrc(null); setR(null); setRendered(null); setPlayingPair(null); setReveal(null); setErr(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal).then((a) => {
-      if (request.signal.aborted) return;
-      const ch = a.float.length === 1 ? [a.float[0], a.float[0]] : a.float;
-      setSrc({ ch: [ch[0], ch[1]], rate: a.sampleRate });
-    }).catch((e) => {
-      if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); }
-    });
-    return () => request.abort();
-  }, [clips, clipId]);
+    setBusy(true); setR(null); setRendered(null); setPlayingPair(null); setCompared(''); setErr(null);
+  }, [clipId]);
 
   // Debounce parameter changes and terminate superseded renders, including work already in progress.
   useLayoutEffect(() => {
@@ -128,64 +126,45 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           if (!render.preview) {
             setR(render);
             setBusy(false);
-            finish();
           }
+          if (!render.preview || src.partial) finish();
         };
         const left = src.ch[0].slice(), right = src.ch[1].slice();
-        worker.postMessage({ chain: buildChain(p), left, right, rate: src.rate, match }, [left.buffer, right.buffer]);
+        const parts = src.partial ? 'preview' : rendered?.key === key ? 'full' : 'both';
+        worker.postMessage({ chain: buildChain(p), left, right, rate: src.rate, match, parts } satisfies Request, [left.buffer, right.buffer]);
       } catch { finish('E_INTERNAL'); }
     }, playingPair ? 120 : 0);
     return () => { clearTimeout(timer); finish(); };
   }, [src, key]);
 
-  // Keep the currently audible version stable while a preview or full render finishes.
+  // What is audible stays until Stop when the whole render of the same settings is ready; both sides and their gains
+  // then change together. New settings replace a looping preview, never a whole render.
+  const waiting = active && !!rendered && !!playingPair && rendered !== playingPair.render && rendered.key === playingPair.render.key;
   useEffect(() => {
-    // A looping short preview is replaced as soon as the full render is ready; a full render is never swapped mid-play.
-    if ((now && !playingPair?.render.preview) || starting || !src || !rendered || rendered.key !== key || !rendered.playback) return;
+    if (waiting || starting || (now && !playingPair?.render.preview) || !src || !rendered || rendered.key !== key || !rendered.playback) return;
     if (playingPair?.render === rendered) return;
     const side = (float: Float32Array[], gain: number) => ({
       audio: { sourceId: 'mastering', sampleRate: src.rate, channels: 2, frames: float[0].length, float, bitsPerSample: null },
       gain: PLAY_DB + gain,
     });
-    const source = src.ch.map((c) => c.subarray(0, rendered.out[0].length));
+    const original = src.ch.map((c) => c.subarray(0, rendered.out[0].length));
     setPlayingPair({
       render: rendered,
-      prepared: { O: side(source, rendered.playback.O), P: side(rendered.out, rendered.playback.P) },
+      prepared: { O: side(original, rendered.playback.O), P: side(rendered.out, rendered.playback.P) },
     });
-  }, [now, starting, rendered, src, key]);
+  }, [now, starting, waiting, rendered, src, key]);
 
   useEffect(() => {
     if (!now || !playingPair || playingPair.render.key !== key || key === initialKey) return;
-    const current = playingPair.render;
-    if (heard.current?.render !== current) heard.current = { render: current, sides: new Set() };
+    if (heard.current.key !== key) heard.current = { key, sides: new Set() };
     heard.current.sides.add(now);
     if (heard.current.sides.size === 2) {
-      setReveal(current);
+      setCompared(key);
       stampRoom('exhibit.mastering');
     }
   }, [now]);
 
-  // The 1.25 s preview loops (smoothed at the seam) while the visitor compares, instead of stopping by itself.
-  useEffect(() => {
-    if (!now || !playingPair?.render.preview) return;
-    const frames = playingPair.prepared.O.audio.frames, rate = playingPair.prepared.O.audio.sampleRate;
-    let dead = false, off: (() => void) | undefined;
-    getEngine().then((engine) => {
-      if (dead) return;
-      off = engine.onState((s) => {
-        if (s.status !== 'playing' || s.loop || currentOwner() !== 'mastering') return;
-        try { engine.setLoop({ start: 0, end: Math.floor((frames * s.contextRate) / rate) - 1, sampleRate: s.contextRate }, 'click-reduced'); } catch { /* the preview then plays once */ }
-      });
-    }).catch(() => {});
-    return () => { dead = true; off?.(); };
-  }, [now, playingPair]);
-
-  async function listen(side: 'O' | 'P') {
-    if (now === side) { stop(); return; }
-    setStarting(true);
-    try { await hear(side); }
-    finally { setStarting(false); }
-  }
+  const listen = (side: 'O' | 'P') => (now === side ? stop() : hear(side));
 
   // drawing
   useEffect(() => {
@@ -219,13 +198,13 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const ready = !busy && r?.key === key;
   const residual = r?.playback?.residual ?? null;
   const matched = ready && match && residual !== null && residual <= 0.1;
-  const currentReveal = reveal?.key === key ? reveal : null;
-  const crestBefore = currentReveal?.staging.input.crestFactorDb;
-  const crestAfter = currentReveal?.staging.output.crestFactorDb;
+  const reveal = compared === key && ready ? r : null;
+  const crestBefore = reveal?.staging.input.crestFactorDb;
+  const crestAfter = reveal?.staging.output.crestFactorDb;
   const crestChange = crestBefore == null || crestAfter == null ? 0 : crestAfter - crestBefore;
   const sl = (id: string, label: string, v: number, min: number, max: number, step: number, on: (v: number) => void, disabled = false, unit = 'dB') => (
-    <div class="field ms__ctl"><label for={id}>{label}: <strong>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</strong></label>
-      <input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /></div>
+    <div class="field ms__ctl"><label for={id}>{label}</label>
+      <div class="room-range"><input id={id} type="range" min={min} max={max} step={step} value={v} disabled={disabled} aria-valuetext={`${fmt(v, step < 1 ? 1 : 0)} ${unit}`} onChange={(e) => on(+(e.target as HTMLInputElement).value)} onInput={(e) => on(+(e.target as HTMLInputElement).value)} /><output aria-live="off" for={id}>{v > 0 && unit === 'dB' ? '+' : ''}{fmt(v, step < 1 ? 1 : 0)} {unit}</output></div></div>
   );
   const sw = (label: string, v: boolean, on: (v: boolean) => void) => <label class="lw__switch"><input type="checkbox" checked={v} onChange={(e) => on((e.target as HTMLInputElement).checked)} /> <span>{label}</span></label>;
   const row = (label: string, f: (m: GainStagingMeasurement) => string) => r && <tr><th scope="row">{label}</th><td>{f(r.staging.input)}</td><td>{f(r.staging.output)}</td></tr>;
@@ -235,7 +214,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
     <section class="panel ms" aria-labelledby="ms-title">
       <h2 id="ms-title" class="visually-hidden">{t('mastering.studioTitle')}</h2>
       <div class="rooms-b-opener">
-        <Predict locale={locale} question={t('engRoomsB.mastering.question')} options={[
+        <Predict locale={locale} question={t('engRoomsB.mastering.question')}
+          nextAction={t('engRoomsB.mastering.next', { preset: t('mastering.preset_over'), before: t('mastering.hearO'), after: t('mastering.hearP') })} options={[
           { id: 'sharp', label: t('engRoomsB.mastering.sharper') },
           { id: 'flat', label: t('engRoomsB.mastering.flatter') },
         ]} correct={crestChange < -0.1 ? 'flat' : crestChange > 0.1 ? 'sharp' : undefined} revealed={crestBefore != null && crestAfter != null}>
@@ -253,12 +233,13 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!playingPair || starting} onClick={() => listen('P')}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
         </div>
           <p class="small note note--safety">{t('safety.short')}</p>
-                    <p class="small" aria-live="polite">{!playingPair ? (busy ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
+                    <p class="small" aria-live="polite">{!playingPair ? (busy && load.full ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
             ? t('engRoomsB.mastering.previous')
             : playingPair.render.preview
               ? t(match && playingPair.render.playback?.residual != null && playingPair.render.playback.residual <= 0.1
                 ? 'engRoomsB.mastering.matchedPreview' : 'engRoomsB.mastering.preview')
               : '')}</p>
+          <ClipLoadStatus locale={locale} load={load} seconds={PREVIEW_SECONDS} ready={!!playingPair} waiting={waiting && !rendered.preview} />
         <div class="seg" role="group" aria-label={t('mastering.presets')}>
           {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => <button type="button" aria-pressed={JSON.stringify(PRESETS[k]) === JSON.stringify(p)} onClick={() => setP(PRESETS[k])}>{t(`mastering.preset_${k}`)}</button>)}
         </div>
@@ -290,10 +271,10 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         <p class="small">{t('mastering.waveNote')}</p>
         <p class="small note"><span class="evidence" data-e="inferred">{t('mastering.expBadge')}</span> {t('mastering.expNote')}</p>
         {sw(t('mastering.match'), match, setMatch)}
-        <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? t('loudness.warMeasuring')
+        <p role="status" aria-live="polite" data-testid="ms-status">{!ready ? load.error ? '' : t('loudness.warMeasuring')
           : match ? (matched ? t('mastering.matched', { r: fmt(residual!, 2) }) : t('mastering.noMatch'))
           : t('mastering.unmatched', { d: fmt((r!.staging.output.integratedLufs ?? 0) - (r!.staging.input.integratedLufs ?? 0), 1) })}</p>
-        <table class="ms__table" data-testid="ms-table">
+        <table class="ms__table" data-depth-min="understand" data-testid="ms-table">
           <caption class="visually-hidden">{t('mastering.tableCaption')}</caption>
           <thead><tr><th scope="col"></th><th scope="col">{t('mastering.before')}</th><th scope="col">{t('mastering.after')}</th></tr></thead>
           <tbody>
@@ -309,11 +290,11 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
           <figcaption class="small"><span class="k k--o">{t('mastering.before')}</span> · <span class="k k--p">{t('mastering.after')}</span> · {t('mastering.specCaption')}</figcaption></figure>
       </div>
 
-      <details class="ms__prov"><summary>{t('mastering.prov', { n: r?.records.length ?? 0 })}</summary>
+      <details class="ms__prov" data-depth-min="understand"><summary>{t('mastering.prov', { n: r?.records.length ?? 0 })}</summary>
         <ol>{r?.records.map((rec) => <li><code>{rec.kind}</code> {Object.entries(rec.params).map(([k, v]) => `${k}=${typeof v === 'number' ? +v.toFixed(3) : v}`).join(', ')} <span class="small">({rec.method}, {rec.mode})</span></li>)}</ol>
         {r && <p class="small">{t('mastering.renderTime', { s: fmt(r.ms / 1000, 2) })}</p>}
       </details>
-      {src && r?.key === key && <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
+      {src && r?.key === key && <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

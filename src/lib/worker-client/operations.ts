@@ -6,6 +6,7 @@ import { decodeFile, decodeFileWithinBudget } from '../audio/decode';
 import { guardBytes } from '../audio/pcm';
 import { createSpectrumWriter } from '../dsp/spectral-frame';
 import { averageSpectrumBatches, averageSpectrumScratchBytes } from '../dsp/avgspec';
+import { resampleBatches } from '../dsp/resample';
 import { loudnessBatches } from '../loudness/bs1770';
 import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { checkCancelled, createCheckpoint, type Checkpoint } from './checkpoint';
@@ -75,14 +76,20 @@ export async function runAnalysis(
   let result: AnalysisResult;
   switch (task.op) {
     case 'decode': {
-      const { bytes, workspaceBytes } = task.payload;
-      result = workspaceBytes === undefined && !inWorker ? await decodeFile(bytes)
-        : await decodeFileWithinBudget(bytes, (workspaceBytes ?? 0) + (inWorker ? bytes.byteLength : 0), signal, inWorker);
+      const { bytes, workspaceBytes, range } = task.payload;
+      result = workspaceBytes === undefined && !inWorker && !range ? await decodeFile(bytes)
+        : await decodeFileWithinBudget(bytes, (workspaceBytes ?? 0) + (inWorker ? bytes.byteLength : 0), signal, inWorker, range);
       break;
     }
-    case 'stft':
-      result = await stftInChunks(task.payload, checkpoint);
+    case 'stft': {
+      const spectrogram = await stftInChunks(task.payload, checkpoint);
+      if (task.payload.landmarks) {
+        const { findLandmarks } = await import('../../components/spectro/findLandmarks');
+        checkCancelled(signal);
+        result = { ...spectrogram, landmarks: findLandmarks(spectrogram) };
+      } else result = spectrogram;
       break;
+    }
     case 'displayStft': {
       const { displayStft } = await import('../gpu/display');
       result = await displayStft(task.payload, signal, () => stftInChunks(task.payload, checkpoint));
@@ -119,12 +126,17 @@ export async function runAnalysis(
       try {
         requireBudget(workspaceBytes + alignmentScratchBytes(ref, cand));
         const batches = alignmentBatches(ref, cand);
+        const total = ref.frames + cand.frames;
+        let read = 0;
         let next = batches.next();
         while (!next.done) {
           const request = next.value;
-          if (request) next = batches.next(await pullPcm(pcmPort, request, signal));
-          else {
-            await checkpoint();
+          if (request) {
+            next = batches.next(await pullPcm(pcmPort, request, signal));
+            read += request.end - request.start;
+          } else {
+            // Both files are read once, then in parts whose number depends on the match, so this approaches 1 without a jump.
+            await checkpoint(read / (read + total));
             next = batches.next();
           }
         }
@@ -143,6 +155,38 @@ export async function runAnalysis(
         next = batches.next();
       }
       result = next.value;
+      break;
+    }
+    case 'playbackRender': {
+      const { channels, sampleRate, playbackRate, gainDb } = task.payload;
+      const share = gainDb === null ? 1 : 0.6;
+      const rendered: Float32Array[] = [];
+      for (let ch = 0; ch < channels.length; ch++) {
+        const batches = resampleBatches(channels[ch], sampleRate, playbackRate);
+        let step = batches.next();
+        while (!step.done) {
+          await checkpoint(share * (ch + step.value) / channels.length);
+          step = batches.next();
+        }
+        rendered.push(step.value);
+      }
+      let report = null;
+      if (gainDb !== null) {
+        const linear = 10 ** (gainDb / 20);
+        const gained = rendered.map((channel) => {
+          const out = new Float32Array(channel.length);
+          for (let i = 0; i < out.length; i++) out[i] = channel[i] * linear;
+          return out;
+        });
+        const batches = loudnessBatches(gained, playbackRate);
+        let step = batches.next();
+        while (!step.done) {
+          await checkpoint(share + (1 - share) * step.value);
+          step = batches.next();
+        }
+        report = step.value;
+      }
+      result = { rendered, report };
       break;
     }
     case 'loudness': {
@@ -170,6 +214,7 @@ export function resultTransfers(result: AnalysisResult): ArrayBuffer[] {
   else if ('freqs' in result) views = [result.freqs, result.db];
   else if ('spectrogram' in result) views = [result.spectrogram.db, result.spectrogram.frameCentres];
   else if ('db' in result) views = [result.db, result.frameCentres];
+  else if ('rendered' in result) views = result.rendered;
   else if ('residual' in result) views = [...result.ref, ...result.cand, ...(result.residual ?? [])];
   else return [];
   return [...new Set(views.map(view => view.buffer).filter(buffer => buffer instanceof ArrayBuffer))];

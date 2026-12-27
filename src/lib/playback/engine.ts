@@ -13,6 +13,7 @@ export type PlaybackEvent =
 
 type StateListener = (state: PlaybackState, event?: PlaybackEvent) => void;
 type WorkletReport =
+  | { type: 'stopped'; revision: number }
   | { type: 'state'; status: PlaybackState['status']; activeSlot: string | null; positionFrames: number; revision: number; rendered?: Record<string, number> }
   | Extract<PlaybackEvent, { type: 'underrun' | 'late' }>;
 
@@ -47,6 +48,7 @@ export class PlaybackEngine {
   private routeChanges = 0;
   private revision = 0;
   private playIntent = 0;
+  private rampedStop?: { revision: number; done: Promise<void>; resolve: () => void };
   private waitingForPlay = false;
   private disposed = false;
   /** Frames the current worklet node has rendered per private slot (monotonic; resets with a new node). */
@@ -158,6 +160,7 @@ export class PlaybackEngine {
     if (![outputFrames, channels * outputFrames * 4].every(Number.isSafeInteger) ||
         channels * outputFrames * 4 >= 2 ** 31) throw new LabSoundError('E_TOO_LARGE');
     const resample = convert ? (await import('../dsp/resample')).resample : undefined;
+    if (this.rampedStop) await this.rampedStop.done; // never replace samples that are still fading out
     this.ensureOpen();
     if (scope?.released) throw new LabSoundError('E_CANCELLED');
     if (outputFrames < 1 || (this.state.loop && outputFrames < this.state.loop.end)) {
@@ -232,10 +235,12 @@ export class PlaybackEngine {
     return true;
   }
 
-  async play(): Promise<void> {
+  async play(valid = () => true): Promise<void> {
     this.ensureOpen();
-    if (!this.node || !this.slots.size || this.document?.hidden) return;
+    if (!valid() || !this.node || !this.slots.size || this.document?.hidden) return;
     const intent = ++this.playIntent;
+    if (this.rampedStop) await this.rampedStop.done;
+    if (!valid() || intent !== this.playIntent) return;
     if (this.context.state !== 'running') {
       this.waitingForPlay = true;
       try {
@@ -247,7 +252,7 @@ export class PlaybackEngine {
         if (intent === this.playIntent) this.waitingForPlay = false;
       }
     }
-    if (this.disposed || intent !== this.playIntent || this.context.state !== 'running' || this.document?.hidden) return;
+    if (!valid() || this.disposed || intent !== this.playIntent || this.context.state !== 'running' || this.document?.hidden) return;
     this.send('play');
     this.state.status = 'playing';
     this.emit();
@@ -265,10 +270,38 @@ export class PlaybackEngine {
     if (this.disposed || !this.node) return;
     this.cancelPlay();
     this.send('stop');
+    this.finishRampedStop();
     this.state.positionFrames = 0;
     this.state.status = 'paused';
     this.emit();
   }
+
+  /** Rewind only after the audio thread has finished fading out. */
+  stopRamped(): Promise<void> {
+    this.cancelPlay();
+    if (this.rampedStop) return this.rampedStop.done;
+    if (this.disposed || !this.node || this.context.state !== 'running' || this.document?.hidden) {
+      this.stop();
+      return Promise.resolve();
+    }
+    const revision = this.revision + 1;
+    let resolve!: () => void;
+    const done = new Promise<void>((finish) => { resolve = finish; });
+    this.rampedStop = { revision, done, resolve };
+    this.send('stop-ramped');
+    // An output that stopped rendering never acknowledges; loads and plays must not wait for it.
+    const stalled = setTimeout(() => { if (this.rampedStop?.revision === revision) this.stop(); }, 500);
+    void done.then(() => clearTimeout(stalled));
+    return done;
+  }
+
+  private finishRampedStop(): void {
+    const pending = this.rampedStop;
+    this.rampedStop = undefined;
+    pending?.resolve();
+  }
+
+  pauseImmediately(): void { this.interrupt(); }
 
   seek(frame: number): void {
     this.ensureOpen();
@@ -405,6 +438,15 @@ export class PlaybackEngine {
         }
       }
       if (node !== this.node) return;
+      if (data.type === 'stopped') {
+        if (this.rampedStop?.revision === data.revision) {
+          this.finishRampedStop();
+          this.state.positionFrames = 0;
+          this.state.status = 'paused';
+          this.emit();
+        }
+        return;
+      }
       // Rendered-frame counters are monotonic, so even a report for an older revision carries true values.
       if (data.type === 'state' && data.rendered) this.rendered = { ...data.rendered };
       if (data.type !== 'state') {
@@ -419,6 +461,7 @@ export class PlaybackEngine {
     };
     node.onprocessorerror = () => {
       if (this.disposed || node !== this.node) return;
+      this.finishRampedStop();
       this.state.status = 'error';
       this.emit({ type: 'error', code: 'E_DECODE_FAILED' });
     };
@@ -468,16 +511,17 @@ export class PlaybackEngine {
     this.waitingForPlay = false;
   }
 
-  private interrupt(event: PlaybackEvent): void {
+  private interrupt(event?: PlaybackEvent): void {
     this.cancelPlay();
     this.send('interrupt');
+    this.finishRampedStop();
     if (this.node && this.state.status !== 'error') this.state.status = 'paused';
     this.emit(event);
   }
 
   private readonly onContextState = () => {
     if (String(this.context.state) === 'interrupted' ||
-        (this.context.state === 'suspended' && !this.waitingForPlay && this.state.status === 'playing')) {
+        (this.context.state === 'suspended' && !this.waitingForPlay && (this.state.status === 'playing' || this.rampedStop))) {
       this.interrupt({ type: 'interrupted' });
     }
   };

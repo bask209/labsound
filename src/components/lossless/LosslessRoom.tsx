@@ -9,8 +9,9 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
-import { loadManifest, type Clip } from '../../lib/state/library';
-import { decodeFlac, type FlacFrameStats } from '../../lib/audio/flac';
+import { loadDetailed, loadManifest, type Clip } from '../../lib/state/library';
+import { useClipLoad } from '../useClipLoad';
+import ClipLoadStatus from '../ClipLoadStatus';
 import { analyze, encode, decode } from '../../lib/lossless/toy';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
 import PcmStaircase from './PcmStaircase';
@@ -22,6 +23,12 @@ import { playLoop, type LoopHandle } from '../../lib/state/synth';
 
 const SPAN = 4096, BLOCK = 1024;
 type Src = 'clip' | 'noise' | 'silence';
+
+/** The room works on one channel of the first seconds; only the encoder's decisions need the rest of the file. */
+async function loadMaster(...args: Parameters<typeof loadDetailed>) {
+  const { int, stats, sampleRate, bitsPerSample, frames, descriptor } = await loadDetailed(...args);
+  return { int: [int[0]], stats, sampleRate, bitsPerSample, frames, fileBytes: descriptor.byteLength };
+}
 
 async function sha256(x: Int32Array) {
   const h = await crypto.subtle.digest('SHA-256', x.slice().buffer as ArrayBuffer);
@@ -61,27 +68,23 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
   const [clipId, setClipId] = useState('piano-nocturne');
   const clip = clips.find((entry) => entry.id === clipId);
   const [src, setSrc] = useState<Src>('clip');
-  const [pcm, setPcm] = useState<{ x: Int32Array; bits: number; rate: number; stats: FlacFrameStats[]; fileBytes: number; frames: number } | null>(null);
+  const load = useClipLoad(clip, 2, loadMaster);
+  // The prefix stays in use after the whole file arrives: everything below reads the same exact samples from either.
+  const samples = load.prefix ?? load.full;
+  const pcm = useMemo(() => samples && { x: samples.int![0], bits: samples.bitsPerSample ?? 24, rate: samples.sampleRate }, [samples]);
   const [order, setOrder] = useState(2);
   const [check, setCheck] = useState<null | 'running' | { diffs: number; n: number; a: string; b: string; bytes: number }>(null);
   const [hearing, setHearing] = useState<null | 'original' | 'decoded'>(null);
   const loop = useRef<LoopHandle | null>(null);
   const decoded = useRef<{ clip: string; y: Float32Array } | null>(null);
   const [error, setError] = useState(false);
-  const [clipError, setClipError] = useState(false);
+  const [listFailed, setListFailed] = useState(false);
   const checkRun = useRef(0);
   const [tick, setTick] = useState(0);
   const cvX = useRef<HTMLCanvasElement>(null), cvE = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => {}); const on = () => setTick((v) => v + 1); addEventListener('labsound:theme', on); addEventListener('resize', on); return () => { removeEventListener('labsound:theme', on); removeEventListener('resize', on); }; }, []);
-  useEffect(() => {
-    let live = true; setPcm(null); setClipError(false);
-    fetch(`/audio/${clipId}/master.flac`).then((r) => r.arrayBuffer()).then((ab) => {
-      const d = decodeFlac(new Uint8Array(ab), { stats: true });
-      if (live) setPcm({ x: d.int![0], bits: d.bitsPerSample ?? 24, rate: d.sampleRate, stats: d.stats, fileBytes: ab.byteLength, frames: d.frames });
-    }).catch(() => { if (live) setClipError(true); });
-    return () => { live = false; checkRun.current++; };
-  }, [clipId]);
+  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setListFailed(true)); const on = () => setTick((v) => v + 1); addEventListener('labsound:theme', on); addEventListener('resize', on); return () => { removeEventListener('labsound:theme', on); removeEventListener('resize', on); }; }, []);
+  useEffect(() => () => { checkRun.current++; }, [clipId]);
 
   const x = useMemo(() => {
     if (!pcm) return null;
@@ -162,12 +165,13 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
 
   const pcmBytes = x && pcm ? (x.length * pcm.bits) / 8 : 0;
   const real = useMemo(() => {
-    if (!pcm) return null;
+    const file = load.full;
+    if (!file) return null;
     const types: Record<string, number> = {}; const orders: number[] = [];
-    for (const f of pcm.stats) for (const s of f.subframes) { types[s.type] = (types[s.type] ?? 0) + 1; if (s.type === 'lpc' && s.order != null) orders.push(s.order); }
-    const raw = (pcm.frames * 2 * pcm.bits) / 8;
-    return { types, meanOrder: orders.length ? orders.reduce((a, b) => a + b, 0) / orders.length : null, ratio: pcm.fileBytes / raw, frames: pcm.stats.length };
-  }, [pcm]);
+    for (const f of file.stats) for (const s of f.subframes) { types[s.type] = (types[s.type] ?? 0) + 1; if (s.type === 'lpc' && s.order != null) orders.push(s.order); }
+    const raw = (file.frames * 2 * (file.bitsPerSample ?? 24)) / 8;
+    return { types, meanOrder: orders.length ? orders.reduce((a, b) => a + b, 0) / orders.length : null, ratio: file.fileBytes / raw, frames: file.stats.length };
+  }, [load.full]);
   const best = perOrder ? perOrder.reduce<number>((bi, v, i, arr) => (v != null && (arr[bi] == null || v < (arr[bi] as number)) ? i : bi), 0) : 0;
 
   return (
@@ -187,6 +191,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           <figcaption>{t('lossless.original')} · {formatNumber(SPAN, locale)}</figcaption>
           <canvas ref={cvX} class="ff__plot" role="img" aria-label={t('lossless.original')} />
         </figure>
+        <ClipLoadStatus locale={locale} load={load} />
       </RoomOpening>
       {error && <p role="alert">{t('engRoomsA.lError')}</p>}
       <div class="ll__pick cluster">
@@ -196,10 +201,10 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           <button type="button" aria-pressed={src === 'silence'} onClick={() => { if (src !== 'silence') { setSrc('silence'); clearCheck(); } }}>{t('lossless.srcSilence')}</button>
         </div>
         {src === 'clip' && <label class="field"><span class="visually-hidden">{t('stereo.recording')}</span>
-          <select value={clipId} onChange={(ev) => { clearCheck(); setPcm(null); setClipId(ev.currentTarget.value); }}><ClipOptions clips={clips} locale={locale} /></select></label>}
+          <select value={clipId} onChange={(ev) => { clearCheck(); loop.current?.stop(); setClipId(ev.currentTarget.value); }}><ClipOptions clips={clips} locale={locale} /></select></label>}
       </div>
       {src === 'clip' && <><SampleCaveat clip={clip} locale={locale} /><ClipCredit clip={clip} locale={locale} /></>}
-      {!pcm ? <p role="status">{t(clipError ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p> : (
+      {!pcm ? !load.error && <p role="status">{t(listFailed ? 'errors.E_INTERNAL' : 'common.loading')}</p> : (
         <>
           <div class="ll__verify">
             {an && <p class="readout-line">{t('lossless.ratio', { value: formatFixed((an.totals.totalBits / 8 / pcmBytes) * 100, 1, locale) })}</p>}
@@ -212,7 +217,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
               </div>
             )}
           </div>
-          <details class="ll__details"><summary>{t('fmt.lens.flacTitle')}</summary><p>{t('fmt.lens.flacIntro')}</p></details>
+          <details class="ll__details" data-depth-min="understand"><summary>{t('fmt.lens.flacTitle')}</summary><p>{t('fmt.lens.flacIntro')}</p></details>
           <figure class="ll__residual panel"><figcaption>{t('lossless.residual')} · {t('lossless.orderN', { n: order })}</figcaption>
             <canvas ref={cvE} class="ff__plot" role="img" aria-label={`${t('lossless.residual')}, ${t('lossless.orderN', { n: order })}`} /></figure>
           {x && <PredictionLens locale={locale} x={x} order={order} bits={pcm.bits} />}
@@ -236,9 +241,9 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
               <p>{t('lossless.realBody')}</p>
               <dl class="readouts">
                 <div><dt>{t('lossless.realRatio')}</dt><dd>{formatFixed(real.ratio * 100, 1, locale)} %</dd></div>
-                <div><dt>{t('lossless.realFrames')}</dt><dd>{formatNumber(real.frames, locale)}</dd></div>
-                <div><dt>{t('lossless.realTypes')}</dt><dd>{Object.entries(real.types).map(([k, v]) => `${k} ${formatNumber(v, locale)}`).join(' · ')}</dd></div>
-                {real.meanOrder != null && <div><dt>{t('lossless.realOrder')}</dt><dd>{formatFixed(real.meanOrder, 1, locale)}</dd></div>}
+                <div data-depth-min="understand"><dt>{t('lossless.realFrames')}</dt><dd>{formatNumber(real.frames, locale)}</dd></div>
+                <div data-depth-min="understand"><dt>{t('lossless.realTypes')}</dt><dd>{Object.entries(real.types).map(([k, v]) => `${k} ${formatNumber(v, locale)}`).join(' · ')}</dd></div>
+                {real.meanOrder != null && <div data-depth-min="understand"><dt>{t('lossless.realOrder')}</dt><dd>{formatFixed(real.meanOrder, 1, locale)}</dd></div>}
               </dl>
               <p class="small">{t('lossless.toyNote')} {t('lossless.levelsNote')}</p>
             </section>

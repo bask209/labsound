@@ -30,8 +30,10 @@ interface Props {
   spectrogram?: Spectrogram | DifferenceSpectrogram | null;
   /** Duration in seconds of the source for a precomputed spectrogram. */
   sourceDuration?: number;
-  /** Full recording duration when the grid covers only its opening segment. */
+  /** Full recording duration when the grid covers only part of it. */
   fullSourceDuration?: number;
+  /** Second of the recording where the grid starts. Views, seeks and selections use the recording's own time. */
+  timeOffset?: number;
   /** GPU grids supply pixels. The cursor reads the matching original PCM frame on CPU. */
   workspaceBytes?: number;
   displayBackend?: 'cpu' | 'gpu';
@@ -118,6 +120,7 @@ export default function SpectroView(p: Props) {
   const sr = spec?.sampleRate ?? p.sampleRate;
   const nyq = sr / 2;
   const fMin = p.settings.log ? Math.min(FMIN_LOG, nyq / 2) : 0;
+  const offset = p.timeOffset ?? 0;
   const duration = p.sourceDuration ?? (p.signal?.length ?? 0) / sr;
   const extent = spec ? plotExtent(spec, duration) : 0;
   // Default probe point so the slice/readout are informative before any interaction.
@@ -127,14 +130,14 @@ export default function SpectroView(p: Props) {
   const cpuProbe = gpuPixels;
   const [startTime, endTime] = visibleTime(view, extent);
 
-  function paintPlayhead(f: PlotFrame, sec: number) {
-    const el = playhead.current;
+  function paintPlayhead(f: PlotFrame, sourceSec: number) {
+    const el = playhead.current, sec = sourceSec - offset;
     if (!el || !duration) return;
     const x = f.xToPx(Math.max(0, Math.min(duration, sec)));
     el.style.transform = `translateX(${x}px)`;
     el.style.top = `${f.plot.y}px`;
     el.style.height = `${f.plot.h}px`;
-    el.hidden = sec <= 0 || x < f.plot.x || x > f.plot.x + f.plot.w;
+    el.hidden = sec <= 0 || (p.fullSourceDuration !== undefined && sec > duration) || x < f.plot.x || x > f.plot.x + f.plot.w;
   }
 
   useEffect(() => {
@@ -154,7 +157,7 @@ export default function SpectroView(p: Props) {
       lastWidth = width;
       lastHeight = height;
       const f = setupPlot(c,
-        { min: startTime, max: endTime, label: t('spectro.axisTime'), format: (v) => formatNumber(+v.toFixed(3), p.locale) },
+        { min: startTime, max: endTime, label: t('spectro.axisTime'), format: (v) => formatNumber(+(v + offset).toFixed(3), p.locale) },
         { min: fMin, max: nyq, scale: p.settings.log ? 'log' : 'linear', label: t('spectro.axisFreq'), format: formatHz },
         { padding: { l: 58, r: 14 } });
       const W = Math.max(1, Math.floor(f.plot.w)), H = Math.max(1, Math.floor(f.plot.h));
@@ -228,7 +231,7 @@ export default function SpectroView(p: Props) {
       position.current = sec;
       if (plotFrame.current) paintPlayhead(plotFrame.current, sec);
     });
-  }, [p.linkTransport, duration, spec]);
+  }, [p.linkTransport, duration, spec, offset]);
 
   /* ---- slice at cursor ---- */
   const frame = spec && cursor ? frameAtTime(spec, cursor[0]) : -1;
@@ -305,12 +308,12 @@ export default function SpectroView(p: Props) {
         setKeyboardProbe(false);
         const { seconds, hz } = measure(point, liveView.current, extentHz);
         setCursor([seconds, hz]);
-        if (seek && p.linkTransport) requestSeek(Math.min(seconds, duration));
+        if (seek && p.linkTransport) requestSeek(offset + Math.min(seconds, duration));
       },
       preview: setPreview,
-      select: (interval) => viewport.current?.onSelect(interval),
+      select: ([from, to]) => viewport.current?.onSelect([from + offset, to + offset]),
     });
-  }, [interactive, mode, extent, fMin, nyq, duration, p.linkTransport, p.onCursor]);
+  }, [interactive, mode, extent, fMin, nyq, duration, offset, p.linkTransport, p.onCursor]);
 
   const onMove = (e: PointerEvent) => {
     if (interactive) return;
@@ -322,7 +325,7 @@ export default function SpectroView(p: Props) {
     const time = f.pxToX(x);
     const hz = frequencyAtRow((y - f.plot.y) / f.plot.h, fMin, nyq);
     setCursor([time, hz]);
-    if (e.type === 'pointerdown' && p.linkTransport) requestSeek(Math.min(time, duration));
+    if (e.type === 'pointerdown' && p.linkTransport) requestSeek(offset + Math.min(time, duration));
   };
   const onKey = (e: KeyboardEvent) => {
     if (!spec || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -344,17 +347,18 @@ export default function SpectroView(p: Props) {
         p.viewport.onView(boundedView({ ...view, x: edge - next[0] / extent * view.zoom }));
       }
     }
-    if (e.key === 'Enter' && p.linkTransport) { e.preventDefault(); requestSeek(Math.max(0, Math.min(duration, cur[0]))); }
+    if (e.key === 'Enter' && p.linkTransport) { e.preventDefault(); requestSeek(offset + Math.max(0, Math.min(duration, cur[0]))); }
   };
 
   const readout = sliceData ? t(difference ? 'spectro.differenceCursor' : 'spectro.cursor', {
-    time: formatFixed(sliceData.timeS, 3, p.locale),
+    time: formatFixed(offset + sliceData.timeS, 3, p.locale),
     freq: formatNumber(Math.round(sliceData.binHz), p.locale),
     level: difference ? differenceReadout(sliceData.level, sliceData.bound, p.locale) : formatFixed(sliceData.level, 1, p.locale),
   }) : '';
   const extentHz = { duration: extent, minHz: fMin, maxHz: nyq };
   const marker = interactive && cursor && project({ seconds: cursor[0], hz: Math.max(fMin, Math.min(nyq, cursor[1])) }, view, extentHz);
-  const interval = interactive && (preview ?? p.viewport?.selection);
+  const selected = p.viewport?.selection;
+  const interval = interactive && (preview ?? (selected && [selected[0] - offset, selected[1] - offset]));
   const intervalX = interval && interval.map((seconds) => project({ seconds, hz: nyq }, view, extentHz).x);
 
   return (
@@ -379,7 +383,7 @@ export default function SpectroView(p: Props) {
           onPointerMove={onMove as any} onPointerDown={onMove as any} onKeyDown={onKey as any} />
         {interactive && plotBox && <div class="lab__spectro-overlay" aria-hidden="true"
           style={{ left: `${plotBox.x}px`, top: `${plotBox.y}px`, width: `${plotBox.w}px`, height: `${plotBox.h}px` }}>
-          {interval && intervalX && <div class="lab__spectro-selection" data-start={interval[0]} data-end={interval[1]}
+          {interval && intervalX && <div class="lab__spectro-selection" data-start={interval[0] + offset} data-end={interval[1] + offset}
             style={{ left: `${intervalX[0] * 100}%`, width: `${(intervalX[1] - intervalX[0]) * 100}%` }} />}
           {marker && marker.x >= 0 && marker.x <= 1 && <>
             <i class="lab__probe-time" style={{ left: `${marker.x * 100}%` }} />
@@ -405,12 +409,12 @@ export default function SpectroView(p: Props) {
         {p.linkTransport && !interactive && <span>{t('spectro.seekHint')}</span>}
         <span>{difference ? t('spectro.divergingLegend', { max: Math.max(Math.abs(p.settings.dbMin), Math.abs(p.settings.dbMax)) }) : t('spectro.legend', { min: p.settings.dbMin, max: p.settings.dbMax })}</span>
         {p.fullSourceDuration !== undefined && <span>{t('spectro.sourceRange', {
-          end: formatFixed(duration, 3, p.locale), total: formatFixed(p.fullSourceDuration, 3, p.locale),
+          start: formatFixed(offset, offset ? 3 : 0, p.locale), end: formatFixed(offset + duration, 3, p.locale), total: formatFixed(p.fullSourceDuration, 3, p.locale),
         })}</span>}
-        {p.settings.log && <span>{t('spectro.logNote')}</span>}
+        {p.settings.log && <span class="spectro__method">{t('spectro.logNote')}</span>}
         {mode === '3d' && backend && <span>{t('spectro.gpuNote', { backend })} {t('spectro.rotateHint')}</span>}
         {no3d && <span>{t('spectro.noWebgl')}</span>}
-        {spec && <span>{t('spectro.gridSpacing', { df: formatFixed(sr / p.settings.fftSize, 2, p.locale), dt: formatFixed((p.settings.hop / sr) * 1000, 2, p.locale) })}</span>}
+        {spec && <span class="spectro__method">{t('spectro.gridSpacing', { df: formatFixed(sr / p.settings.fftSize, 2, p.locale), dt: formatFixed((p.settings.hop / sr) * 1000, 2, p.locale) })}</span>}
       </figcaption>
       {p.showSlice && (
         <div class="spectro__slice">

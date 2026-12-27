@@ -17,17 +17,25 @@ export function stereoWidth(float: Float32Array[]): number | null {
   return Math.min(1, Math.sqrt(s / Math.max(m, 1e-20)));
 }
 
-export default function FileFiveCard({ locale, loud, spec, float }: { locale: Locale; loud: LoudnessReport | null | undefined; spec: AveragedSpectrum | null | undefined; float: Float32Array[] }) {
+export default function FileFiveCard({ locale, loud, loudError, spec, specError, float }: {
+  locale: Locale; loud: LoudnessReport | null | undefined; loudError?: string; spec: AveragedSpectrum | null | undefined; specError?: string; float: Float32Array[];
+}) {
   const t = (k: string) => translate(locale, `engResults.five.${k}`);
   const width = useMemo(() => stereoWidth(float), [float]);
   const edge = spec ? bandEdge(spec.freqs, spec.db) : null;
   const na = t('unavailable');
+  // `null` is a finished measurement without a result: the file is shorter than the measurement needs.
+  const level = (value: (report: LoudnessReport) => string) =>
+    loud ? loud.samplePeakDbfs <= -190 ? t('silent') : value(loud) : loudError ? na : loud === null ? t('tooShort') : t('pending');
+  const silent = loud && loud.samplePeakDbfs <= -190;
+  const band = edge ? `${formatFixed(edge / 1000, 1, locale)} kHz` : edge === 0 ? t(silent ? 'silent' : 'noBand')
+    : specError ? na : spec === null ? t('tooShort') : t('pending');
   const items: { name: string; num: string; text: string }[] = [
-    { name: t('loudness'), num: loud ? formatDb(loud.integratedLufs, 'LUFS', locale) : t('pending'), text: t('loudnessText') },
-    { name: t('peak'), num: loud ? formatDb(loud.truePeakDbtp, 'dBTP', locale, 1, false) : t('pending'), text: loud && loud.truePeakDbtp > 0 ? t('peakHot') : t('peakText') },
-    { name: t('band'), num: edge ? `${formatFixed(edge / 1000, 1, locale)} kHz` : spec === undefined ? t('pending') : na, text: t('bandText') },
+    { name: t('loudness'), num: level((r) => r.integratedLufs === null ? na : formatDb(r.integratedLufs, 'LUFS', locale)), text: t('loudnessText') },
+    { name: t('peak'), num: level((r) => formatDb(r.truePeakDbtp, 'dBTP', locale, 1, false)), text: loud && loud.truePeakDbtp > 0 ? t('peakHot') : t('peakText') },
+    { name: t('band'), num: band, text: t(float.length > 1 ? 'bandMidText' : 'bandText') },
     { name: t('width'), num: width === null ? na : `${Math.round(width * 100)}%`, text: width !== null && width < 0.005 ? t('widthMono') : t('widthText') },
-    { name: t('dynamics'), num: loud ? formatDb(loud.crestFactorDb, 'dB', locale, 1, false) : t('pending'), text: t('dynamicsText') },
+    { name: t('dynamics'), num: level((r) => formatDb(r.crestFactorDb, 'dB', locale, 1, false)), text: t('dynamicsText') },
   ];
   return (
     <section class="panel five" aria-labelledby="five-title" data-testid="file-five">

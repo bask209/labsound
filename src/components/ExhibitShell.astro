@@ -1,7 +1,7 @@
 ---
 /**
  * Play-first rooms pass their first experiment in the named "opener" slot.
- * The title sits above the opener, followed by the "Why?" disclosure and depth switch.
+ * The title sits above the opener, followed by the "Why?" disclosure. The depth switch sits under the title in every room.
  * Put the remaining exhibits and notes in the default slot. Supply whyLabel from your lane
  * dictionary to set the disclosure label. Pages using only the default slot keep their layout.
  */
@@ -12,7 +12,8 @@ import RoomArt from './RoomArt.astro';
 import JourneyBar from './atlas/JourneyBar';
 import '../styles/depth.css';
 import '../styles/math.css';
-import { dict, pathFor, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
+import { dict, pathFor, EXHIBIT_ORDER, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
+import { roomPlace } from '../lib/atlas';
 import type { ExhibitId } from '../lib/i18n/routes';
 
 interface Ref { label: string; href?: string }
@@ -37,7 +38,9 @@ const ld = JSON.stringify([
     { '@type': 'ListItem', position: 1, name: d.nav.museum, item: new URL(pathFor('museum', p.locale), site).href },
     { '@type': 'ListItem', position: 2, name: p.title, item: url } ] },
 ]);
-const related = p.related.map((id) => {
+// The next and previous rooms already have their own doors on this page.
+const place = roomPlace(p.routeId, EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)));
+const related = p.related.filter((id) => id !== place?.prev && id !== place?.next).map((id) => {
   const key = ROOM_KEY[id] as keyof typeof d.museum.rooms;
   return { id, key, live: LIVE_ROUTES.has(id as RouteId), ...d.museum.rooms[key] };
 });
@@ -57,7 +60,7 @@ const related = p.related.map((id) => {
       </>}
     </div>
   </header>
-  {!playFirst && <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>}
+  <div class="wrap room-depth"><DepthSwitch client:load locale={p.locale} /></div>
   <div class:list={['wrap', 'room-body', { 'room-body--play': playFirst }]} data-depth-scope>
     {playFirst && <>
       <section class="room-section room-opener" aria-label={p.title}><slot name="opener" /></section>
@@ -65,7 +68,6 @@ const related = p.related.map((id) => {
         <summary>{p.whyLabel ?? d.exhibit.whatYouCanConclude}</summary>
         <div data-glossary-scope><h2>{p.question}</h2><p>{p.intro}</p></div>
       </details>
-      <div class="room-depth"><DepthSwitch client:load locale={p.locale} /></div>
     </>}
     <slot />
   </div>

@@ -6,6 +6,8 @@
  * No audio, file names or answers per trial are stored. Delete all results and clearPractice() remove it.
  */
 export const PRACTICE_KEY = 'labsound.practice';
+/** Today's unfinished Sound of the Day tries (see games/daily-puzzle.ts); removed with the practice results. */
+export const DAILY_KEY = 'labsound.daily';
 export const PRACTICE_EVENT = 'labsound:practice';
 export const PRACTICE_MAX = 200;
 
@@ -55,7 +57,12 @@ export function recordPractice(run: Omit<PracticeRun, 'at'> & { at?: string }): 
   return { saved, newBest, previousBest };
 }
 
+/** An unfinished Sound of the Day is stored data too, so it must be deletable. */
+export function hasDailyTries(): boolean {
+  try { return localStorage.getItem(DAILY_KEY) !== null; } catch { return false; }
+}
+
 export function clearPractice(): void {
-  try { localStorage.removeItem(PRACTICE_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(PRACTICE_KEY); localStorage.removeItem(DAILY_KEY); } catch { /* ignore */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PRACTICE_EVENT));
 }

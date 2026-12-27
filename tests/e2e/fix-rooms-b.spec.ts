@@ -74,7 +74,7 @@ test('Lossy: a bitrate switch keeps playing and is instant once the variants are
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   const before = await room.getAttribute('data-audible');
   const t0 = Date.now();
-  await page.getByRole('button', { name: /^Switch to .* kbps$/ }).click();
+  await page.getByRole('button', { name: /^Switch to MP3 (?:VBR V2|320 kbps CBR)$/ }).click();
   await expect(play).toBeEnabled();
   await expect(room).not.toHaveAttribute('data-audible', before!, { timeout: 2000 });
   expect(Date.now() - t0).toBeLessThan(2500);

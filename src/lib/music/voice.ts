@@ -20,7 +20,7 @@ export interface AdditiveVoice {
   /** Glide to new parameters (time constants in seconds; defaults suit dragging). */
   set(p: VoiceParams, tauF?: number, tauA?: number): void;
   stop(): void;
-  /** Let a very short press reach an audible preview before releasing. */
+  /** Release once the sound has lasted this many seconds since it started; at once if it already has. */
   releaseTap(duration: number): void;
   onstop?: () => void;
 }
@@ -112,8 +112,8 @@ export function createAdditiveVoice(ctx: AudioContext, id: string, p: VoiceParam
   handle.releaseTap = (seconds) => {
     if (stopped || Number.isFinite(releaseAt)) return;
     const t = ctx.currentTime;
-    if (t >= t0 + FADE) { stop(); return; }
-    releaseAt = Math.max(t, t0 + seconds);
+    if (t >= t0 + seconds) { stop(); return; }
+    releaseAt = t0 + seconds;
     release(releaseAt);
   };
   // Preview timing lives on the audio clock, even if the main thread stalls after the finger lifts.

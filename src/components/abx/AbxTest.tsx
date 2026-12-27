@@ -5,7 +5,7 @@
  * controls and progress: no waveforms, file names, sizes, codec names or any
  * value derived from the hidden assignment (including aria labels).
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import { LabSoundError, type DecodedAudio, type ExperimentResult, type Locale, type PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
@@ -18,24 +18,29 @@ import {
   acquireAbxRun, cancelUnstartedAbxRun, deleteAbxKey, discardAbxResume, discardAbxRun, noteAbxAnswer, pointToAbxRun, readAbxResume,
   sealAbxRun, startAbxRun, type AbxAnswer, type AbxResume, type ResumeMeta,
 } from '../../lib/experiments/abx-resume';
-import { getEngine, claim, currentOwner } from '../../lib/state/session';
+import { getEngine, claim, currentOwner, onOwnerChange, playbackIntent, MUTED_PLAYBACK_DB } from '../../lib/state/session';
 import { onRouteChange } from '../../lib/state/route';
 import { PlaybackEngine } from '../../lib/playback/engine';
-import { getAudioContext, peekAudioContext } from '../../lib/state/audio';
+import { getAudioContext, MUTED_VOLUME_DB, peekAudioContext } from '../../lib/state/audio';
 import { downloadText } from '../../lib/state/depth';
 import { updateAbxRun, getActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError } from '../../lib/state/results';
 import type { FileAudio } from '../../lib/audio/decode';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { Stepper, Key, Timeline, GuessChart, RefusalHelp, isRefusal, type PosSample } from './AbxParts';
 import { trialShortcut, verdictFor, criticalScore } from './abx-ui';
-import { freezeMaterial, identicalPlayback, isNullRun, matchesRun, preparationFingerprint, stereoChannelsSwapped, verifyPlaybackGain, type PreparedMaterial } from './abx-material';
-import { admitAbxPlayback, decodeStandaloneFile, prepareStandaloneComparison, retainedAbxPcmBytes } from './abx-files';
+import { freezeMaterial, renderedIdentity, isNullRun, matchesRun, preparationFingerprint, renderPlaybackPair, stereoChannelsSwapped, type PlaybackPair, type PreparedMaterial } from './abx-material';
+import { admitAbxPlayback, admitBlindTest, decodeStandaloneFile, prepareStandaloneComparison, retainedAbxPcmBytes, type PreparedPair, type PrepareOptions } from './abx-files';
+import { EXCERPT_MARGIN_SECONDS, EXCERPT_SECONDS, type Excerpt } from '../../lib/compare/excerpt';
+import ExcerptOffer, { excerptLabel } from '../lab/ExcerptOffer';
 import './abx.css';
 
 const VARIANTS = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3', 'flac'];
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps CBR', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps CBR', 'aac-128': 'AAC-LC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'invalid' | 'resume' | 'busy';
 interface UserFile { name: string; audio: FileAudio }
+/** `audio` is null while a file is too long to decode whole; `file` lets an excerpt be read from it. */
+interface PickedFile { name: string; audio: FileAudio | null; file?: File; overLimit?: boolean }
+type PrepareStep = 'prepAlign' | 'prepLevels' | 'prepRender';
 interface RunOwner { id: string; release: () => void; writing: boolean; pendingReason?: string }
 type TerminalResult = ExperimentResult & { status: 'completed' | 'invalid' };
 
@@ -44,15 +49,22 @@ import { setPreset } from '../../lib/state/journey';
 
 const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an answer is accepted
 
-export default function AbxTest({ locale, files, preparePair }: {
+export default function AbxTest({ locale, files, initialExcerpt = null, preparePair }: {
   locale: Locale;
   files?: [UserFile, UserFile];
-  preparePair?: (reference: FileAudio, candidate: FileAudio, signal: AbortSignal) => Promise<Comparison>;
+  initialExcerpt?: Excerpt | null;
+  preparePair?: (reference: FileAudio, candidate: FileAudio, options: PrepareOptions) => Promise<PreparedPair>;
 }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
-  const [userFiles, setUserFiles] = useState<[UserFile | null, UserFile | null]>(files ?? [null, null]);
+  const [userFiles, setUserFiles] = useState<[PickedFile | null, PickedFile | null]>(files ?? [null, null]);
   const pickedFiles = useRef(userFiles);
+  const filesReady = !!userFiles[0]?.audio && !!userFiles[1]?.audio;
+  /** Part of the visitor's files under test, when the whole files do not fit in memory. */
+  const [excerpt, setExcerptState] = useState<Excerpt | null>(initialExcerpt);
+  const excerptNow = useRef(excerpt);
+  const setExcerpt = (next: Excerpt | null) => { excerptNow.current = next; setExcerptState(next); };
+  const [progress, setProgress] = useState<{ step: PrepareStep; fraction: number } | null>(null);
   const [fileBusy, setFileBusy] = useState<[boolean, boolean]>([false, false]);
   const reading = useRef<[boolean, boolean]>([false, false]);
   const pickQueue = useRef<Promise<void>>(Promise.resolve());
@@ -71,6 +83,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     return onProfileChange(refresh);
   }, []);
   const [beginning, setBeginning] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [trialIndex, setTrialIndex] = useState(0);
   const [trialPending, setTrialPending] = useState(false);
   const [slowSave, setSlowSave] = useState(false);
@@ -85,7 +98,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   const xTrack = useRef<{ session: AbxSession | null; trial: number; frames: number; last: number | null }>({ session: null, trial: -1, frames: 0, last: null });
   const resetGate = () => { xTrack.current = { session: null, trial: -1, frames: 0, last: null }; answering.current = false; setXHeard(false); };
   const answering = useRef(false);
-  const cmp = useRef<Pick<Comparison, 'sampleRate' | 'ref' | 'cand' | 'gain'> | null>(null);
+  const cmp = useRef<PlaybackPair | null>(null);
   const session = useRef<AbxSession | null>(null);
   const conditions = useRef<ResumeMeta | null>(null);
   const unsub = useRef<(() => void) | null>(null);
@@ -148,6 +161,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     if (r.meta) {
       const { source, clipId, variantId, n, checks } = r.meta;
       setSource(source); setClipId(clipId); setVariantId(variantId); setN(n); setChecks(checks);
+      setExcerpt(r.meta.excerpt ?? null);
     }
     restoredMeta.current = r.meta ?? null;
     if (r.status === 'ready') { setResume(r); setPhase('resume'); }
@@ -197,20 +211,25 @@ export default function AbxTest({ locale, files, preparePair }: {
     return () => {
       alive.current = false; unsub.current?.(); unsubscribeVersion();
       void clientPromise.current?.then(client => client.dispose());
-      // Clear removes this inline instance's slots and unfinished snapshot.
-      releaseSlots();
-      if (files && owner.current) discardAbxResume(owner.current.id);
       releaseRun();
     };
   }, []);
-  useEffect(() => { heading.current?.focus(); }, [phase]);
+  // Each trial is a new heading element, so focusing it announces the new number even if the old one had focus.
+  useEffect(() => { heading.current?.focus(); }, [phase, trialIndex]);
 
   const clip = clips.find((c) => c.id === clipId);
 
   const inputPcm = (inputs: FileAudio[]) => inputs.flatMap(audio => [...audio.float, ...(audio.int ?? [])]);
-  const selectedPcm = () => inputPcm(pickedFiles.current.flatMap(file => file ? [file.audio] : []));
+  const selectedPcm = () => inputPcm(pickedFiles.current.flatMap(file => file?.audio ? [file.audio] : []));
   const retainedBytes = (extra: ArrayBufferView[] = []) =>
     PlaybackEngine.sharedPcmBytes() + retainedAbxPcmBytes([...selectedPcm(), ...extra]);
+
+  function setPicked(i: 0 | 1, picked: PickedFile | null) {
+    const next: [PickedFile | null, PickedFile | null] = [...pickedFiles.current];
+    next[i] = picked;
+    pickedFiles.current = next;
+    setUserFiles(next);
+  }
 
   function pickFile(i: 0 | 1, f: File | undefined) {
     if (!f || reading.current[i]) return;
@@ -219,28 +238,52 @@ export default function AbxTest({ locale, files, preparePair }: {
     pickQueue.current = pickQueue.current.then(async () => {
       try {
         if (!alive.current) return;
-        const audio = await decodeStandaloneFile(await analysisClient(), f, () => retainedBytes());
+        const audio = await decodeStandaloneFile(await analysisClient(), f, () => retainedBytes(), excerptNow.current);
         if (!alive.current) return;
         requireBudget(retainedBytes(inputPcm([audio])));
-        const next: [UserFile | null, UserFile | null] = [...pickedFiles.current];
-        next[i] = { name: f.name, audio };
-        pickedFiles.current = next;
-        setUserFiles(next);
+        setPicked(i, { name: f.name, audio, file: f });
       } catch (e: any) {
-        if (alive.current) setErr(e?.code ?? 'E_DECODE_FAILED');
+        if (!alive.current) return;
+        // Keep a file that is only too long, so part of it can still be used.
+        if (e?.code === 'E_TOO_LARGE' && !excerptNow.current) setPicked(i, { name: f.name, audio: null, file: f, overLimit: true });
+        setErr(e?.code ?? 'E_DECODE_FAILED');
       } finally {
         reading.current[i] = false;
-        if (alive.current) setFileBusy([...reading.current]);
+        if (alive.current) { setFileBusy([...reading.current]); alignExcerptStarts(); }
       }
     });
+  }
+
+  /** When one file ends before the chosen part, move the start earlier for both. */
+  function alignExcerptStarts() {
+    const part = excerptNow.current, starts = pickedFiles.current.map((file) => file?.file && file.audio ? file.audio.excerpt?.startSeconds ?? 0 : null);
+    if (!part || starts[0] === null || starts[1] === null || Math.abs(starts[0] - starts[1]) < 0.01) return;
+    const startSeconds = Math.min(part.startSeconds, Math.min(starts[0], starts[1]) + EXCERPT_MARGIN_SECONDS);
+    if (startSeconds < part.startSeconds) changeExcerpt({ ...part, startSeconds });
+  }
+
+  /** Switch the visitor's files between whole and a 30-second part. Standalone files are read again, so the rest is released. */
+  function changeExcerpt(next: Excerpt | null) {
+    setExcerpt(next); setErr(null);
+    if (files) return;
+    const picked = pickedFiles.current;
+    pickedFiles.current = [picked[0] && { ...picked[0], audio: null }, picked[1] && { ...picked[1], audio: null }];
+    setUserFiles(pickedFiles.current);
+    ([0, 1] as const).forEach((i) => pickFile(i, picked[i]?.file));
+  }
+
+  function cancelPreparation() {
+    preparation.current?.abort();
+    setProgress(null);
+    setPhase(resume ? 'resume' : 'configure');
   }
 
   async function prepare() {
     // One selection snapshot per job (audit H6): the form is disabled while preparing, and a superseded job is dropped.
     if (source === 'files' && reading.current.some(Boolean)) return;
-    const sel = { source, clipId, variantId, n, clip, files: pickedFiles.current };
+    const sel = { source, clipId, variantId, n, clip, files: pickedFiles.current, excerpt: source === 'files' ? excerptNow.current : null };
     if (sel.source === 'library' && !sel.clip) return;
-    if (sel.source === 'files' && !(sel.files[0] && sel.files[1])) return;
+    if (sel.source === 'files' && !(sel.files[0]?.audio && sel.files[1]?.audio)) return;
     preparation.current?.abort();
     const request = new AbortController();
     preparation.current = request;
@@ -248,11 +291,13 @@ export default function AbxTest({ locale, files, preparePair }: {
     prepared.current = null; cmp.current = null;
     releaseSlots(); resetTransport();
     setPhase('preparing'); setErr(null);
+    const report = (step: PrepareStep, fraction: number) => { if (!stale()) setProgress({ step, fraction }); };
+    report('prepAlign', 0);
     try {
       const playbackRate = (await getAudioContext().catch(() => { throw { code: 'E_NO_AUDIO_CONTEXT' }; })).sampleRate;
       let a: FileAudio, b: FileAudio, hashes: [string, string];
       if (sel.source === 'files') {
-        a = sel.files[0]!.audio; b = sel.files[1]!.audio; if (a.channels !== b.channels) throw { code: 'E_UNSUPPORTED_LAYOUT' };
+        a = sel.files[0]!.audio!; b = sel.files[1]!.audio!; if (a.channels !== b.channels) throw { code: 'E_UNSUPPORTED_LAYOUT' };
         const ha = a.descriptor.sha256, hb = b.descriptor.sha256;
         if (!ha || !hb) throw { code: 'E_DECODE_FAILED' };
         hashes = [ha, hb];
@@ -269,9 +314,13 @@ export default function AbxTest({ locale, files, preparePair }: {
         (audio.channelMask && audio.channelMask !== (audio.channels === 1 ? 0x4 : 0x3)))) {
         throw { code: 'E_UNSUPPORTED_LAYOUT' };
       }
-      const c = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
-        ? await preparePair(a, b, request.signal)
-        : await prepareStandaloneComparison(await analysisClient(), a, b, retainedBytes(inputPcm([a, b])));
+      // Know that the whole test fits before the long work starts.
+      admitBlindTest(a, b, playbackRate, retainedBytes(inputPcm([a, b])), sel.excerpt);
+      const options: PrepareOptions = { signal: request.signal, excerpt: sel.excerpt, onProgress: (fraction) =>
+        fraction < 0.4 ? report('prepAlign', fraction / 2) : report('prepLevels', fraction / 2) };
+      const { comparison: c, excerpt: used } = sel.source === 'files' && preparePair && a === files?.[0].audio && b === files[1].audio
+        ? await preparePair(a, b, options)
+        : await prepareStandaloneComparison(await analysisClient(), a, b, retainedBytes(inputPcm([a, b])), options);
       if (stale()) return;
       // A formal test needs aligned, same-polarity material whose levels verifiably match after gain (Astra 6.3 audit H4, H5).
       const refusal = !c.eligible ? 'E_ALIGNMENT_UNCERTAIN'
@@ -281,19 +330,18 @@ export default function AbxTest({ locale, files, preparePair }: {
         : c.gain.reasonCodes.includes('loudness.reason.residualMismatch') ? 'E_LEVEL_MISMATCH' : 'E_LOUDNESS_UNDEFINED';
       if (refusal) { setErr(resume ? 'resumeMismatch' : refusal); setPhase(resume ? 'resume' : 'configure'); return; }
       admitAbxPlayback(c.overlap.frames, c.channels, c.sampleRate, playbackRate,
-        retainedBytes([...inputPcm([a, b]), ...c.ref, ...c.cand, ...(c.residual ?? [])]));
-      const gain = verifyPlaybackGain(c, playbackRate);
+        retainedBytes([...inputPcm([a, b]), ...c.ref, ...c.cand]));
+      const pair = await renderPlaybackPair(await analysisClient(), c, playbackRate, {
+        signal: request.signal, onProgress: (fraction) => report('prepRender', 0.5 + fraction / 2),
+      });
       const fingerprint = await preparationFingerprint(c, [a, b], playbackRate);
       if (stale()) return;
-      cmp.current = { sampleRate: c.sampleRate, ref: c.ref, cand: c.cand, gain };
-      const gains = { ref: c.gain.gainsDb.ref ?? 0, cand: c.gain.gainsDb.cand ?? 0 };
+      cmp.current = pair;
       prepared.current = freezeMaterial({
         source: sel.source, clipId: sel.clipId, variantId: sel.variantId, n: sel.n,
-        hashes, fingerprint, playbackRate,
+        hashes, fingerprint, playbackRate, excerpt: used,
         range: { start: 0, end: c.overlap.frames, sampleRate: c.sampleRate },
-        gains,
-        // Null test = both slots would play exactly the same samples (Astra UX review #4), not "same file id or hash".
-        nullTest: identicalPlayback(c.ref, c.cand, gains.ref, gains.cand),
+        ...renderedIdentity(pair),
       });
       if (resume) { await continueResume(); return; }
       // Disclose a known mono fold-down before consent, not only after an optional preview.
@@ -302,7 +350,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     } catch (e: any) {
       if (!stale()) { setErr(resume && e?.code !== 'E_TOO_LARGE' ? 'resumeMismatch' : e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); }
     } finally {
-      if (preparation.current === request) preparation.current = null;
+      if (preparation.current === request) { preparation.current = null; setProgress(null); }
     }
   }
 
@@ -312,8 +360,31 @@ export default function AbxTest({ locale, files, preparePair }: {
   /** Set once the mono fold-down warning has been on screen for this comparison: Begin never skips past it. */
   const monoShown = useRef(false);
   const alive = useRef(true);
+  const playbackOwner = `abx-${useId()}`;
+  const slotsReady = useRef(false);
+  const slotGeneration = useRef(0);
   const slotScopes = useRef<(() => boolean)[]>([]);
-  function releaseSlots() { for (const r of slotScopes.current.splice(0)) r(); }
+  function releaseSlots() {
+    slotGeneration.current++;
+    slotsReady.current = false;
+    for (const release of slotScopes.current.splice(0)) release();
+  }
+  useLayoutEffect(() => {
+    const off = onOwnerChange((id) => {
+      if (id === playbackOwner) return;
+      releaseSlots();
+      pos.current.playing = false;
+      setPlaying(false);
+      xTrack.current.last = null;
+    });
+    return () => {
+      alive.current = false; off();
+      // Clear removes this inline instance's slots and unfinished snapshot. Here, not in a passive
+      // effect: Preact runs those cleanups after paint, when the panel is already gone.
+      releaseSlots();
+      if (files && owner.current) discardAbxResume(owner.current.id);
+    };
+  }, []);
   async function liveChannels(): Promise<number> {
     try { outChannels.current = (await getAudioContext()).destination.maxChannelCount; } catch { outChannels.current = 0; }
     return outChannels.current;
@@ -329,35 +400,41 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
   async function loadEngine() {
     const c = cmp.current!;
+    claim(playbackOwner);
+    const owns = playbackIntent(playbackOwner);
+    const generation = ++slotGeneration.current;
+    const check = () => {
+      if (!alive.current || !owns() || generation !== slotGeneration.current || c !== cmp.current) throw { code: 'E_CANCELLED' };
+    };
     const engine = await getEngine();
+    check();
     await readOutput();
-    if (!alive.current) throw { code: 'E_CANCELLED' };
+    check();
     const rate = engine.diagnostics().contextRate.value;
     if (!rate || rate !== prepared.current?.playbackRate) throw { code: 'E_CONDITIONS_CHANGED' };
     const workspaceBytes = () => retainedBytes([...c.ref, ...c.cand]);
     admitAbxPlayback(c.ref[0].length, c.ref.length, c.sampleRate, rate, workspaceBytes());
-    claim('abx');
-    engine.stop();
-    engine.setLoop(null); // a loop left by another player must not block loading these slots
-    releaseSlots();
-    // Each slot is bound to this mount: unmounting releases it and cancels a load still in the queue.
-    const mk = (ch: Float32Array[]): DecodedAudio => {
-      const scoped = PlaybackEngine.scopeSource({ sourceId: 'abx', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null }, (bytes) => requireBudget(workspaceBytes() + bytes));
-      slotScopes.current.push(scoped.release);
-      return scoped.audio;
-    };
+    await engine.stopRamped();
+    check();
+    engine.setLoop(null);
+    for (const release of slotScopes.current.splice(0)) release();
+    slotsReady.current = false;
     const gA = c.gain.gainsDb.ref ?? 0, gB = c.gain.gainsDb.cand ?? 0;
-    // Identical preparation for every slot: same length, same rate path, constant gain.
+    const scopes: (() => boolean)[] = [];
     try {
-      await engine.load('A', mk(c.ref), gA);
-      await engine.load('B', mk(c.cand), gB);
-      await engine.load('XA', mk(c.ref), gA);
-      await engine.load('XB', mk(c.cand), gB);
+      for (const [slot, ch, gain] of [['A', c.ref, gA], ['B', c.cand, gB], ['XA', c.ref, gA], ['XB', c.cand, gB]] as const) {
+        const scoped = PlaybackEngine.scopeSource({ sourceId: 'abx', sampleRate: c.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null }, (bytes) => { check(); requireBudget(workspaceBytes() + bytes); });
+        scopes.push(scoped.release);
+        slotScopes.current.push(scoped.release);
+        await engine.load(slot, scoped.audio, gain);
+        check();
+      }
     } catch (error) {
-      releaseSlots();
+      for (const release of scopes) release();
+      slotScopes.current = slotScopes.current.filter((release) => !scopes.includes(release));
       throw error;
     }
-    if (!alive.current) { releaseSlots(); throw { code: 'E_CANCELLED' }; }
+    slotsReady.current = true;
     engine.switchTo('A');
     const total = Math.round(c.ref[0].length * rate / c.sampleRate);
     const tl = timelineRef.current;
@@ -378,10 +455,11 @@ export default function AbxTest({ locale, files, preparePair }: {
         return;
       }
       if (running && ev?.type === 'interrupted') { invalidate('reasonInterrupted'); return; }
-      if (currentOwner() !== 'abx') { setPlaying(false); xTrack.current.last = null; return; } // another player's transport
+      if (currentOwner() !== playbackOwner) { setPlaying(false); xTrack.current.last = null; return; } // another player's transport
       pos.current = { frames: s.positionFrames, at: performance.now(), playing: s.status === 'playing', rate: s.contextRate };
       setPlaying(s.status === 'playing');
       if (!running || answering.current || owner.current?.writing) return;
+      if (s.volumeDb === MUTED_PLAYBACK_DB) { xTrack.current.last = null; setXHeard(false); return; }
       if (ev?.type === 'error' || ev?.type === 'late' || ev?.type === 'underrun' || s.status === 'error') { invalidate('reasonPlayback'); return; }
       const x = xTrack.current, trial = sess.current();
       if (x.session !== sess || x.trial !== trial) { xTrack.current = { session: sess, trial, frames: 0, last: s.renderedFrames?.X ?? 0 }; setXHeard(false); return; }
@@ -395,10 +473,14 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
 
   async function volumeTest() {
+    if (playing) { void pause(); return; }
     try {
-      const engine = await loadEngine();
-      if (playing) engine.pause(); else { engine.seek(0); await engine.play(); }
-    } catch (e: any) { setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
+      const pending = loadEngine(), valid = playbackIntent(playbackOwner);
+      const engine = await pending;
+      if (!valid()) return;
+      engine.seek(0);
+      await engine.play(valid);
+    } catch (e: any) { if (e?.code !== 'E_CANCELLED') setErr(e?.code ?? 'E_NO_AUDIO_CONTEXT'); }
   }
 
   async function continueResume() {
@@ -421,9 +503,12 @@ export default function AbxTest({ locale, files, preparePair }: {
       if (!prepared.current || !matchesRun(prepared.current, current.session.exportState().config, current.meta)) {
         setErr('resumeMismatch'); setPhase('resume'); return;
       }
-      const engine = await loadEngine();
+      const pending = loadEngine(), valid = playbackIntent(playbackOwner);
+      const engine = await pending;
+      if (!valid()) { if (owner.current === run) setPhase('resume'); return; }
       const channels = await liveChannels();
       if (owner.current !== run) return;
+      if (!valid() || engine.volumeDb === MUTED_PLAYBACK_DB) { setPhase('resume'); return; }
       resetGate(); session.current = current.session; conditions.current = current.meta; setResume(null);
       // A gain or output-layout change since consent ends the run as invalid.
       if (meta.volumeDb === undefined || engine.volumeDb !== meta.volumeDb) { invalidate('reasonVolume'); return; }
@@ -432,7 +517,8 @@ export default function AbxTest({ locale, files, preparePair }: {
       setTrialIndex(current.session.current()); setPhase('trial');
     } catch (error) {
       if (owner.current === run) {
-        if (error instanceof LabSoundError && error.code === 'E_TOO_LARGE') {
+        if ((error as { code?: string })?.code === 'E_CANCELLED') setPhase('resume');
+        else if (error instanceof LabSoundError && error.code === 'E_TOO_LARGE') {
           setErr(error.code);
           setPhase('resume');
         } else storageError(error);
@@ -444,6 +530,7 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
 
   async function begin() {
+    if (muted) return;
     const activeProfile = getActiveProfile();
     const profile = activeProfile ? { ...activeProfile } : null;
     setBeginning(true); setErr(null); setNotice(null);
@@ -457,8 +544,11 @@ export default function AbxTest({ locale, files, preparePair }: {
     try {
       const c = cmp.current!, mat = prepared.current;
       if (!mat) throw { code: 'E_ABX_STORAGE' };
-      const engine = await loadEngine();
+      const pending = loadEngine(), valid = playbackIntent(playbackOwner);
+      const engine = await pending;
+      if (!valid()) return;
       engine.pause(); engine.seek(0);
+      if (engine.volumeDb === MUTED_PLAYBACK_DB) { setMuted(true); return; }
       if (routeChanged) { setErr('E_CONDITIONS_CHANGED'); return; }
       if (outChannels.current === 1 && c.ref.length > 1 && !monoShown.current) {
         // The output became mono after setup was shown: show the warning and require a second, informed Begin.
@@ -476,21 +566,24 @@ export default function AbxTest({ locale, files, preparePair }: {
         if (alive.current && generation === page.current.generation) setPhase('busy');
         return;
       }
+      if (!valid()) return;
       const meta: ResumeMeta = { source: mat.source, clipId: mat.clipId, variantId: mat.variantId, n: mat.n, checks, profile,
         fileHashes: mat.source === 'files' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         libraryHashes: mat.source === 'library' ? [mat.hashes[0], mat.hashes[1]] : undefined,
         nullTest: mat.nullTest, preparationFingerprint: mat.fingerprint,
-        volumeDb: engine.volumeDb, outChannels: outChannels.current };
+        volumeDb: engine.volumeDb, outChannels: outChannels.current,
+        ...(mat.excerpt && { excerpt: { startSeconds: mat.excerpt.startSeconds, seconds: mat.excerpt.seconds } }) };
       const sealed = await sealAbxRun(next, meta);
+      if (!valid()) return;
       const channels = await liveChannels();
-      if (owner.current !== run) return;
+      if (!valid() || owner.current !== run) return;
       const changed = (output: number) => routeChanged || volumeChanged || engine.volumeDb !== meta.volumeDb || output !== meta.outChannels;
       if (changed(channels)) {
         monoShown.current = showOutput(); setErr('E_CONDITIONS_CHANGED'); return;
       }
       await startAbxRun(sealed);
       outChannels.current = peekAudioContext()?.destination.maxChannelCount ?? 0;
-      if (owner.current !== run || changed(outChannels.current)) {
+      if (!valid() || owner.current !== run || changed(outChannels.current)) {
         await cancelUnstartedAbxRun(id);
         if (owner.current === run) { monoShown.current = showOutput(); setErr('E_CONDITIONS_CHANGED'); }
         return;
@@ -498,7 +591,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       pointToAbxRun(id);
       session.current = next; conditions.current = meta;
       resetGate(); setTrialIndex(0); setPhase('trial');
-    } catch (e: any) { setErr(routeChanged || volumeChanged ? 'E_CONDITIONS_CHANGED' : e?.code ?? 'E_ABX_STORAGE'); }
+    } catch (e: any) { if (e?.code !== 'E_CANCELLED') setErr(routeChanged || volumeChanged ? 'E_CONDITIONS_CHANGED' : e?.code ?? 'E_ABX_STORAGE'); }
     finally {
       offRoute();
       window.removeEventListener('labsound:volume', onVolume);
@@ -515,15 +608,22 @@ export default function AbxTest({ locale, files, preparePair }: {
     const sess = session.current, run = owner.current;
     if (!run || run.writing || answering.current || !sess || sess.state === 'completed' || sess.state === 'invalid') return;
     // If another player took the engine mid-trial, re-prepare the identical trial slots before playing anything.
+    const pending = currentOwner() === playbackOwner && slotsReady.current ? getEngine() : loadEngine();
+    const owns = playbackIntent(playbackOwner);
+    const valid = () => alive.current && owns() && owner.current === run;
     let engine;
-    try { engine = currentOwner() === 'abx' ? await getEngine() : await loadEngine(); }
-    catch { if (owner.current === run) invalidate('reasonPlayback'); return; }
-    if (owner.current !== run) return;
+    try { engine = await pending; }
+    catch (error) { if (valid() && (error as { code?: string })?.code !== 'E_CANCELLED') invalidate('reasonPlayback'); return; }
+    if (!valid() || engine.volumeDb === MUTED_PLAYBACK_DB) return;
     engine.switchTo(sess.route(slot));
     setActivePad(slot);
-    if (!transportNow.current.playing) await engine.play();
+    if (!transportNow.current.playing) await engine.play(valid);
   }
-  async function pause() { (await getEngine()).pause(); }
+  async function pause() {
+    const valid = playbackIntent(playbackOwner);
+    const engine = await getEngine();
+    if (alive.current && valid()) engine.pause();
+  }
 
   async function answer(a: 'A' | 'B') {
     const sess = session.current, run = owner.current;
@@ -534,7 +634,7 @@ export default function AbxTest({ locale, files, preparePair }: {
       const channels = await liveChannels();
       if (owner.current !== run || run.writing) return;
       const meta = conditions.current;
-      if (engine.volumeDb !== meta?.volumeDb) { invalidate('reasonVolume'); return; }
+      if (engine.volumeDb === MUTED_PLAYBACK_DB || engine.volumeDb !== meta?.volumeDb) { invalidate('reasonVolume'); return; }
       if (channels !== meta.outChannels) { invalidate('reasonDevice'); return; }
       await writeTrial(run, sess, { choice: a, check: () => {
         if (engine.volumeDb !== meta.volumeDb) return 'reasonVolume';
@@ -551,7 +651,10 @@ export default function AbxTest({ locale, files, preparePair }: {
 
   function pauseTrial() {
     setActivePad(null);
-    if (currentOwner() === 'abx') void getEngine().then((engine) => { engine.pause(); engine.seek(0); engine.switchTo('A'); });
+    if (currentOwner() === playbackOwner && slotsReady.current) {
+      const valid = playbackIntent(playbackOwner);
+      void getEngine().then((engine) => { if (alive.current && valid()) { engine.pause(); engine.seek(0); engine.switchTo('A'); } });
+    }
   }
 
   async function writeTrial(run: RunOwner, sess: AbxSession, action: { choice: 'A' | 'B'; check: () => string | undefined } | { reason: string }) {
@@ -639,14 +742,14 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
   function resultRecord<R extends ExperimentResult>(r: R, meta?: ResumeMeta) {
     const p = prepared.current;
-    const context = meta ?? (p ? { source: p.source, clipId: p.clipId, variantId: p.variantId, checks } : { source, clipId, variantId, checks });
+    const context = meta ?? (p ? { source: p.source, clipId: p.clipId, variantId: p.variantId, checks, excerpt: p.excerpt ?? undefined } : { source, clipId, variantId, checks, excerpt: undefined });
     const nullTest = meta?.nullTest ?? p?.nullTest;
     // One record for both the saved result and the JSON download (A7 P2: the export used to omit `output`).
     return { ...r,
       profile: meta?.profile ?? null,
       declaredConditions: { sameDevice: context.checks[0], fixedVolume: context.checks[1], effectsOff: context.checks[2] },
       output: { maxChannels: outChannels.current || null, foldedToMono: outChannels.current === 1 && (cmp.current?.ref.length ?? 0) > 1 },
-      material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B' } : { clip: context.clipId, a: 'flac', b: context.variantId },
+      material: context.source === 'files' ? { clip: 'user-files', a: 'A', b: 'B', ...(context.excerpt && { excerpt: context.excerpt }) } : { clip: context.clipId, a: 'flac', b: context.variantId },
       ...(nullTest !== undefined && { nullTest }),
     };
   }
@@ -682,12 +785,19 @@ export default function AbxTest({ locale, files, preparePair }: {
     resetGate(); setTrialPending(false); setErr(null); setNotice(null); setResume(null); session.current = null; conditions.current = null;
     setResult(null); setInvalidReason(null); setChecks([false, false, false]); setPhase('configure');
   }
-  function restart() { discardAbxResume(); resetSetup(); }
+  function restart() {
+    if (resume && !filesReady) setExcerpt(null); // it belonged to the test being replaced
+    discardAbxResume(); resetSetup();
+  }
 
   // A change of LabSound's own digital volume breaks the fixed-volume condition: the run ends as invalid (A7).
   // Stop-all and the safety controls stay usable; they pause, they don't change the gain.
   useEffect(() => {
-    const onVolume = () => invalidate('reasonVolume');
+    try { setMuted(localStorage.getItem('labsound.volumeDb') === String(MUTED_VOLUME_DB)); } catch { /* ignore */ }
+    const onVolume = (event: Event) => {
+      setMuted((event as CustomEvent<number>).detail === MUTED_VOLUME_DB);
+      invalidate('reasonVolume');
+    };
     window.addEventListener('labsound:volume', onVolume);
     return () => window.removeEventListener('labsound:volume', onVolume);
   }, []);
@@ -703,19 +813,21 @@ export default function AbxTest({ locale, files, preparePair }: {
   }
   async function transport(): Promise<PlaybackEngine | null> {
     const run = owner.current, sess = session.current;
-    if (!run || run.writing || answering.current || !sess || currentOwner() !== 'abx') return null;
+    if (!run || run.writing || answering.current || !sess || currentOwner() !== playbackOwner) return null;
     return getEngine();
   }
   async function seekTo(frame: number) {
+    const valid = playbackIntent(playbackOwner);
     const engine = await transport();
-    if (!engine) return;
+    if (!alive.current || !valid() || !engine) return;
     engine.seek(Math.max(0, Math.round(frame)));
     pos.current = { ...pos.current, frames: frame, at: performance.now() };
   }
   async function changeLoop(region: [number, number], on = true) {
     loopRef.current = { on, region }; setLoopRegion(region); setLoopOn(on);
+    const valid = playbackIntent(playbackOwner);
     const engine = await transport();
-    if (!engine || !timelineRef.current) return;
+    if (!alive.current || !valid() || !engine || !timelineRef.current) return;
     applyLoopTo(engine, region, timelineRef.current.rate);
   }
 
@@ -747,15 +859,26 @@ export default function AbxTest({ locale, files, preparePair }: {
         <input type="file" class="visually-hidden" accept={ACCEPT} disabled={busy} aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
       </label>
       {userFiles[i]
-        ? <span class="small abx__fname">{userFiles[i]!.name}{rate && ` · ${formatNumber(userFiles[i]!.audio.sampleRate / 1000, locale)} kHz`}</span>
+        ? <span class="small abx__fname">{userFiles[i]!.name}{rate && userFiles[i]!.audio && ` · ${formatNumber(userFiles[i]!.audio!.sampleRate / 1000, locale)} kHz`}</span>
         : <span class="small abx-drop__hint">{t('abx.dropHint')}</span>}
     </div>
   );
   const errorText = (code: string) => code === 'E_TOO_LARGE' ? t('abx.memoryLimit')
     : code === 'resumeMismatch' ? t('abx.resumeMismatch') : t(`errors.${code}`);
-  const errorBlock = (onLibrary?: () => void) => err && (isRefusal(err)
-    ? <RefusalHelp t={t} code={err} onLibrary={onLibrary} />
-    : <p class="error" role="alert">{errorText(err)}</p>);
+  const refusedFile = source === 'files' && userFiles.some((file) => file?.overLimit);
+  const setupError = err ?? (refusedFile ? 'E_TOO_LARGE' : null);
+  const errorBlock = (onLibrary?: () => void) => setupError && (isRefusal(setupError)
+    ? <RefusalHelp t={t} code={setupError} onLibrary={onLibrary} />
+    : <p class="error" role="alert">{errorText(setupError)}</p>);
+  const reread = files || userFiles.some((file) => file?.file);
+  const durations = userFiles.flatMap((file) => file?.audio ? [file.audio.descriptor.durationSeconds] : []);
+  const excerptBlock = source === 'files' && (excerpt
+    ? <div class="abx-excerpt"><p class="small" role="status">{t('abx.excerptInUse', { excerpt: excerptLabel(locale, excerpt) })}</p>
+        {phase !== 'resume' && reread && <button type="button" class="btn btn--small" disabled={busy || fileBusy.some(Boolean)} onClick={() => changeExcerpt(null)}>{t('abx.excerptOff')}</button>}</div>
+    : (refusedFile || err === 'E_TOO_LARGE') && phase === 'configure' && reread && !(durations.length === 2 && Math.min(...durations) <= EXCERPT_SECONDS) && <div class="abx-excerpt">
+        <p>{t('abx.excerptOffer')}</p>
+        <ExcerptOffer locale={locale} totalSeconds={durations.length === 2 ? Math.min(...durations) : undefined}
+          onUse={(startSeconds) => changeExcerpt({ startSeconds, seconds: EXCERPT_SECONDS })} /></div>);
 
   if (phase === 'busy') return (
     <section class="abx abx--formal abx--resume" aria-labelledby="abx-h">
@@ -786,8 +909,9 @@ export default function AbxTest({ locale, files, preparePair }: {
         </>
       )}
       {errorBlock()}
+      {muted && <p class="note" role="status">{t('abx.unmuteToTest')}</p>}
       <div class="cluster">
-        <button type="button" class="btn btn--solid" onClick={prepare} disabled={meta.source === 'files' && (fileBusy.some(Boolean) || !(userFiles[0] && userFiles[1]))}>{t('abx.resumeBtn')}</button>
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={muted || (meta.source === 'files' && (fileBusy.some(Boolean) || !filesReady))}>{t('abx.resumeBtn')}</button>
         <button type="button" class="btn" onClick={restart}>{t('abx.discard')}</button>
       </div>
     </section>
@@ -806,12 +930,22 @@ export default function AbxTest({ locale, files, preparePair }: {
       <Stepper t={t} current={0} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.step1')}</h2>
       {notice && <p class="note" role="status">{t(`abx.${notice}`)}</p>}
+      {busy && progress && <div class="abx-prep">
+        <progress max={1} value={progress.fraction} aria-label={t('abx.prepProgress')} />
+        <span class="small">{t(`abx.${progress.step}`, { pct: Math.round(progress.fraction * 100) })}</span>
+        <button type="button" class="btn btn--small" onClick={cancelPreparation}>{t('abx.prepCancel')}</button>
+      </div>}
       <div class="abx-how" role="group" aria-label={t('abx.howTitle')}>
         <div class="abx-how__tile abx-how__tile--a"><b aria-hidden="true">A</b><span>{t('abx.howA')}</span></div>
         <div class="abx-how__tile abx-how__tile--b"><b aria-hidden="true">B</b><span>{t('abx.howB')}</span></div>
         <div class="abx-how__tile abx-how__tile--x"><b aria-hidden="true">X</b><span>{t('abx.howX')}</span></div>
         <p class="abx-how__goal">{t('abx.howGoal')}</p>
       </div>
+      {source === 'library' && !files && <div class="abx-quick">
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={busy || !clip}>{t('abx.quickStart')}</button>
+        <span class="small">{t('abx.quickNow', { clip: t(`samples.${clipId}`), version: variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId], n })}</span>
+      </div>}
+      {source === 'library' && errorBlock()}
       <div class="field">
         <span class="label" id="abx-src">{t('abx.source')}</span>
         <div class="abx-src" role="group" aria-labelledby="abx-src">
@@ -844,9 +978,10 @@ export default function AbxTest({ locale, files, preparePair }: {
       )}
       {trialsField}
       <p class="small">{t('abx.trialsNote')}</p>
-      {errorBlock(source === 'files' ? () => { setSource('library'); setErr(null); } : undefined)}
+      {source === 'files' && errorBlock(() => { setSource('library'); setErr(null); })}
+      {excerptBlock}
       <div class="abx-go">
-        <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : fileBusy.some(Boolean) || !(userFiles[0] && userFiles[1]))}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
+        <button type="button" class="btn btn--solid" onClick={prepare} disabled={phase === 'preparing' || (source === 'library' ? !clip : fileBusy.some(Boolean) || !filesReady)}>{phase === 'preparing' ? t('abx.preparing') : t('abx.prepare')}</button>
         <span class="small">{t('abx.prepareHint')}</span>
       </div>
     </section>
@@ -859,6 +994,8 @@ export default function AbxTest({ locale, files, preparePair }: {
       <Stepper t={t} current={1} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.stepCheck')}</h2>
       <p role="status" class="abx-ready">{t('abx.prepared')}</p>
+      {prepared.current?.nullTest && <p class="note" role="note" data-null-test>{t('abx.nullPlayback')}</p>}
+      {prepared.current?.excerpt && <p class="small">{t('abx.excerptInUse', { excerpt: excerptLabel(locale, prepared.current.excerpt) })}</p>}
       <fieldset class="abx__checks" disabled={beginning}>
         <legend>{t('abx.checklistTitle')}</legend>
         {(['check1', 'check2', 'check3'] as const).map((k, i) => (
@@ -870,8 +1007,9 @@ export default function AbxTest({ locale, files, preparePair }: {
       {err && <p class="error" role="alert">{errorText(err)}</p>}
       <div class="cluster abx-setup__go">
         <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing} disabled={beginning}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>
-        <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || !ready} aria-describedby={ready ? undefined : 'abx-begin-why'}>{t('abx.begin')}</button>
+        <button type="button" class="btn btn--solid" onClick={begin} disabled={beginning || muted || !ready} aria-describedby={muted ? 'abx-muted' : ready ? undefined : 'abx-begin-why'}>{t('abx.begin')}</button>
       </div>
+      {muted && <p id="abx-muted" class="note" role="status">{t('abx.unmuteToTest')}</p>}
       {!ready && <p id="abx-begin-why" class="small abx-begin-why">{t('abx.checksHint', { k: checks.filter(Boolean).length })}</p>}
       <p class="small">{activeSetup ? t('results.abxSetup', { name: activeSetup.name }) : <>{t('results.abxNoSetup')} <a href={pathFor('results', locale)}>{t('nav.results')}</a></>}</p>
       <p class="note note--safety small">{t('safety.short')}</p>
@@ -883,7 +1021,7 @@ export default function AbxTest({ locale, files, preparePair }: {
     <section class="abx abx--formal abx--trial" aria-labelledby="abx-h" ref={root}>
       <Stepper t={t} current={2} />
       <div class="abx-trial__head">
-        <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.trialOf', { n: trialIndex + 1, total: n })}</h2>
+        <h2 key={trialIndex} id="abx-h" ref={heading} tabIndex={-1}>{t('abx.trialOf', { n: trialIndex + 1, total: n })}</h2>
         <span class="small abx-trial__count">{t('abx.answeredCount', { k: trialIndex, left: n - trialIndex })}</span>
       </div>
       <div class="abx__progress abx-prog" role="progressbar" aria-valuemin={0} aria-valuemax={n} aria-valuenow={trialIndex} aria-label={t('abx.trialOf', { n: trialIndex + 1, total: n })}>
@@ -937,7 +1075,8 @@ export default function AbxTest({ locale, files, preparePair }: {
   const exportIt = () => { if (r) downloadText(`labsound-abx-${r.config.id}.json`, JSON.stringify({ ...r, protocol: 'labsound.abx@1' }, null, 2)); };
   // A null run (identical versions) never claims audible discrimination, whatever the score (audit N5).
   const nullRun = !!r && isNullRun(r as ExperimentResult & { nullTest?: boolean }, conditions.current ?? restoredMeta.current);
-  const material = (r as (ExperimentResult & { material?: { clip: string; b: string } }) | null)?.material;
+  const material = (r as (ExperimentResult & { material?: { clip: string; b: string; excerpt?: Excerpt } }) | null)?.material;
+  const resultExcerpt = material?.excerpt;
   const revealLibrary = material && material.clip !== 'user-files' ? material : source === 'library' ? { clip: clipId, b: variantId } : null;
   const tier = r?.pValue != null ? verdictFor(r.pValue) : 'none';
   const headline = nullRun ? (tier === 'none' ? 'abx.headNullOk' : 'abx.headNullFlag')
@@ -974,6 +1113,7 @@ export default function AbxTest({ locale, files, preparePair }: {
           </details>
           <h3>{t('abx.reveal')}</h3>
           <p>{!revealLibrary ? `${t('abx.revealFiles')} (${userFiles[0]?.name} / ${userFiles[1]?.name})` : `A = FLAC · B = ${revealLibrary.b === 'flac' ? t('abx.nullOption') : LABEL[revealLibrary.b]} · ${t(`samples.${revealLibrary.clip}`)}`}</p>
+          {resultExcerpt && <p>{t('abx.excerptInUse', { excerpt: excerptLabel(locale, resultExcerpt) })}</p>}
           <details open={atLeast(depth, 'investigate')}>
             <summary>{t('abx.trialTable')}</summary>
             <table class="data">

@@ -116,6 +116,35 @@ for (const locale of ['en', 'es']) {
   });
 }
 
+test('a quick tap rings for about 0.8 s; a slide ends when the finger lifts', async ({ page }) => {
+  await page.addInitScript(() => {
+    const trace = { start: 0, end: 0 };
+    Object.assign(window, { ring: trace });
+    const start = ConstantSourceNode.prototype.start;
+    ConstantSourceNode.prototype.start = function (when) {
+      trace.start = this.context.currentTime; trace.end = 0;
+      this.addEventListener('ended', () => { trace.end = this.context.currentTime; });
+      start.call(this, when);
+    };
+  });
+  await page.goto('/en');
+  const pad = page.locator('.pad__surface');
+  await expect(page.locator('astro-island:has(.pad)')).not.toHaveAttribute('ssr', { timeout: 15_000 });
+  const box = (await pad.boundingBox())!;
+  const ring = () => page.evaluate(() => { const r = (window as unknown as { ring: { start: number; end: number } }).ring; return r.end ? r.end - r.start : 0; });
+  await page.touchscreen.tap(box.x + box.width * .4, box.y + box.height * .5);
+  await expect.poll(ring).toBeGreaterThan(.75);
+  expect(await ring()).toBeLessThan(1.1);
+
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: box.y + box.height * .5 }] });
+  await send('touchStart', box.x + box.width * .4);
+  await expect(pad).toHaveAttribute('aria-label', /Playing\./);
+  await send('touchMove', box.x + box.width * .6);
+  await send('touchEnd');
+  await expect(pad).not.toHaveAttribute('aria-label', /Playing\./, { timeout: 500 });
+});
+
 test('a stationary press earns only play; direction and Spectrum require their own actions', async ({ page }) => {
   await page.goto('/en');
   const pad = page.locator('.pad__surface');

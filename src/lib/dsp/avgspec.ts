@@ -49,6 +49,7 @@ export function averageSpectrum(x: Float32Array, sr: number): AveragedSpectrum |
  */
 export function bandEdge(freqs: Float64Array, db: Float64Array, dropDb = 60): number {
   let max = -Infinity; for (let b = 1; b < db.length; b++) max = Math.max(max, db[b]);
+  if (!(max > -190)) return 0; // silence sits on the -200 dB floor, where every bin would qualify
   for (let b = db.length - 1; b > 0; b--) if (db[b] >= max - dropDb) return freqs[b];
   return 0;
 }

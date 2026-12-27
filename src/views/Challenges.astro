@@ -24,7 +24,7 @@ const bestTpl = nv.hub.best;
   <div class="wrap">
     <h2 class="games-title">{nv.hub.quickTitle}</h2>
     <p class="games-lede">{nv.hub.quickLede}</p>
-    <ul class="games">
+    <ul class="games games--quick">
       {quick.map((x) => (
         <li data-c={x.color}><a href={pathFor(x.id, locale)}>
           <span class="games__time">{nv.hub.time.replace('{n}', String(x.min))}</span>
@@ -33,6 +33,7 @@ const bestTpl = nv.hub.best;
           <span class="games__body">{x.body}</span>
           <span class="games__learn"><b>{nv.hub.learn}</b> {nv.games[x.key]}</span>
           <span class="games__best" data-best-game={x.key} data-best-tpl={bestTpl} hidden></span>
+          <span class="games__go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </a></li>
       ))}
     </ul>
@@ -50,6 +51,7 @@ const bestTpl = nv.hub.best;
           <span class="games__body">{x.body}</span>
           <span class="games__learn"><b>{nv.hub.learn}</b> {nv.games[x.key]}</span>
           <span class="games__best" data-best-game={x.key} data-best-tpl={bestTpl} hidden></span>
+          <span class="games__go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </a></li>
       ))}
     </ul>
@@ -85,7 +87,11 @@ const bestTpl = nv.hub.best;
   .games-title--more { margin-top: var(--s-8); }
   .games-lede { margin: 0 0 var(--s-4); color: var(--ink-2); }
   .games { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
-  .games a { display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 220px; }
+  /* Five quick games: two wide cards over three, so no card is left alone on a row. */
+  .games--quick { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .games--quick li { grid-column: span 2; }
+  .games--quick li:nth-child(-n+2) { grid-column: span 3; }
+  .games a { position: relative; display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 220px; }
   .games a:hover { transform: translateY(-4px) rotate(-.5deg); }
   .games [data-c='pink'] a { background: var(--pink); } .games [data-c='mint'] a { background: var(--mint); }
   .games [data-c='sky'] a { background: var(--sky); } .games [data-c='tangerine'] a { background: var(--tangerine); } .games [data-c='lemon'] a { background: var(--lemon); } .games [data-c='lilac'] a { background: var(--lilac, #C9B6FF); }
@@ -96,9 +102,14 @@ const bestTpl = nv.hub.best;
   .games__learn { font-size: var(--step--1); font-weight: 500; margin-top: auto; padding-top: var(--s-2); }
   .games__best { justify-self: start; padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.75); font: 700 var(--step--1)/1.2 var(--font-text); }
   .games__best[hidden] { display: none; }
+  .games__go { position: absolute; top: clamp(16px, 1.6vw, 22px); right: clamp(16px, 1.6vw, 22px); width: 40px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: #1A0B47; color: #fff; }
   .games-note { margin-top: var(--s-4); }
   .hub-demo { margin-top: var(--s-7); }
   .hub-demo :global(.qc) { margin-top: 0; }
-  @media (max-width: 1000px) { .games { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 640px) { .hearing-link { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
+  @media (max-width: 1000px) {
+    .games { grid-template-columns: 1fr 1fr; }
+    .games--quick li, .games--quick li:nth-child(-n+2) { grid-column: auto; }
+    .games--quick li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) { .hearing-link { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr; } .games a { min-height: 0; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
 </style>

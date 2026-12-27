@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLabVersion, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, labVersionLabel, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
+import { addLabVersion, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, labPair, labVersionLabel, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
 
 const original: LabItem = { key: 'original', name: 'original.wav', status: 'ready' };
 const other: LabItem = { key: 'other', name: 'other.wav', status: 'ready' };
@@ -44,6 +44,32 @@ describe('comparison identity', () => {
     ['E_INTERNAL', 'lab.compareFailed'],
   ])('maps %s to the applicable message', (code, key) => {
     expect(labComparisonError(code)).toBe(key);
+  });
+});
+
+describe('choosing A and B among several files', () => {
+  const third: LabItem = { key: 'third', name: 'third.wav', status: 'ready' };
+  const ready = [original, other, third];
+  const keys = (pair: ReturnType<typeof labPair>) => pair?.map((item) => item.key);
+
+  it('starts with the first and the last file, then follows the choice', () => {
+    expect(keys(labPair(original, ready, null))).toEqual(['original', 'third']);
+    expect(keys(labPair(original, ready, { a: 'other', b: 'third' }))).toEqual(['other', 'third']);
+    expect(keys(labPair(original, ready, { a: 'third', b: 'other' }))).toEqual(['third', 'other']);
+  });
+
+  it('ignores a choice whose file is gone or cannot be a reference', () => {
+    expect(keys(labPair(original, [original, other], { a: 'third', b: 'other' }))).toEqual(['original', 'other']);
+    const listenOnly = { ...original, referenceEligible: false };
+    expect(keys(labPair(other, [listenOnly, other, third], { a: 'original', b: 'other' }))).toEqual(['other', 'third']);
+  });
+
+  it('never compares a recording with its own excerpt, but pairs the excerpt with its version', () => {
+    const cut: LabItem = { ...original, key: 'cut', excerptOf: original.key };
+    const made: LabItem = { ...version, from: cut.key };
+    expect(labPair(cut, [original, cut], null)).toBeNull();
+    expect(keys(labPair(made, [original, cut, made], null))).toEqual(['cut', 'version']);
+    expect(labPair(original, [original, cut, made], null)).toBeNull();
   });
 });
 

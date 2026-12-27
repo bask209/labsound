@@ -86,14 +86,15 @@ export function SpatialView({ locale, label, presets, load, onFallback, onContex
     return () => { cancelled = true; };
   }, [ready, load]);
 
-  return <div class="spatial" hidden={hidden} data-testid="spatial-view">
+  return <div class="spatial room-key-scope" hidden={hidden} data-testid="spatial-view">
     <div class="spatial__presets" role="group" aria-label={t.camera}>
       {presets.map((name, index) => <button type="button" key={name} class="btn btn--small"
         disabled={!hasModel} aria-pressed={preset === index} onClick={() => renderer.current?.preset(index)}>{name}</button>)}
     </div>
-    <div class="spatial__viewport" ref={host} tabIndex={0} role="group" aria-label={label}
+    <div class="spatial__viewport room-key-target" ref={host} tabIndex={0} role="group" aria-label={label}
       aria-describedby="spatial-keys" aria-busy={!hasModel} data-testid="spatial-viewport" />
     <p class="spatial__status" role="status" aria-atomic="true" data-testid="spatial-readout">{readout || t.pick}</p>
-    <p id="spatial-keys" class="small spatial__keys">{t.keys}</p>
+    <p class="small spatial__keys">{t.touch}</p>
+    <p id="spatial-keys" class="small spatial__keys room-key-hint">{t.keys}</p>
   </div>;
 }

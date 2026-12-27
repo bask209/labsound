@@ -1,12 +1,45 @@
 import { LabSoundError, type DecodedAudio, type SourceDescriptor } from '../../contracts';
 
-export type NativeAudio = DecodedAudio & { descriptor: Partial<SourceDescriptor> };
+/** Part of a file to keep. The descriptor still describes the whole file. */
+export interface DecodeRange { startSeconds: number; seconds: number }
+export interface FileExcerpt { startSeconds: number; totalSeconds: number }
+export type NativeAudio = DecodedAudio & { descriptor: Partial<SourceDescriptor>; excerpt?: FileExcerpt };
 export const MAX_BYTES = 2 ** 31;
 
 export function guardBytes(bytes: number): void {
   if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes >= MAX_BYTES) {
     throw new LabSoundError('E_TOO_LARGE');
   }
+}
+
+/** Frames of `range` inside a file, moved earlier when it would run past the end. */
+export function rangeFrames(range: DecodeRange | undefined, total: number, rate: number): { start: number; frames: number } {
+  if (!range) return { start: 0, frames: total };
+  const frames = Math.min(total, Math.max(1, Math.round(range.seconds * rate)));
+  return { start: Math.min(total - frames, Math.max(0, Math.round(range.startSeconds * rate))), frames };
+}
+
+/** Record that the samples are part of a file, keeping the file's own length in the descriptor. */
+export function markExcerpt<T extends NativeAudio>(audio: T, start: number, total: number): T {
+  if (audio.frames === total) return audio;
+  audio.excerpt = { startSeconds: start / audio.sampleRate, totalSeconds: total / audio.sampleRate };
+  audio.descriptor.frames = total;
+  audio.descriptor.durationSeconds = total / audio.sampleRate;
+  return audio;
+}
+
+/** Copy part of already decoded audio, so the rest can be released. */
+export function sliceAudio<T extends NativeAudio>(audio: T, range: DecodeRange): T {
+  const { start, frames } = rangeFrames(range, audio.frames, audio.sampleRate);
+  if (frames === audio.frames) return audio;
+  const offset = Math.round((audio.excerpt?.startSeconds ?? 0) * audio.sampleRate);
+  const total = Math.round((audio.excerpt?.totalSeconds ?? audio.frames / audio.sampleRate) * audio.sampleRate);
+  const { pcmSha256: _, ...descriptor } = audio.descriptor;
+  return markExcerpt({
+    ...audio, frames, sourceId: crypto.randomUUID(), descriptor,
+    float: audio.float.map((channel) => channel.slice(start, start + frames)),
+    int: audio.int?.map((channel) => channel.slice(start, start + frames)),
+  }, offset + start, total);
 }
 
 export function boundedEnd(start: number, size: number, limit: number): number {

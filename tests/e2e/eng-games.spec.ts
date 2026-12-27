@@ -96,7 +96,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await expect(page.locator('.daily__finish')).toContainText('Bass');
   await page.getByRole('button', { name: 'Copy result' }).click();
   await expect(page.getByText('Result copied')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥\nhttps://labsound.org/en/challenges/sound-of-the-day');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'daily', score: 0, total: 4, level: '2026-12-16' });
 
@@ -132,4 +132,42 @@ test('Spot opens round 1 from the pair prepared on the start screen and replays 
   await expect(page.getByRole('button', { name: 'Play version 1' })).toHaveAttribute('aria-pressed', 'true'); // random is pinned: 1 is the compressed one
   await page.getByRole('button', { name: 'Next round' }).click();
   await expect(page.getByText('Round 2 of 3')).toBeVisible({ timeout: 30_000 });
+});
+
+test('Spot ramps down the playing version when an answer is picked', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Node = AudioWorkletNode;
+    window.AudioWorkletNode = class extends Node {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        this.port.addEventListener('message', (event) => {
+          if (event.data.type === 'stopped') document.documentElement.setAttribute('data-game-stop-complete', '');
+        });
+      }
+    };
+  });
+  await page.goto('/en/challenges/spot-the-compressed');
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  const play = page.getByRole('button', { name: 'Play version 1' });
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Pick version 1' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-game-stop-complete', '');
+});
+
+test('Frequency hunter shows a miss just outside the tolerance as over 50 cents', async ({ page }) => {
+  await page.addInitScript(() => {
+    const random = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) { array[0] = 1780; return array; }
+      return random(array);
+    };
+  });
+  await page.goto('/en/challenges/frequency-hunter');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  const raise = page.getByRole('button', { name: 'Raise my tone by 25 cents' });
+  for (let i = 0; i < 3; i++) await raise.click();
+  await page.getByRole('button', { name: 'Lock it in' }).click();
+  await expect(page.locator('.pitch__gap')).toHaveText(/[-−]50\.16 cents/);
+  await expect(page.locator('.pitch__explanation')).toContainText('Not a match this time');
 });

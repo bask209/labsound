@@ -1,6 +1,6 @@
 import { LabSoundError } from '../../contracts';
 import { Md5 } from './md5';
-import { allocateChannels, boundedEnd, guardBytes, nativeAudio, tag, viewOf, type NativeAudio } from './pcm';
+import { allocateChannels, boundedEnd, guardBytes, markExcerpt, nativeAudio, rangeFrames, tag, viewOf, type DecodeRange, type NativeAudio } from './pcm';
 
 function corrupt(): never {
   throw new LabSoundError('E_CORRUPT_HEADER');
@@ -23,24 +23,41 @@ function crcTable(width: number, polynomial: number): Uint16Array {
 const CRC8 = crcTable(8, 0x07);
 const CRC16 = crcTable(16, 0x8005);
 
-class BitReader {
-  bit: number;
-  private readonly end: number;
+export class BitReader {
+  /** Whole bytes consumed, then bits consumed of the current byte (0..7). */
+  byte: number;
+  private bit = 0;
 
   constructor(readonly bytes: Uint8Array, offset: number) {
-    this.bit = offset * 8;
-    this.end = bytes.length * 8;
+    this.byte = offset;
+  }
+
+  /** Bits left before the next byte boundary. */
+  get padding(): number {
+    return this.bit && 8 - this.bit;
+  }
+
+  private advance(bits: number): void {
+    this.bit += bits;
+    this.byte += this.bit >>> 3;
+    this.bit &= 7;
   }
 
   read(width: number): number {
-    if (width > this.end - this.bit) throw new LabSoundError('E_TRUNCATED');
+    const { bytes, byte: at, bit } = this;
+    if (width > (bytes.length - at) * 8 - bit) throw new LabSoundError('E_TRUNCATED');
+    if (width === 0) return 0;
+    if (bit + width <= 32 && at + 4 <= bytes.length) {
+      const word = (bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3];
+      this.advance(width);
+      return (word << bit) >>> (32 - width);
+    }
     let value = 0;
     while (width > 0) {
-      const offset = this.bit % 8;
-      const take = Math.min(8 - offset, width);
-      const byte = this.bytes[Math.floor(this.bit / 8)];
-      value = value * 2 ** take + ((byte >> (8 - offset - take)) & ((1 << take) - 1));
-      this.bit += take;
+      const take = Math.min(8 - this.bit, width);
+      const byte = bytes[this.byte];
+      value = value * 2 ** take + ((byte >> (8 - this.bit - take)) & ((1 << take) - 1));
+      this.advance(take);
       width -= take;
     }
     return value;
@@ -55,13 +72,12 @@ class BitReader {
 
   unary(max: number): number {
     let zeros = 0;
-    while (this.bit < this.end) {
-      const offset = this.bit % 8;
-      const byte = (this.bytes[Math.floor(this.bit / 8)] << offset) & 255;
-      const run = byte ? Math.clz32(byte) - 24 : 8 - offset;
+    while (this.byte < this.bytes.length) {
+      const byte = (this.bytes[this.byte] << this.bit) & 255;
+      const run = byte ? Math.clz32(byte) - 24 : 8 - this.bit;
       zeros += run;
       if (zeros > max) corrupt();
-      this.bit += run + (byte ? 1 : 0);
+      this.advance(run + (byte ? 1 : 0));
       if (byte) return zeros;
     }
     throw new LabSoundError('E_TRUNCATED');
@@ -213,7 +229,7 @@ interface StreamInfo {
 }
 
 function readHeader(reader: BitReader, stream: StreamInfo) {
-  const start = reader.bit / 8;
+  const start = reader.byte;
   if (reader.read(15) !== 0x7ffc) corrupt();
   const variable = reader.read(1) === 1;
   const lengthCode = reader.read(4);
@@ -228,14 +244,20 @@ function readHeader(reader: BitReader, stream: StreamInfo) {
   const rate = frameRate(rateCode, reader, stream.rate);
   const bits = DEPTHS[depthCode] || stream.bits;
   if (rate !== stream.rate || bits !== stream.bits || frames > stream.maxBlock) corrupt();
-  const end = reader.bit / 8;
+  const end = reader.byte;
   let crc = 0;
   for (let i = start; i < end; i++) crc = CRC8[crc ^ reader.bytes[i]];
   if (reader.read(8) !== crc) checksum();
   return { variable, number, frames, assignment };
 }
 
-interface FlacDecodeOptions { stats?: boolean; checkBytes?: (bytes: number) => void }
+interface FlacDecodeOptions {
+  stats?: boolean;
+  range?: DecodeRange;
+  checkBytes?: (bytes: number) => void;
+  /** Stop once this many frames are decoded. Each FLAC frame's CRC is still checked, but not the whole-file MD5. */
+  maxFrames?: number;
+}
 export function decodeFlac(bytes: Uint8Array): NativeAudio;
 export function decodeFlac(bytes: Uint8Array, opts: { stats: true }): NativeAudio & { stats: FlacFrameStats[] };
 export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeAudio & { stats?: FlacFrameStats[] };
@@ -260,9 +282,14 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
   const scratchBytes = maxBlock * channels * 8;
   // Include the later PCM hash buffers when a workspace budget is in use.
   const bytesPerSample = opts?.checkBytes ? Math.max(12, 8 + Math.ceil(bits / 8) * 2) : 12;
-  checkBytes(bytes.length + scratchBytes + stream.frames * channels * bytesPerSample);
+  // Every frame is still decoded and checked against the MD5; only the requested part is kept.
+  const cut = rangeFrames(opts?.range, stream.frames, rate);
+  const ranged = opts?.range && stream.frames && cut.frames < stream.frames ? { start: cut.start, end: cut.start + cut.frames } : null;
+  checkBytes(bytes.length + scratchBytes + cut.frames * channels * bytesPerSample);
   const expectedMd5 = bytes.subarray(26, 42);
-  const md5 = expectedMd5.some((byte) => byte !== 0) ? new Md5() : undefined;
+  const target = Math.min(opts?.maxFrames ?? Infinity, stream.frames || Infinity);
+  const partial = target !== Infinity && target !== stream.frames;
+  const md5 = !partial && expectedMd5.some((byte) => byte !== 0) ? new Md5() : undefined;
 
   let start = 42;
   let last = bytes[4] & 128;
@@ -279,27 +306,28 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
   const chunks: Int32Array[][] = [];
   const stats: FlacFrameStats[] | undefined = opts?.stats ? [] : undefined;
   let total = 0;
+  let kept = 0;
+  let frameCount = 0;
   let strategy: boolean | undefined;
   let previousSize = 0;
   const limit = 2 ** (bits - 1);
   const width = Math.ceil(bits / 8);
-  while (reader.bit < bytes.length * 8) {
-    const frameStart = reader.bit / 8;
+  while (reader.byte < bytes.length && !(partial && total >= target)) {
+    const frameStart = reader.byte;
     const { variable, number, frames, assignment } = readHeader(reader, stream);
     if ((strategy !== undefined && strategy !== variable) ||
-        number !== (variable ? total : chunks.length) ||
-        (chunks.length > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
+        number !== (variable ? total : frameCount) ||
+        (frameCount > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
         (stream.frames && frames > stream.frames - total)) corrupt();
-    checkBytes(bytes.length + scratchBytes + (total + frames) * channels * bytesPerSample +
+    checkBytes(bytes.length + scratchBytes + (ranged ? Math.min(cut.frames, kept + frames) : total + frames) * channels * bytesPerSample +
       (chunks.length + 1) * (128 + channels * 128 + (stats ? 128 + channels * 64 : 0)));
     const subframes: FlacSubframeStats[] | undefined = stats ? [] : undefined;
     for (let c = 0; c < channels; c++) {
       const side = (assignment === 9 && c === 0) || ((assignment === 8 || assignment === 10) && c === 1);
       subframe(reader, work[c], frames, bits + Number(side), subframes);
     }
-    const pad = (8 - reader.bit % 8) % 8;
-    if (reader.read(pad)) corrupt();
-    const frameEnd = reader.bit / 8;
+    if (reader.read(reader.padding)) corrupt();
+    const frameEnd = reader.byte;
     const expectedCrc = reader.read(16);
     let crc = 0;
     for (let i = frameStart; i < frameEnd; i++) {
@@ -329,35 +357,76 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
         }
       }
     }
-    chunks.push(chunk);
+    if (!ranged) chunks.push(chunk);
+    else if (total < ranged.end && total + frames > ranged.start) {
+      const from = Math.max(0, ranged.start - total), to = Math.min(frames, ranged.end - total);
+      chunks.push(chunk.map((channel) => channel.slice(from, to)));
+      kept += to - from;
+    }
+    frameCount++;
     if (stats && subframes) {
       stats.push({
         blockSize: frames,
         channelAssignment: assignment,
         subframes,
         byteOffset: frameStart,
-        frameBytes: reader.bit / 8 - frameStart,
+        frameBytes: reader.byte - frameStart,
       });
     }
     total += frames;
     previousSize = frames;
     strategy = variable;
   }
-  if (stream.frames && total !== stream.frames) throw new LabSoundError('E_TRUNCATED');
+  if (partial ? total < target : stream.frames && total !== stream.frames) throw new LabSoundError('E_TRUNCATED');
+  if (partial) total = target;
   if (md5 && md5.finish().some((byte, i) => byte !== expectedMd5[i])) checksum();
 
-  const int = allocateChannels(channels, total, Int32Array);
-  const float = allocateChannels(channels, total, Float32Array);
+  const length = ranged ? kept : total;
+  const int = allocateChannels(channels, length, Int32Array);
+  const float = allocateChannels(channels, length, Float32Array);
   let offset = 0;
   for (const chunk of chunks) {
     for (let c = 0; c < channels; c++) {
-      int[c].set(chunk[c], offset);
-      for (let i = 0; i < chunk[c].length; i++) float[c][offset + i] = chunk[c][i] / limit;
+      const samples = chunk[c].length > total - offset ? chunk[c].subarray(0, total - offset) : chunk[c];
+      int[c].set(samples, offset);
+      for (let i = 0; i < samples.length; i++) float[c][offset + i] = samples[i] / limit;
     }
     offset += chunk[0].length;
   }
-  const audio = nativeAudio(bytes, 'flac', rate, bits, float, int);
+  const audio = markExcerpt(nativeAudio(bytes, 'flac', rate, bits, float, int), cut.start, total);
   // A mismatch already threw E_CHECKSUM_MISMATCH; an all-zero MD5 field means the encoder stored none.
-  audio.descriptor.checksum = md5 ? 'verified' : 'absent';
+  if (!partial) audio.descriptor.checksum = md5 ? 'verified' : 'absent';
   return stats ? Object.assign(audio, { stats }) : audio;
+}
+
+/** The start of a recording. It carries no sourceId, so it cannot be passed where a whole DecodedAudio is measured. */
+export interface PcmPrefix {
+  partial: true;
+  sampleRate: number;
+  channels: number;
+  bitsPerSample: number;
+  frames: number;
+  /** Frames in the whole file, 0 when the file does not say. */
+  totalFrames: number;
+  float: Float32Array[];
+  int?: Int32Array[];
+}
+
+/** Rate and length from a FLAC's STREAMINFO, or null while fewer than its 42 bytes are here. */
+export function flacStreamInfo(bytes: Uint8Array): { sampleRate: number; frames: number } | null {
+  if (bytes.length < 42) return null;
+  if (!tag(bytes, 0, 'fLaC')) corrupt();
+  const view = viewOf(bytes);
+  return { sampleRate: view.getUint32(18) >>> 12, frames: (bytes[21] & 15) * 2 ** 32 + view.getUint32(22) };
+}
+
+/** Decode the first `frames` from an incomplete file. Throws E_TRUNCATED when more bytes are needed. */
+export function decodeFlacPrefix(bytes: Uint8Array, frames: number): PcmPrefix {
+  const info = flacStreamInfo(bytes);
+  if (!info) throw new LabSoundError('E_TRUNCATED');
+  const audio = decodeFlac(bytes, { maxFrames: frames });
+  return {
+    partial: true, sampleRate: audio.sampleRate, channels: audio.channels, bitsPerSample: audio.bitsPerSample!,
+    frames: audio.frames, totalFrames: info.frames, float: audio.float, int: audio.int!,
+  };
 }

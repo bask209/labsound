@@ -4,11 +4,12 @@
  * the stored record and any resume are all checked against this one object, never against live
  * form state. Read-only with respect to the protocol: it only compares values the protocol already holds.
  */
-import { LabSoundError, type ExperimentConfig, type GainDecision, type TimeRange } from '../../contracts';
+import { LabSoundError, type ExperimentConfig, type GainDecision, type LoudnessReport, type TimeRange } from '../../contracts';
 import type { FileAudio } from '../../lib/audio/decode';
+import type { Excerpt } from '../../lib/compare/excerpt';
 import type { Comparison } from '../../lib/compare/pipeline';
-import { resample } from '../../lib/dsp/resample';
-import { MATCH_TOLERANCE_LU, measureLoudness } from '../../lib/loudness/bs1770';
+import { MATCH_TOLERANCE_LU } from '../../lib/loudness/bs1770';
+import type { AnalysisClient } from '../../lib/worker-client';
 import type { ResumeMeta } from '../../lib/experiments/abx-resume';
 
 export interface PreparedMaterial {
@@ -29,26 +30,37 @@ export interface PreparedMaterial {
   readonly sourceB: string;
   readonly range: Readonly<TimeRange>;
   readonly gains: Readonly<{ ref: number; cand: number }>;
+  /** Set when the test uses part of the visitor's files. */
+  readonly excerpt?: Readonly<Excerpt> | null;
 }
 
+/** The two versions as the engine will play them: aligned, at the output rate, before the constant slot gain. */
+export interface PlaybackPair { sampleRate: number; ref: Float32Array[]; cand: Float32Array[]; gain: GainDecision }
+
 /**
- * Verify the same resampling and constant slot gain that PlaybackEngine uses.
- * A gain determined at the comparison rate can be invalid at the output rate.
+ * Verify the same resampling and constant slot gain that the engine uses, off the main thread.
+ * A gain determined at the comparison rate can be invalid at the output rate. The rendered samples are kept, so
+ * the engine loads exactly the audio that was measured instead of resampling it again.
  */
-export function verifyPlaybackGain(comparison: Comparison, playbackRate: number): GainDecision {
-  const { sampleRate, gain } = comparison;
-  if (sampleRate === playbackRate) return gain;
-  const measure = (channels: Float32Array[], gainDb: number) => {
-    const linear = 10 ** (gainDb / 20);
-    const gained = channels.map((channel) => {
-      const rendered = resample(channel, sampleRate, playbackRate);
-      for (let i = 0; i < rendered.length; i++) rendered[i] *= linear;
-      return rendered;
+export async function renderPlaybackPair(
+  client: Pick<AnalysisClient, 'playbackRender'>,
+  comparison: Pick<Comparison, 'sampleRate' | 'ref' | 'cand' | 'gain'>,
+  playbackRate: number,
+  options: { signal?: AbortSignal; onProgress?: (fraction: number) => void } = {},
+): Promise<PlaybackPair> {
+  const { sampleRate, ref, cand, gain } = comparison;
+  if (sampleRate === playbackRate) return { sampleRate, ref, cand, gain };
+  const render = (channels: Float32Array[], gainDb: number, from: number) =>
+    client.playbackRender(channels, sampleRate, playbackRate, gainDb, {
+      signal: options.signal, onProgress: (fraction) => options.onProgress?.(from + fraction / 2),
     });
-    return measureLoudness(gained, playbackRate);
-  };
-  const ref = measure(comparison.ref, gain.gainsDb.ref ?? 0);
-  const cand = measure(comparison.cand, gain.gainsDb.cand ?? 0);
+  const a = await render(ref, gain.gainsDb.ref ?? 0, 0);
+  const b = await render(cand, gain.gainsDb.cand ?? 0, 0.5);
+  return { sampleRate: playbackRate, ref: a.rendered, cand: b.rendered, gain: playbackGain(gain, a.report!, b.report!) };
+}
+
+/** Accept the gain only if the two rendered versions still match in level and keep their headroom. */
+export function playbackGain(gain: GainDecision, ref: LoudnessReport, cand: LoudnessReport): GainDecision {
   if (ref.integratedLufs === null || cand.integratedLufs === null) throw new LabSoundError('E_LOUDNESS_UNDEFINED');
   const residualMismatchLu = Math.abs(ref.integratedLufs - cand.integratedLufs);
   if (!(residualMismatchLu <= MATCH_TOLERANCE_LU)) throw new LabSoundError('E_LEVEL_MISMATCH');
@@ -78,15 +90,15 @@ export function stereoChannelsSwapped(ref: Float32Array[], cand: Float32Array[])
 /** Local identity of the preparation procedure and the exact overlap sent to playback. */
 export async function preparationFingerprint(
   comparison: Pick<Comparison, 'method' | 'alignment' | 'overlap' | 'sampleRate' | 'ref' | 'cand'>,
-  inputs: readonly Pick<FileAudio, 'descriptor' | 'sampleRate' | 'channels' | 'channelMask' | 'frames'>[],
+  inputs: readonly Pick<FileAudio, 'descriptor' | 'sampleRate' | 'channels' | 'channelMask'>[],
   playbackRate: number,
 ): Promise<string> {
   const { method, alignment, overlap, sampleRate, ref, cand } = comparison;
   const procedure = JSON.stringify({
     version: 1, method, alignment: alignment.method, overlap, sampleRate, playbackRate,
-    inputs: inputs.map(({ descriptor, sampleRate, channels, channelMask, frames }) => ({
+    inputs: inputs.map(({ descriptor, sampleRate, channels, channelMask }) => ({
       container: descriptor.container, codec: descriptor.codec, decoder: descriptor.decoder,
-      delayRemoved: descriptor.delayRemoved, sampleRate, channels, channelMask, frames,
+      delayRemoved: descriptor.delayRemoved, sampleRate, channels, channelMask, frames: descriptor.frames,
     })),
   });
   const channelDigests: string[][] = [];
@@ -141,6 +153,11 @@ export function identicalPlayback(ref: readonly Float32Array[], cand: readonly F
   return true;
 }
 
+export function renderedIdentity(pair: PlaybackPair): Pick<PreparedMaterial, 'gains' | 'nullTest'> {
+  const gains = { ref: pair.gain.gainsDb.ref ?? 0, cand: pair.gain.gainsDb.cand ?? 0 };
+  return { gains, nullTest: identicalPlayback(pair.ref, pair.cand, gains.ref, gains.cand) };
+}
+
 /** Resume requires the same procedure, aligned PCM, input identities, range and gains. */
 export function matchesRun(p: PreparedMaterial, config: ExperimentConfig, meta: ResumeMeta): boolean {
   if (!meta.preparationFingerprint || meta.preparationFingerprint !== p.fingerprint) return false;
@@ -149,6 +166,7 @@ export function matchesRun(p: PreparedMaterial, config: ExperimentConfig, meta: 
   if (p.source === 'files' && !(meta.fileHashes && meta.fileHashes[0] === p.hashes[0] && meta.fileHashes[1] === p.hashes[1])) return false;
   if (p.source === 'library' && meta.libraryHashes && !(meta.libraryHashes[0] === p.hashes[0] && meta.libraryHashes[1] === p.hashes[1])) return false;
   if (meta.nullTest !== undefined && meta.nullTest !== p.nullTest) return false;
+  if (meta.excerpt?.startSeconds !== p.excerpt?.startSeconds || meta.excerpt?.seconds !== p.excerpt?.seconds) return false;
   if (config.sourceA !== p.sourceA || config.sourceB !== p.sourceB) return false;
   const r = config.range;
   if (r.start !== p.range.start || r.end !== p.range.end || r.sampleRate !== p.range.sampleRate) return false;

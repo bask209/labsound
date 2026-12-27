@@ -24,6 +24,10 @@ const NAME_MARKERS = [METADATA_MARKER, 'private-recording-name', 'zq-private', '
   ...['another.wav', 'mine-a.wav', 'mine-b.wav', 'my-dsd.dsf', 'my-master.flac', 'phone.wav', 'secret-take.wav', 'source.wav']];
 /** A full SHA-256 digest (the form file fingerprints take) never belongs in a request path or body. */
 const DIGEST = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/;
+/** Library recordings carry their public manifest checksum, and nothing else, as a query. */
+const LIBRARY_VERSIONS = new Set(readFileSync('public/audio/manifest.json', 'utf8').match(/"sha256": "[\da-f]{64}"/g)!.map((entry) => entry.slice(11, -1)));
+const versionedRecording = (u: URL) => /^\/audio\/[\w-]+\/[\w.-]+$/.test(u.pathname) && u.search.startsWith('?v=') && LIBRARY_VERSIONS.has(u.search.slice(3));
+
 function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 47831}`) {
   const bad: string[] = [];
   page.on('request', (r: Request) => {
@@ -33,7 +37,7 @@ function auditNetwork(page: Page, origin = `127.0.0.1:${process.env.PW_PORT ?? 4
     for (const m of NAME_MARKERS) if (fullUrl.includes(m)) bad.push(`private file name in request URL ${r.url()}`);
     if (u.host === origin && DIGEST.test(u.pathname)) bad.push(`digest in request path ${r.url()}`);
     if (r.postData() && DIGEST.test(r.postData()!)) bad.push(`digest in request body to ${r.url()}`);
-    if (u.host === origin && u.search) bad.push(`query string on same-origin request ${r.url()}`);
+    if (u.host === origin && u.search && !versionedRecording(u)) bad.push(`query string on same-origin request ${r.url()}`);
     if (u.host !== origin) bad.push(`external: ${r.url()}`);
     if (r.method() !== 'GET' && r.method() !== 'HEAD') bad.push(`${r.method()} ${r.url()}`);
     if (r.postData()) bad.push(`body sent to ${r.url()}`);
@@ -120,7 +124,16 @@ test('Audio Lab: analyzing a local file sends nothing over the network (privacy 
   await expect(page.getByText('48 kHz').first()).toBeVisible();
   // True peak of a 0.25-amplitude 1 kHz sine at 48 kHz ≈ 20·log10(0.25) = −12.04 dBTP (closed form)
   await expect(page.locator('.lab .readouts')).toContainText('−12.0 dBTP');
-  // file name hidden by default and never in the URL
+  // The name is on screen (this tab only), can be hidden, and never reaches the URL, storage or an export.
+  await expect(page.locator('.lab__pick')).toContainText('private-recording-name.wav');
+  await page.getByRole('tab', { name: 'Loudness' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export analysis (JSON)' }).click()]);
+  expect(download.suggestedFilename()).not.toContain('private');
+  const exported = readFileSync((await download.path())!, 'utf8');
+  expect(exported).not.toContain('private-recording-name');
+  expect(JSON.parse(exported).source.name).toBe('(hidden)');
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain('private-recording-name');
+  await page.getByRole('checkbox', { name: 'Show file names' }).uncheck();
   await expect(page.locator('body')).not.toContainText('private-recording-name');
   expect(page.url()).not.toContain('private');
   await Promise.all(inspected);
@@ -359,7 +372,7 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   const make = page.locator('.lab__make');
   await expect(make).toBeVisible({ timeout: 30_000 });
   const showNames = page.getByRole('checkbox', { name: 'Show file names' });
-  await showNames.check();
+  await expect(showNames).toBeChecked();
   // Lossless control: FLAC 16-bit of a 16-bit source must align at 0 samples with no residual
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
@@ -398,7 +411,7 @@ test('Audio Lab: make FLAC and MP3 versions of your own file, compared with the 
   expect(bad).toEqual([]);
 });
 
-test('Audio Lab revokes a removed version download and hides names after clearing', async ({ page }) => {
+test('Audio Lab revokes a removed version download and never exports file names', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 850 });
   const [audio] = wavPair();
   await page.goto('/en/lab');
@@ -410,16 +423,16 @@ test('Audio Lab revokes a removed version download and hides names after clearin
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
   const link = make.getByRole('link', { name: 'Download this version' });
   const url = (await link.getAttribute('href'))!;
-  await page.getByRole('button', { name: 'Remove #1 → FLAC 16-bit', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove first.wav → FLAC 16-bit', exact: true }).click();
   await expect(make).toBeVisible();
   await expect(link).toHaveCount(0);
   expect(await page.evaluate((url) => fetch(url).then(() => true, () => false), url)).toBe(false);
 
   const showNames = page.getByRole('checkbox', { name: 'Show file names' });
-  await showNames.check();
+  await expect(showNames).toBeChecked();
   await page.getByRole('button', { name: 'Clear all files' }).click();
   await input.setInputFiles({ name: 'second.wav', mimeType: 'audio/wav', buffer: audio });
-  await expect(showNames).not.toBeChecked();
+  await expect(page.locator('.lab__pick')).toContainText('second.wav');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),
@@ -530,7 +543,7 @@ test('Audio Lab: removing the source during version decode cancels it without ad
   await make.getByLabel('Format').selectOption('flac-16');
   await make.getByRole('button', { name: 'Make FLAC 16-bit' }).click();
   await expect.poll(() => page.evaluate(gate).then((state) => state.held)).toBe(true);
-  await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove source.wav', exact: true }).click();
   await expect.poll(() => page.evaluate(gate).then((state) => state.cancelled)).toBe(true);
   await page.evaluate(() => (window as unknown as { labDecodeGate: { release: () => void } }).labDecodeGate.release());
   await expect(page.locator('.lab__list li')).toHaveCount(0);
@@ -607,6 +620,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   // Keyboard on the ladder: ] adds a bit.
   await canvas.focus(); const v = Number(await pcm.getByLabel(/Bit depth/).inputValue()); await page.keyboard.press(']');
   await expect(pcm.getByLabel(/Bit depth/)).toHaveValue(String(Math.min(16, v + 1)));
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   // Prediction lens: arrow keys move the magnifier, the sample readout follows.
   const lens = page.locator('.fz--lens');
   await lens.scrollIntoViewIfNeeded();
@@ -621,7 +635,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await scope.scrollIntoViewIfNeeded();
   await expect(page.locator('astro-island[ssr]').filter({ has: scope })).toHaveCount(0);
   await scope.locator('canvas').focus(); await page.keyboard.press('ArrowDown');
-  await expect(scope.getByText('Size of the wave: 0.35')).toBeVisible();
+  await expect(scope.locator('output[for="fmt-dsd-a"]')).toHaveText('0.35');
 
   await page.goto('/en/museum/lossy');
   const lossy = page.locator('section[aria-labelledby="fmt-lossy"]');
@@ -629,7 +643,7 @@ test('format visuals respond to direct manipulation (PCM ladder, prediction lens
   await expect(lossy).toBeVisible({ timeout: 45_000 });
   await expect(lossy.locator('.readout-line')).toContainText('lost more than 12 dB');
   await lossy.getByRole('slider', { name: 'Moment to inspect' }).focus(); await page.keyboard.press('Shift+ArrowRight');
-  await expect(lossy.getByRole('button', { name: '321' })).toBeVisible();
+  await expect(lossy.getByRole('button', { name: 'MP3 320 kbps CBR' })).toBeVisible();
 
   await page.goto('/en/audio-quality');
   await page.locator('.fm').scrollIntoViewIfNeeded();
@@ -718,10 +732,15 @@ test('ABX null option is offered and explained', async ({ page }) => {
 
 test('My Results: create an equipment setup, make it active, ABX shows it', async ({ page }) => {
   await page.goto('/en/my-results');
+  await page.getByText('Your listening setups').click();
   await page.getByLabel('Name').fill('Desk DAC + open headphones');
   await page.getByLabel('Type').selectOption('usb-dac');
   await page.getByRole('button', { name: 'Save setup' }).click();
   await expect(page.locator('.setups__list')).toContainText('Desk DAC + open headphones');
+  // Saving asks before it changes where results are filed.
+  await expect(page.locator('.setups__list')).not.toContainText('In use');
+  await expect(page.getByRole('button', { name: 'Yes, use this setup' })).toBeFocused();
+  await page.getByRole('button', { name: 'Yes, use this setup' }).click();
   await expect(page.locator('.setups__list')).toContainText('In use');
   await page.goto('/en/challenges/abx');
   await page.selectOption('#abx-n', '10');
@@ -857,7 +876,9 @@ test('Digital Microscope explains the phase-dependent samples at Nyquist', async
 test('Stereo Space: flipping one channel shows negative correlation and mono cancellation', async ({ page }) => {
   await page.goto('/en/museum/stereo');
   await expect(page.getByRole('button', { name: 'Play in stereo' })).toBeEnabled({ timeout: 30_000 });
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const corr = async () => Number((await page.locator('.st .readouts div').first().locator('dd').innerText()).replace('−', '-'));
+  await expect.poll(corr).not.toBeNaN(); // measured on the whole recording, after Play is already possible
   const before = await corr();
   await page.getByLabel('Flip the polarity of the right channel').check();
   await expect.poll(corr).toBeCloseTo(-before, 2); // r(L, −R) = −r(L, R), exactly
@@ -985,8 +1006,10 @@ test('Codec detective: evidence chart with measured band edges, then a clue', as
   await page.getByRole('button', { name: 'Open five cases' }).click();
   await expect(page.getByText('Case 1 of 5')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.cdet figcaption')).toContainText('measured upper band edge');
+  // Which kind of case comes first is random; "Insufficient evidence" is always an answer and always judged.
   await page.getByRole('button', { name: 'Insufficient evidence' }).click();
-  await expect(page.locator('.cdet .spot__fb')).toContainText('the two curves overlap');
+  await expect(page.locator('.cdet .game__verdict')).toContainText(/Right: Insufficient evidence|Wrong. The answer was: /);
+  await expect(page.locator('.cdet .spot__fb')).toContainText(/does not prove it|cannot separate them/);
 });
 
 test('Audio Quality Center: library-rate row is labelled inferred and OS rate as unavailable', async ({ page }) => {
@@ -1011,7 +1034,7 @@ test('true-peak method labels follow the audio sample rate', async ({ page }) =>
   const [wav] = wavPair(2);
   let rate = 48_000;
   await page.route('https://**/*', (route) => route.abort());
-  await page.route(/\/audio\/.+\.flac$/, async (route) => {
+  await page.route(/\/audio\/.+\.flac(?:\?|$)/, async (route) => {
     const body = Buffer.from(wav);
     body.writeUInt32LE(rate, 24);
     body.writeUInt32LE(rate * 4, 28);
@@ -1058,6 +1081,7 @@ test('Loudness level lab: dragging the wave moves loudness and peak together unt
   const ll = page.locator('.ll'); await ll.scrollIntoViewIfNeeded();
   const verdict = ll.locator('.ll__verdict');
   await expect(verdict).toContainText('Nothing reaches the ceiling', { timeout: 30_000 });
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const num = async (i: number) => Number((await ll.locator('.ll__nums dd').nth(i).innerText()).replace('−', '-').replace(/[^\d.-]/g, ''));
   const [l0, p0, g0] = [await num(0), await num(1), await num(2)];
   const wave = ll.getByRole('slider', { name: 'Turn it up or down' }).first();
@@ -1081,11 +1105,12 @@ test('Loudness level lab: dragging the wave moves loudness and peak together unt
 test('Hardware room: digital volume costs measured SNR; a 24-bit path recovers it', async ({ page }) => {
   await page.goto('/en/museum/hardware');
   const dv = page.locator('.dv'); await dv.scrollIntoViewIfNeeded();
-  await expect(dv.getByRole('status')).toContainText('8.0 bits', { timeout: 30_000 });
+  await expect(dv.locator('p[role="status"]')).toContainText('8.0 bits', { timeout: 30_000 });
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const snr = async () => Number((await dv.locator('.dv__nums dd').nth(1).innerText()).replace(/[^\d.]/g, ''));
   const s16 = await snr();
   await dv.getByLabel('24-bit').check();
-  await expect(dv.getByRole('status')).toContainText('more than a CD', { timeout: 30_000 });
+  await expect(dv.locator('p[role="status"]')).toContainText('more than a CD', { timeout: 30_000 });
   expect(await snr()).toBeGreaterThan(s16 + 40);
   await dv.getByRole('button', { name: 'Listen: volume in software' }).click();
   await expect(dv.getByRole('button', { name: 'Stop' })).toBeVisible();
@@ -1177,6 +1202,7 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   await page.goto('/en/museum/dsd');
   const room = page.locator('.dsd'); await room.scrollIntoViewIfNeeded();
   await expect(page.getByTestId('dsd-density')).toContainText('ones out of 4,096 bits', { timeout: 30_000 });
+  await expect(page.getByTestId('dsd-rise')).toContainText(' dB', { timeout: 30_000 });
   const rise = Number((await page.getByTestId('dsd-rise').innerText({ timeout: 30_000 })).match(/([\d.]+) dB/)![1]);
   expect(rise).toBeGreaterThan(30);
   await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');
@@ -1222,7 +1248,7 @@ test('Mastering ignores a late failure from the previously selected recording', 
   await page.addInitScript(() => {
     const fetchOriginal = window.fetch.bind(window);
     window.fetch = (input, init) => {
-      if (!String(input).endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
+      if (!new URL(String(input), location.href).pathname.endsWith('/jazz-trio/master.flac')) return fetchOriginal(input, init);
       return new Promise((_, reject) => {
         Object.assign(window, {
           oldMasterRequest: {
@@ -1247,6 +1273,7 @@ test('Mastering ignores a late failure from the previously selected recording', 
 
 test('Mastering Studio: loud preset raises measured loudness, matched comparison verified, untouched is identical', async ({ page }) => {
   await page.goto('/en/museum/mastering');
+  await page.locator('.depth-switch').getByRole('button', { name: 'Understand' }).click();
   const ms = page.locator('.ms'); await ms.scrollIntoViewIfNeeded();
   await ms.getByRole('button', { name: 'Loud', exact: true }).click();
   await expect(page.getByTestId('ms-status')).toContainText('same measured loudness', { timeout: 60_000 });
@@ -1566,7 +1593,7 @@ test.describe('Audio Lab A6', () => {
       await expect(page.locator('[data-stop-all]')).toBeVisible();
 
       if (action === 'clear') await page.getByRole('button', { name: 'Clear all files' }).click();
-      if (action === 'remove') await page.getByRole('button', { name: 'Remove #2', exact: true }).click();
+      if (action === 'remove') await page.getByRole('button', { name: 'Remove playing-mono.wav', exact: true }).click();
       if (action === 'replace') await input.setInputFiles(stereo);
       await expect.poll(worklets).toMatchObject([{ outputs: 1, playing: true, released: true }]);
       await expect(page.locator('[data-stop-all]')).toBeHidden();
@@ -1620,7 +1647,7 @@ test.describe('Audio Lab A6', () => {
     await expect.poll(attempts).toEqual([initial, initial]);
     await expect(retry).toBeVisible();
 
-    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove large-unrelated.wav', exact: true }).click();
     const readout = compare.locator('dl');
     await expect(readout.getByText('Level match', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(readout.getByText('0 samples', { exact: true })).toBeVisible();
@@ -1629,7 +1656,7 @@ test.describe('Audio Lab A6', () => {
     await expect(retry).toHaveCount(0);
 
     const result = await readout.innerText();
-    await page.getByRole('button', { name: 'Remove #1', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove small-unrelated.wav', exact: true }).click();
     await expect(page.locator('.lab__pick')).toHaveCount(2);
     await expect(readout).toHaveText(result, { useInnerText: true });
     expect(await attempts()).toHaveLength(3);
@@ -1877,6 +1904,7 @@ test.describe('A15 (Opus)', () => {
     await history.goto('/en/my-results');
     await expect(history.getByRole('cell', { name: 'Invalid', exact: true })).toBeVisible();
     history.once('dialog', (dialog) => dialog.accept());
+    await history.getByText('Manage data').click();
     await history.getByRole('button', { name: 'Delete all results' }).click();
     await expect(history.getByRole('status')).toContainText('All results were deleted');
     expect(await abxHistory(history)).toEqual([]);
@@ -1905,6 +1933,7 @@ test.describe('A15 (Opus)', () => {
     await upload(other, 'second');
     await expect(table).toHaveCount(1);
     const dl = page.waitForEvent('download');
+    await page.getByText('Manage data').click();
     await page.getByRole('button', { name: 'Export all (JSON)' }).click();
     const { results } = JSON.parse(readFileSync(await (await dl).path(), 'utf8'));
     expect(results.map(({ id }: { id: string }) => id).sort()).toEqual(['first', 'second']);
@@ -2733,6 +2762,7 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(other).toBeDisabled();
       await expect(prefer).toHaveAccessibleDescription(es ? /Reproduce ambas versiones/ : /Play both versions/);
       for (let i = 0; i < 5; i++) {
+        await expect(experiment).not.toHaveAttribute('data-settling', '');
         await experiment.getByRole('button', { name: play(1) }).click();
         await expect.poll(() => page.evaluate(() => {
           const rendered = (window as Window & { a14Rendered?: { slot: string; frames: number } }).a14Rendered;
@@ -2746,7 +2776,10 @@ test.describe('A14 science blockers (Opus)', () => {
         await prefer.press('Enter');
         await expect(prefer).toBeDisabled();
       }
-      for (let i = 0; i < 7; i++) await experiment.getByRole('button', { name: skip }).click();
+      for (let i = 0; i < 7; i++) {
+        await expect(experiment).not.toHaveAttribute('data-settling', '');
+        await experiment.getByRole('button', { name: skip }).click();
+      }
       await expect(experiment.getByText(es ? /Respondiste 5 y saltaste 1/ : /You answered 5 and skipped 1/)).toBeVisible();
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('labsound.progress') ?? '{}').stamps?.['exhibit.loudness'])).toEqual(expect.any(String));
       // All five heard responses chose the louder version: (1/2)^5, rounded to three significant figures.
@@ -2763,7 +2796,10 @@ test.describe('A14 science blockers (Opus)', () => {
         await preference.evaluate((button: HTMLButtonElement) => button.click());
       }
       await expect(experiment.getByText(scored)).toHaveCount(0);
-      for (let i = 0; i < 12; i++) await experiment.getByRole('button', { name: skip }).click();
+      for (let i = 0; i < 12; i++) {
+        await expect(experiment).not.toHaveAttribute('data-settling', '');
+        await experiment.getByRole('button', { name: skip }).click();
+      }
       await expect(experiment.getByText(es ? /Respondiste 0 y saltaste 6/ : /You answered 0 and skipped 6/)).toHaveCount(2);
       await expect(experiment.getByText(es ? /requiere responder al menos 5 pares/ : /needs at least 5 answered pairs/)).toBeVisible();
       await expect(experiment.getByText(scored)).toHaveCount(0);
@@ -2780,9 +2816,11 @@ test.describe('A14 science blockers (Opus)', () => {
       await expect(chain).not.toContainText(/You confirmed|Lo confirmaste|Confirmado por ti/i);
 
       await page.goto(es ? '/es/mis-resultados' : '/en/my-results');
+      await page.getByText(es ? 'Tus equipos de escucha' : 'Your listening setups').click();
       await page.getByLabel(es ? 'Nombre' : 'Name', { exact: true }).fill('A14 headphones');
       await page.getByLabel(es ? 'Tipo' : 'Type').selectOption('wired');
       await page.getByRole('button', { name: es ? 'Guardar equipo' : 'Save setup' }).click();
+      await page.getByRole('button', { name: es ? 'Sí, usar este equipo' : 'Yes, use this setup' }).click();
       await expect(page.locator('.setups__list')).toContainText(es ? 'En uso' : 'In use');
       await page.goto(hardware);
       await transducer.click();
@@ -2923,6 +2961,7 @@ test.describe('A16 science wording (Opus)', () => {
 
     test(`${locale} hard pan exposes undefined correlation to assistive technology`, async ({ page }) => {
       await page.goto(`${museum}/${es ? 'estereo' : 'stereo'}`);
+      await page.locator('.depth-switch').getByRole('button', { name: es ? 'Comprende' : 'Understand' }).click();
       const meter = page.getByRole('meter', { name: es ? 'Correlación a desfase cero' : 'Zero-lag correlation' });
       await expect(meter).toHaveAttribute('aria-valuetext', /^[−-]?\d/, { timeout: 30_000 });
       await page.locator('.st input[type=range][min="-1"]').first().press('End');
@@ -2948,6 +2987,7 @@ test.describe('A17 follow-ups (Opus)', () => {
       expect(dialog.message()).toContain('unfinished ABX test');
       void dialog.accept();
     });
+    await history.getByText('Manage data').click();
     await history.getByRole('button', { name: 'Delete all results' }).click();
     await expect(history.getByRole('status')).toContainText('All results were deleted');
     expect(await abxRunRecord(history, id)).toBeNull();
@@ -2996,6 +3036,6 @@ test.describe('Laptop test follow-ups (Opus)', () => {
     await page.goto('/en/lab');
     await page.locator('.lab input[type=file]').first().setInputFiles([{ name: 'x.wav', mimeType: 'audio/wav', buffer: a }, { name: 'y.wav', mimeType: 'audio/wav', buffer: b }]);
     await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
-    await expect(page.locator('[data-lag-direction]')).toHaveText("#2 starts 300 samples later than #1.");
+    await expect(page.locator('[data-lag-direction]')).toHaveText("y.wav starts 300 samples later than x.wav.");
   });
 });

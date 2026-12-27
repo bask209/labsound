@@ -6,7 +6,7 @@ import { claim, currentOwner, getEngine, onOwnerChange } from '../../lib/state/s
 
 export type RoomPosition = Pick<PlaybackState, 'positionFrames' | 'contextRate' | 'underruns' | 'status'>;
 
-export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gainDb: number) {
+export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gainDb: number, loopMode: 'exact' | 'click-reduced' = 'exact') {
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -77,7 +77,7 @@ export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gain
       }
       if (first) {
         const rate = engine.diagnostics().contextRate.value ?? next.sampleRate;
-        engine.setLoop({ start: 0, end: Math.round(next.frames * rate / next.sampleRate), sampleRate: rate });
+        engine.setLoop({ start: 0, end: Math.round(next.frames * rate / next.sampleRate), sampleRate: rate }, loopMode);
         engine.seek(0);
         await engine.play();
       }

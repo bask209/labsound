@@ -1,5 +1,5 @@
 import { LabSoundError } from '../../contracts';
-import { boundedEnd, guardBytes, readPcm, tag, viewOf, type NativeAudio } from './pcm';
+import { boundedEnd, guardBytes, markExcerpt, rangeFrames, readPcm, tag, viewOf, type DecodeRange, type NativeAudio } from './pcm';
 
 function extendedRate(view: DataView<ArrayBufferLike>, pos: number): number {
   const exponent = view.getUint16(pos);
@@ -15,7 +15,7 @@ function extendedRate(view: DataView<ArrayBufferLike>, pos: number): number {
   return rate;
 }
 
-export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: number, floating: boolean) => void): NativeAudio {
+export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: number, floating: boolean) => void, range?: DecodeRange): NativeAudio {
   guardBytes(bytes.byteLength);
   if (bytes.length < 12) throw new LabSoundError('E_TRUNCATED');
   const aifc = tag(bytes, 8, 'AIFC');
@@ -56,8 +56,9 @@ export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: 
   const start = sound?.start ?? end;
   guardBytes(bytes.length + frames * channels * (floating ? 4 : 8));
   boundedEnd(start, frames * channels * storageBits / 8, sound?.end ?? end);
-  checkPcm?.(frames * channels, bits, floating);
-  return readPcm(bytes, 'aiff', start, frames, {
+  const cut = rangeFrames(range, frames, rate);
+  checkPcm?.(cut.frames * channels, bits, floating);
+  return markExcerpt(readPcm(bytes, 'aiff', start + cut.start * channels * storageBits / 8, cut.frames, {
     channels, rate, bits, storageBits, floating, littleEndian, unsigned8: false,
-  });
+  }), cut.start, frames);
 }

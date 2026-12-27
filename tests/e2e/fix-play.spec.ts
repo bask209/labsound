@@ -129,3 +129,96 @@ test('My Results: real game titles, scores before the passport on phones, compac
   await page.waitForTimeout(500);
   expect(errors.filter((e) => /Content Security Policy|inline style/i.test(e))).toEqual([]);
 });
+
+test('QuickCompare: a press before its script has loaded still plays', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route(/QuickCompare[^/]*\.js/, async (route) => { await held; await route.continue(); });
+  await page.goto('/en');
+  const pad = page.locator('[data-qc-play=A]');
+  await pad.scrollIntoViewIfNeeded();
+  await pad.click();
+  await expect(pad).toHaveAttribute('aria-busy', 'true');
+  release();
+  await expect(pad).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  await expect(pad).not.toHaveAttribute('aria-busy', 'true');
+});
+
+for (const cancel of ['Stop All', 'pagehide', 'second press'] as const) {
+  test(`QuickCompare drops a pre-hydration press on ${cancel}`, async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/QuickCompare[^/]*\.js/, async (route) => { await held; await route.continue(); });
+    await page.goto('/en');
+    const pad = page.locator('[data-qc-play=A]');
+    // The header Stop is on screen while anything sounds, here the wave above the demo.
+    if (cancel === 'Stop All') await page.getByRole('button', { name: 'Listen to this wave' }).click();
+    await pad.click();
+    await expect(pad).toHaveAttribute('aria-busy', 'true');
+    if (cancel === 'Stop All') await page.locator('[data-stop-all]').click();
+    else if (cancel === 'pagehide') await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    else await pad.click();
+    await expect(pad).not.toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(page.locator('[data-qc-status]')).toContainText('Press A, then B', { timeout: 30_000 });
+    await expect(pad).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-qc-guess=A]')).toBeDisabled();
+  });
+}
+
+test('QuickCompare loops at the output rate when it differs from the recording', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Context = AudioContext;
+    window.AudioContext = class extends Context {
+      constructor(options?: AudioContextOptions) { super({ ...options, sampleRate: 32000 }); }
+    };
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (message, ...args) {
+      if (message?.type === 'loop' && message.range) {
+        document.documentElement.setAttribute('data-loop-rate', String(message.range.sampleRate));
+        document.documentElement.setAttribute('data-loop-smooth', String(message.smooth));
+      }
+      return Reflect.apply(post, this, [message, ...args]);
+    };
+  });
+  await page.goto('/en');
+  const pad = page.locator('[data-qc-play=A]');
+  await pad.click();
+  await expect(pad).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-loop-rate', '32000');
+  await expect(page.locator('html')).toHaveAttribute('data-loop-smooth', 'true');
+});
+
+test('QuickCompare does not mark a side heard if the audio context cannot start', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = new Proxy(AudioContext, {
+      construct() { throw new Error('audio unavailable'); },
+    });
+  });
+  await page.goto('/en');
+  const pad = page.locator('[data-qc-play=A]');
+  await pad.scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-qc-status]')).toContainText('Press A, then B', { timeout: 30_000 });
+  await pad.click();
+  await expect(pad).toBeDisabled();
+  await expect(pad.locator('.qc__label')).toHaveText('Play');
+  await expect(pad).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('QuickCompare drops a hydrated press during a held download on Stop All', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/audio/brushed-cymbals/**', async (route) => { await held; await route.continue(); });
+  await page.goto('/en');
+  const pad = page.locator('[data-qc-play=A]');
+  await pad.scrollIntoViewIfNeeded();
+  await expect(pad.locator('xpath=ancestor::astro-island')).not.toHaveAttribute('ssr', '');
+  await pad.click();
+  await expect(pad).toHaveAttribute('aria-busy', 'true');
+  await page.locator('[data-stop-all]').click();
+  await expect(pad).not.toHaveAttribute('aria-busy', 'true');
+  release();
+  await expect(page.locator('[data-qc-status]')).toContainText('Press A, then B', { timeout: 30_000 });
+  await expect(pad).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-qc-guess=A]')).toBeDisabled();
+});

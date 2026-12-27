@@ -2,18 +2,19 @@ import type { ComponentChildren } from 'preact';
 import type { Locale } from '../../contracts';
 import Predict, { type PredictOption } from '../engage/Predict';
 
-export default function RoomOpening({ locale, question, options, correct, reveal, action, children }: {
+export default function RoomOpening({ locale, question, options, correct, reveal, nextAction, action, children }: {
   locale: Locale;
   question: string;
   options: PredictOption[];
   correct?: string;
   reveal?: string;
+  nextAction?: string;
   action: ComponentChildren;
   children: ComponentChildren;
 }) {
   return (
     <div class="room-play">
-      <Predict locale={locale} question={question} options={options} correct={correct} revealed={Boolean(reveal)}>
+      <Predict locale={locale} question={question} options={options} correct={correct} revealed={Boolean(reveal)} nextAction={nextAction}>
         <p role="status">{reveal}</p>
       </Predict>
       <div class="room-play__action">{action}</div>

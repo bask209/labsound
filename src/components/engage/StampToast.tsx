@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../../lib/i18n';
-import { PROGRESS_EVENT, getProgress, nextUnstamped, stampCount } from '../../lib/engagement/progress';
+import { PROGRESS_EVENT, getProgress, nextUnstampedAfter, stampCount } from '../../lib/engagement/progress';
 
 const SHOW_MS = 6000;
 
@@ -26,7 +26,7 @@ export default function StampToast({ locale }: { locale: Locale }) {
       if (!stamped) return;
       const p = getProgress();
       const live = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id));
-      const next = nextUnstamped(p) && live.find((id) => !p.stamps[id]) || null;
+      const next = nextUnstampedAfter(stamped, p, live);
       setShown({ n: stampCount(p), total: EXHIBIT_ORDER.length, next });
       arm();
     };
