@@ -6,7 +6,7 @@ import { listResults, displayResults, hasStoredResults, clearResults, readBackup
 import { downloadText } from '../lib/state/depth';
 import { deleteAbxKey } from '../lib/experiments/abx-resume';
 import { getProgress, stampCount, nextUnstamped, clearProgress, onProgress, type Progress } from '../lib/engagement/progress';
-import { listPractice, bestFor, clearPractice, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
+import { listPractice, bestFor, clearPractice, hasDailyTries, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
 import ShareCard from './engage/ShareCard';
 import { gameTitle } from './games/game-titles';
 import { GAMES } from '../lib/games-meta';
@@ -48,7 +48,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const refresh = async () => {
     try {
       const [currentRows, currentProfiles, anything] = await Promise.all([listResults(), listProfiles(), hasStoredResults()]);
-      setStored(anything);
+      setStored(anything || hasDailyTries());
       setRows(displayResults(currentRows)); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
       setReadFailed(false);
     } catch (error) {
