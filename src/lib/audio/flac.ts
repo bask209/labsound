@@ -1,6 +1,6 @@
 import { LabSoundError } from '../../contracts';
 import { Md5 } from './md5';
-import { allocateChannels, boundedEnd, guardBytes, nativeAudio, tag, viewOf, type NativeAudio } from './pcm';
+import { allocateChannels, boundedEnd, guardBytes, markExcerpt, nativeAudio, rangeFrames, tag, viewOf, type DecodeRange, type NativeAudio } from './pcm';
 
 function corrupt(): never {
   throw new LabSoundError('E_CORRUPT_HEADER');
@@ -235,7 +235,7 @@ function readHeader(reader: BitReader, stream: StreamInfo) {
   return { variable, number, frames, assignment };
 }
 
-interface FlacDecodeOptions { stats?: boolean; checkBytes?: (bytes: number) => void }
+interface FlacDecodeOptions { stats?: boolean; checkBytes?: (bytes: number) => void; range?: DecodeRange }
 export function decodeFlac(bytes: Uint8Array): NativeAudio;
 export function decodeFlac(bytes: Uint8Array, opts: { stats: true }): NativeAudio & { stats: FlacFrameStats[] };
 export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeAudio & { stats?: FlacFrameStats[] };
@@ -260,7 +260,10 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
   const scratchBytes = maxBlock * channels * 8;
   // Include the later PCM hash buffers when a workspace budget is in use.
   const bytesPerSample = opts?.checkBytes ? Math.max(12, 8 + Math.ceil(bits / 8) * 2) : 12;
-  checkBytes(bytes.length + scratchBytes + stream.frames * channels * bytesPerSample);
+  // Every frame is still decoded and checked against the MD5; only the requested part is kept.
+  const cut = rangeFrames(opts?.range, stream.frames, rate);
+  const ranged = opts?.range && stream.frames && cut.frames < stream.frames ? { start: cut.start, end: cut.start + cut.frames } : null;
+  checkBytes(bytes.length + scratchBytes + cut.frames * channels * bytesPerSample);
   const expectedMd5 = bytes.subarray(26, 42);
   const md5 = expectedMd5.some((byte) => byte !== 0) ? new Md5() : undefined;
 
@@ -279,6 +282,8 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
   const chunks: Int32Array[][] = [];
   const stats: FlacFrameStats[] | undefined = opts?.stats ? [] : undefined;
   let total = 0;
+  let kept = 0;
+  let frameCount = 0;
   let strategy: boolean | undefined;
   let previousSize = 0;
   const limit = 2 ** (bits - 1);
@@ -287,10 +292,10 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
     const frameStart = reader.bit / 8;
     const { variable, number, frames, assignment } = readHeader(reader, stream);
     if ((strategy !== undefined && strategy !== variable) ||
-        number !== (variable ? total : chunks.length) ||
-        (chunks.length > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
+        number !== (variable ? total : frameCount) ||
+        (frameCount > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
         (stream.frames && frames > stream.frames - total)) corrupt();
-    checkBytes(bytes.length + scratchBytes + (total + frames) * channels * bytesPerSample +
+    checkBytes(bytes.length + scratchBytes + (ranged ? Math.min(cut.frames, kept + frames) : total + frames) * channels * bytesPerSample +
       (chunks.length + 1) * (128 + channels * 128 + (stats ? 128 + channels * 64 : 0)));
     const subframes: FlacSubframeStats[] | undefined = stats ? [] : undefined;
     for (let c = 0; c < channels; c++) {
@@ -329,7 +334,13 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
         }
       }
     }
-    chunks.push(chunk);
+    if (!ranged) chunks.push(chunk);
+    else if (total < ranged.end && total + frames > ranged.start) {
+      const from = Math.max(0, ranged.start - total), to = Math.min(frames, ranged.end - total);
+      chunks.push(chunk.map((channel) => channel.slice(from, to)));
+      kept += to - from;
+    }
+    frameCount++;
     if (stats && subframes) {
       stats.push({
         blockSize: frames,
@@ -346,8 +357,9 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
   if (stream.frames && total !== stream.frames) throw new LabSoundError('E_TRUNCATED');
   if (md5 && md5.finish().some((byte, i) => byte !== expectedMd5[i])) checksum();
 
-  const int = allocateChannels(channels, total, Int32Array);
-  const float = allocateChannels(channels, total, Float32Array);
+  const length = ranged ? kept : total;
+  const int = allocateChannels(channels, length, Int32Array);
+  const float = allocateChannels(channels, length, Float32Array);
   let offset = 0;
   for (const chunk of chunks) {
     for (let c = 0; c < channels; c++) {
@@ -356,7 +368,7 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
     }
     offset += chunk[0].length;
   }
-  const audio = nativeAudio(bytes, 'flac', rate, bits, float, int);
+  const audio = markExcerpt(nativeAudio(bytes, 'flac', rate, bits, float, int), cut.start, total);
   // A mismatch already threw E_CHECKSUM_MISMATCH; an all-zero MD5 field means the encoder stored none.
   audio.descriptor.checksum = md5 ? 'verified' : 'absent';
   return stats ? Object.assign(audio, { stats }) : audio;

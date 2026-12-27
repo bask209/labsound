@@ -1,5 +1,6 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { formatStart } from '../lib/compare/excerpt';
 import type { Locale } from '../contracts';
 import { translate, formatNumber, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 import { listResults, displayResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
@@ -208,7 +209,9 @@ export default function ResultsView({ locale }: { locale: Locale }) {
             <tbody>{rows.map((r) => (
               <tr>
                 <td data-label={t('results.colDate')}>{r.savedAt ? date(r.savedAt) : '—'}</td>
-                <td data-label={t('results.colMaterial')}>{r.material ? `${t(`samples.${r.material.clip}`)} · ${String(r.material.b)}` : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
+                <td data-label={t('results.colMaterial')}>{r.material ? [t(`samples.${r.material.clip}`), String(r.material.b),
+                  ...(r.material.excerpt ? [t('lab.excerptLabel', { n: Math.round(r.material.excerpt.seconds), start: formatStart(r.material.excerpt.startSeconds) })] : []),
+                  ...(r.nullTest ? [t('results.nullTest')] : [])].join(' · ') : r.kind ? String(r.kind) : String(('sourceB' in r.config ? r.config.sourceB : '—'))}</td>
                 <td data-label={t('results.colSetup')}>{r.profile?.name ?? '—'}</td>
                 <td data-label={t('results.colScore')}>{r.status === 'completed' && r.n && (r.pValue !== null || (!r.imported && r.kind)) ? `${r.correct}/${r.n}` : '—'}</td>
                 <td data-label={t('results.colP')}>{r.pValue !== null && r.pValue !== undefined ? formatNumber(r.pValue, locale, { maximumSignificantDigits: 3 }) : '—'}</td>

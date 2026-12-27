@@ -44,6 +44,9 @@ describe('streaming averaged spectrum', () => {
 
 describe('bandEdge (closed-form fixtures)', () => {
   const sr = 48000;
+  it('silence has no top frequency', () => {
+    const s = averageSpectrum(new Float32Array(sr), sr)!; expect(bandEdge(s.freqs, s.db)).toBe(0);
+  });
   it('two tones at 1 kHz (0 dB) and 15 kHz (−40 dB): edge at 15 kHz within one bin + window main lobe', () => {
     const x = Float32Array.from({ length: sr }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 1000 * i / sr) + 0.005 * Math.sin(2 * Math.PI * 15000 * i / sr));
     const s = averageSpectrum(x, sr)!; const e = bandEdge(s.freqs, s.db, 60);

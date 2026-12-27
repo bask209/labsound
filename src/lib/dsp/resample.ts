@@ -80,24 +80,48 @@ function filterFor({ down, up, radius, capacity }: ResamplePlan, high: boolean):
   return filter;
 }
 
+const BATCH_FRAMES = 2 ** 15;
+
+/** Resample one channel, yielding the completed fraction so a worker can report progress and be cancelled. */
+export function* resampleBatches(
+  x: Float32Array,
+  fromRate: number,
+  toRate: number,
+  opts?: { quality?: 'high' | 'medium' },
+): Generator<number, Float32Array, void> {
+  const plan = planResample(x.length, fromRate, toRate, opts);
+  if (fromRate === toRate) return x.slice();
+  const output = new Float32Array(plan.length);
+  if (output.length === 0) return output;
+  const filter = filterFor(plan, opts?.quality !== 'medium');
+  for (let start = 0; start < output.length; start += BATCH_FRAMES) {
+    if (start > 0) yield start / output.length;
+    resampleRange(x, plan, filter, output, start, Math.min(start + BATCH_FRAMES, output.length));
+  }
+  return output;
+}
+
 export function resample(
   x: Float32Array,
   fromRate: number,
   toRate: number,
   opts?: { quality?: 'high' | 'medium' },
 ): Float32Array {
-  const plan = planResample(x.length, fromRate, toRate, opts);
-  if (fromRate === toRate) return x.slice();
-  const { down, up, length } = plan;
-  const output = new Float32Array(length);
-  if (output.length === 0) return output;
+  const batches = resampleBatches(x, fromRate, toRate, opts);
+  let step = batches.next();
+  while (!step.done) step = batches.next();
+  return step.value;
+}
 
-  const { radius, phases, interpolated } = filterFor(plan, opts?.quality !== 'medium');
+function resampleRange(
+  x: Float32Array, { down, up }: ResamplePlan, { radius, phases, interpolated }: PolyphaseFilter,
+  output: Float32Array, start: number, end: number,
+): void {
   const step = Math.floor(down / up);
   const remainder = down % up;
-  let position = 0;
-  let phase = 0;
-  for (let i = 0; i < output.length; i++) {
+  let position = Math.floor(start * down / up);
+  let phase = start * down - position * up;
+  for (let i = start; i < end; i++) {
     const first = position - radius;
     if (interpolated) {
       const gridPosition = phase / up * (phases.length - 1);
@@ -116,5 +140,4 @@ export function resample(
       phase += remainder;
     }
   }
-  return output;
 }

@@ -1,6 +1,6 @@
 import type { ExperimentConfig, ExperimentResult, Trial } from '../../contracts';
 import {
-  activateAbxRun, deleteUnfinishedAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, validProfileSnapshot, withdrawAbxRun, type ProfileSnapshot,
+  activateAbxRun, deleteUnfinishedAbxRun, getAbxRun, latestLibraryAbxRun, openLocalDatabase, registerAbxRun, sweepAbxRuns, updateAbxRun, validExcerpt, validProfileSnapshot, withdrawAbxRun, type ProfileSnapshot,
 } from '../state/results';
 import { restoreAbx, type AbxSession } from './abx';
 
@@ -89,6 +89,8 @@ export interface ResumeMeta {
   preparationFingerprint?: string;
   volumeDb?: number;
   outChannels?: number;
+  /** The part of the visitor's files under test, on the first file's timeline. */
+  excerpt?: { startSeconds: number; seconds: number };
 }
 
 interface SealedAssignments { iv: number[]; ciphertext: number[] }
@@ -224,6 +226,7 @@ function validMeta(meta: ResumeMeta | undefined, config: ExperimentConfig): meta
     (meta.profile === undefined || meta.profile === null || validProfileSnapshot(meta.profile)) &&
     (meta.preparationFingerprint === undefined || /^[0-9a-f]{64}$/.test(meta.preparationFingerprint)) &&
     (meta.nullTest === undefined || typeof meta.nullTest === 'boolean') &&
+    (meta.excerpt === undefined || validExcerpt(meta.excerpt)) &&
     (meta.volumeDb === undefined || Number.isFinite(meta.volumeDb)) &&
     (meta.outChannels === undefined || (Number.isSafeInteger(meta.outChannels) && meta.outChannels >= 0));
 }

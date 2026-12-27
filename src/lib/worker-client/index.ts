@@ -1,7 +1,7 @@
 import { LabSoundError, type AlignmentResult, type AnalysisConfig, type DecodedAudio } from '../../contracts';
 import { readAlignmentPcm, type AlignmentRead } from '../alignment/recording';
 import { provenanceExcerpts } from '../provenance/recording';
-import { guardBytes } from '../audio/pcm';
+import { guardBytes, type DecodeRange } from '../audio/pcm';
 import { estimateStftBytes, requireBudget } from '../memory/budget';
 import { averageSpectrumScratchBytes } from '../dsp/avgspec';
 import { cachedAdapterFailure, rememberAdapterFailure } from '../gpu/preference';
@@ -88,6 +88,13 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Tr
       const buffers = copies.flatMap(({ audio }) => [...audio.float, ...(audio.int ?? [])].map(channel => channel.buffer));
       return { task: { ...task, payload: { excerpts: copies, workspaceBytes } }, buffers };
     }
+    case 'playbackRender': {
+      const { channels, sampleRate, playbackRate, gainDb } = task.payload;
+      guardBytes(channels.reduce((sum, channel) =>
+        sum + channel.byteLength * 2 + Math.round(channel.length * playbackRate / sampleRate) * (gainDb === null ? 4 : 8), 0));
+      const copies = channels.map(channel => new Float32Array(channel));
+      return { task: { ...task, payload: { ...task.payload, channels: copies } }, buffers: copies.map(channel => channel.buffer) };
+    }
     case 'loudness': {
       guardBytes(task.payload.channels.reduce((sum, channel) => sum + channel.byteLength * 2, 0));
       const channels = task.payload.channels.map(channel => new Float32Array(channel));
@@ -106,8 +113,8 @@ export class AnalysisClient {
 
   constructor(private readonly options: AnalysisClientOptions = {}) {}
 
-  decode(bytes: Uint8Array, options: AnalysisOptions & { workspaceBytes?: number } = {}): Promise<AnalysisResult<'decode'>> {
-    return this.#request({ op: 'decode', payload: { bytes, workspaceBytes: options.workspaceBytes } }, options);
+  decode(bytes: Uint8Array, options: AnalysisOptions & { workspaceBytes?: number; range?: DecodeRange } = {}): Promise<AnalysisResult<'decode'>> {
+    return this.#request({ op: 'decode', payload: { bytes, workspaceBytes: options.workspaceBytes, range: options.range } }, options);
   }
 
   stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: AnalysisOptions = {}): Promise<AnalysisResult<'stft'>> {
@@ -178,6 +185,12 @@ export class AnalysisClient {
     const { range, channelWeights, channelMask } = options;
     const config = { range: range && { ...range }, channelWeights: channelWeights?.slice(), channelMask };
     return this.#request({ op: 'loudness', payload: { channels, sampleRate, config } }, options);
+  }
+
+  /** Resample a source to the output rate and, with `gainDb`, measure what the listener will hear. */
+  playbackRender(channels: Float32Array[], sampleRate: number, playbackRate: number, gainDb: number | null,
+    options: AnalysisOptions = {}): Promise<AnalysisResult<'playbackRender'>> {
+    return this.#request({ op: 'playbackRender', payload: { channels, sampleRate, playbackRate, gainDb } }, options);
   }
 
   /** Wait for the active worker to release its scratch after a cancellation. */

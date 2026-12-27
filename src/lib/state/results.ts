@@ -320,8 +320,13 @@ function readTrials(value: unknown[], n: number): Trial[] | undefined {
   return trials;
 }
 
+/** Part of a recording: where it starts and how long it is, in seconds. */
+export function validExcerpt(value: unknown): value is { startSeconds: number; seconds: number } {
+  return isRecord(value) && finite(value.startSeconds) && value.startSeconds >= 0 && finite(value.seconds) && value.seconds > 0;
+}
+
 interface ResultContext {
-  material?: { clip: string; a: string; b: string };
+  material?: { clip: string; a: string; b: string; excerpt?: { startSeconds: number; seconds: number } };
   profile?: ProfileSnapshot | null;
   declaredConditions?: { sameDevice: boolean; fixedVolume: boolean; effectsOff: boolean };
   output?: { maxChannels: number | null; foldedToMono: boolean };
@@ -373,9 +378,10 @@ function readResult(value: unknown, fromFile: boolean): ValidatedResult | null {
   const context: ResultContext = {};
   if (material !== undefined) {
     if (!isRecord(material) || !bounded(material.clip, 100) || material.clip === 'choose' || !Object.hasOwn(en.samples, material.clip) ||
-        typeof en.samples[material.clip as keyof typeof en.samples] !== 'string' || !bounded(material.a, 100) || !bounded(material.b, 100)) return null;
-    const { clip, a, b } = material;
-    context.material = { clip, a, b };
+        typeof en.samples[material.clip as keyof typeof en.samples] !== 'string' || !bounded(material.a, 100) || !bounded(material.b, 100) ||
+        (material.excerpt !== undefined && !validExcerpt(material.excerpt))) return null;
+    const { clip, a, b, excerpt } = material;
+    context.material = { clip, a, b, ...(excerpt && { excerpt: { startSeconds: excerpt.startSeconds, seconds: excerpt.seconds } }) };
   }
   if (profile !== undefined && profile !== null) {
     if (!validProfileSnapshot(profile)) return null;
