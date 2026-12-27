@@ -1,4 +1,5 @@
 ---
+import textFont from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
 import '../styles/global.css';
 import '../styles/shell.css';
 import '../styles/components.css';
@@ -89,6 +90,8 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* The text font arrives with the styles, so buttons and lines rarely re-wrap under the reader. */}
+    <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

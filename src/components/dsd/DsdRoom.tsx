@@ -22,15 +22,16 @@ import NoiseLandscape from './NoiseLandscape';
 import DensityScope from './DensityScope';
 
 const SINE_URL = '/audio/dsd/sine-1khz.dsf';
-const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff', seconds: 2 };
+const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff', seconds: 2, dsfBytes: 1417308 };
 const ZOOMS = [64, 512, 4096, 32768];
 const AVG = 64; // moving-average window for the density curve, in bits (≈ 23 µs at DSD64)
 const PCM_RATE = 88200;
 const PLAY_DB = -6;
 
-async function fetchBytes(url: string, signal?: AbortSignal, onProgress?: (fraction: number) => void): Promise<Uint8Array> {
+/** `total` is the size of the decoded file: a compressed response does not state it. */
+async function fetchBytes(url: string, signal?: AbortSignal, onProgress?: (fraction: number) => void, total = 0): Promise<Uint8Array> {
   const r = await fetch(url, { signal }); if (!r.ok) throw Object.assign(new Error('fetch'), { code: 'E_DECODE_FAILED' });
-  const total = Number(r.headers.get('content-length')), reader = onProgress && total ? r.body?.getReader() : undefined;
+  const reader = onProgress && total ? r.body?.getReader() : undefined;
   if (!reader) return new Uint8Array(await r.arrayBuffer());
   const parts: Uint8Array[] = [];
   let received = 0;
@@ -243,7 +244,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
           worker!.onerror = worker!.onmessageerror = () => reject(new Error('DSD conversion failed'));
           signal.addEventListener('abort', () => reject(signal.reason), { once: true });
         });
-        const dsf = fetchBytes(PIANO.dsf, signal, (f) => setProgress(Math.floor(f * 25) / 25)).then((bytes) => {
+        const dsf = fetchBytes(PIANO.dsf, signal, (f) => setProgress(Math.floor(f * 25) / 25), PIANO.dsfBytes).then((bytes) => {
           worker!.postMessage({ bytes, rate: PCM_RATE });
           return bytes;
         });

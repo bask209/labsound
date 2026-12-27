@@ -8,8 +8,11 @@
 @import '@fontsource-variable/onest/wght.css';
 
 /* Metric-matched fallbacks: text keeps its size and line breaks when the web fonts arrive (Arial, then Android's Roboto). */
-@font-face { font-family: 'Onest Fallback'; font-weight: 100 900; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 104.4%; ascent-override: 92.9%; descent-override: 29.2%; line-gap-override: 0%; }
-@font-face { font-family: 'Onest Fallback Roboto'; font-weight: 100 900; src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular'); size-adjust: 105.2%; ascent-override: 92.2%; descent-override: 29%; line-gap-override: 0%; }
+@font-face { font-family: 'Onest Fallback'; font-weight: 100 549; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 104.4%; ascent-override: 92.9%; descent-override: 29.2%; line-gap-override: 0%; }
+/* Bold text has its own width: without these two, rows of buttons wrap differently once Onest arrives. */
+@font-face { font-family: 'Onest Fallback'; font-weight: 550 900; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 100%; ascent-override: 97%; descent-override: 30.5%; line-gap-override: 0%; }
+@font-face { font-family: 'Onest Fallback Roboto'; font-weight: 550 900; src: local('Roboto Bold'), local('Roboto-Bold'); size-adjust: 107%; ascent-override: 90.6%; descent-override: 28.5%; line-gap-override: 0%; }
+@font-face { font-family: 'Onest Fallback Roboto'; font-weight: 100 549; src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular'); size-adjust: 105.2%; ascent-override: 92.2%; descent-override: 29%; line-gap-override: 0%; }
 @font-face { font-family: 'Unbounded Fallback'; font-weight: 200 900; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 133.3%; ascent-override: 74.7%; descent-override: 18.4%; line-gap-override: 0%; }
 @font-face { font-family: 'Unbounded Fallback Roboto'; font-weight: 200 900; src: local('Roboto Bold'), local('Roboto-Bold'); size-adjust: 142.2%; ascent-override: 70%; descent-override: 17.2%; line-gap-override: 0%; }
 
