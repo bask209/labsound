@@ -139,6 +139,10 @@ const en = {
     cancel: 'Cancel',
     retry: 'Try again',
     download: 'Download',
+    clipLoading: 'Loading the recording',
+    clipFirst: 'First {s} seconds ready. Loading the rest…',
+    clipReady: 'Full recording ready: stop and play again.',
+    clipFailed: 'Couldn’t load the rest. Play uses the first {s} seconds.',
     exportJson: 'Export JSON',
     exportCsv: 'Export CSV',
     on: 'On',
@@ -2135,8 +2139,8 @@ const en = {
       matchedPreview: 'Short matched preview',
       preview: 'Short preview',
       previous: 'Previous render · new settings are rendering',
-      reveal: 'Peak-to-average level went from {before} to {after} dB in the pair you heard. Switch back and listen to the first hit.',
-      same: 'Peak-to-average level stayed at about {before} dB in the pair you heard.',
+      reveal: 'Peak-to-average level went from {before} to {after} dB over the whole recording. Switch back and listen to the first hit.',
+      same: 'Peak-to-average level stayed at about {before} dB over the whole recording.',
     },
     lossy: {
       question: 'Where will the low-bitrate copy change the music most?',
@@ -2171,6 +2175,7 @@ const en = {
       quieter: 'The quieter one',
       neither: 'No clear pattern',
       rounds: 'Two rounds of six pairs',
+      excerpt: 'This test loops the first {s} seconds of the recording.',
       summary: 'In round 1 you picked the louder copy {k} of {n} times. It was only {db} dB louder. Round 2 then shows how you chose when both copies were identical.',
     },
     dsd: {
@@ -2180,6 +2185,8 @@ const en = {
       strip: 'One-bit piano signal',
       loading: 'Preparing the piano…',
       retry: 'Try loading again',
+      checking: 'Ready to play. Checking DSF against DFF…',
+      checkFailed: 'Couldn’t load the DFF file to compare. The piano still plays.',
     },
     hardware: {
       question: 'Where will turning down the volume add noise?',

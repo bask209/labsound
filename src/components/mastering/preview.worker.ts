@@ -2,13 +2,16 @@
 import { master, type MasteringStage } from '../../lib/mastering';
 import { ltasDb } from '../../lib/mastering/ltas';
 import { decideGain, measureLoudness } from '../../lib/loudness/bs1770';
+import { PREVIEW_SECONDS } from './preview';
 
-interface Request {
+export interface Request {
   chain: MasteringStage[];
   left: Float32Array;
   right: Float32Array;
   rate: number;
   match: boolean;
+  /** A short preview, the whole render, or one after the other. */
+  parts: 'preview' | 'full' | 'both';
 }
 
 function render({ chain, left, right, rate, match }: Request, preview: boolean) {
@@ -41,12 +44,12 @@ function render({ chain, left, right, rate, match }: Request, preview: boolean) 
 }
 
 self.onmessage = ({ data }: MessageEvent<Request>) => {
-  const frames = Math.round(1.25 * data.rate);
+  const frames = Math.round(PREVIEW_SECONDS * data.rate);
   try {
-    if (data.left.length > frames) {
+    if (data.parts !== 'full' && data.left.length > frames) {
       render({ ...data, left: data.left.slice(0, frames), right: data.right.slice(0, frames) }, true);
     }
-    render(data, false);
+    if (data.parts !== 'preview') render(data, false);
   } catch (error) {
     self.postMessage({ ok: false, code: (error as { code?: string }).code ?? 'E_INTERNAL' });
   }

@@ -2,6 +2,7 @@
 /** Decodes one FLAC of the built-in library while it downloads: its first seconds early, then the whole file. */
 import { decodeLibraryFlac, type FileAudio } from './decode';
 import { decodeFlacPrefix, flacStreamInfo, type PcmPrefix } from './flac';
+import { tag } from './pcm';
 
 export type ToFlacWorker =
   | { type: 'init'; byteLength: number; detail: boolean }
@@ -12,6 +13,8 @@ export type ToFlacWorker =
 export type FromFlacWorker =
   | { type: 'prefix'; pcm: PcmPrefix }
   | { type: 'full'; audio: FileAudio }
+  /** Not a FLAC after all: the page decodes it. */
+  | { type: 'other' }
   | { type: 'error'; code: string };
 
 const RETRY_BYTES = 64 * 1024;
@@ -75,6 +78,7 @@ self.onmessage = async ({ data }: MessageEvent<ToFlacWorker>) => {
       decodePrefix();
     } else if (data.type === 'chunk') {
       append(data.bytes);
+      if (received >= 4 && !tag(file, 0, 'fLaC')) { closed = true; send({ type: 'other' }); return; }
       decodePrefix();
     } else {
       closed = true;

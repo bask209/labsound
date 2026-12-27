@@ -12,83 +12,82 @@ import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
-import { quantize } from '../../lib/dsp/quantize';
+import { loadManifest, type Clip, forListening } from '../../lib/state/library';
+import ClipLoadStatus from '../ClipLoadStatus';
+import { useClipLoad } from '../useClipLoad';
+import { digitalVolumePath } from './digitalVolumePath';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 
-export function digitalVolumePath(ch: Float32Array[], attDb: number, bits: number, dither: boolean, seed = 1) {
-  const down = 10 ** (-attDb / 20), up = 1 / down;
-  let se = 0, ss = 0;
-  const out = ch.map((c, k) => {
-    const q = quantize(Float64Array.from(c, (v) => v * down), bits, { dither: dither ? 'tpdf' : 'none', seed: seed + k }).y;
-    const y = new Float32Array(c.length);
-    for (let i = 0; i < c.length; i++) { y[i] = q[i] * up; const e = y[i] - c[i]; se += e * e; ss += c[i] * c[i]; }
-    return y;
-  });
-  // Signal-to-error ratio: +∞ for identical samples, null when there is no signal (never an invented floor).
-  return { out, snrDb: ss === 0 ? null : se === 0 ? Infinity : 10 * Math.log10(ss / se) };
-}
-
 const PLAY_DB = -6;
+const PREFIX_SECONDS = 2;
+
+/** Both sides of one comparison and its measurement, always from the same samples. */
+interface Pair {
+  key: string;
+  /** Only the first seconds of the recording: playable, but its measurement is not shown. */
+  partial: boolean;
+  prepared: Record<'D' | 'V', { audio: DecodedAudio; gain: number }>;
+  snrDb: number | null;
+}
 
 export default function DigitalVolume({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('piano-nocturne');
-  const [src, setSrc] = useState<{ ch: Float32Array[]; rate: number } | null>(null);
   const [att, setAtt] = useState(48);
   const [pending, setPending] = useState(48);
   const [bits, setBits] = useState(16);
   const [dither, setDither] = useState(true);
-  const [snr, setSnr] = useState<{ db: number | null; key: string } | null>(null);
-  const [busy, setBusy] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const job = useRef(0);
-  const [prepared, setPrepared] = useState<Record<'D' | 'V', { audio: DecodedAudio; gain: number }> | null>(null);
-  const { now, hear, stop, reset } = useComparisonPlayback('digital-volume', prepared, setErr);
+  const load = useClipLoad(clips.find((c) => c.id === clipId), PREFIX_SECONDS);
+  const src = load.full ?? load.prefix;
+  const key = `${clipId}|${att}|${bits}|${dither}`;
+  const [latest, setLatest] = useState<Pair | null>(null);
+  const [pair, setPair] = useState<Pair | null>(null);
+  const { now, active, hear, stop, reset } = useComparisonPlayback('digital-volume', pair?.prepared ?? null, setErr, pair?.partial);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
-  useLayoutEffect(() => {
-    const clip = clips.find((c) => c.id === clipId); if (!clip) return;
-    const request = new AbortController();
-    job.current++;
-    reset();
-    setBusy(true); setSrc(null); setPrepared(null); setSnr(null); setErr(null);
-    loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!, request.signal)
-      .then((a) => { if (!request.signal.aborted) setSrc({ ch: a.float, rate: a.sampleRate }); })
-      .catch((e) => { if (!request.signal.aborted) { setErr(e?.code ?? 'E_DECODE_FAILED'); setBusy(false); } });
-    return () => request.abort();
-  }, [clips, clipId]);
+  useLayoutEffect(() => { reset(); setLatest(null); setPair(null); setErr(null); }, [clipId]);
   useEffect(() => {
     if (!src) return;
-    const id = ++job.current; setBusy(true);
-    (async () => {
-      await new Promise((r) => setTimeout(r, 20));
-      if (id !== job.current) return;
-      const { out, snrDb } = digitalVolumePath(src.ch, att, bits, dither);
+    let live = true;
+    const done = ({ out, snrDb }: ReturnType<typeof digitalVolumePath>) => {
+      if (!live) return;
       const side = (float: Float32Array[]) => ({
-        audio: { sourceId: 'digital-volume', sampleRate: src.rate, channels: float.length, frames: float[0].length, float, bitsPerSample: null },
+        audio: { sourceId: 'digital-volume', sampleRate: src.sampleRate, channels: float.length, frames: float[0].length, float, bitsPerSample: null },
         gain: PLAY_DB,
       });
-      setPrepared({ D: side(src.ch), V: side(out) });
-      setSnr({ db: snrDb, key: `${att}|${bits}|${dither}` }); setBusy(false);
-    })();
-    return () => { if (id === job.current) job.current++; };
-  }, [src, att, bits, dither]);
+      setLatest({ key, partial: src === load.prefix, prepared: { D: side(src.float), V: side(out) }, snrDb });
+    };
+    const job: Parameters<typeof digitalVolumePath> = [src.float, att, bits, dither];
+    const here = () => { if (live) done(digitalVolumePath(...job)); };
+    let worker: Worker | undefined;
+    try {
+      worker = new Worker(new URL('./volume.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => done(data);
+      worker.onerror = here;
+      worker.postMessage(job);
+    } catch { here(); }
+    return () => { live = false; worker?.terminate(); };
+  }, [src, key]);
+  // A new setting replaces what is playing; the whole recording under the same setting waits for Stop.
+  const waiting = active && !!latest && latest !== pair && latest.key === pair?.key;
+  useEffect(() => { if (latest && !waiting) setPair(latest); }, [latest, waiting]);
 
-  const compared = useRef<{ pair: typeof prepared; sides: Set<'D' | 'V'> }>({ pair: null, sides: new Set() });
-  const [reveal, setReveal] = useState<typeof prepared>(null);
+  const compared = useRef<{ key: string; sides: Set<'D' | 'V'> }>({ key: '', sides: new Set() });
+  const [reveal, setReveal] = useState('');
   useEffect(() => {
-    if (!now || !prepared) return;
-    if (compared.current.pair !== prepared) compared.current = { pair: prepared, sides: new Set() };
+    if (!now || !pair) return;
+    if (compared.current.key !== pair.key) compared.current = { key: pair.key, sides: new Set() };
     compared.current.sides.add(now);
     if (compared.current.sides.size === 2) {
-      setReveal(prepared);
+      setReveal(pair.key);
       stampRoom('exhibit.hardware');
     }
   }, [now]);
 
-  const ready = !busy && snr?.key === `${att}|${bits}|${dither}`;
+  const ready = pair?.key === key;
+  const measured = ready && !pair.partial;
   const eff = Math.max(0, bits - att / 6.02);
   const pct = (b: number) => `${Math.min(100, (b / 24) * 100)}%`;
   const bar = useRef<HTMLSpanElement>(null), full = useRef<HTMLSpanElement>(null);
@@ -101,7 +100,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
         <Predict locale={locale} question={t('engRoomsB.hardware.question')} options={[
           { id: 'amp', label: t('engRoomsB.hardware.amp') },
           { id: 'software', label: t('engRoomsB.hardware.software') },
-        ]} correct={att > 0 ? 'software' : undefined} revealed={ready && reveal !== null && reveal === prepared}>
+        ]} correct={att > 0 ? 'software' : undefined} revealed={ready && reveal === key}>
           {t('engRoomsB.hardware.reveal', { db: formatFixed(att, 0, locale), bits: formatFixed(eff, 1, locale) })}
         </Predict>
         <div class="rooms-b-console">
@@ -116,9 +115,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
             <button type="button" class="btn btn--solid" aria-pressed={now === 'V'} disabled={!ready && now !== 'V'}
               onClick={() => (now === 'V' ? stop() : hear('V'))}>{now === 'V' ? t('loudness.warStop') : t('hardware.dvHearVol')}</button>
           </div>
-          <p class="small rooms-b-status" aria-live="polite">
-            {busy ? t('loudness.warMeasuring') : ''}
-          </p>
+          <ClipLoadStatus locale={locale} load={load} seconds={PREFIX_SECONDS} ready={ready} waiting={waiting} />
           <p class="small note note--safety">{t('safety.short')}</p>
         </div>
       </div>
@@ -136,9 +133,9 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
       <ClipCredit clip={clips.find((clip) => clip.id === clipId)} locale={locale} />
       <dl class="lw__nums dv__nums">
         <div><dt>{t('hardware.dvEff')}</dt><dd>{formatFixed(eff, 1, locale)} bit</dd></div>
-        <div><dt>{t('hardware.dvSnr')}</dt><dd>{!ready ? '…' : snr!.db === null ? '—' : snr!.db === Infinity ? t('hardware.dvIdentical') : `${formatFixed(snr!.db, 1, locale)} dB`}</dd></div>
+        <div><dt>{t('hardware.dvSnr')}</dt><dd>{!measured ? '…' : pair.snrDb === null ? '—' : pair.snrDb === Infinity ? t('hardware.dvIdentical') : `${formatFixed(pair.snrDb, 1, locale)} dB`}</dd></div>
       </dl>
-      <p aria-live="polite" role="status">{!ready ? t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
+      <p aria-live="polite" role="status">{!measured ? load.error ? '' : t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
       <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>

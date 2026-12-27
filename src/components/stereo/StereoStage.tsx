@@ -1,12 +1,14 @@
 /** Stereo Space sends the same matrix-processed PCM to the shared transport and both visualizations. */
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
-import type { DecodedAudio, Locale } from '../../contracts';
+import type { Locale } from '../../contracts';
 import { correlation } from '../../lib/dsp/stereo';
 import { dict, translate, formatFixed } from '../../lib/i18n';
 import { requireBudget } from '../../lib/memory/budget';
 import { downloadText } from '../../lib/state/depth';
-import { loadManifest, loadVariant, type Clip } from '../../lib/state/library';
+import { loadManifest, type Clip } from '../../lib/state/library';
+import ClipLoadStatus from '../ClipLoadStatus';
+import { useClipLoad, useHeld } from '../useClipLoad';
 import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialView';
 import { useRoomLoop } from '../spatial/useRoomLoop';
 import { processStereo, readSample, stereoCsv, TRAIL_SIZE, trailStart, wrapFrame, type StereoParams, type StereoSample } from './stereoTrail';
@@ -20,8 +22,8 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [clipId, setClipId] = useState('jazz-trio');
   const clip = clips.find((entry) => entry.id === clipId);
-  const [audio, setAudio] = useState<DecodedAudio | null>(null);
-  const [whole, setWhole] = useState<ReturnType<typeof processStereo> | null>(null);
+  const load = useClipLoad(clip, 2);
+  const [whole, setWhole] = useState<ReturnType<typeof processStereo> & { partial: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   const [p, setP] = useState<StereoParams>({ w: 1, b: 0, inv: false, mono: false });
   const spatial = useSpatialView(locale);
@@ -41,7 +43,10 @@ export default function StereoStage({ locale }: { locale: Locale }) {
   const stage = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const source = useCallback(() => whole!.audio, [whole]);
-  const { playing, busy, error, toggle, stop, positions } = useRoomLoop('stereo-stage', whole ? source : null, -18);
+  const { playing, busy, error, toggle, stop, positions } = useRoomLoop('stereo-stage', whole ? source : null, -18, whole?.partial ? 'click-reduced' : 'exact');
+  // The controls keep working on what is playing; the whole recording takes over at the next Play.
+  const latest = load.full ?? load.prefix;
+  const audio = useHeld(latest, playing || busy);
   // The stamp (and the reveal) need the change to be heard: the sound must be playing with the new balance or the cancelled mix.
   useEffect(() => {
     if (heard || !playing || (moved === undefined && cancelled === undefined)) return;
@@ -55,20 +60,14 @@ export default function StereoStage({ locale }: { locale: Locale }) {
     return () => { live = false; };
   }, []);
   useEffect(() => {
-    const variant = clip?.variants.find((v) => v.id === 'flac');
-    if (!clip || !variant) return;
-    let live = true;
-    loadVariant(clip, variant).then((a) => { if (live) setAudio(a); }).catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [clip]);
-
-  useEffect(() => {
-    if (!audio) return;
+    if (!audio) { setWhole(null); return; }
     try {
       requireBudget(audio.frames * Float32Array.BYTES_PER_ELEMENT * 4);
+      const partial = 'partial' in audio;
       const next = processStereo(audio, p);
-      setWhole(next);
-      const dip = p.inv && p.mono && next.mono !== null && next.mono < -12 ? next.mono : undefined;
+      // Whole-clip numbers are measured on the whole recording only.
+      setWhole({ ...next, partial, ...(partial && { mono: null, corr: null }) });
+      const dip = !partial && p.inv && p.mono && next.mono !== null && next.mono < -12 ? next.mono : undefined;
       setCancelled(dip);
       setSample(undefined);
     } catch { setFailed(true); }
@@ -182,7 +181,8 @@ export default function StereoStage({ locale }: { locale: Locale }) {
             quieter: t(moved > 0 ? 'engRoomsA.sLeft' : 'engRoomsA.sRight'),
             louder: t(moved > 0 ? 'engRoomsA.sRight' : 'engRoomsA.sLeft'),
           })}
-        action={<RoomPlayButton play={t('stereo.play')} stop={t('waves.stop')} disabled={!whole || busy} playing={playing} onClick={toggle} />}>
+        action={<><RoomPlayButton play={t('stereo.play')} stop={t('waves.stop')} disabled={!whole || busy} playing={playing} onClick={toggle} />
+          <ClipLoadStatus locale={locale} load={load} waiting={audio !== latest} /></>}>
         <div class="st__stage" ref={stage} onPointerDown={(e) => { dragging.current = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); onStage(e); }}
           onPointerMove={onStage} onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }} aria-hidden="true">
           <span class="st__spk st__spk--l">L</span><span class="st__spk st__spk--r">R</span>
@@ -196,7 +196,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
       <div class="st__left">
         <p class="small"><span class="evidence">{t('common.illustrative')}</span> {t('stereo.stageNote')}</p>
         <label class="field"><span class="label">{t('stereo.recording')}</span>
-          <select value={clipId} onChange={(e) => { stop(); setAudio(null); setWhole(null); setFailed(false); setSample(undefined); setClipId(e.currentTarget.value); }}>
+          <select value={clipId} onChange={(e) => { stop(); setWhole(null); setFailed(false); setSample(undefined); setClipId(e.currentTarget.value); }}>
             <ClipOptions clips={clips} locale={locale} />
           </select></label>
         {clip?.native?.channels === 1 && <p class="small note">{clip.concept[locale]}</p>}
@@ -225,7 +225,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
               <figcaption class="small">{t('stereo.vectorscope')} · {playing ? t('stereo.liveOut') : t('stereo.staticOut')}</figcaption>
             </figure>
             {readout && <p role="status">{readout}</p>}
-          </> : !whole && <p role="status">{t(failed ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p>}
+          </> : !whole && !load.error && <p role="status">{t(failed ? 'errors.E_DECODE_FAILED' : 'common.loading')}</p>}
         {whole && <details class="spatial__data"><summary>{text.stereoValues}</summary>
           <label class="field">{text.stereoSample}
             <input type="range" min={0} max={Math.min(TRAIL_SIZE, whole.audio.frames) - 1}
@@ -234,13 +234,13 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <button type="button" class="btn btn--small" onClick={() => inspect(offset)}>{text.stereoInspect}</button>
           <button type="button" class="btn btn--small" onClick={exportWindow}>{text.csv}</button>
         </details>}
-        <div class="st__meter" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-valuetext={c !== null ? formatFixed(c, 2, locale) : whole ? t('stereo.correlationUndefined') : t('common.loading')} aria-label={t('stereo.correlation')}>
+        <div class="st__meter" role="meter" aria-valuemin={-1} aria-valuemax={1} aria-valuenow={c ?? 0} aria-valuetext={c !== null ? formatFixed(c, 2, locale) : whole && !whole.partial ? t('stereo.correlationUndefined') : t('common.loading')} aria-label={t('stereo.correlation')}>
           <span class="st__needle" ref={(el) => { if (el) el.style.left = `${cPos}%`; }} />
           <span>−1</span><span>0</span><span>+1</span>
         </div>
         <dl class="readouts" aria-live="polite">
-          <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? '—' : formatFixed(c, 2, locale)}</dd>{c === null && whole && <dd>{t('stereo.correlationUndefined')}</dd>}</div>
-          <div><dt>{t('stereo.mono')}</dt><dd>{whole?.mono == null ? '—' : whole.mono === -Infinity ? '−∞ dB' : `${formatFixed(whole.mono, 1, locale)} dB`}</dd><dd>{t('stereo.monoNote')}</dd></div>
+          <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? whole?.partial ? '…' : '—' : formatFixed(c, 2, locale)}</dd>{c === null && whole && !whole.partial && <dd>{t('stereo.correlationUndefined')}</dd>}</div>
+          <div><dt>{t('stereo.mono')}</dt><dd>{whole?.partial ? '…' : whole?.mono == null ? '—' : whole.mono === -Infinity ? '−∞ dB' : `${formatFixed(whole.mono, 1, locale)} dB`}</dd><dd>{t('stereo.monoNote')}</dd></div>
         </dl>
         <p class="small">{t('stereo.vectorNote')}</p>
       </div>

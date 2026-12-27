@@ -128,7 +128,7 @@ async function decodeHere(job: Job, url: string, detail: boolean): Promise<FileA
   return bytes[0] === 0x66 /* fLaC */ ? decodeLibraryFlac(bytes, detail) : decodeFile(bytes);
 }
 
-/** Null when the worker cannot run at all, so the caller can decode here instead. */
+/** Null when the worker cannot run, or the file is not a FLAC, so the caller can decode here instead. */
 async function decodeInWorker(job: Job, url: string, byteLength: number, detail: boolean): Promise<FileAudio | null> {
   let worker: Worker;
   try {
@@ -144,6 +144,7 @@ async function decodeInWorker(job: Job, url: string, byteLength: number, detail:
       worker.onmessageerror = () => resolve(null);
       worker.onmessage = ({ data }: MessageEvent<FromFlacWorker>) => {
         if (data.type === 'full') resolve(data.audio);
+        else if (data.type === 'other') resolve(null);
         else if (data.type === 'error') reject(Object.assign(new Error(data.code), { code: data.code }));
         else {
           const seconds = data.pcm.frames / data.pcm.sampleRate;

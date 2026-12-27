@@ -134,6 +134,17 @@ it('decodes here when the worker script fails to start', async () => {
   expect([terminated, requests.length, requests[0].signal.aborted]).toEqual([1, 2, true]);
 });
 
+it('decodes here when the file turns out not to be a FLAC', async () => {
+  const wav = Buffer.alloc(44 + 400);
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(2, 22); wav.writeUInt32LE(48000, 24); wav.writeUInt32LE(192000, 28);
+  wav.writeUInt16LE(4, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(400, 40);
+  vi.stubGlobal('fetch', async () => new Response(Uint8Array.from(wav)));
+  const audio = await library.loadVariant(piano, flac(piano), undefined, { prefixSeconds: 2, onPrefix: () => {} });
+  expect(audio).toMatchObject({ frames: 100, descriptor: { container: 'wav' } });
+  expect(terminated).toBe(1);
+});
+
 it('keeps three decoded recordings, and never drops one in use', async () => {
   vi.stubGlobal('Worker', undefined); // Speed: the cache is the same on either path.
   const [a, b, c, d, e] = clips;

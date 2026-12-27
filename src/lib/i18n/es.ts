@@ -140,6 +140,10 @@ const es: Dict = {
     cancel: 'Cancelar',
     retry: 'Reintentar',
     download: 'Descargar',
+    clipLoading: 'Cargando la grabación',
+    clipFirst: 'Primeros {s} segundos listos. Cargando el resto…',
+    clipReady: 'Grabación completa lista: detén y vuelve a reproducir.',
+    clipFailed: 'No se pudo cargar el resto. Se reproducen los primeros {s} segundos.',
     exportJson: 'Exportar JSON',
     exportCsv: 'Exportar CSV',
     on: 'Activado',
@@ -2137,8 +2141,8 @@ const es: Dict = {
       matchedPreview: 'Muestra breve al mismo nivel',
       preview: 'Muestra breve',
       previous: 'Versión anterior · preparando los nuevos ajustes',
-      reveal: 'En el par que escuchaste, la diferencia entre el pico y el nivel medio pasó de {before} a {after} dB. Cambia de versión y escucha el primer golpe.',
-      same: 'En el par que escuchaste, la diferencia entre el pico y el nivel medio se mantuvo cerca de {before} dB.',
+      reveal: 'En la grabación completa, la diferencia entre el pico y el nivel medio pasó de {before} a {after} dB. Cambia de versión y escucha el primer golpe.',
+      same: 'En la grabación completa, la diferencia entre el pico y el nivel medio se mantuvo cerca de {before} dB.',
     },
     lossy: {
       question: '¿Dónde cambiará más la música la copia de baja tasa de bits?',
@@ -2173,6 +2177,7 @@ const es: Dict = {
       quieter: 'La más suave',
       neither: 'Sin un patrón claro',
       rounds: 'Dos rondas de seis pares',
+      excerpt: 'Esta prueba repite los primeros {s} segundos de la grabación.',
       summary: 'En la ronda 1 elegiste la copia más fuerte {k} de {n} veces. Solo sonaba {db} dB más fuerte. En la ronda 2 verás cómo eliges cuando las dos copias son idénticas.',
     },
     dsd: {
@@ -2182,6 +2187,8 @@ const es: Dict = {
       strip: 'Señal de piano de un bit',
       loading: 'Preparando el piano…',
       retry: 'Volver a cargar',
+      checking: 'Listo para reproducir. Comparando DSF y DFF…',
+      checkFailed: 'No se pudo cargar el archivo DFF para comparar. El piano sigue sonando.',
     },
     hardware: {
       question: '¿Dónde se añade ruido al bajar el volumen?',

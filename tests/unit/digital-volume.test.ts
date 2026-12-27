@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { digitalVolumePath } from '../../src/components/hardware/DigitalVolume';
+import { digitalVolumePath } from '../../src/components/hardware/digitalVolumePath';
 
 const sr = 48000;
 const sine = Float32Array.from({ length: sr }, (_, i) => 0.999 * Math.sin((2 * Math.PI * 997.3 * i) / sr));

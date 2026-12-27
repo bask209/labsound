@@ -4,7 +4,9 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { Locale, WindowName } from '../../contracts';
 import { translate, formatRate } from '../../lib/i18n';
-import { loadManifest, loadVariant, analysisChannel, type Clip } from '../../lib/state/library';
+import { loadManifest, analysisChannel, type Clip } from '../../lib/state/library';
+import ClipLoadStatus from '../ClipLoadStatus';
+import { useClipLoad } from '../useClipLoad';
 import { useDepth, atLeast, usePersisted } from '../../lib/state/depth';
 import SpectroView, { DEFAULT_SPECTRO, type SpectroSettings } from './SpectroView';
 import ClipPlayer from '../ClipPlayer';
@@ -22,7 +24,6 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
   const [depth] = useDepth();
   const [s, setS] = usePersisted<S>('frequency', { clip: 'piano-nocturne', channel: 'mid', settings: DEFAULT_SPECTRO });
   const [clips, setClips] = useState<Clip[]>([]);
-  const [loaded, setLoaded] = useState<{ clip: string; audio: Awaited<ReturnType<typeof loadVariant>> } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const [reveal, setReveal] = useState<string>();
@@ -40,20 +41,9 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); }, []);
   const clip = clips.find((c) => c.id === s.clip);
-  useEffect(() => {
-    if (!clip) return;
-    let cancelled = false;
-    setLoaded(null); setErr(null);
-    const master = clip.variants.find((v) => v.id === 'flac')!;
-    void loadVariant(clip, master).then((audio) => {
-      if (!cancelled) setLoaded({ clip: clip.id, audio });
-    }).catch((e) => {
-      if (!cancelled) setErr(e?.code ?? 'E_DECODE_FAILED');
-    });
-    return () => { cancelled = true; };
-  }, [clip?.id]);
-
-  const audio = loaded?.clip === clip?.id ? loaded?.audio : null;
+  // Only the whole recording: a map of its first seconds would mislead.
+  const load = useClipLoad(clip, 0);
+  const audio = load.full;
   const playing = useRef(false);
   useEffect(() => {
     setReveal(undefined);
@@ -74,7 +64,8 @@ export default function FrequencyUniverse({ locale }: { locale: Locale }) {
         options={[{ id: 'bright', label: t('engRoomsA.uBright') }, { id: 'high', label: t('engRoomsA.uHigh') }]}
         reveal={reveal} action={clip && audio
           ? <ClipPlayer locale={locale} audio={audio} label={t(`samples.${clip.id}`)} />
-          : <RoomPlayButton play={t('common.play')} stop={t('common.pause')} disabled playing={false} onClick={() => {}} />}>
+          : <><RoomPlayButton play={t('common.play')} stop={t('common.pause')} disabled playing={false} onClick={() => {}} />
+            <ClipLoadStatus locale={locale} load={load} /></>}>
         <SpectroExplorer locale={locale} signal={signal} sampleRate={audio?.sampleRate ?? 48000} clipId={s.clip}
           log={s.settings.log} dbMin={s.settings.dbMin} dbMax={s.settings.dbMax}
           onExplore={(point) => record(t('engRoomsA.uProbe', { point }))} />

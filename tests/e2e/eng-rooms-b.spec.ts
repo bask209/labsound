@@ -67,8 +67,9 @@ test('Lossy earns its stamp by playing two encoded bitrates', async ({ page }) =
   await page.goto('/en/museum/lossy');
   await page.getByRole('button', { name: 'In the high shimmer' }).click();
   const play = page.locator('.lc__play');
+  await expect(play).toBeEnabled({ timeout: 30_000 });
+  // Tapping a version while stopped plays it.
   await page.getByRole('radio', { name: /Hear the encoded version/ }).click();
-  await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   // Let the first encoded rendition advance before asking the deck to replace it.
   await page.waitForTimeout(400);
@@ -78,7 +79,7 @@ test('Lossy earns its stamp by playing two encoded bitrates', async ({ page }) =
   await expect(page.locator('.lossy-b-opener .predict__reveal')).toContainText('changed most', { timeout: 20_000 });
   await page.getByRole('button', { name: /^Switch to .* kbps$/ }).click();
   await page.getByRole('radio', { name: /Hear the encoded version/ }).click();
-  if ((await play.getAttribute('aria-pressed')) !== 'true') await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => roomStamp(page, 'exhibit.lossy'), { timeout: 30_000 }).toEqual(expect.any(String));
   await expect(page.locator('.lossy-b-opener .rooms-b-status')).not.toContainText('Room stamp earned');
 });
@@ -94,6 +95,6 @@ test('Mastering earns its stamp after changing a preset and hearing the new A/B 
   await expect(original).toHaveAttribute('aria-pressed', 'true');
   expect(await roomStamp(page, 'exhibit.mastering')).toBeUndefined();
   await processed.click();
-  await expect(studio.locator('.predict__reveal')).toContainText('dB in the pair you heard');
+  await expect(studio.locator('.predict__reveal')).toContainText('dB over the whole recording');
   expect(await roomStamp(page, 'exhibit.mastering')).toEqual(expect.any(String));
 });
