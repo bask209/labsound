@@ -127,6 +127,33 @@ test.describe('adaptive hints', () => {
     await expect(page.locator('.engage-hint')).toHaveCount(0);
   });
 
+  test('Escape closes the hint from anywhere; a hint never covers the focused control', async ({ page }) => {
+    await ready(page, '/en/museum/lossless');
+    await skim(page);
+    await expect(hint(page, 'try')).toContainText('verify the round trip', { timeout: 10_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.engage-hint')).toHaveCount(0);
+
+    await ready(page, '/en/museum/stereo');
+    await skim(page);
+    await expect(hint(page, 'try')).toBeVisible({ timeout: 10_000 });
+    await page.evaluate(() => {
+      const button = document.createElement('button');
+      button.className = 'btn'; button.id = 'under'; button.textContent = 'under';
+      Object.assign(button.style, { position: 'fixed', right: '40px', bottom: '40px' });
+      document.querySelector('#main')!.append(button); button.focus();
+    });
+    await expect(page.locator('.engage-hint')).toHaveCount(0);
+  });
+
+  test('no floating hint on a viewport under 480 px high', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 400 });
+    await ready(page);
+    await skim(page);
+    await page.waitForTimeout(2500);
+    await expect(page.locator('.engage-hint')).toHaveCount(0);
+  });
+
   test('reduced motion: the hint simply appears', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await ready(page);

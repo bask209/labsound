@@ -17,6 +17,8 @@ const MOVE_SAMPLE_MS = 1000;
 const HINT_LIFETIME_MS = 40_000;
 const SPOT_MS = 2600;
 const BECKON_MS = 12_000;
+/** Below this height (small landscape phones, high zoom) a floating hint would hide too much of the page. */
+const MIN_HINT_HEIGHT = 480;
 
 interface Words {
   states: Record<EngageState, string>; reasons: Record<string, string>; hints: Record<HintId, string>;
@@ -96,7 +98,7 @@ function start(root: HTMLElement) {
     try { modal = document.querySelector('dialog:modal') !== null; } catch { modal = document.querySelector('dialog[open]') !== null; }
     const a = document.activeElement;
     const typing = !!a && a.matches('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]');
-    return modal || typing || document.body.classList.contains('menu-open') || document.querySelector('[data-engage-quiet]') !== null;
+    return innerHeight < MIN_HINT_HEIGHT || modal || typing || document.body.classList.contains('menu-open') || document.querySelector('[data-engage-quiet]') !== null;
   }
 
   /* ---- hints ---- */
@@ -111,9 +113,10 @@ function start(root: HTMLElement) {
       setHintsEnabled(false);
     });
     if (id === 'try') el.querySelector('[data-engage-go]')?.addEventListener('click', () => { closeHint(false); spotlight(); });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeHint(true); } });
     dock.replaceChildren(el);
     open = { id, el, at: now() };
+    clearFocus();
+    if (!open) return;
     if (!reduced()) el.classList.add('is-entering');
   }
   function closeHint(dismissed: boolean, keepText?: string) {
@@ -130,6 +133,19 @@ function start(root: HTMLElement) {
     } else dock.replaceChildren();
     if (hadFocus) document.getElementById('main')?.focus({ preventScroll: true });
   }
+  /** A hint never sits on top of the control that has keyboard focus: it leaves instead. */
+  function clearFocus() {
+    const a = document.activeElement;
+    if (!open || !a || a === document.body || a.id === 'main' || root.contains(a)) return;
+    const f = a.getBoundingClientRect(), h = open.el.getBoundingClientRect();
+    if (f.right > h.left && f.left < h.right && f.bottom > h.top && f.top < h.bottom) closeHint(false);
+  }
+  document.addEventListener('focusin', () => requestAnimationFrame(clearFocus));
+  addEventListener('scroll', clearFocus, { passive: true });
+  addEventListener('resize', () => { if (innerHeight < MIN_HINT_HEIGHT) closeHint(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && open && !e.defaultPrevented && !document.querySelector('dialog[open]') && !document.body.classList.contains('menu-open')) closeHint(true);
+  });
   function spotlight() {
     const main = mainEl();
     if (!main) return;

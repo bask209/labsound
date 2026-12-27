@@ -22,6 +22,14 @@ describe('museum passport (progress)', async () => {
     P.clearProgress();
     expect(P.stampCount()).toBe(0);
   });
+  it('suggests the next unstamped room after the current one, then wraps, never backwards first', () => {
+    for (const id of ['exhibit.dsd', 'exhibit.loudness'] as const) P.stampRoom(id);
+    expect(P.nextUnstampedAfter('exhibit.dsd')).toBe('exhibit.perception');
+    P.stampRoom('exhibit.hardware');
+    expect(P.nextUnstampedAfter('exhibit.hardware')).toBe('exhibit.waves');
+    expect(P.nextUnstampedAfter('exhibit.waves', undefined, ['exhibit.waves', 'exhibit.dsd'])).toBe('exhibit.waves');
+    expect(P.nextUnstampedAfter('exhibit.dsd', undefined, ['exhibit.dsd', 'exhibit.loudness'])).toBeNull();
+  });
   it('ignores malformed or foreign data instead of trusting it', () => {
     localStorage.setItem(P.PROGRESS_KEY, JSON.stringify({ v: 1, stamps: { 'exhibit.waves': 'not a date', '__proto__': '2026-01-01', 'exhibit.dsd': '2026-12-01T00:00:00Z' }, last: { id: 'x'.repeat(200), at: 'nope' } }));
     expect(P.getProgress()).toEqual({ v: 1, stamps: { 'exhibit.dsd': '2026-12-01T00:00:00Z' } });

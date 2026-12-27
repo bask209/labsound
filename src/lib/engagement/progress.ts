@@ -63,6 +63,11 @@ export function stampCount(p = getProgress()): number { return Object.keys(p.sta
 export function nextUnstamped(p = getProgress()): ExhibitId | null {
   return EXHIBIT_ORDER.find((id) => !p.stamps[id]) ?? null;
 }
+/** The next unstamped room after this one in tour order, wrapping round to the start: never backwards first. */
+export function nextUnstampedAfter(id: string, p = getProgress(), rooms: readonly ExhibitId[] = EXHIBIT_ORDER): ExhibitId | null {
+  const at = rooms.indexOf(id as ExhibitId) + 1;
+  return [...rooms.slice(at), ...rooms.slice(0, at)].find((room) => !p.stamps[room]) ?? null;
+}
 export function clearProgress(): void {
   try { localStorage.removeItem(PROGRESS_KEY); } catch { /* ignore */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PROGRESS_EVENT));
