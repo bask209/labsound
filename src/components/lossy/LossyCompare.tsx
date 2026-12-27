@@ -3,12 +3,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import Predict from '../engage/Predict';
 import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
+import ClipLoadStatus from '../ClipLoadStatus';
 import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, type Variant, asReference } from '../../lib/state/library';
+import { loadManifest, loadVariant, type LoadOptions, type Clip, type Variant, asReference } from '../../lib/state/library';
 import { AnalysisClient } from '../../lib/worker-client';
 import { comparisonReport, type Comparison } from '../../lib/compare/pipeline';
 import { PlaybackEngine } from '../../lib/playback/engine';
+import { loopExcerpt } from '../../lib/playback/loop';
 import { getEngine, claim, currentOwner, onOwnerChange } from '../../lib/state/session';
 import { stopAllGeneration } from '../../lib/state/audio';
 import { useDepth, atLeast, usePersisted, downloadText } from '../../lib/state/depth';
@@ -24,6 +26,10 @@ const VARIANT_LABEL: Record<string, string> = {
   'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3',
 };
 type Slot = 'A' | 'B' | 'R';
+/** Length of the looping, level-matched excerpt that plays before the full comparison is ready. */
+const PREVIEW_SECONDS = 1.6;
+/** Other bitrates prepared ahead of a switch. */
+const BACKGROUND_VARIANTS = 3;
 interface S { clip: string; variant: string; residualGainDb: number }
 
 function mid(ch: Float32Array[], gainDb = 0): Float32Array {
@@ -73,6 +79,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     return () => observer.disconnect();
   }, []);
   const [err, setErr] = useState<string | null>(null);
+  /** The first comparison of a clip failed; a preview that is already here stays playable. */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [played, setPlayed] = useState(false);
   const [wipe, setWipe] = useState(55); // % of width showing the master (left); encoded on the right
   const [layout, setLayout] = useState<'wipe' | 'side'>('wipe');
   const wipeBox = useRef<HTMLDivElement>(null);
@@ -89,6 +99,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     place(); const ro = new ResizeObserver(place); ro.observe(box); return () => ro.disconnect();
   }, [layout, full, plotsNear]);
   const [slot, setSlot] = useState<Slot>('B');
+  /** Read when a start that was already under way finishes loading. */
+  const slotRef = useRef<Slot>('B');
   const [st, setSt] = useState<PlaybackState | null>(null);
   const [cursor, setCursor] = useState<[number, number] | null>(null);
   const loaded = useRef<{ cmp: Comparison; rg: number } | null>(null);
@@ -115,13 +127,18 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     const pending = k.busy.get(key); if (pending) return pending;
     const signal = k.ac.signal;
     const analysis = new AnalysisClient();
+    // The master stays decoded while its clip is chosen; an encoded version is only needed for its comparison.
+    const encoded = new AbortController();
+    const cancel = () => encoded.abort();
+    signal.addEventListener('abort', cancel);
+    const onProgress: LoadOptions['onProgress'] = (received, total) => k.onProgress(key, 0.8 * received / total);
     const p = (async () => {
       try {
-        const [a, b] = await Promise.all([loadVariant(c, m, signal), loadVariant(c, v, signal)]);
-        const r = await analysis.compare(a, b, { signal, onProgress: (x) => k.onProgress(key, x) });
+        const [a, b] = await Promise.all([loadVariant(c, m, signal, { onProgress }), loadVariant(c, v, encoded.signal)]);
+        const r = await analysis.compare(a, b, { signal, onProgress: (x) => k.onProgress(key, 0.8 + 0.2 * x) });
         if (!signal.aborted) { k.done.set(key, r); setPreparedCount(k.done.size); }
         return r;
-      } finally { analysis.dispose(); k.busy.delete(key); }
+      } finally { analysis.dispose(); k.busy.delete(key); signal.removeEventListener('abort', cancel); encoded.abort(); }
     })();
     k.busy.set(key, p);
     return p;
@@ -165,7 +182,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     releasePlayback();
     shownClip.current = clip?.id ?? null;
     cmpRef.current = c;
-    setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null); setLoading(false);
+    setCursor(null); setErr(null); setLoadError(null); setStarting(false); setProgress(0); setSwitching(null); setLoading(false);
     setAudible(variantId);
     setCmp(c); setFull(c);
   }
@@ -181,13 +198,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     resetPrepared(clip.id);
     const key = `${clip.id}|${variant.id}`;
     prepared.current.wanted = key;
-    prepared.current.onProgress = (k, p) => { if (k === prepared.current.wanted && !request.signal.aborted) setProgress(p); };
+    prepared.current.onProgress = (k, p) => { if (k === prepared.current.wanted && !request.signal.aborted) setProgress(Math.floor(p * 25) / 25); };
     const ready = prepared.current.done.get(key);
     if (ready) { swapTo(ready, variant.id); return () => request.abort(); }
     const sameClip = shownClip.current === clip.id && cmpRef.current !== null;
-    if (sameClip) {
+    const again = sameClip && audible === variant.id;
+    if (sameClip && !again) {
       // A bitrate change: the audible pair keeps playing while the new one is prepared.
-      setSwitching(variant.id); setProgress(0); setErr(null);
+      setSwitching(variant.id); setProgress(0); setErr(null); setLoadError(null);
       prepare(clip, master, variant).then((c) => {
         if (!request.signal.aborted) swapTo(c, variant.id);
       }).catch((e: any) => {
@@ -196,59 +214,67 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       return () => request.abort();
     }
     const analysis = new AnalysisClient();
-    // A different clip replaces the audible one: stop it, and resume at the same place if it was playing.
-    const x = stRef.current;
-    if (currentOwner() === me.current) {
-      if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
-        resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
-      }
-      player.current?.stop();
-    }
-    releasePlayback();
-    cmpRef.current = null; shownClip.current = null;
-    heardSlots.current = { clip: '', a: false, b: false }; setHeardBoth(false);
-    setCmp(null); setFull(null); setCursor(null); setErr(null); setStarting(false); setProgress(0); setSwitching(null);
-    setLoading(true);
-    (async () => {
-      try {
-        const [a, b] = await Promise.all([loadVariant(clip, master, request.signal), loadVariant(clip, variant, request.signal)]);
-        if (request.signal.aborted) return;
-        const excerpt = (audio: DecodedAudio): DecodedAudio => {
-          const frames = Math.min(audio.frames, Math.round(audio.sampleRate * 1.6));
-          return { ...audio, int: undefined, frames, float: audio.float.map((c) => c.subarray(0, frames)) };
-        };
-        if (Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) > 1.6 && !resume.current) {
-          const preview = await analysis.compare(excerpt(a), excerpt(b), { signal: request.signal }).catch(() => null);
-          if (!request.signal.aborted && preview?.eligible && preview.gain.status !== 'refused') { shownClip.current = clip.id; setAudible(variant.id); setCmp(preview); }
+    if (!again) {
+      // A different clip replaces the audible one: stop it, and resume at the same place if it was playing.
+      const x = stRef.current;
+      if (currentOwner() === me.current) {
+        if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
+          resume.current = { frame: x.positionFrames, gen: stopAllGeneration() };
         }
-        const comparison = await prepare(clip, master, variant);
-        if (!request.signal.aborted) { shownClip.current = clip.id; setAudible(variant.id); setFull(comparison); }
-      } catch (e: any) {
-        if (!request.signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED');
-      } finally {
-        analysis.dispose();
-        if (!request.signal.aborted) setLoading(false);
+        player.current?.stop();
       }
-    })();
+      releasePlayback();
+      cmpRef.current = null; shownClip.current = null;
+      heardSlots.current = { clip: '', a: false, b: false }; setHeardBoth(false);
+      setCmp(null); setFull(null); setCursor(null); setStarting(false);
+    }
+    setErr(null); setLoadError(null); setProgress(0); setSwitching(null); setLoading(true);
+    const whole = prepare(clip, master, variant);
+    /** The start of both versions, level-matched, as soon as enough of the master has arrived. */
+    const preview = async () => {
+      const [a, b] = await Promise.all([
+        new Promise<Pick<DecodedAudio, 'sampleRate' | 'channels' | 'frames' | 'float'>>((resolve, reject) => {
+          loadVariant(clip, master, request.signal, { prefixSeconds: 2, onPrefix: resolve }).then(resolve, reject);
+        }),
+        loadVariant(clip, variant, request.signal),
+      ]);
+      // What was playing continues at the same place if the full pair is about to be ready.
+      if (resume.current) await Promise.race([whole, new Promise((resolve) => { setTimeout(resolve, 1500); })]);
+      if (request.signal.aborted || prepared.current.done.has(key) || Math.min(a.frames / a.sampleRate, b.frames / b.sampleRate) <= PREVIEW_SECONDS) return;
+      const excerpt = ({ sampleRate, channels, float }: typeof a): DecodedAudio => {
+        const frames = Math.round(sampleRate * PREVIEW_SECONDS);
+        return { sourceId: 'preview', bitsPerSample: null, sampleRate, channels, frames, float: float.map((c) => c.subarray(0, frames)) };
+      };
+      const short = await analysis.compare(excerpt(a), excerpt(b), { signal: request.signal });
+      if (!request.signal.aborted && !prepared.current.done.has(key) && short.eligible && short.gain.status !== 'refused') {
+        shownClip.current = clip.id; setAudible(variant.id); setCmp(short);
+      }
+    };
+    if (!again) preview().catch(() => { /* the full comparison reports what went wrong */ });
+    whole.then((comparison) => {
+      if (request.signal.aborted) return;
+      shownClip.current = clip.id; setAudible(variant.id); setFull(comparison); setLoading(false);
+    }).catch((e: any) => {
+      if (!request.signal.aborted) { setLoadError(e?.code ?? 'E_DECODE_FAILED'); setLoading(false); }
+    });
     return () => { request.abort(); analysis.dispose(); };
-  }, [clip?.id, variant?.id]);
+  }, [clip?.id, variant?.id, attempt]);
 
-  // Prepare the other bitrates in the background once the first comparison is in, so switching later is instant.
+  // Once the visitor has pressed Play and the first comparison is in, prepare the nearest other bitrates so switching is instant.
   useEffect(() => {
-    if (!full || !clip || !master || !variant) return;
+    if (!full || !played || !clip || !master || !variant) return;
     const ac = new AbortController();
-    const cap = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) >= 8 && (navigator.hardwareConcurrency ?? 4) >= 4 ? 8 : 3;
     const peers = clip.variants.filter((v) => v.id !== variant.id && VARIANT_ORDER.includes(v.id));
     peers.sort((x, y) => Number(y.codec === variant.codec) - Number(x.codec === variant.codec)
       || Math.abs(x.effectiveFileBitrateBps - variant.effectiveFileBitrateBps) - Math.abs(y.effectiveFileBitrateBps - variant.effectiveFileBitrateBps));
     const timer = window.setTimeout(async () => {
-      for (const v of peers) {
-        if (ac.signal.aborted || prepared.current.done.size >= cap) return;
+      for (const v of peers.slice(0, BACKGROUND_VARIANTS)) {
+        if (ac.signal.aborted || prepared.current.done.size > BACKGROUND_VARIANTS) return;
         try { await prepare(clip, master, v); } catch { /* the visitor can still switch the slow way */ }
       }
     }, 800);
     return () => { clearTimeout(timer); ac.abort(); };
-  }, [full]);
+  }, [full, played]);
   useEffect(() => () => { prepared.current.ac.abort(); }, []);
 
   // Upgrade after the currently audible excerpt ends. Never swap the source during a comparison.
@@ -282,11 +308,13 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       await load('A', cmp.ref, cmp.gain.gainsDb.ref ?? 0);
       await load('B', cmp.cand, cmp.gain.gainsDb.cand ?? 0);
       if (cmp.residual) await load('R', cmp.residual, rg);
-      engine.switchTo(slot === 'R' && !cmp.residual ? 'A' : slot);
+      if (cmp !== full) loopExcerpt(engine, [{ frames: cmp.ref[0].length, sampleRate: cmp.sampleRate }]);
+      engine.switchTo(slotRef.current === 'R' && !cmp.residual ? 'A' : slotRef.current);
       loaded.current = { cmp, rg };
       let previousPosition: number | null = null;
       unsub.current = engine.onState((x) => {
         stRef.current = x; setSt({ ...x });
+        if (x.status === 'playing') setPlayed(true);
         const position = x.status === 'playing' && x.activeSlot === 'B' ? x.positionFrames : null;
         if (clip && variant && position !== null && previousPosition !== null && position > previousPosition) {
           const first = heard.current;
@@ -317,14 +345,14 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       try {
         const e = await ensure();
         if (r.gen !== stopAllGeneration() || currentOwner() !== me.current || cmpRef.current !== cmp) return;
-        e.seek(Math.max(0, Math.min(Math.round(r.frame), cmp.overlap.frames - 1)));
+        const frame = Math.round(r.frame);
+        e.seek(cmp !== full && frame >= cmp.overlap.frames ? 0 : Math.max(0, Math.min(frame, cmp.overlap.frames - 1)));
         await e.play();
       } catch { /* the visitor can press Play */ }
     })();
   }, [cmp]);
-  const playPause = async () => {
+  const start = async () => {
     if (starting) return;
-    if (stRef.current?.status === 'playing') { player.current?.pause(); return; }
     setStarting(true);
     try {
       const e = await ensure();
@@ -335,9 +363,19 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       setStarting(false);
     }
   };
+  const playPause = () => {
+    if (!starting && stRef.current?.status === 'playing') player.current?.pause();
+    else void start();
+  };
   const choose = (x: Slot) => {
+    slotRef.current = x;
     setSlot(x);
     if (currentOwner() === me.current && loaded.current?.cmp === cmp) player.current?.switchTo(x);
+  };
+  /** Tapping a version while stopped also plays it; the A and B keys only switch. */
+  const tap = (x: 'A' | 'B') => {
+    choose(x);
+    if (cmp && stRef.current?.status !== 'playing') void start();
   };
   const chooseBitrate = (id: string) => {
     choose('B');
@@ -399,8 +437,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           <div class="lc__deck" role="group" aria-label={t('lossy.title')}>
             <button type="button" class="btn btn--solid lc__play" onClick={playPause} aria-pressed={playing} disabled={!cmp || starting}>{playing ? t('lossy.pause') : t('lossy.play')}</button>
             <div class="seg lc__slots" role="radiogroup" aria-label={t('lossy.title')}>
-              <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => choose('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
-              <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => choose('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
+              <button type="button" role="radio" aria-checked={slot === 'A'} onClick={() => tap('A')}><kbd>A</kbd> {t('lossy.listenA')}</button>
+              <button type="button" role="radio" aria-checked={slot === 'B'} onClick={() => tap('B')}><kbd>B</kbd> {t('lossy.listenB')}</button>
               {cmp?.residual && <button type="button" role="radio" aria-checked={slot === 'R'} aria-describedby="lc-residual-note" onClick={() => choose('R')}>{t('lossy.listenResidual')}</button>}
             </div>
             {slot === 'R' && (
@@ -417,13 +455,12 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             {t('engRoomsB.lossy.switch', { rate: rate(otherVariant) })}
           </button>}
           <div class="lossy-b-feedback">
-            {loading && <progress aria-label={t('lossy.loading')} max={1} value={progress} />}
             {switching && <progress aria-label={t('lossy.loading')} max={1} value={progress} />}
             <p class="small rooms-b-status" role="status">
-              {switching && audibleVariant ? t('engRoomsB.lossy.switching', { rate: formatNumber(Math.round((variant?.effectiveFileBitrateBps ?? 0) / 1000), locale), old: rate(audibleVariant) })
-                : cmp && cmp !== full ? t('engRoomsB.lossy.preview')
-                : loading ? t('lossy.loading') : ''}
+              {switching && audibleVariant ? t('engRoomsB.lossy.switching', { rate: formatNumber(Math.round((variant?.effectiveFileBitrateBps ?? 0) / 1000), locale), old: rate(audibleVariant) }) : ''}
             </p>
+            {!switching && <ClipLoadStatus locale={locale} seconds={PREVIEW_SECONDS} ready={!!cmp} waiting={playing && !!full && cmp !== full}
+              load={{ prefix: cmp, progress, loading, error: loadError, retry: () => setAttempt(attempt + 1) }} />}
           </div>
         </div>
       </div>

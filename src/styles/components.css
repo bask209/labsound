@@ -1430,7 +1430,13 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 }
 .rooms-b-stage .lossy-b-opener .lc__deck { box-shadow: none; }
 .lossy-b-feedback { display: grid; gap: 4px; }
+.lossy-b-feedback .rooms-b-status:empty { display: none; }
 .lossy-b-feedback progress { inline-size: 100%; block-size: 8px; accent-color: var(--data-a); }
+.clip-load { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; inline-size: 100%; min-block-size: 2.1em; align-content: start; }
+.clip-load progress { flex: 1 0 100%; block-size: 6px; accent-color: var(--data-a); }
+.clip-load p { margin: 0; font-weight: 650; color: var(--ink); }
+.clip-load .btn { min-height: 44px; }
+.room-play__action .clip-load { flex: 1 1 9rem; inline-size: auto; min-block-size: 0; }
 .lossy-b-sizes meter::-webkit-meter-bar { background: var(--wall); border: 1px solid var(--line-strong); }
 .lossy-b-sizes meter::-webkit-meter-optimum-value { background: var(--data-a); }
 .lossy-b-sizes meter::-moz-meter-bar { background: var(--data-a); }

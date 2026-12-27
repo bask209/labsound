@@ -871,6 +871,7 @@ test('Stereo Space: flipping one channel shows negative correlation and mono can
   await page.goto('/en/museum/stereo');
   await expect(page.getByRole('button', { name: 'Play in stereo' })).toBeEnabled({ timeout: 30_000 });
   const corr = async () => Number((await page.locator('.st .readouts div').first().locator('dd').innerText()).replace('−', '-'));
+  await expect.poll(corr).not.toBeNaN(); // measured on the whole recording, after Play is already possible
   const before = await corr();
   await page.getByLabel('Flip the polarity of the right channel').check();
   await expect.poll(corr).toBeCloseTo(-before, 2); // r(L, −R) = −r(L, R), exactly
@@ -1192,6 +1193,7 @@ test('DSD World: real DSD64 file averages to its sine, noise is shaped upward, D
   await page.goto('/en/museum/dsd');
   const room = page.locator('.dsd'); await room.scrollIntoViewIfNeeded();
   await expect(page.getByTestId('dsd-density')).toContainText('ones out of 4,096 bits', { timeout: 30_000 });
+  await expect(page.getByTestId('dsd-rise')).toContainText(' dB', { timeout: 30_000 });
   const rise = Number((await page.getByTestId('dsd-rise').innerText({ timeout: 30_000 })).match(/([\d.]+) dB/)![1]);
   expect(rise).toBeGreaterThan(30);
   await expect(page.getByTestId('dsd-made')).toContainText('(expected 62.5 %)');

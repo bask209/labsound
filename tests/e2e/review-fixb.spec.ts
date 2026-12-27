@@ -43,8 +43,7 @@ test('Lossy room: a new codec on the ladder replaces the one playing, it does no
   const play = page.locator('.lc__play');
   await expect(page.getByTestId('lossy-full')).toBeAttached({ timeout: 45_000 });
   await expect(play).toBeEnabled();
-  await page.locator('.lc__slots [role=radio]').nth(1).click();
-  await play.click();
+  await page.locator('.lc__slots [role=radio]').nth(1).click(); // plays when stopped
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   const before = await page.locator('#lc-var').inputValue();
   const rung = page.locator('.fz__ticks button[aria-pressed="false"]').first();

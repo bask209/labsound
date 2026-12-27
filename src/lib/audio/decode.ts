@@ -1,7 +1,7 @@
 import { LabSoundError, type DecodedAudio, type SourceDescriptor } from '../../contracts';
 import { parseAiff } from './aiff';
 import { decodeAlac } from './alac';
-import { decodeFlac } from './flac';
+import { decodeFlac, type FlacFrameStats } from './flac';
 import { allocateChannels, guardBytes, rangeFrames, sliceAudio, type DecodeRange, type FileExcerpt, type NativeAudio } from './pcm';
 import { probeLossy, type LossyProbe } from './probe';
 import { probeMp4Audio } from './probe-mp4';
@@ -141,6 +141,30 @@ export async function decodeFileWithinBudget(bytes: Uint8Array, workspaceBytes: 
   return decode(bytes, undefined, (estimate) => requireBudget(workspaceBytes + estimate), signal, inWorker, range);
 }
 
+/** Add the file and PCM hashes to samples decoded by one of the native parsers. */
+async function describeNative<T extends NativeAudio>(bytes: Uint8Array, native: T, signal?: AbortSignal): Promise<T & FileAudio> {
+  guardBytes(bytes.byteLength * 2 + native.channels * native.frames * (native.int ? 8 : 4));
+  const sha = await sha256(bytes);
+  if (signal) checkCancelled(signal);
+  // An excerpt's samples are not the file's samples, so it gets no PCM hash.
+  const pcmSha = native.excerpt ? undefined : await hashIntegers(native, bytes.byteLength);
+  return {
+    ...native,
+    descriptor: { ...native.descriptor as SourceDescriptor, sha256: sha, ...(pcmSha && { pcmSha256: pcmSha }) },
+  };
+}
+
+export type DetailedAudio = FileAudio & { int: Int32Array[]; stats: FlacFrameStats[] };
+
+/** Decode a FLAC of the built-in library. The exact integers double its size, so they are kept only for `detail`. */
+export async function decodeLibraryFlac(bytes: Uint8Array, detail: true): Promise<DetailedAudio>;
+export async function decodeLibraryFlac(bytes: Uint8Array, detail: boolean): Promise<FileAudio>;
+export async function decodeLibraryFlac(bytes: Uint8Array, detail: boolean): Promise<FileAudio> {
+  const audio = await describeNative(bytes, decodeFlac(bytes, { stats: detail }));
+  if (!detail) delete audio.int;
+  return audio;
+}
+
 async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (bytes: number) => void, signal?: AbortSignal, inWorker = false, range?: DecodeRange): Promise<FileAudio> {
   guardBytes(bytes.byteLength);
   checkBytes?.(bytes.byteLength * 2);
@@ -156,17 +180,7 @@ async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (b
   else if (mp4?.codec === 'alac') native = decodeAlac(bytes, mp4, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'wv') native = decodeWavPack(bytes, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'unknown') throw new LabSoundError('E_UNSUPPORTED_FORMAT');
-  if (native) {
-    if (range && !native.excerpt) native = sliceAudio(native, range);
-    guardBytes(bytes.byteLength * 2 + native.channels * native.frames * (native.int ? 8 : 4));
-    const sha = await sha256(bytes);
-    if (signal) checkCancelled(signal);
-    const pcmSha = native.excerpt ? undefined : await hashIntegers(native, bytes.byteLength);
-    return {
-      ...native,
-      descriptor: { ...native.descriptor as SourceDescriptor, sha256: sha, ...(pcmSha && { pcmSha256: pcmSha }) },
-    };
-  }
+  if (native) return describeNative(bytes, range && !native.excerpt ? sliceAudio(native, range) : native, signal);
 
   if (inWorker && (container === 'mp3' || container === 'ogg' || container === 'mp4' || container === 'webm')) {
     throw new LabSoundError('E_UNSUPPORTED_CODEC', { reason: MAIN_THREAD_AUDIO_REASON, container });

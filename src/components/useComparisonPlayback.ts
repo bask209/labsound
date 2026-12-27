@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio } from '../contracts';
 import { PlaybackEngine } from '../lib/playback/engine';
+import { loopExcerpt } from '../lib/playback/loop';
 import { stopAllGeneration } from '../lib/state/audio';
 import { claim, currentOwner, getEngine, onOwnerChange } from '../lib/state/session';
 
@@ -16,8 +17,11 @@ export function useComparisonPlayback<V extends string>(
   owner: string,
   prepared: Prepared<V> | null,
   setError: (code: string | null) => void,
+  /** Repeat a short excerpt until the visitor stops it. */
+  loop = false,
 ) {
   const [now, setNow] = useState<V | null>(null);
+  const [starting, setStarting] = useState(false);
   const latest = useRef(prepared);
   latest.current = prepared;
   const transport = useRef<{
@@ -43,6 +47,7 @@ export function useComparisonPlayback<V extends string>(
     release();
     state.playing = null;
     setNow(null);
+    setStarting(false);
   }
 
   function stop() {
@@ -51,6 +56,7 @@ export function useComparisonPlayback<V extends string>(
     if (currentOwner() === owner) state.engine?.pause();
     state.playing = null;
     setNow(null);
+    setStarting(false);
   }
 
   async function hear(side: V) {
@@ -61,6 +67,7 @@ export function useComparisonPlayback<V extends string>(
     const current = () => state.request === request && latest.current === version && stopAllGeneration() === generation;
     const slot = (key: V) => `${owner}:${key}`;
     setError(null);
+    setStarting(true);
     try {
       const engine = await getEngine();
       if (!current()) return;
@@ -77,6 +84,7 @@ export function useComparisonPlayback<V extends string>(
           await engine.load(slot(key), scoped.audio, gain);
           if (!current()) return;
         }
+        if (loop) loopExcerpt(engine, Object.values<Side>(version).map(({ audio }) => audio));
         state.loaded = version;
       }
       state.unsubscribe?.();
@@ -91,6 +99,8 @@ export function useComparisonPlayback<V extends string>(
       if (!current()) return;
       reset();
       setError((error as { code?: string })?.code ?? 'E_NO_AUDIO_CONTEXT');
+    } finally {
+      if (state.request === request) setStarting(false);
     }
   }
 
@@ -104,5 +114,6 @@ export function useComparisonPlayback<V extends string>(
     if (prepared && state.playing && currentOwner() === owner) void hear(state.playing);
   }, [prepared]);
 
-  return { now, hear, stop, reset };
+  /** `active` covers the moment between a press and its sound: what was pressed must not be replaced under it. */
+  return { now, active: now !== null || starting, hear, stop, reset };
 }
