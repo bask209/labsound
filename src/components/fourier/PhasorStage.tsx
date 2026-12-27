@@ -276,6 +276,6 @@ export function PhasorStage(props: Props) {
   // Redraw on every prop change (amplitudes, hover, selection, depth labels).
   useEffect(() => { draw.current(); });
 
-  return <canvas ref={canvas} class="ff__phasor-canvas" tabIndex={0} role="application"
+  return <canvas ref={canvas} class="ff__phasor-canvas room-key-target" tabIndex={0} role="application"
     aria-label={props.labels.aria} aria-describedby="ff-stage-keys" onKeyDown={(e) => props.onKey(e as unknown as KeyboardEvent)} />;
 }

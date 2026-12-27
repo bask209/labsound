@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { createDeltaSigma } from '../../lib/dsd';
-import { prefersReducedMotion } from '../../lib/state/depth';
+import { animateWhenVisible } from '../fourier/visibleAnimation';
 import { prepCanvas, palette, useRedraw, clamp } from '../spectro/vizkit';
 import '../lossless/formats-viz.css';
 
@@ -35,11 +35,10 @@ export function densityRun(a: number, p: number, order: 1 | 2, n: number, phase0
 
 export default function DensityScope({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const reduce = useMemo(() => prefersReducedMotion(), []);
   const [amp, setAmp] = useState(0.4);
   const [period, setPeriod] = useState(192);
   const [order, setOrder] = useState<1 | 2>(2);
-  const [running, setRunning] = useState(!reduce);
+  const [running, setRunning] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
   const tick = useRedraw(box);
   const offset = useRef(0);
@@ -90,15 +89,19 @@ export default function DensityScope({ locale }: { locale: Locale }) {
   }
 
   useEffect(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    setRunning(!motion.matches);
+    const pause = () => { if (motion.matches) setRunning(false); };
+    motion.addEventListener('change', pause);
+    return () => motion.removeEventListener('change', pause);
+  }, []);
+  useEffect(() => {
     draw();
-    if (!running) return;
-    let raf = 0, last = performance.now();
-    const loop = (now: number) => {
-      offset.current += ((now - last) / 1000) * 90; // 90 bits per second on screen
-      last = now; draw(); raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    if (!running || !cv.current) return;
+    return animateWhenVisible(cv.current, (delta) => {
+      offset.current += (delta / 1000) * 90;
+      draw();
+    });
   }, [run, running, tick, locale]);
 
   /* drag the input wave: vertical = size, horizontal = pitch */
@@ -123,18 +126,19 @@ export default function DensityScope({ locale }: { locale: Locale }) {
   const ones = useMemo(() => { let k = 0; for (let i = AVG; i < AVG + period * 8; i++) k += run.bits[i]; return k / (period * 8); }, [run, period]);
   const realHz = DSD64 / period;
   return (
-    <section class="panel fz fz--dsd" aria-labelledby="fmt-dsd" ref={box}>
+    <section class="panel fz fz--dsd room-key-scope" aria-labelledby="fmt-dsd" ref={box}>
       <h3 id="fmt-dsd">{t('fmt.dsd.title')}</h3>
       <p>{t('fmt.dsd.intro')}</p>
-      <canvas ref={cv} class="fz__canvas" tabIndex={0} role="img" aria-describedby="fmt-dsd-hint"
+      <canvas ref={cv} class="fz__canvas room-key-target" tabIndex={0} role="img" aria-describedby="fmt-dsd-hint fmt-dsd-keys"
         aria-label={t('fmt.dsd.chart', { a: formatFixed(amp, 2, locale), p: period, ones: formatFixed(ones * 100, 1, locale) })}
         onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} onKeyDown={onKey as any} />
       <p class="small fz__hint" id="fmt-dsd-hint">{t('fmt.dsd.hint')}</p>
+      <p class="small room-key-hint" id="fmt-dsd-keys">{t('fmt.dsd.keys')}</p>
       <div class="lw__controls fz__controls">
-        <div class="field"><label for="fmt-dsd-a">{t('fmt.dsd.amp', { a: formatFixed(amp, 2, locale) })}</label>
-          <input id="fmt-dsd-a" type="range" min="0" max="0.5" step="0.01" value={amp} onInput={(e) => setAmp(+(e.target as HTMLInputElement).value)} /></div>
-        <div class="field"><label for="fmt-dsd-p">{t('fmt.dsd.period', { p: period })}</label>
-          <input id="fmt-dsd-p" type="range" min="48" max="768" step="1" value={period} onInput={(e) => setPeriod(+(e.target as HTMLInputElement).value)} /></div>
+        <div class="field"><label for="fmt-dsd-a">{t('fmt.dsd.amp')}</label>
+          <div class="room-range"><input id="fmt-dsd-a" type="range" min="0" max="0.5" step="0.01" value={amp} onInput={(e) => setAmp(+(e.target as HTMLInputElement).value)} /><output for="fmt-dsd-a">{formatFixed(amp, 2, locale)}</output></div></div>
+        <div class="field"><label for="fmt-dsd-p">{t('fmt.dsd.period')}</label>
+          <div class="room-range"><input id="fmt-dsd-p" type="range" min="48" max="768" step="1" value={period} onInput={(e) => setPeriod(+(e.target as HTMLInputElement).value)} /><output for="fmt-dsd-p">{formatNumber(period, locale)}</output></div></div>
         <div class="seg" role="group" aria-label={t('dsd.order')}>
           {([1, 2] as const).map((o) => <button type="button" aria-pressed={order === o} onClick={() => setOrder(o)}>{t(`dsd.order${o}`)}</button>)}
         </div>

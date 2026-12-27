@@ -10,6 +10,7 @@ import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { playLoop, type LoopHandle } from '../../lib/state/synth';
 
+import { animateWhenVisible } from '../fourier/visibleAnimation';
 import { stampRoom } from '../../lib/engagement/progress';
 import RoomOpening, { RoomPlayButton } from './RoomOpening';
 
@@ -108,9 +109,8 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     const ctx = canvas.getContext('2d')!;
     const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     const norm = 1 / (2 / 1.0); // colour scale fixed: ±(two sources at 1 m)
-    let raf = 0; const t0 = performance.now();
-    const frame = (now: number) => {
-      const th = mode === 'pressure' && !reduced ? ((now - t0) / 1400) * 2 * Math.PI : 0;
+    const frame = (elapsed: number) => {
+      const th = (elapsed / 1400) * 2 * Math.PI;
       const cs = Math.cos(th), sn = Math.sin(th);
       const d = img.data;
       for (let n = 0; n < gw * gh; n++) {
@@ -136,10 +136,11 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
       ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(26,11,71,.10)'; ctx.lineWidth = dpr;
       for (let x = 1; x < W; x++) { const px = (x / W) * canvas.width; ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, canvas.height); ctx.stroke(); }
       for (let y = 1; y < H; y++) { const py = (y / H) * canvas.height; ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(canvas.width, py); ctx.stroke(); }
-      if (mode === 'pressure' && !reduced) raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    frame(0);
+    if (mode !== 'pressure' || reduced) return;
+    let elapsed = 0;
+    return animateWhenVisible(canvas, (delta) => { elapsed += delta; frame(elapsed); });
   }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode, paintVersion]);
 
   // Audio: tone at f whose level follows |C| at the listener (fixed mapping, never normalised).
@@ -189,10 +190,10 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     setPos((p) => ({ ...p, [k]: { x: Math.max(0.1, Math.min(W - 0.1, p[k].x + d[0])), y: Math.max(0.1, Math.min(H - 0.1, p[k].y + d[1])) } }));
   };
   const handle = (k: Key, label: string) => (
-    <button type="button" class={`if__h if__h--${k}`}
+    <button type="button" class={`if__h if__h--${k} room-key-target`}
       // CSSOM, not a style attribute: the strict CSP blocks server-rendered style attributes
       ref={(el) => { if (el) { el.style.left = `${(pos[k].x / W) * 100}%`; el.style.top = `${(pos[k].y / H) * 100}%`; } }}
-      aria-label={`${label}: ${formatFixed(pos[k].x, 1, locale)} m, ${formatFixed(pos[k].y, 1, locale)} m. ${t('field.moveHint')}`}
+      aria-label={`${label}: ${formatFixed(pos[k].x, 1, locale)} m, ${formatFixed(pos[k].y, 1, locale)} m`} aria-describedby="if-keys"
       onPointerDown={onDown(k)} onKeyDown={onKey(k)}>
       <span aria-hidden="true">{k === 'ear' ? '◉' : k === 's1' ? '1' : '2'}</span>
     </button>
@@ -201,12 +202,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
 
   return (
     <div class="if__opening">
-      <RoomOpening locale={locale} question={t('engRoomsA.wQuestion')} correct="yes"
+      <RoomOpening locale={locale} question={t('engRoomsA.wQuestion')} nextAction={t('engRoomsA.wNext')} correct="yes"
         options={[{ id: 'yes', label: t('engRoomsA.wYes') }, { id: 'no', label: t('engRoomsA.wNo') }]}
         reveal={quietDip === undefined ? undefined : quietDip === Infinity
           ? t('engRoomsA.wSilent') : t('engRoomsA.wReveal', { dip: formatFixed(quietDip, 0, locale) })}
         action={<RoomPlayButton play={t('engRoomsA.wPlay')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
-        <div class="if">
+        <div class="if room-key-scope">
           <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />
             {handle('s1', t('field.source1'))}
@@ -216,6 +217,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
           </div>
           <div class="if__side">
             <p class="small if__try">{t('engRoomsA.wTry')}</p>
+            <p class="small room-key-hint" id="if-keys">{t('field.moveHint')}</p>
             <div class="cluster">
               {error && <p role="alert">{t('errors.E_NO_AUDIO_CONTEXT')}</p>}
               <div class="seg" role="group" aria-label={t('field.view')}>
@@ -223,11 +225,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
                 <button type="button" aria-pressed={mode === 'level'} onClick={() => setMode('level')}>{t('field.level')}</button>
               </div>
             </div>
-            <label class="field"><span class="label">{t('waves.frequency')}: <output>{formatNumber(f, locale)} Hz · λ = {formatFixed(lambda, 2, locale)} m</output></span>
-              <input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /></label>
+            <label class="field"><span class="label">{t('waves.frequency')}</span>
+              <span class="room-range"><input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /><output>{formatNumber(f, locale)} Hz</output></span></label>
+            <p class="small" data-depth-min="understand">λ = {formatFixed(lambda, 2, locale)} m</p>
             <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
             <dl class="readouts" aria-live="polite">
-              <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m = {formatFixed(dCycles, 2, locale)} λ</dd></div>
+              <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m<span data-depth-min="understand"> = {formatFixed(dCycles, 2, locale)} λ</span></dd></div>
               <div><dt>{t('field.atEar')}</dt><dd>{formatFixed(dip, 1, locale)} dB</dd><dd>{verdict}</dd></div>
             </dl>
           </div>

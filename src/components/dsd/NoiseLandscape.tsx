@@ -136,9 +136,9 @@ export default function NoiseLandscape({ locale }: { locale: Locale }) {
           </select>
         </label>
         <label class="field">{text.frequency}
-          <input type="range" min={0} max={data.frequency.length - 1} value={band}
+          <span class="room-range"><input type="range" min={0} max={data.frequency.length - 1} value={band}
             aria-valuetext={`${formatFixed(data.frequency[band], 2, locale)} Hz`}
-            onInput={(e) => select([order, e.currentTarget.valueAsNumber])} />
+            onInput={(e) => select([order, e.currentTarget.valueAsNumber])} /><output>{formatFixed(data.frequency[band], 2, locale)} Hz</output></span>
         </label>
         <button type="button" class="btn btn--small" onClick={() => downloadText('labsound-dsd64-noise-shaping.csv', noiseCsv(data), 'text/csv')}>
           {text.csv}</button>

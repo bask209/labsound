@@ -66,7 +66,7 @@ export default function DftLab({ locale }: { locale: Locale }) {
       <div class="dft__controls">
         <div class="field">
           <label for="dft-f">{t('fourier.dftFreq')}</label>
-          <div class="ff__row"><input id="dft-f" type="range" min={100} max={4000} step={0.5} value={s.freq} onInput={(e) => setS({ ...s, freq: +(e.target as HTMLInputElement).value })} /><output for="dft-f">{formatFixed(s.freq, 2, locale)} Hz</output></div>
+          <div class="room-range"><input id="dft-f" type="range" min={100} max={4000} step={0.5} value={s.freq} onInput={(e) => setS({ ...s, freq: +(e.target as HTMLInputElement).value })} /><output for="dft-f">{formatFixed(s.freq, 2, locale)} Hz</output></div>
         </div>
         {atLeast(depth, 'understand') && <div class="field">
           <label for="dft-w">{t('fourier.dftWindow')}</label>

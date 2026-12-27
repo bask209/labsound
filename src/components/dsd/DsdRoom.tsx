@@ -169,10 +169,10 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <h3 id="dsd-micro">{t('dsd.microTitle')}</h3>
         <p>{t('dsd.microIntro')}</p>
         <div class="lw__controls">
-          <div class="field"><label for="dsd-zoom">{t('dsd.zoom', { n: ZOOMS[zoom].toLocaleString(locale), us: fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0) })}</label>
-            <input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /></div>
-          <div class="field"><label for="dsd-pos">{t('dsd.pos', { us: fmt(posUs, 0) })}</label>
-            <input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /></div>
+          <div class="field"><label for="dsd-zoom">{t('dsd.zoom')}</label>
+            <div class="room-range"><input id="dsd-zoom" type="range" min="0" max={ZOOMS.length - 1} step="1" value={zoom} aria-valuetext={`${ZOOMS[zoom]} bits`} onInput={(e) => setZoom(+(e.target as HTMLInputElement).value)} /><output for="dsd-zoom">{ZOOMS[zoom].toLocaleString(locale)} · {fmt((ZOOMS[zoom] / 2822400) * 1e6, ZOOMS[zoom] < 512 ? 1 : 0)} µs</output></div></div>
+          <div class="field"><label for="dsd-pos">{t('dsd.pos')}</label>
+            <div class="room-range"><input id="dsd-pos" type="range" min="0" max="1000" step="10" value={posUs} aria-valuetext={`${posUs} µs`} onInput={(e) => setPosUs(+(e.target as HTMLInputElement).value)} /><output for="dsd-pos">{fmt(posUs, 0)} µs</output></div></div>
         </div>
         <canvas ref={micro} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.microChart')} />
         <p class="small"><span class="k k--a">{t('dsd.legendBits')}</span> · <span class="k k--b">{t('dsd.legendDensity')}</span></p>
@@ -186,7 +186,7 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <canvas ref={specCv} class="ff__plot dsd__plot" role="img" aria-label={t('dsd.noiseChart')} />
         <p class="small"><span class="k k--c">{t('dsd.legendAudible')}</span></p>
         <p aria-live="polite" data-testid="dsd-rise"><strong>{spec ? t('dsd.rise', { db: fmt(spec.rise, 1) }) : t('loudness.warMeasuring')}</strong></p>
-        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.noiseMethod')}</p>
+        <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.noiseMethod')}</p>
       </section>
 
       <NoiseLandscape locale={locale} />
@@ -195,8 +195,8 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         <h3 id="dsd-make">{t('dsd.makeTitle')}</h3>
         <p>{t('dsd.makeIntro')}</p>
         <div class="lw__controls">
-          <div class="field"><label for="dsd-lvl">{t('dsd.level', { x: fmt(lvl, 2) })}</label>
-            <input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /></div>
+          <div class="field"><label for="dsd-lvl">{t('dsd.level')}</label>
+            <div class="room-range"><input id="dsd-lvl" type="range" min="-0.5" max="0.5" step="0.05" value={lvl} aria-valuetext={fmt(lvl, 2)} onInput={(e) => setLvl(+(e.target as HTMLInputElement).value)} /><output for="dsd-lvl">{fmt(lvl, 2)}</output></div></div>
           <fieldset class="dv__bits"><legend>{t('dsd.order')}</legend>
             {([1, 2] as const).map((o) => <label><input type="radio" name="dsd-order" checked={order === o} onChange={() => setOrder(o)} /> {t(`dsd.order${o}`)}</label>)}</fieldset>
         </div>
@@ -342,7 +342,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
           <div><dt>{t('dsd.fOut')}</dt><dd>{fmt(PCM_RATE / 1000, 1)} kHz · {fmt(res.ms / 1000, 2)} s</dd></div>
           <div><dt>{t('dsd.fMatch')}</dt><dd>{res.matchDb >= 0 ? '+' : '−'}{fmt(Math.abs(res.matchDb), 1)} dB</dd></div>
         </dl>
-        <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.listenMethod')}</p>
+        <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('dsd.listenMethod')}</p>
       </>}
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>

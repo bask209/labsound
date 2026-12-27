@@ -54,7 +54,7 @@ it('the visual clock advances in slow motion, clamps gaps and stops when paused'
   clock.play();
   now = 40; frames.shift()!(now);
   expect(clock.t).toBeCloseTo(0.01, 12);
-  now = 10_040; frames.shift()!(now); // a hidden tab: at most 50 ms of motion
+  now = 10_040; frames.shift()!(now); // A stalled frame advances at most 50 ms.
   expect(clock.t).toBeCloseTo(0.01 + 0.05 * 0.25, 12);
   clock.pause();
   expect(frames).toHaveLength(1);
@@ -62,4 +62,32 @@ it('the visual clock advances in slow motion, clamps gaps and stops when paused'
   expect(clock.t).toBeCloseTo(0.0225, 12);
   clock.set(1.5);
   expect(seen.at(-1)).toBe(1.5);
+});
+
+it('the visual clock cancels invisible frames and preserves manual pause', () => {
+  let now = 0;
+  let nextId = 0;
+  const frames = new Map<number, FrameRequestCallback>();
+  const clock = createClock({
+    visible: false, running: true, now: () => now,
+    raf: (callback) => { frames.set(++nextId, callback); return nextId; },
+    caf: (id) => { frames.delete(id); },
+  });
+  clock.subscribe(() => {});
+  expect(frames.size).toBe(0);
+  clock.setVisible(true);
+  expect(frames.size).toBe(1);
+  clock.setVisible(false);
+  expect(frames.size).toBe(0);
+  expect(clock.running).toBe(true);
+  now = 60_000;
+  clock.setVisible(true);
+  const [id, frame] = [...frames][0];
+  frames.delete(id);
+  frame(now + 16);
+  expect(clock.t).toBe(0);
+  clock.pause();
+  clock.setVisible(false);
+  clock.setVisible(true);
+  expect(frames.size).toBe(0);
 });
