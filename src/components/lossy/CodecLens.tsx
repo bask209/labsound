@@ -146,21 +146,22 @@ export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, 
   const ix = rungs.findIndex((r) => r.id === current);
 
   return (
-    <section class="panel fz" aria-labelledby="fmt-lossy" ref={box}>
+    <section class="panel fz room-key-scope" aria-labelledby="fmt-lossy" ref={box}>
       <h3 id="fmt-lossy">{t('fmt.lossy.title')}</h3>
       <p>{t('fmt.lossy.intro')}</p>
       <div class="fz__rate">
-        <label for="fmt-rate"><strong>{t('fmt.lossy.rate', { name: rungs[ix]?.label ?? '', kbps: formatNumber(rungs[ix]?.kbps ?? 0, locale) })}</strong></label>
-        <input id="fmt-rate" type="range" min={0} max={rungs.length - 1} step={1} value={Math.max(0, ix)}
-          aria-valuetext={rungs[ix] ? `${rungs[ix].label}, ${rungs[ix].kbps} kbps` : ''} onChange={(e) => onRung(rungs[+(e.target as HTMLInputElement).value].id)} />
-        <div class="fz__ticks">{rungs.map((r) => <button type="button" aria-pressed={r.id === current} onClick={() => onRung(r.id)}>{formatNumber(r.kbps, locale)}</button>)}</div>
+        <label for="fmt-rate"><strong>{t('fmt.lossy.rate', { name: rungs[ix]?.label ?? '' })}</strong></label>
+        <div class="room-range"><input id="fmt-rate" type="range" min={0} max={rungs.length - 1} step={1} value={Math.max(0, ix)}
+          aria-valuetext={rungs[ix] ? `${rungs[ix].label}, ${rungs[ix].kbps} kbps` : ''} onChange={(e) => onRung(rungs[+(e.target as HTMLInputElement).value].id)} /><output for="fmt-rate">{formatNumber(rungs[ix]?.kbps ?? 0, locale)} kbps</output></div>
+        <div class="fz__ticks">{rungs.map((r) => <button type="button" aria-pressed={r.id === current} onClick={() => onRung(r.id)}>{r.label}</button>)}</div>
       </div>
-      <canvas ref={strip} class="fz__canvas fz__time" tabIndex={0} role="slider" aria-label={t('fmt.lossy.when')}
+      <canvas ref={strip} class="fz__canvas fz__time room-key-target" tabIndex={0} role="slider" aria-label={t('fmt.lossy.when')} aria-describedby="fmt-lossy-strip-keys"
         aria-valuemin={0} aria-valuemax={Math.round(dur * 10) / 10} aria-valuenow={Math.round(time * 10) / 10} aria-valuetext={`${formatFixed(time, 1, locale)} s`}
         onPointerDown={(e) => { drag.current = true; (e.currentTarget as Element).setPointerCapture?.((e as PointerEvent).pointerId); scrub(e as PointerEvent); }}
         onPointerMove={(e) => drag.current && scrub(e as PointerEvent)} onPointerUp={() => { drag.current = false; }}
         onKeyDown={(e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); setTime((v) => clamp(v + d * (e.shiftKey ? 1 : 0.1), 0, dur)); } }} />
       <p class="small fz__hint">{t('fmt.lossy.stripNote')}</p>
+      <p class="small room-key-hint" id="fmt-lossy-strip-keys">{t('fmt.lossy.stripKeys')}</p>
       <canvas ref={main} class="fz__canvas fz__canvas--pan" role="img"
         aria-label={t('fmt.lossy.chart', { time: formatFixed(time, 1, locale), pct: formatFixed(stats.droppedShare * 100, 0, locale) })}
         onPointerMove={(e) => { const g = geom.current; if (!g) return; const r = main.current!.getBoundingClientRect(); const px = (e as PointerEvent).clientX - r.left; setProbe(px < g.x0 || px > g.x1 ? null : g.inv(px)); }}
@@ -169,7 +170,7 @@ export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, 
       <p class="readout-line" aria-live="polite">{probe != null && at > 0
         ? t('fmt.lossy.probe', { freq: formatNumber(Math.round(A.freqs[at]), locale), note: note ? note.name : '—', a: formatFixed(A.db[at], 1, locale), b: formatFixed(B.db[at], 1, locale), m: formatFixed(mask[at], 1, locale) })
         : t('fmt.lossy.summary', { time: formatFixed(time, 1, locale), pct: formatFixed(stats.droppedShare * 100, 0, locale), cutoff: stats.cutoffHz ? formatFixed(stats.cutoffHz / 1000, 1, locale) : '—' })}</p>
-      <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('fmt.lossy.method')} <span class="evidence" data-e="inferred">{t('common.illustrative')}</span> {t('fmt.lossy.maskNote')}</p>
+      <p class="small"><span data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('fmt.lossy.method')} </span><span class="evidence" data-e="inferred">{t('common.illustrative')}</span> {t('fmt.lossy.maskNote')}</p>
     </section>
   );
 }
