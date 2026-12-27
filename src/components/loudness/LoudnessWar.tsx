@@ -194,9 +194,9 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
       <div class="lw__controls">
         <div class="field"><label for="lw-clip">{t('samples.choose')}</label>
           <select id="lw-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
-        <div class="field lw__drive"><label for="lw-drive">{t('loudness.warDrive', { db: formatFixed(pending, 0, locale) })}</label>
-          <input id="lw-drive" type="range" min="0" max="18" step="1" value={pending} aria-valuetext={`${formatFixed(pending, 0, locale)} dB`}
-            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setDrive(+(e.target as HTMLInputElement).value)} /></div>
+        <div class="field lw__drive"><label for="lw-drive">{t('loudness.warDrive')}</label>
+          <div class="room-range"><input id="lw-drive" type="range" min="0" max="18" step="1" value={pending} aria-valuetext={`${formatFixed(pending, 0, locale)} dB`}
+            onInput={(e) => setPending(+(e.target as HTMLInputElement).value)} onChange={(e) => setDrive(+(e.target as HTMLInputElement).value)} /><output for="lw-drive">{formatFixed(pending, 0, locale)} dB</output></div></div>
         <label class="lw__switch"><input type="checkbox" role="switch" aria-describedby="lw-norm-hint" checked={norm} onChange={(e) => setNorm((e.target as HTMLInputElement).checked)} /> <span>{t('loudness.warNorm')}</span></label>
       </div>
       <p class="small lw__hint" id="lw-norm-hint">{t('loudness.warNormHint')} {t('loudness.warDragHint')}</p>
@@ -215,7 +215,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
             : <p class="lw__big">{t('loudness.warNoMatch')}</p>)
           : gap !== null && <p class="lw__big">{t('loudness.warGap', { gap: formatFixed(gap, 1, locale) })}</p>}
         {!busy && gains.att > 0.05 && <p class="small">{t('loudness.warCeiling', { db: formatFixed(gains.att, 1, locale) })}</p>}
-        {master && <p class="small"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.warMethod', { factor: truePeakOversamplingFactor(rate) })}</p>}
+        {master && <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.warMethod', { factor: truePeakOversamplingFactor(rate) })}</p>}
       </div>
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
