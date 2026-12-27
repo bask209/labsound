@@ -288,3 +288,45 @@ describe('output peak protection (Astra 6.3 audit N2)', () => {
     await engine.dispose();
   });
 });
+
+it('waits for the ramp acknowledgement before replacing a game slot', async () => {
+  setupNavigator();
+  const engine = await PlaybackEngine.create();
+  await engine.load('S1', source());
+  await engine.play();
+  const worklet = Worklet.latest!;
+  const stopped = engine.stopRamped();
+  const command = worklet.commands.at(-1)!;
+  expect(command.type).toBe('stop-ramped');
+  const replacement = engine.load('S1', source());
+  await Promise.resolve();
+  expect(worklet.commands.at(-1)).toBe(command);
+  worklet.port.onmessage!({ data: { type: 'stopped', revision: command.revision } });
+  await stopped;
+  await replacement;
+  expect(worklet.commands.at(-1)).toMatchObject({ type: 'load', slot: 'S1' });
+  await engine.dispose();
+});
+
+it('gives up on the ramp when the output never acknowledges it', async () => {
+  setupNavigator();
+  const engine = await PlaybackEngine.create();
+  await engine.load('S1', source());
+  await engine.play();
+  await engine.stopRamped();
+  expect(Worklet.latest!.commands.at(-1)!.type).toBe('stop');
+  await engine.dispose();
+});
+
+it('does not start a resumed context after the caller loses ownership', async () => {
+  setupNavigator();
+  const engine = await PlaybackEngine.create();
+  await engine.load('clip-1-A', source());
+  Context.latest.state = 'suspended';
+  let owns = true;
+  const pending = engine.play(() => owns);
+  owns = false;
+  await pending;
+  expect(Worklet.latest!.commands.some(({ type }) => type === 'play')).toBe(false);
+  await engine.dispose();
+});
