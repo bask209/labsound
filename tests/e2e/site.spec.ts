@@ -2158,7 +2158,8 @@ test.describe('A7 release blockers (Opus)', () => {
     await page.getByRole('button', { name: 'Clear all files' }).click();
     await expect(page.locator('.abx')).toHaveCount(0);
     await expect(page.locator('[data-stop-all]')).toBeHidden();
-    expect(await page.evaluate(() => sessionStorage.getItem('labsound.abx.resume'))).toBeNull();
+    // WebKit can return the removed value for a few more milliseconds.
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('labsound.abx.resume')), { timeout: 2_000 }).toBeNull();
     // a different layout (mono) plays straight away: the four stereo slots are gone
     await page.locator('.lab input[type=file]').first().setInputFiles({ name: 'mono.wav', mimeType: 'audio/wav', buffer: noiseWav(2, 1) });
     const play = page.locator('.lab .clip-player__play').first();
