@@ -117,8 +117,8 @@ export class AnalysisClient {
     return this.#request({ op: 'decode', payload: { bytes, workspaceBytes: options.workspaceBytes, range: options.range } }, options);
   }
 
-  stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: AnalysisOptions = {}): Promise<AnalysisResult<'stft'>> {
-    return this.#request({ op: 'stft', payload: { input, sampleRate, config: { ...config } } }, options);
+  stft(input: Float32Array, sampleRate: number, config: AnalysisConfig, options: AnalysisOptions & { landmarks?: boolean } = {}): Promise<AnalysisResult<'stft'>> {
+    return this.#request({ op: 'stft', payload: { input, sampleRate, config: { ...config }, landmarks: options.landmarks } }, options);
   }
 
   async displayStft(input: Float32Array, sampleRate: number, config: AnalysisConfig, preference: DisplayPreference,

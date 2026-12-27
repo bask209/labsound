@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Spectrogram } from '../../src/contracts';
 import { stft } from '../../src/lib/dsp/stft';
-import { findLandmarks, heightGrid, hzAt, nearestNote, uAt, frameSlice } from '../../src/components/spectro/landmarks';
+import { findLandmarks } from '../../src/components/spectro/findLandmarks';
+import { heightGrid, hzAt, nearestNote, uAt, frameSlice } from '../../src/components/spectro/landmarks';
 import { noteLabel, regionPeak, tourSteps } from '../../src/components/spectro/SpectroExplorer';
 import { clampSel, measuredSnr } from '../../src/components/lossless/PcmStaircase';
 import { bestK, predictAt, riceCode, zigzag } from '../../src/components/lossless/PredictionLens';

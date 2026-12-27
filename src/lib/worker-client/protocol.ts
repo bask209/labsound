@@ -9,6 +9,7 @@ import type { DiagnosticReport } from '../gpu/diagnostic';
 import type { DisplayRequest, DisplayResult, DisplayStatusRequest } from '../gpu/display';
 import type { BackendEvidence } from '../gpu/select';
 import type { AveragedSpectrum } from '../dsp/avgspec';
+import type { Landmarks } from '../../components/spectro/findLandmarks';
 import type { measureLoudness } from '../loudness/bs1770';
 
 export const ANALYSIS_VERSION = 1;
@@ -21,7 +22,7 @@ export interface PlaybackRender { rendered: Float32Array[]; report: LoudnessRepo
 
 interface Operations {
   decode: { payload: { bytes: Uint8Array; workspaceBytes?: number; range?: DecodeRange }; result: FileAudio };
-  stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig }; result: Spectrogram };
+  stft: { payload: { input: Float32Array; sampleRate: number; config: AnalysisConfig; landmarks?: boolean }; result: Spectrogram & { landmarks?: Landmarks } };
   displayStft: { payload: DisplayRequest; result: DisplayResult };
   gpuDiagnostic: { payload: null; result: DiagnosticReport };
   displayStatus: { payload: DisplayStatusRequest; result: BackendEvidence };

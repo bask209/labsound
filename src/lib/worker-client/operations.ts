@@ -81,9 +81,15 @@ export async function runAnalysis(
         : await decodeFileWithinBudget(bytes, (workspaceBytes ?? 0) + (inWorker ? bytes.byteLength : 0), signal, inWorker, range);
       break;
     }
-    case 'stft':
-      result = await stftInChunks(task.payload, checkpoint);
+    case 'stft': {
+      const spectrogram = await stftInChunks(task.payload, checkpoint);
+      if (task.payload.landmarks) {
+        const { findLandmarks } = await import('../../components/spectro/findLandmarks');
+        checkCancelled(signal);
+        result = { ...spectrogram, landmarks: findLandmarks(spectrogram) };
+      } else result = spectrogram;
       break;
+    }
     case 'displayStft': {
       const { displayStft } = await import('../gpu/display');
       result = await displayStft(task.payload, signal, () => stftInChunks(task.payload, checkpoint));
