@@ -58,6 +58,7 @@ for (const route of ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonor
     test(`${route} fits the meter values and units at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(route);
+      await page.locator('.depth-switch').getByRole('button', { name: route.startsWith('/es') ? 'Comprende' : 'Understand' }).click();
       const cards = page.locator('.ld__meters > div');
       await expect(cards).toHaveCount(8);
       await expect(cards.locator('dd')).toHaveText([

@@ -35,7 +35,7 @@ async function checkAxe(page: Page, region?: string) {
 test('axe WCAG 2.2 AA with examples opened, loading and failed', async ({ page }) => {
   let fail!: () => void;
   const held = new Promise<void>((resolve) => { fail = resolve; });
-  await page.route(/\/audio\/[^/]+\/[^/]+\.(?:flac|mp3)$/, async (route) => {
+  await page.route(/\/audio\/[^/]+\/[^/]+\.(?:flac|mp3)(?:\?|$)/, async (route) => {
     await held;
     await route.fulfill({ status: 503 });
   });

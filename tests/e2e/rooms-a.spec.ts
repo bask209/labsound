@@ -91,6 +91,8 @@ async function playThenStopAtSamePoint(page: Page) {
 test('Waves reveals cancellation and awards one stamp, with stable playback', async ({ page }) => {
   await open(page, 'waves');
   await page.locator('.predict__opt').first().click();
+  await expect(page.locator('.predict__hint')).toContainText('move the listener until you find a quieter spot');
+  await expect(reveal(page)).toHaveCount(0);
   await playThenStopAtSamePoint(page);
   expect(await passport(page, 'waves')).toBeNull();
   await action(page).click();
@@ -148,7 +150,10 @@ test('Microscope folds 5 kHz to 3 kHz at 8 kHz sampling', async ({ page }) => {
 
 test('Stereo earns the stamp by moving the sound', async ({ page }) => {
   await open(page, 'stereo');
+  await page.locator('.predict__opt').first().click();
+  await expect(page.locator('.predict__hint')).toContainText('move Balance away from the centre');
   await playThenStopAtSamePoint(page);
+  await expect(reveal(page)).toHaveCount(0);
   expect(await passport(page, 'stereo')).toBeNull();
   await action(page).click();
   await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
@@ -341,4 +346,23 @@ test('Stamp toast: shows the count and the next room, can be dismissed, and Muse
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
   await toast.getByRole('button', { name: 'Dismiss' }).click();
   await expect(toast).toHaveCount(0);
+});
+
+test('Frequency receives its measured tour landmarks in the worker spectrum reply', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', ({ data }) => {
+          if (data.type === 'result' && data.result?.db instanceof Float32Array && data.result.landmarks) {
+            document.documentElement.dataset.spectrumLandmarks = 'received';
+          }
+        });
+      }
+    };
+  });
+  await open(page, 'frequency');
+  await expect(page.locator('html')).toHaveAttribute('data-spectrum-landmarks', 'received', { timeout: 60_000 });
+  await expect(page.locator('.sx__map')).toBeVisible();
 });
