@@ -24,6 +24,8 @@ export function useComparisonPlayback<V extends string>(
   const [starting, setStarting] = useState(false);
   const latest = useRef(prepared);
   latest.current = prepared;
+  const repeat = useRef(loop);
+  repeat.current = loop;
   const transport = useRef<{
     engine?: PlaybackEngine;
     loaded?: Prepared<V>;
@@ -59,18 +61,21 @@ export function useComparisonPlayback<V extends string>(
     setStarting(false);
   }
 
-  async function hear(side: V) {
-    const version = prepared;
+  async function hear(side: V): Promise<void> {
+    const version = latest.current;
     if (!version) return;
     const request = ++state.request;
     const generation = stopAllGeneration();
-    const current = () => state.request === request && latest.current === version && stopAllGeneration() === generation;
+    const wanted = () => state.request === request && stopAllGeneration() === generation;
+    const current = () => wanted() && latest.current === version;
+    // The whole recording can replace its first seconds just as the visitor presses: the press then plays that.
+    const superseded = () => { if (wanted() && latest.current) return hear(side); };
     const slot = (key: V) => `${owner}:${key}`;
     setError(null);
     setStarting(true);
     try {
       const engine = await getEngine();
-      if (!current()) return;
+      if (!current()) return superseded();
       state.engine = engine;
       if (claim(owner) || state.loaded !== version) {
         state.unsubscribe?.();
@@ -82,9 +87,9 @@ export function useComparisonPlayback<V extends string>(
           const scoped = PlaybackEngine.scopeSource(audio, () => {});
           state.releases.push(scoped.release);
           await engine.load(slot(key), scoped.audio, gain);
-          if (!current()) return;
+          if (!current()) return superseded();
         }
-        if (loop) loopExcerpt(engine, Object.values<Side>(version).map(({ audio }) => audio));
+        if (repeat.current) loopExcerpt(engine, Object.values<Side>(version).map(({ audio }) => audio));
         state.loaded = version;
       }
       state.unsubscribe?.();

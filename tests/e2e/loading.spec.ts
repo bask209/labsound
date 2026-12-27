@@ -344,3 +344,31 @@ test('library recordings are fetched with the manifest checksum in their URL', a
   await page.goto('/en/museum/lossy');
   expect(new URL((await pending).url()).searchParams.get('v')).toBe(encoded.sha256);
 });
+
+test('hardware: Play pressed just as the whole recording replaces its first seconds still plays', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Native = window.Worker;
+    let measured = 0;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        if (!String(url).includes('volume.worker')) return;
+        this.addEventListener('message', () => {
+          if (++measured !== 2) return; // the first result is the short excerpt, the second the whole recording
+          // After the new pair has rendered, before the passive effect that puts it in place.
+          setTimeout(() => {
+            const play = document.querySelector<HTMLButtonElement>('.dv button[aria-pressed].btn--solid')!;
+            (window as any).pressedReady = !play.disabled;
+            play.click();
+          }, 0);
+        });
+      }
+    };
+  });
+  await page.goto('/en/museum/hardware');
+  const exhibit = page.locator('.dv');
+  await exhibit.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => (window as any).pressedReady), { timeout: 30_000 }).toBe(true);
+  await expect(exhibit.locator('button[aria-pressed].btn--solid').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(exhibit.getByRole('alert')).toHaveCount(0);
+});
