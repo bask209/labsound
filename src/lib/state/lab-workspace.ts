@@ -14,7 +14,14 @@ export interface LabItem {
   referenceEligible?: boolean;
   from?: string;
   made?: string;
+  /** The user's file, kept while it is too long to open whole, so part of it can be opened instead. */
+  file?: File;
+  /** The item this one was cut from. */
+  excerptOf?: string;
 }
+
+/** `held` keeps the current pair while listening; it ends when another item is selected. */
+export interface LabPicks { a: string; b: string; held?: boolean }
 
 export interface LabWorkspace { items: LabItem[]; selected: string | null }
 
@@ -74,6 +81,24 @@ export function labComparisonPair(current: LabItem | undefined, ready: LabItem[]
     }
   }
   return ready.length === 2 && ready[0].referenceEligible !== false ? [ready[0], ready[1]] : null;
+}
+
+/** The pair under comparison: the visitor's choice, else the usual pair, else the first and the last of several files. */
+export function labPair(current: LabItem | undefined, ready: LabItem[], picks: LabPicks | null): [LabItem, LabItem] | null {
+  const find = (key?: string) => ready.find((item) => item.key === key);
+  const a = find(picks?.a), b = find(picks?.b);
+  if (a && b && a !== b && a.referenceEligible !== false) return [a, b];
+  // A recording and its own excerpt are not two versions.
+  const versions = (x: LabItem, y: LabItem) => {
+    const origin = find(y.from) ?? y;
+    return x.excerptOf !== y.key && origin.excerptOf !== x.key && x !== y;
+  };
+  const usual = labComparisonPair(current, ready);
+  if (usual) return versions(...usual) ? usual : null;
+  if (ready.length < 3) return null;
+  const first = ready.find((item) => item.referenceEligible !== false);
+  const last = first && ready.findLast((item) => versions(first, item));
+  return first && last ? [first, last] : null;
 }
 
 export function labComparisonError(code: string): string {
