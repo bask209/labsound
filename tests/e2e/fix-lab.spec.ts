@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { wavPair } from './audio-harness/wav-pair';
+import { holdIsland } from './audio-harness/hold-island';
 
 const wav = (name: string, buffer: Buffer) => ({ name, mimeType: 'audio/wav', buffer });
 
@@ -538,4 +539,23 @@ test('Lab: a second file that finishes loading does not take the visitor away fr
   }));
   await expect(page.getByTestId('pair-verdict')).toContainText('Same audio', { timeout: 60_000 });
   await expect(page.getByRole('tab', { name: 'Provenance' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Audio Lab opens a file chosen before its island hydrates', async ({ page }) => {
+  const [a] = wavPair();
+  const release = await holdIsland(page, 'AudioLab');
+  try {
+    await page.goto('/en/lab', { waitUntil: 'domcontentloaded' });
+    const picker = page.locator('astro-island[ssr] .lab input[type=file]');
+    await expect(picker).toHaveCount(1);
+    const choosing = page.waitForEvent('filechooser');
+    await page.locator('.lab__open').click();
+    await (await choosing).setFiles(wav('early-lab.wav', a));
+    await expect(page.getByText('early-lab.wav', { exact: true })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  const decoded = page.locator('.lab__list li').filter({ hasText: 'early-lab.wav' });
+  await expect(decoded).toContainText('PCM');
+  await expect(page.locator('.lab__wf-grid .wf--files')).toHaveAttribute('aria-pressed', 'true');
 });

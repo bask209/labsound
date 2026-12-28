@@ -148,7 +148,7 @@ export default function QuickCompare({ locale, headingLevel = 2 }: { locale: Loc
   function enqueue(side: Side) {
     const intent = { side, generation: stopAllGeneration() };
     pending.current = intent;
-    registerSound(owner, cancel);
+    registerSound(owner, cancel, { pending: true });
     setWanted(intent);
     setVisible(true);
   }

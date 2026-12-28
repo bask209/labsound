@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { wavPair } from './audio-harness/wav-pair';
+import { holdIsland } from './audio-harness/hold-island';
 
 /** Guided ABX flow (ux/abx): stepper, lit pads, timeline, scoped shortcuts, results chart, refusal help. */
 async function toTrial(page: Page, path = '/en/challenges/abx') {
@@ -328,4 +329,44 @@ test('Discard this test deletes the unfinished run, its key and the pointer now 
   await expect.poll(() => runRecord(page, id)).toBeNull();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Continue your blind test' })).toHaveCount(0);
+});
+
+test('ABX accepts both files chosen before its island hydrates', async ({ page }) => {
+  const [a, b] = wavPair();
+  const release = await holdIsland(page, 'AbxTest');
+  try {
+    await page.goto('/en/challenges/abx', { waitUntil: 'domcontentloaded' });
+    await page.locator('astro-island[ssr] .abx-src__early summary').click();
+    for (const [slot, buffer] of [['A', a], ['B', b]] as const) {
+      const choosing = page.waitForEvent('filechooser');
+      await page.locator('.abx-file-source .abx-drop label').filter({ has: page.getByLabel(`File for ${slot}`) }).click();
+      await (await choosing).setFiles({ name: `early-${slot}.wav`, mimeType: 'audio/wav', buffer });
+    }
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('button', { name: 'Your own two files' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('early-A.wav', { exact: false })).toBeVisible();
+  await expect(page.getByText('early-B.wav', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load and check' })).toBeEnabled();
+});
+
+test('audio in a second tab pauses the current ABX trial without changing it', async ({ page, context }) => {
+  // Keep native background-tab pausing from masking a broken cross-tab message.
+  await context.addInitScript(() => Object.defineProperty(document, 'hidden', { get: () => false }));
+  await toTrial(page);
+  const a = page.getByRole('button', { name: 'Play A' });
+  await a.click();
+  await expect(a).toHaveAttribute('aria-pressed', 'true');
+
+  const other = await context.newPage();
+  await other.goto('/en/challenges/frequency-hunter');
+  await other.locator('.game').getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(a).toHaveAttribute('aria-pressed', 'true');
+  await other.locator('[data-game=pitch] .cluster button').first().click();
+  await expect(a).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('heading', { name: 'Trial 1 of 10' })).toBeVisible();
+  await expect(page.locator('.abx-trial__count')).toContainText('0 answered');
+  await a.click();
+  await expect(a).toHaveAttribute('aria-pressed', 'true');
 });

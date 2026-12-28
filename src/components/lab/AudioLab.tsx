@@ -159,7 +159,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const autoLoad = useRef(false);
   /** Set when a visitor adds files: the first results are brought into view once. */
   const reveal = useRef<{ y: number } | null>(null);
-  useEffect(() => { const p = takePreset('lab'); if (p) { setWorkflow('examples'); setEx({ clip: p.clip, a: p.a ?? 'flac', b: p.b }); autoLoad.current = true; } }, []);
+  useEffect(() => { const p = takePreset('lab'); if (p && !liveWorkspace.current.items.length) { setWorkflow('examples'); setEx({ clip: p.clip, a: p.a ?? 'flac', b: p.b }); autoLoad.current = true; } }, []);
   useEffect(() => { if (autoLoad.current && clips.length) { autoLoad.current = false; loadExamples(); } }, [clips, ex]);
   const update = (key: string, patch: Partial<Item>) => changeWorkspace((ws) => ws.items.some((item) => item.key === key)
     ? { ...ws, items: ws.items.map((item) => item.key === key ? { ...item, ...patch } : item) }
@@ -197,6 +197,16 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         file: errorCode(error) === 'E_TOO_LARGE' ? file : undefined,
       });
     }).finally(() => files.current.delete(key));
+  }
+
+  useLayoutEffect(() => {
+    if (input.current) readFileInput(input.current);
+  }, []);
+
+  function readFileInput(picker: HTMLInputElement) {
+    const selected = Array.from(picker.files ?? []);
+    picker.value = '';
+    onFiles(selected);
   }
 
   function onFiles(list: File[]) {
@@ -674,20 +684,16 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             </section>
           )}
 
-          {(bench || workflow === 'files' || workflow === 'make') && (
+          {(bench || workflow !== 'examples') && (
             <div class={`lab__drop${drag ? ' is-drag' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
-              <button type="button" class="btn btn--solid" onClick={() => input.current?.click()}>{t('lab.open')}</button>
+              <label class="btn btn--solid lab__open" for="lab-file-input">{t('lab.open')}</label>
               <span>{t('lab.drop')}</span>
               <span class="small">{t('lab.accepted')}</span>
             </div>
           )}
-          <input ref={input} type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.wv,.opus,.ogg,.dsf,.dff" class="visually-hidden" tabIndex={-1} aria-label={t('lab.open')} onChange={(e) => {
-            const files = Array.from(e.currentTarget.files ?? []);
-            e.currentTarget.value = '';
-            onFiles(files);
-          }} />
+          <input ref={input} id="lab-file-input" type="file" multiple accept="audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.wv,.opus,.ogg,.dsf,.dff" class="visually-hidden" tabIndex={bench || workflow !== 'examples' ? undefined : -1} aria-label={t('lab.open')} onChange={(e) => readFileInput(e.currentTarget)} />
 
           {!wide && pairCard}
           {!wide && fiveCard}
