@@ -465,6 +465,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const audibleVariant = pair ? pair.variant : variant;
   const audibleMaster = pair ? pair.master : master;
   const handOff = { clip: shownClip?.id ?? s.clip, variant: audibleVariant?.id ?? s.variant };
+  /** Step 0 to 4 of the preparation, on the control that asked for it; nothing else changes. */
+  const busy = (id: string) => switching === id ? String(Math.min(4, Math.floor(progress * 5))) : undefined;
   const otherVariant = audibleVariant && shownClip?.variants.find((v) => v.id !== audibleVariant.id && v.codec === audibleVariant.codec
     && v.effectiveFileBitrateBps !== audibleVariant.effectiveFileBitrateBps && VARIANT_ORDER.includes(v.id));
   const rate = (v: Variant) => formatNumber(Math.round(v.effectiveFileBitrateBps / 1000), locale);
@@ -517,7 +519,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
             )}
           </div>
           {cmp?.residual && slot === 'R' && <p class="note note--safety small" id="lc-residual-note">{t('lossy.residualWarn')}</p>}
-          <div class="lossy-b-other">{otherVariant && <button type="button" class="btn lossy-b-bitrate" onClick={() => chooseBitrate(otherVariant.id)}>
+          <div class="lossy-b-other">{otherVariant && <button type="button" class="btn lossy-b-bitrate" aria-busy={busy(otherVariant.id) ? 'true' : undefined} data-busy={busy(otherVariant.id)} onClick={() => chooseBitrate(otherVariant.id)}>
             {t('engRoomsB.lossy.switch', { setting: VARIANT_LABEL[otherVariant.id] })}
           </button>}</div>
           <div class="lossy-b-feedback">
@@ -539,7 +541,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         </div>
         <div class="field">
           <label for="lc-var">{t('lossy.candidate')}</label>
-          <select id="lc-var" value={s.variant} onChange={(e) => requestVariant((e.target as HTMLSelectElement).value)}>
+          <select id="lc-var" value={s.variant} aria-busy={switching ? 'true' : undefined} data-busy={switching ? String(Math.min(4, Math.floor(progress * 5))) : undefined} onChange={(e) => requestVariant((e.target as HTMLSelectElement).value)}>
             {VARIANT_ORDER.filter((v) => clip?.variants.some((x) => x.id === v)).map((v) => <option value={v}>{VARIANT_LABEL[v]}</option>)}
           </select>
         </div>
@@ -568,7 +570,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
           </dl>
 
           {lensSignals && <CodecLens locale={locale} refSig={lensSignals.a} candSig={lensSignals.b} sampleRate={full.sampleRate}
-            rungs={rungs} current={pair.variant.id} onRung={requestVariant} time={lensTime.current ?? undefined} onTime={(v) => { lensTime.current = v; }} />}
+            rungs={rungs} busy={switching ? { id: switching, step: Number(busy(switching)) } : null} current={pair.variant.id} onRung={requestVariant} time={lensTime.current ?? undefined} onTime={(v) => { lensTime.current = v; }} />}
           {full.residualRelDb !== null && full.residualRelDb > -12 && <p class="note lc__noise">{t('lossy.noiseNote')}</p>}
           {full.eligible && plotsNear ? (
             <div class="lc__spectra">

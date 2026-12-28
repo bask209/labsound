@@ -148,3 +148,23 @@ for (const width of [1440, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test('Mastering opens on Loud, shows peaks above average for what plays, and reveals after the first listen to the master', async ({ page }) => {
+  await page.goto('/en/museum/mastering');
+  const studio = page.locator('.ms');
+  await expect(studio.getByRole('button', { name: 'Loud', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const original = studio.locator('.rooms-b-transport button').nth(0);
+  const processed = studio.locator('.rooms-b-transport button').nth(1);
+  await expect(original).toBeEnabled({ timeout: 40_000 });
+  const crest = (i: number) => studio.locator('.ms__waves .ms__crest').nth(i).innerText().then((s) => Number(s.match(/peaks ([\d.]+) dB above average/)![1]));
+  await original.click();
+  await processed.click();
+  await expect(studio.locator('.predict__reveal')).toContainText('dB over the whole recording', { timeout: 40_000 });
+  expect(await crest(1)).toBeLessThan(await crest(0));
+});
+
+test('Perception: the masking marker is named once', async ({ page }) => {
+  await page.goto('/es/museo/percepcion');
+  const probe = page.locator('.mm__probe');
+  await expect(probe).toHaveAttribute('aria-label', /^Tono: \d/);
+});

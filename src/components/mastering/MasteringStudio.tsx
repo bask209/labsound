@@ -29,7 +29,7 @@ export interface Params {
 export const PRESETS: Record<'flat' | 'gentle' | 'loud' | 'over', Params> = {
   flat: { gain: 0, eqOn: false, low: 0, mid: 0, high: 0, compOn: false, thr: -24, ratio: 2, clipOn: false, clipType: 'soft', clipDb: -3, limOn: false, ceil: -1 },
   gentle: { gain: 2, eqOn: true, low: 1, mid: 0, high: 1.5, compOn: true, thr: -22, ratio: 1.5, clipOn: false, clipType: 'soft', clipDb: -3, limOn: true, ceil: -1 },
-  loud: { gain: 12, eqOn: true, low: 2, mid: 1, high: 2, compOn: true, thr: -24, ratio: 3, clipOn: false, clipType: 'soft', clipDb: -3, limOn: true, ceil: -1 },
+  loud: { gain: 20, eqOn: true, low: 2, mid: 1, high: 2, compOn: true, thr: -24, ratio: 3, clipOn: false, clipType: 'soft', clipDb: -3, limOn: true, ceil: -1 },
   over: { gain: 20, eqOn: true, low: 4, mid: 2, high: 4, compOn: true, thr: -28, ratio: 6, clipOn: true, clipType: 'hard', clipDb: -3, limOn: true, ceil: -1 },
 };
 
@@ -77,7 +77,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const src = useMemo(() => source && {
     ch: [source.float[0], source.float[1] ?? source.float[0]] as const, rate: source.sampleRate, partial: source === load.prefix,
   }, [source]);
-  const [p, setP] = useState<Params>(PRESETS.gentle);
+  const [p, setP] = useState<Params>(PRESETS.loud);
   const [r, setR] = useState<Render | null>(null);
   const [busy, setBusy] = useState(true);
   const [match, setMatch] = useState(true);
@@ -92,7 +92,6 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
 
   const envO = useRef<HTMLCanvasElement>(null), envP = useRef<HTMLCanvasElement>(null), spec = useRef<HTMLCanvasElement>(null);
   const key = JSON.stringify(p) + clipId + match;
-  const initialKey = JSON.stringify(PRESETS.gentle) + clipId + match;
 
   useEffect(() => {
     loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
@@ -165,7 +164,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   }, [now, starting, waiting, rendered, src, key]);
 
   useEffect(() => {
-    if (!now || !playingPair || playingPair.render.key !== key || key === initialKey) return;
+    if (!now || !playingPair || playingPair.render.key !== key) return;
     if (heard.current.key !== key) heard.current = { key, sides: new Set() };
     heard.current.sides.add(now);
     if (heard.current.sides.size === 2) {
@@ -211,6 +210,8 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const reveal = compared === key && ready ? r : null;
   const crestBefore = reveal?.staging.input.crestFactorDb;
   const crestAfter = reveal?.staging.output.crestFactorDb;
+  const heardCrest = playingPair?.render.staging;
+  const crestOf = (side: 'input' | 'output') => heardCrest ? t('mastering.crestNote', { v: fmt(heardCrest[side].crestFactorDb) }) : '';
   const crestChange = crestBefore == null || crestAfter == null ? 0 : crestAfter - crestBefore;
   const sl = (id: string, label: string, v: number, min: number, max: number, step: number, on: (v: number) => void, disabled = false, unit = 'dB') => (
     <div class="field ms__ctl"><label for={id}>{label}</label>
@@ -235,21 +236,23 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         </Predict>
         <div class="rooms-b-console mastering-b-console ms__listen">
         <div class="ms__waves">
-          <figure><figcaption class="small">{t('mastering.before')}</figcaption><canvas ref={envO} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.before') })} /></figure>
-          <figure><figcaption class="small">{t('mastering.after')}</figcaption><canvas ref={envP} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.after') })} /></figure>
+          <figure><figcaption class="small">{t('mastering.before')}<span class="ms__crest">{crestOf('input')}</span></figcaption><canvas ref={envO} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.before') })} /></figure>
+          <figure><figcaption class="small">{t('mastering.after')}<span class="ms__crest">{crestOf('output')}</span></figcaption><canvas ref={envP} class="lw__wave" role="img" aria-label={t('mastering.waveLabel', { v: t('mastering.after') })} /></figure>
         </div>
         <div class="rooms-b-transport">
           <button type="button" class="btn btn--solid" aria-pressed={now === 'O'} disabled={!playingPair || starting} onClick={() => listen('O')}>{now === 'O' ? t('loudness.warStop') : t('mastering.hearO')}</button>
           <button type="button" class="btn btn--solid" aria-pressed={now === 'P'} disabled={!playingPair || starting} onClick={() => listen('P')}>{now === 'P' ? t('loudness.warStop') : t('mastering.hearP')}</button>
         </div>
           <p class="small note note--safety">{t('safety.short')}</p>
-          <p class="small ms__what" aria-live="polite">{!playingPair ? (busy && load.full ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
+          <div class="ms__state">
+          <p class="small ms__what" aria-live="polite">{load.loading || load.error !== null || (waiting && !rendered.preview) ? '' : !playingPair ? (busy && load.full ? t('loudness.warMeasuring') : '') : (playingPair.render.key !== key
             ? t('engRoomsB.mastering.previous')
             : playingPair.render.preview
               ? t(match && playingPair.render.playback?.residual != null && playingPair.render.playback.residual <= 0.1
                 ? 'engRoomsB.mastering.matchedPreview' : 'engRoomsB.mastering.preview')
               : '')}</p>
           <ClipLoadStatus locale={locale} load={load} seconds={PREVIEW_SECONDS} ready={!!playingPair} waiting={waiting && !rendered.preview} />
+          </div>
         <div class="seg" role="group" aria-label={t('mastering.presets')}>
           {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => <button type="button" aria-pressed={JSON.stringify(PRESETS[k]) === JSON.stringify(p)} onClick={() => setP(PRESETS[k])}>{t(`mastering.preset_${k}`)}</button>)}
         </div>
