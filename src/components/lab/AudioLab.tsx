@@ -46,6 +46,7 @@ import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import FileFiveCard from './FileFiveCard';
+import { compareVerdict } from './verdict';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
@@ -154,6 +155,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => { /* examples unavailable offline */ }); }, []);
   // Arriving from a room or a blind test with a public sample pair: open workflow A with it loaded.
   const autoLoad = useRef(false);
+  /** Set when a visitor adds files: the first results are brought into view once. */
+  const reveal = useRef<{ y: number } | null>(null);
   useEffect(() => { const p = takePreset('lab'); if (p) { setWorkflow('examples'); setEx({ clip: p.clip, a: p.a ?? 'flac', b: p.b }); autoLoad.current = true; } }, []);
   useEffect(() => { if (autoLoad.current && clips.length) { autoLoad.current = false; loadExamples(); } }, [clips, ex]);
   const update = (key: string, patch: Partial<Item>) => changeWorkspace((ws) => ws.items.some((item) => item.key === key)
@@ -196,6 +199,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
 
   function onFiles(list: File[]) {
     if (!list.length) return;
+    reveal.current = { y: window.scrollY };
     setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
     for (const file of list) openFile(file);
   }
@@ -583,8 +587,37 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     };
   }
 
+  const pairHeadline = (() => {
+    if (!pair) return null;
+    const say = (v: { key: string; params?: Record<string, string | number> }) => t(`engResults.five.verdict.${v.key}`, v.params);
+    if (!cmp) return { text: cmpError ? t(labComparisonError(cmpError)) : say({ key: 'pairComparing' }), notes: '' };
+    const m = cmp.measurement;
+    const verdict = compareVerdict(cmp.match, m ? {
+      loudnessRefLufs: m.loudness.ref.integratedLufs, loudnessCandLufs: m.loudness.cand.integratedLufs,
+      gainDiffDb: (m.gain.gainsDb.cand ?? 0) - (m.gain.gainsDb.ref ?? 0), residualRelDb: m.residualRelDb, identical: m.identical,
+    } : null, (v, d) => formatFixed(v, d, locale));
+    return { text: `${verdict.parts.map(say).join(', ')}.`, notes: [...verdict.notes.map(say), ...(cmp.measurementError ? [t(labComparisonError(cmp.measurementError))] : [])].join(' ') };
+  })();
+  const pairCard = pairHeadline && current?.audio
+    ? <p class="lab__verdict" role="status" data-testid="pair-verdict">{pairHeadline.text}<small>{pairHeadline.notes}</small></p> : null;
   const fiveCard = current?.status === 'ready' && current.audio && !selection
-    ? <FileFiveCard locale={locale} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} /> : null;
+    ? <FileFiveCard locale={locale} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} descriptor={current.audio.descriptor} sampleRate={current.audio.sampleRate} /> : null;
+  const revealKey = fiveCard ? current?.key : null;
+  useEffect(() => {
+    const pending = reveal.current;
+    if (!pending || !revealKey) return;
+    reveal.current = null;
+    const active = document.activeElement as HTMLElement | null;
+    const typing = !!active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) && active.getAttribute('type') !== 'file' || active.isContentEditable);
+    if (typing || Math.abs(window.scrollY - pending.y) > 40) return;
+    const heading = document.getElementById('five-title');
+    if (!heading) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // With two files the answer about the pair comes first, just above the numbers.
+    const first = document.querySelector('.lab__verdict') ?? heading;
+    first.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    heading.focus({ preventScroll: true });
+  }, [revealKey]);
   return (
     <div class="lab">
       <section class="lab__wf" aria-labelledby="wf-title">
@@ -635,6 +668,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             onFiles(files);
           }} />
 
+          {!wide && pairCard}
           {!wide && fiveCard}
           {items.length > 0 && (
             <div class="lab__files">
@@ -648,7 +682,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   <li class={it.key === current?.key ? 'is-current' : ''}>
                     <button type="button" class="lab__pick" onClick={() => { if (picks?.held && !pair?.some((item) => item.key === it.key)) setPicks(null); setSel(it.key); }} aria-pressed={it.key === current?.key}>
                       <strong title={label(it)}>{label(it)}</strong>
-                      <span class="small">{it.status === 'decoding' ? t('common.loading') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
+                      <span class="small">{it.status === 'decoding' ? t('lab.stepDecode') : it.status === 'error' ? t(it.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.unsupported') : `${it.audio!.descriptor.codec.toUpperCase()} · ${formatRate(it.audio!.sampleRate, locale)} · ${formatDb(it.loud?.integratedLufs ?? null, 'LUFS', locale)}`}</span>
                     </button>
                     <button type="button" class="btn btn--small" onClick={() => remove(it.key)} aria-label={`${t('lab.remove')} ${label(it)}`}>{t('lab.remove')}</button>
                   </li>
@@ -678,6 +712,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         </div>
         {ready.length > 0 && <NativeSplitter pane="files" label={t('lab.filesPane')} />}
         <div class="lab__stage">
+          {wide && pairCard}
           {wide && fiveCard}
           {current?.audio && (
             <div class="lab__ws">

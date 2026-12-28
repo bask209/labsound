@@ -171,7 +171,10 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 
 /* ---------- Audio Quality Center ---------- */
 .qc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
-.qc__honest { font: 700 var(--step-2)/1.2 var(--font-display); max-width: 30ch; }
+.qc__honest { max-width: 60ch; }
+.qc__summary { display: grid; gap: var(--s-3); max-width: 70ch; }
+.qc__summary h2, .qc__path-title { margin: 0; }
+.qc > .panel { margin-top: var(--s-2); }
 .qc__table { max-width: 880px; margin-top: var(--s-4); }
 table.data.qc__table th { text-align: left; font-weight: 600; white-space: normal; }
 table.data.qc__table td { text-align: left; white-space: normal; overflow-wrap: anywhere; }
@@ -1574,3 +1577,20 @@ html:not([data-depth='understand']):not([data-depth='investigate']) .room-body .
   .wr__plots > .readouts { order: 7; }
 }
 .ff__drag-hint { margin: var(--s-2) 0 0; font-weight: 650; }
+
+/* Lab verdict lines and measurement progress (lab lane, round 3) */
+.five__prog { display: flex; align-items: center; gap: var(--s-2); min-height: 1.5rem; }
+.five__prog progress { flex: none; inline-size: 7rem; block-size: 0.6rem; }
+.five__prog span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.five__verdict { display: grid; gap: var(--s-1); }
+.five__vh { margin: 0; font-size: var(--step-0); }
+.five__verdict ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.five__verdict li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--s-2); align-items: start; min-height: 3.2em; line-height: 1.4; }
+.five__verdict li b { color: var(--ink-2); font-size: var(--step--1); padding-top: 0.15em; }
+.lab__bench[data-ready] .five__verdict li { grid-template-columns: 5.4rem minmax(0, 1fr); min-height: 2.9em; }
+.lab__bench[data-ready] .lab__stage .five__verdict li { grid-template-columns: 6.5rem minmax(0, 1fr); min-height: 3.2em; }
+@media (max-width: 40rem) { .five__verdict li { grid-template-columns: 5.4rem minmax(0, 1fr); min-height: 2.9em; } }
+.five h2, .lab__verdict { scroll-margin-top: calc(var(--header-h) + var(--s-3)); }
+.lab__verdict { margin: 0; max-width: none; min-height: 4.6rem; padding: var(--s-3) var(--s-4); border-radius: var(--radius-panel); background: var(--lemon); color: #1A0B47; font: 700 var(--step-1)/1.25 var(--font-display); letter-spacing: -.02em; }
+.lab__verdict small { display: block; margin-top: 4px; font: 500 var(--step--1)/1.4 var(--font-text); letter-spacing: 0; color: inherit; }
+.five, .five > * { min-width: 0; }

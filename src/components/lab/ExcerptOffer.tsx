@@ -10,8 +10,8 @@ export function excerptLabel(locale: Locale, { startSeconds, seconds }: Excerpt)
   return translate(locale, 'lab.excerptLabel', { n: Math.round(seconds), start: formatStart(startSeconds) });
 }
 
-export default function ExcerptOffer({ locale, totalSeconds, disabled, onUse }: {
-  locale: Locale; totalSeconds?: number; disabled?: boolean; onUse: (startSeconds: number) => void;
+export default function ExcerptOffer({ locale, totalSeconds, disabled, onUse, useKey }: {
+  locale: Locale; totalSeconds?: number; disabled?: boolean; /** Full message key for the button, with {n}. */ useKey?: string; onUse: (startSeconds: number) => void;
 }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, `lab.${k}`, p);
   const id = useId();
@@ -29,7 +29,7 @@ export default function ExcerptOffer({ locale, totalSeconds, disabled, onUse }: 
         <input id={id} type="text" inputMode="text" autoComplete="off" value={value} disabled={disabled}
           aria-invalid={invalid} aria-describedby={`${id}-hint`} onInput={(event) => { setValue(event.currentTarget.value); setInvalid(false); }} />
       </div>
-      <button type="submit" class="btn btn--solid" disabled={disabled}>{t('excerptUse', { n: EXCERPT_SECONDS })}</button>
+      <button type="submit" class="btn btn--solid" disabled={disabled}>{useKey ? translate(locale, useKey, { n: EXCERPT_SECONDS }) : t('excerptUse', { n: EXCERPT_SECONDS })}</button>
       <p id={`${id}-hint`} class={invalid ? 'error' : 'small'} role={invalid ? 'alert' : undefined}>
         {invalid ? t('excerptInvalid') : totalSeconds === undefined ? t('excerptExample') : t('excerptTotal', { total: formatStart(totalSeconds) })}
       </p>

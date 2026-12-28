@@ -159,31 +159,16 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
 
   return (
     <div class="qc">
-      <p class="qc__honest">{t('quality.honest')}</p>
-      <section class="panel" aria-labelledby="qc-hardware-title">
-        <h2 id="qc-hardware-title">{t('quality.hardwareTitle')}</h2>
-        <p>{t('quality.hardwareIntro')} <a href="#guide-title">{t('quality.hardwareOsSteps')}</a></p>
-        <label class="fu__check"><input type="checkbox" checked={connected} onChange={(event) => setConnected(event.currentTarget.checked)} /> {t('quality.hardwareConfirm')}</label>
+      <section class="qc__summary" aria-labelledby="qc-summary-title">
+        <h2 id="qc-summary-title">{t('quality.summaryTitle')}</h2>
+        <p><strong>{t('quality.summaryCanLead')}</strong> {t('quality.summaryCan')}</p>
+        <p class="qc__honest"><strong>{t('quality.summaryCannotLead')}</strong> {t('quality.honest')}</p>
         <div class="cluster">
           <button type="button" class="btn btn--solid" onClick={() => void run()} disabled={busy || switching}>{t('quality.run')}</button>
-          {canChoose && <button type="button" class="btn" onClick={choose} disabled={busy || switching}>{t('quality.chooseDevice')}</button>}
-          {hardware && <button type="button" class="btn" onClick={exportHardware} disabled={busy || switching}>{t('quality.hardwareExport')}</button>}
+          <span class="small">{t('quality.runNote')}</span>
         </div>
-        {outputs && (
-          <div class="cluster">
-            <label>{t('quality.device')} <select value={outputChoice} onChange={(event) => setOutputChoice(event.currentTarget.value)} disabled={switching}>
-              {outputs.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-            </select></label>
-            <button type="button" class="btn" disabled={busy || switching} onClick={() => {
-              const option = outputs.find((entry) => entry.id === outputChoice);
-              if (option) void changeOutput(option);
-            }}>{t('quality.hardwareApply')}</button>
-          </div>
-        )}
-        {outputs?.length === 1 && <p class="small" role="status">{t('quality.hardwareNoOther')}</p>}
-        {routeIssue && <p class="error" role="alert">{t('quality.hardwareRouteError')}</p>}
-        <p class="small">{t('quality.runNote')} {t('quality.hardwareLimits')}</p>
       </section>
+      <h2 id="qc-path-title" class="qc__path-title">{t('quality.pathTitle')}</h2>
       <div class="field">
         <label for="qc-display-backend">{t('gpu.preference')}</label>
         <select id="qc-display-backend" value={preference} disabled={busy}
@@ -214,6 +199,30 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
           <p><a href="#guide-title">{t('quality.mismatchLink')}</a></p>
         </div>
       )}
+      <section class="panel" aria-labelledby="qc-hardware-title">
+        <h2 id="qc-hardware-title">{t('quality.hardwareTitle')}</h2>
+        <p>{t('quality.hardwareIntro')} <a href="#guide-title">{t('quality.hardwareOsSteps')}</a></p>
+        <label class="fu__check"><input type="checkbox" checked={connected} onChange={(event) => setConnected(event.currentTarget.checked)} /> {t('quality.hardwareConfirm')}</label>
+        <div class="cluster">
+          <button type="button" class="btn" onClick={() => void run()} disabled={busy || switching}>{t('quality.run')}</button>
+          {canChoose && <button type="button" class="btn" onClick={choose} disabled={busy || switching}>{t('quality.chooseDevice')}</button>}
+          {hardware && <button type="button" class="btn" onClick={exportHardware} disabled={busy || switching}>{t('quality.hardwareExport')}</button>}
+        </div>
+        {outputs && (
+          <div class="cluster">
+            <label>{t('quality.device')} <select value={outputChoice} onChange={(event) => setOutputChoice(event.currentTarget.value)} disabled={switching}>
+              {outputs.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select></label>
+            <button type="button" class="btn" disabled={busy || switching} onClick={() => {
+              const option = outputs.find((entry) => entry.id === outputChoice);
+              if (option) void changeOutput(option);
+            }}>{t('quality.hardwareApply')}</button>
+          </div>
+        )}
+        {outputs?.length === 1 && <p class="small" role="status">{t('quality.hardwareNoOther')}</p>}
+        {routeIssue && <p class="error" role="alert">{t('quality.hardwareRouteError')}</p>}
+        <p class="small">{t('quality.hardwareLimits')}</p>
+      </section>
     </div>
   );
 }
