@@ -71,10 +71,10 @@ html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-
 .room-intro--play .room-intro__inner { display: block; }
 .room-intro--play h1 { max-width: none; font-size: var(--step-2); }
 .room-body.room-body--play { padding-top: var(--s-2); }
-@media (max-width: 560px) { .room-intro.room-intro--play { padding-block: 13px; } .room-intro--play h1 { font-size: 1.6rem; line-height: 1.1; } .room-body.room-body--play { padding-top: 4px; } }
+@media (max-width: 560px) { .room-intro.room-intro--play { padding-block: 13px; } .room-intro--play h1 { font-size: 1.45rem; line-height: 1.15; } .room-body.room-body--play { padding-top: 4px; } }
 /* Phones on their side: the room's own controls get the height. */
 @media (max-height: 480px) and (orientation: landscape) {
-  .room-intro.room-intro--play { padding-block: 5px; }
+  .room-intro.room-intro--play { padding-block: 8px; }
   [data-room] .room-intro--play h1 { font-size: 1.15rem; line-height: 1.15; text-decoration: none; }
   .depth-switch__options button { min-height: 36px; }
 }
