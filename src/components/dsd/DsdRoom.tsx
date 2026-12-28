@@ -18,6 +18,7 @@ import { loadManifest, loadPrefix } from '../../lib/state/library';
 import Predict from '../engage/Predict';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 import { stampRoom } from '../../lib/engagement/progress';
+import { failureCode } from '../games/failure';
 import NoiseLandscape from './NoiseLandscape';
 import DensityScope from './DensityScope';
 
@@ -30,7 +31,7 @@ const PLAY_DB = -6;
 
 /** `total` is the size of the decoded file: a compressed response does not state it. */
 async function fetchBytes(url: string, signal?: AbortSignal, onProgress?: (fraction: number) => void, total = 0): Promise<Uint8Array> {
-  const r = await fetch(url, { signal }); if (!r.ok) throw Object.assign(new Error('fetch'), { code: 'E_DECODE_FAILED' });
+  const r = await fetch(url, { signal }); if (!r.ok) throw Object.assign(new Error(`fetch ${r.status}`), { code: 'E_DECODE_FAILED' });
   const reader = onProgress && total ? r.body?.getReader() : undefined;
   if (!reader) return new Uint8Array(await r.arrayBuffer());
   const parts: Uint8Array[] = [];
@@ -94,7 +95,7 @@ export default function DsdRoom({ locale }: { locale: Locale }) {
         setSine(parseDsf(b));
         const s = await check<{ freqs: Float64Array; db: Float64Array }>({ dsf: b, fftSize: 262144 }, signal);
         setSpec({ ...s, rise: bandRiseDb(s.freqs, s.db, [2000, 20000], [100000, 500000]) });
-      }).catch((e) => { if (!signal.aborted) setErr(e?.code ?? 'E_DECODE_FAILED'); });
+      }).catch((e) => { if (!signal.aborted) setErr(failureCode(e)); });
     }, { rootMargin: '600px' });
     observer.observe(micro.current!);
     return () => { observer.disconnect(); request.abort(); };
@@ -265,7 +266,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
         setPrepared({ D: side(channels, PCM_RATE, PLAY_DB + matchDb), P: side(srcCh, src.sampleRate, PLAY_DB) });
         setRes({ dsd: channels, src: srcCh, srcRate: src.sampleRate, matchDb, ms, info, dsfBytes });
       } catch (error) {
-        if (!signal.aborted) setErr((error as { code?: string })?.code ?? 'E_DECODE_FAILED');
+        if (!signal.aborted) setErr(failureCode(error));
         request.abort();
       } finally {
         worker?.terminate();

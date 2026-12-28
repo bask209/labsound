@@ -2002,6 +2002,7 @@ const es: Dict = {
     E_ABX_CHANNEL_SWAP: 'Los canales izquierdo y derecho parecen estar intercambiados. Cambiar entre los archivos podría delatar la respuesta.',
     E_POLARITY_INVERTED: 'Un archivo es el otro con la polaridad invertida. Al cambiar entre ellos se oiría una caída que delata la respuesta, así que no pueden usarse en una prueba formal.',
     E_STORAGE: 'Tu navegador no permitió guardar datos de este sitio (puede que el almacenamiento esté lleno, bloqueado o que estés en una ventana privada). No se guardó nada; libera espacio o permite el almacenamiento del sitio y vuelve a intentarlo.',
+    E_CONNECTION: 'Se perdió la conexión, así que no se pudieron cargar las grabaciones.',
     E_INTERNAL: 'Algo falló dentro de LabSound. Recargar la página suele resolverlo.',
     E_CONDITIONS_CHANGED: 'El volumen o la salida de audio cambió mientras empezaba la prueba. No se registró nada. Revisa tu configuración y vuelve a pulsar Comenzar la prueba.',
   },

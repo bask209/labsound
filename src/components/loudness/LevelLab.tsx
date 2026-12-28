@@ -9,11 +9,13 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
+import { loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { getEngine, claim, currentOwner, onOwnerChange } from '../../lib/state/session';
 import { stopAllGeneration } from '../../lib/state/audio';
 import { themeColors } from '../../lib/viz/plot2d';
 import { CEILING_DB, GAIN_MAX, GAIN_MIN, envelope, measureFast, measureSetting, render, type FastReport, type LevelPoint, type OverMode } from './levelModel';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 const OWNER = 'loudness-lab';
 const EXCERPT_S = 8;
@@ -26,7 +28,7 @@ interface Source { ch: Float32Array[]; rate: number; base: FastReport; env: Floa
 
 export default function LevelLab({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(forListening); const clips = manifest.clips;
   const [clipId, setClipId] = useState('jazz-trio');
   const [src, setSrc] = useState<Source | null>(null);
   const [gain, setGain] = useState(0);
@@ -49,7 +51,6 @@ export default function LevelLab({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     alive.current = true;
-    loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
     const offOwner = onOwnerChange((o) => { if (o !== OWNER) setPlaying(false); });
     return () => {
       alive.current = false; req.current++; offOwner(); unsub.current?.(); unsub.current = null;
@@ -228,6 +229,7 @@ export default function LevelLab({ locale }: { locale: Locale }) {
       </div>
       <p class="small note note--safety">{t('loudness.labSafety')}</p>
       <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.labMethod')}</p>
+      <ManifestError locale={locale} load={manifest} />
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

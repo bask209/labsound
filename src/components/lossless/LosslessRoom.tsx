@@ -9,9 +9,11 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { Locale } from '../../contracts';
 import { translate, formatFixed, formatNumber } from '../../lib/i18n';
-import { loadDetailed, loadManifest, type Clip } from '../../lib/state/library';
+import { loadDetailed, type Clip } from '../../lib/state/library';
 import { useClipLoad } from '../useClipLoad';
 import ClipLoadStatus from '../ClipLoadStatus';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 import { analyze, encode, decode } from '../../lib/lossless/toy';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
 import PcmStaircase from './PcmStaircase';
@@ -64,7 +66,7 @@ function rms(x: Int32Array, from = 0) { let s = 0; for (let i = from; i < x.leng
 
 export default function LosslessRoom({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(); const clips = manifest.clips;
   const [clipId, setClipId] = useState('piano-nocturne');
   const clip = clips.find((entry) => entry.id === clipId);
   const [src, setSrc] = useState<Src>('clip');
@@ -78,12 +80,11 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
   const loop = useRef<LoopHandle | null>(null);
   const decoded = useRef<{ clip: string; y: Float32Array } | null>(null);
   const [error, setError] = useState(false);
-  const [listFailed, setListFailed] = useState(false);
   const checkRun = useRef(0);
   const [tick, setTick] = useState(0);
   const cvX = useRef<HTMLCanvasElement>(null), cvE = useRef<HTMLCanvasElement>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setListFailed(true)); const on = () => setTick((v) => v + 1); addEventListener('labsound:theme', on); addEventListener('resize', on); return () => { removeEventListener('labsound:theme', on); removeEventListener('resize', on); }; }, []);
+  useEffect(() => { const on = () => setTick((v) => v + 1); addEventListener('labsound:theme', on); addEventListener('resize', on); return () => { removeEventListener('labsound:theme', on); removeEventListener('resize', on); }; }, []);
   useEffect(() => () => { checkRun.current++; }, [clipId]);
 
   const x = useMemo(() => {
@@ -204,7 +205,7 @@ export default function LosslessRoom({ locale }: { locale: Locale }) {
           <select value={clipId} onChange={(ev) => { clearCheck(); loop.current?.stop(); setClipId(ev.currentTarget.value); }}><ClipOptions clips={clips} locale={locale} /></select></label>}
       </div>
       {src === 'clip' && <><SampleCaveat clip={clip} locale={locale} /><ClipCredit clip={clip} locale={locale} /></>}
-      {!pcm ? !load.error && <div class={listFailed ? undefined : 'll__wait'}><p role="status">{t(listFailed ? 'errors.E_INTERNAL' : 'common.loading')}</p></div> : (
+      {!pcm ? !load.error && <div class={manifest.error ? undefined : 'll__wait'}>{manifest.error ? <ManifestError locale={locale} load={manifest} /> : <p role="status">{t('common.loading')}</p>}</div> : (
         <>
           <div class="ll__verify">
             {an && <p class="readout-line">{t('lossless.ratio', { value: formatFixed((an.totals.totalBits / 8 / pcmBytes) * 100, 1, locale) })}</p>}

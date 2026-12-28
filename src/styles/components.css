@@ -1456,6 +1456,9 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .clip-load { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; inline-size: 100%; min-block-size: 2.1em; align-content: start; }
 .clip-load progress { flex: 1 0 100%; block-size: 6px; accent-color: var(--data-a); }
 .clip-load p { margin: 0; font-weight: 650; color: var(--ink); }
+.manifest-error { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; inline-size: 100%; min-block-size: 2.1em; }
+.manifest-error p { margin: 0; }
+.manifest-error .btn { min-height: 44px; }
 .clip-load .btn { min-height: 44px; }
 .room-play__action .clip-load { flex: 1 1 9rem; inline-size: auto; min-block-size: 3.4em; }
 /* Over the top of the map, which is empty until the recording is here: it takes no room of its own. */
