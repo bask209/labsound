@@ -74,16 +74,22 @@ test('ABX: files too long for the device can be tested on the same 30 seconds, a
   await smallMemory(page, 1);
   await alwaysA(page);
   const [a, b] = wavPair(60);
-  await pickOwnFiles(page, a, b);
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  await page.getByLabel('File for A').setInputFiles(wav('mine-a.wav', a));
+  await page.getByLabel('File for B').setInputFiles(wav('mine-b.wav', b));
+  await expect(page.getByRole('button', { name: 'Load and check' })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Load and check' }).click();
+  // Over the budget is a neutral offer, not an error, and one button applies the part and loads.
+  await expect(page.getByText('Long files: LabSound tests the same 30 seconds')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.abx .error')).toHaveCount(0);
+  await page.selectOption('#abx-n', '10');
   await page.getByLabel('Start of the excerpt').fill('nonsense');
-  await page.getByRole('button', { name: 'Use 30 seconds from here' }).click();
+  await page.getByRole('button', { name: 'Use 30 seconds from here and load' }).click();
   await expect(page.getByText('Enter a time such as 1:30.')).toBeVisible();
   await page.getByLabel('Start of the excerpt').fill('0:10');
-  await page.getByRole('button', { name: 'Use 30 seconds from here' }).click();
-  await expect(page.getByText('Test material: 30 s excerpt from 0:10')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Load and check' })).toBeEnabled({ timeout: 30_000 });
-  await begin(page);
+  await page.getByRole('button', { name: 'Use 30 seconds from here and load' }).click();
+  await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('.abx')).toContainText('Test material: 30 s excerpt from 0:10');
   await expect(page.locator('[data-null-test]')).toHaveCount(0);
   for (const box of await page.locator('.abx__checks input').all()) await box.check();

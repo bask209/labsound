@@ -596,7 +596,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       loudnessRefLufs: m.loudness.ref.integratedLufs, loudnessCandLufs: m.loudness.cand.integratedLufs,
       gainDiffDb: (m.gain.gainsDb.cand ?? 0) - (m.gain.gainsDb.ref ?? 0), residualRelDb: m.residualRelDb, identical: m.identical,
     } : null, (v, d) => formatFixed(v, d, locale));
-    return { text: `${verdict.parts.map(say).join(', ')}.`, notes: verdict.notes.map(say).join(' ') };
+    return { text: `${verdict.parts.map(say).join(', ')}.`, notes: [...verdict.notes.map(say), ...(cmp.measurementError ? [t(labComparisonError(cmp.measurementError))] : [])].join(' ') };
   })();
   const fiveCard = current?.status === 'ready' && current.audio && !selection
     ? <FileFiveCard locale={locale} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} descriptor={current.audio.descriptor} sampleRate={current.audio.sampleRate} /> : null;
