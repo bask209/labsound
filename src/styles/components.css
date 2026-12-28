@@ -1362,7 +1362,7 @@ main:has(.rooms-b-stage) > .room-intro .room-intro__inner { display: block; }
 main:has(.rooms-b-stage) > .room-intro .room-intro__name {
   margin: 0; padding: 0; background: none; color: inherit; font-size: var(--step-2); line-height: 1.08;
 }
-@media (max-width: 560px) { main:has(.rooms-b-stage) > .room-intro { padding-block: clamp(6px, 1.5vh, 13px); } main:has(.rooms-b-stage) > .room-intro .room-intro__name { font-size: clamp(1.1rem, 5.55vw, 1.36rem); line-height: 1.22; letter-spacing: -.045em; } }
+@media (max-width: 560px) { main:has(.rooms-b-stage) > .room-intro { padding-block: clamp(6px, 1.25vh, 13px); } main:has(.rooms-b-stage) > .room-intro .room-intro__name { font-size: clamp(1.1rem, 5.55vw, 1.36rem); line-height: 1.22; letter-spacing: -.045em; } }
 @media (max-height: 480px) and (orientation: landscape) { main:has(.rooms-b-stage) > .room-intro { padding-block: 8px; } main:has(.rooms-b-stage) > .room-intro .room-intro__name { font-size: 1.15rem; line-height: 1.15; } }
 main:has(.rooms-b-stage) > .room-intro .room-intro__lede { display: none; }
 main:has(.rooms-b-stage) > .room-intro h1 {
