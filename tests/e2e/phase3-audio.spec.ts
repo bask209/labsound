@@ -189,7 +189,7 @@ test('phase3 audio continuity during concurrent Lab and Frequency Universe work'
 for (const labels of [
   {
     locale: 'en', url: '/en/audio-quality', run: 'Check my audio path',
-    section: 'Optional USB DAC and interface check',
+    section: 'Optional: USB DAC and audio interface',
     connected: 'I connected an external DAC or audio interface.',
     export: 'Download hardware observations (JSON)', limits: 'require independent measurement',
   },
@@ -209,7 +209,7 @@ for (const labels of [
     await expect(connected).not.toBeChecked();
     await expect(exportButton).toHaveCount(0);
     await expect(hardware).toContainText(labels.limits);
-    await hardware.getByRole('button', { name: labels.run }).click();
+    await page.getByRole('button', { name: labels.run }).click();
     await connected.check();
     const received = page.waitForEvent('download');
     await exportButton.click();
@@ -240,7 +240,7 @@ test('phase3 audio applies an explicitly chosen output to the shared context', a
     } });
   });
   await page.goto('/en/audio-quality');
-  const hardware = page.getByRole('region', { name: 'Optional USB DAC and interface check' });
+  const hardware = page.getByRole('region', { name: 'Optional: USB DAC and audio interface' });
   await hardware.getByRole('button', { name: 'Choose output device' }).click();
   await hardware.getByRole('combobox').selectOption({ label: 'Test USB interface' });
   await hardware.getByRole('button', { name: 'Use this output' }).click();

@@ -179,6 +179,13 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 table.data.qc__table th { text-align: left; font-weight: 600; white-space: normal; }
 table.data.qc__table td { text-align: left; white-space: normal; overflow-wrap: anywhere; }
 table.data.qc__table td:last-child { text-align: right; }
+@media (max-width: 700px) {
+  /* phones: each fact is a small block (name and evidence, then the answer), not three squeezed columns */
+  .qc__table, .qc__table tbody { display: block; }
+  .qc__table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--s-3); align-items: start; padding: var(--s-3) 0; border-bottom: 1px solid var(--line); }
+  table.data.qc__table :is(th, td) { display: block; padding: 0; border: 0; }
+  table.data.qc__table td:nth-child(2) { grid-row: 2; grid-column: 1 / -1; overflow-wrap: break-word; }
+}
 
 /* ---------- Spectrogram ---------- */
 .spectro { margin: 0; background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); padding: var(--s-4); display: grid; gap: var(--s-3); }

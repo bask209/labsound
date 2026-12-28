@@ -2,6 +2,9 @@
 
 _Last updated: 2026-12-09. Last full gate on b08d5da: i18n 1627, unit 697, Chromium 305 passed / 14 skipped, Firefox 211 passed / 8 skipped / 1 known flaky, 0 failed. Astra A17: RELEASE-READY. CI green on 9e5595a. Owner hardware tests (Arc 130V, RTX 5080): no blockers. Deployed to main on 2026-12-09 with owner approval. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
+## Round 3 improvements (2026-12-27)
+Six tester runs (visitors, designer, Lab user, speed) and five fix lanes. Main changes: plain answers in the Audio Lab and an automatic 30-second comparison for long pairs; loudness measured 8 to 20 times faster with identical results (`src/lib/loudness/truePeak.ts`, checked against the direct method in `tests/unit/true-peak.test.ts`); about half the idle work in the Wave Room; Try again after a lost connection in every room; one share image per page and language; the daily puzzle follows the visitor's date.
+
 ## Phase 3 (owner addendum 2026-12-02, spec/15) — live tracker
 Status words: **implemented** (code exists) → **integrated** (on `integration`) → **verified** (independent audit or test evidence named) → **release-ready** (no open blocker) → **deployed** (on `main`/labsound.org). Nothing below is deployed.
 

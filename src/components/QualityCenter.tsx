@@ -83,13 +83,13 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         { key: 'quality.libraryRate', value: ctx.sampleRate === LIBRARY_RATE ? t('quality.noResample') : t('quality.resample', { from: formatRate(LIBRARY_RATE, locale), to: formatRate(ctx.sampleRate, locale) }), evidence: 'inferred' },
         { key: 'quality.osRate', value: t('quality.osRateValue'), evidence: 'unavailable' },
         { key: 'quality.baseLatency', value: ms(ctx.baseLatency), evidence: typeof ctx.baseLatency === 'number' ? 'reported' : 'unavailable' },
-        { key: 'quality.outputLatency', value: ms((ctx as any).outputLatency), evidence: typeof (ctx as any).outputLatency === 'number' && (ctx as any).outputLatency > 0 ? 'reported' : 'unavailable' },
+        { key: 'quality.outputLatency', value: (ctx as any).outputLatency > 0 ? ms((ctx as any).outputLatency) : '—', evidence: typeof (ctx as any).outputLatency === 'number' && (ctx as any).outputLatency > 0 ? 'reported' : 'unavailable' },
         { key: 'quality.contextChannels', value: String(readout.contextOutputChannels), evidence: 'reported' },
         { key: 'quality.channelsOut', value: readout.reportedMaximumChannels === null ? '—' : String(readout.reportedMaximumChannels), evidence: readout.reportedMaximumChannels === null ? 'unavailable' : 'reported' },
         { key: 'quality.sinkSupport', value: supportsRouteSelection ? t('quality.sinkSupported') : t('quality.sinkUnsupported'), evidence: 'reported' },
         { key: 'quality.device', value: explicit?.label ?? (output === 'default' ? t('quality.deviceDefault') : t('quality.hardwareRouteUnknown')), evidence: output === 'unverified' ? 'unverified' : 'reported' },
         { key: 'quality.appProcessing', value: t('quality.appProcessingPure'), evidence: 'reported' },
-        { key: 'quality.underruns', value: String(stats.underruns), evidence: stats.engineStarted ? 'measured' : 'unavailable' },
+        { key: 'quality.underruns', value: stats.engineStarted ? String(stats.underruns) : '—', evidence: stats.engineStarted ? 'measured' : 'unavailable' },
         { key: 'quality.routeChanges', value: String(stats.routeChanges), evidence: 'reported' },
         { key: 'quality.bitPerfect', value: t('quality.bitPerfectValue'), evidence: 'unavailable' },
         { key: 'quality.webgpu', value: t('gpu.adapter.' + ((typeof navigator !== 'undefined' && 'gpu' in navigator) ? 'present' : 'absent')), evidence: 'reported' },
@@ -204,7 +204,6 @@ export default function QualityCenter({ locale }: { locale: Locale }) {
         <p>{t('quality.hardwareIntro')} <a href="#guide-title">{t('quality.hardwareOsSteps')}</a></p>
         <label class="fu__check"><input type="checkbox" checked={connected} onChange={(event) => setConnected(event.currentTarget.checked)} /> {t('quality.hardwareConfirm')}</label>
         <div class="cluster">
-          <button type="button" class="btn" onClick={() => void run()} disabled={busy || switching}>{t('quality.run')}</button>
           {canChoose && <button type="button" class="btn" onClick={choose} disabled={busy || switching}>{t('quality.chooseDevice')}</button>}
           {hardware && <button type="button" class="btn" onClick={exportHardware} disabled={busy || switching}>{t('quality.hardwareExport')}</button>}
         </div>

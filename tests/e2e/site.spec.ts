@@ -1039,8 +1039,8 @@ test('Audio Quality Center: library-rate row is labelled inferred and OS rate as
 
 test('the microscope describes the error statistics of unclipped TPDF dither in both languages', async ({ page }) => {
   for (const [path, explanation] of [
-    ['/en/museum/digital-microscope', /without clipping.*variance.*constant/i],
-    ['/es/museo/microscopio-digital', /sin recorte.*varianza.*constante/i],
+    ['/en/museum/digital-microscope', /does not clip.*variance.*constant/i],
+    ['/es/museo/microscopio-digital', /no se recorte.*varianza.*constante/i],
   ] as const) {
     await page.goto(path);
     await expect(page.locator('.mic__qctl')).toContainText(explanation);
