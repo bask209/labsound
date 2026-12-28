@@ -16,6 +16,8 @@ export interface CardData {
   total: number;
   /** ISO date of the run. */
   at: string;
+  /** A finished sentence shown in place of the score, for results that are not "n out of total" (the daily puzzle). */
+  line?: string;
 }
 
 const SIZE = 1080;
@@ -45,13 +47,17 @@ export function drawCard(canvas: HTMLCanvasElement, data: CardData, locale: Loca
   g.lineWidth = lw; g.lineCap = 'round';
   g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
   const frac = data.total > 0 ? Math.max(0, Math.min(1, data.score / data.total)) : 0;
-  if (frac > 0) {
+  if (frac > 0 && !data.line) {
     g.strokeStyle = '#4BE3B5'; g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); g.stroke();
   }
-  g.fillStyle = '#FFFFFF'; g.font = `800 190px ${FONT}`;
-  g.fillText(String(data.score), cx, cy + 50);
-  g.fillStyle = '#CFC6F5'; g.font = `600 44px ${FONT}`;
-  g.fillText(t('outOf', { total: data.total }), cx, cy + 120);
+  if (data.line) {
+    wrapText(g, data.line, cx, cy, 2 * r - 90, 76);
+  } else {
+    g.fillStyle = '#FFFFFF'; g.font = `800 190px ${FONT}`;
+    g.fillText(String(data.score), cx, cy + 50);
+    g.fillStyle = '#CFC6F5'; g.font = `600 44px ${FONT}`;
+    g.fillText(t('outOf', { total: data.total }), cx, cy + 120);
+  }
 
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(data.at));
   g.fillStyle = '#CFC6F5'; g.font = `500 40px ${FONT}`;
@@ -61,6 +67,20 @@ export function drawCard(canvas: HTMLCanvasElement, data: CardData, locale: Loca
   g.fillStyle = '#ABA0DA'; g.font = `500 30px ${FONT}`;
   g.fillText(t('site'), SIZE / 2, 1035);
   return true;
+}
+
+/** The sentence in white, centred on (x, y), broken into lines that fit the width. */
+function wrapText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
+  g.fillStyle = '#FFFFFF'; g.font = `700 60px ${FONT}`;
+  const lines: string[] = [];
+  let current = '';
+  for (const word of text.split(' ')) {
+    const attempt = current ? `${current} ${word}` : word;
+    if (current && g.measureText(attempt).width > maxWidth) { lines.push(current); current = word; } else current = attempt;
+  }
+  lines.push(current);
+  const top = y - ((lines.length - 1) * lineHeight) / 2 + 20;
+  lines.forEach((line, i) => g.fillText(line, x, top + i * lineHeight, maxWidth));
 }
 
 function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number) {
@@ -95,7 +115,7 @@ export default function ShareCard({ locale, data, label }: { locale: Locale; dat
     setFailed(!ok);
     if (ok) void toBlob(canvas.current).then((b) => setCanShare(!!b && canShareFiles(new File([b], fileName, { type: 'image/png' }))));
     first.current?.focus();
-  }, [open, data.game, data.kind, data.score, data.total, data.at, locale]);
+  }, [open, data.game, data.kind, data.score, data.total, data.at, data.line, locale]);
 
   const download = async () => {
     if (!canvas.current) return;
@@ -121,7 +141,7 @@ export default function ShareCard({ locale, data, label }: { locale: Locale; dat
       {open && (
         <div class="sharecard__box" role="group" aria-label={t('title')} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
           <canvas ref={canvas} class="sharecard__canvas" role="img"
-            aria-label={t('alt', { game: data.game, score: data.score, total: data.total, date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(data.at)) })} />
+            aria-label={t(data.line ? 'dailyAlt' : 'alt', { game: data.game, score: data.score, total: data.total, line: data.line ?? '', date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(data.at)) })} />
           {failed && <p class="error" role="alert">{t('failed')}</p>}
           <p class="small">{t('hint')}</p>
           <div class="cluster">

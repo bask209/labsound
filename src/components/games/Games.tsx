@@ -27,6 +27,16 @@ const T = (locale: Locale) => (k: string, p?: Record<string, string | number>) =
 const CODECS = ['mp3-128', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const CODEC_LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 
+/** How close to the master each one usually sounds: wrong options come from the other two tiers, so none is a near twin of the answer. */
+const TIER: Record<string, number> = { 'mp3-128': 0, 'opus-64': 0, 'aac-128': 1, 'vorbis-q3': 1, 'mp3-320': 2, 'opus-128': 2 };
+export function codecOptions(answer: string): string[] {
+  const others = [0, 1, 2].filter((tier) => tier !== TIER[answer]).map((tier) => {
+    const tierMembers = CODECS.filter((codec) => TIER[codec] === tier);
+    return tierMembers[rnd(tierMembers.length)];
+  });
+  return shuffle([answer, ...others]);
+}
+
 const usable = (clip: Clip) => forListening(clip) && clip.source.channels === 2;
 
 export function GuessCodec({ locale }: { locale: Locale }) {
@@ -49,7 +59,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
     setBusy(true);
     try {
       const answer = CODECS[rnd(CODECS.length)];
-      const options = shuffle([answer, ...shuffle(CODECS.filter((c) => c !== answer)).slice(0, 2)]);
+      const options = codecOptions(answer);
       let c: Comparison | null = null, clip: Clip | null = null;
       const analysis = client.current ??= new AnalysisClient();
       for (const candidate of shuffle(freshClips(clips, previous.current)).slice(0, 6)) {
@@ -98,8 +108,8 @@ export function GuessCodec({ locale }: { locale: Locale }) {
 
   return (
     <section class="game" data-game="codec" ref={stage}>
-      <p class="small note">{t('games.casual')} {t('games.safety')}</p>
       {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
+      {!round && !result && !err && !failed && <p class="small">{t('games.codecChance')}</p>}
       {result ? <PracticeResult locale={locale} game="codec" score={score.k} total={ROUNDS} result={result}
         meaning={t('engGames.meaningChance', { n: formatNumber(ROUNDS / 3, locale, { maximumFractionDigits: 1 }), total: ROUNDS })}
         onAgain={() => { setRound(null); setPicked(null); setResult(null); setScore({ k: 0, n: 0 }); void next(); }} />
@@ -131,6 +141,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
           )}
         </>
       )}
+      <p class="small note">{t('games.casual')} {t('games.safety')}</p>
     </section>
   );
 }
@@ -237,7 +248,6 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   const scale = <div id="pitch-range" class="pitch__scale"><span>{hz(PITCH_MIN)}</span><span>{hz(PITCH_MAX)}</span></div>;
   return (
     <section class="game" data-game="pitch" ref={stage}>
-      <p class="small note">{t('games.casual')} {t('games.safety')}</p>
       {result ? <PracticeResult locale={locale} game="pitch" score={score} total={ROUNDS} result={result}
         meaning={t('engGames.meaningPitch')}
         onAgain={() => { setTarget(null); setResult(null); setHistory([]); }}>
@@ -300,6 +310,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
           {previousRounds.length > 0 && <p class="small pitch__history">{t('games.pitchHistory')} {previousRounds.map((c) => `${formatNumber(Math.round(c), locale)} ¢`).join(' · ')}</p>}
         </>
       )}
+      <p class="small note">{t('games.casual')} {t('games.safety')}</p>
     </section>
   );
 }
@@ -310,6 +321,7 @@ const NOTE_COLORS = ['#FFE14D', '#FF3D8B', '#14E0B0', '#FF7A1A', '#38A8FF', '#C9
 const NOTE_MS = 270;
 const GAP_MS = 100;
 const MEMORY_ROUNDS = 5;
+const AUTOPLAY_MS = 700;
 
 export function AudioMemory({ locale }: { locale: Locale }) {
   const t = T(locale);
@@ -383,8 +395,10 @@ export function AudioMemory({ locale }: { locale: Locale }) {
     void playOnce('memory-note', tone(NOTES[i], 180), FS, -28).catch(() => 'stopped').finally(() => {
       if (request.current === id) setLit(null);
     });
-    if (entered.length === seq.length) {
-      setScore(score + Number(entered.every((note, index) => seq[index] === note)));
+    // A round ends at the first wrong note, or when the whole melody is back.
+    const wrong = seq[entered.length - 1] !== i;
+    if (wrong || entered.length === seq.length) {
+      setScore(score + Number(!wrong && entered.length === seq.length));
       setPhase('feedback');
     }
   }
@@ -394,9 +408,19 @@ export function AudioMemory({ locale }: { locale: Locale }) {
     if (round === MEMORY_ROUNDS) {
       setResult(recordPractice({ game: 'memory', score, total: MEMORY_ROUNDS, level }));
     } else {
+      const notes = newSequence(round + 1);
       setRound(round + 1);
-      setSeq(newSequence(round + 1));
-      setPhase('ready');
+      setSeq(notes);
+      setTaps([]);
+      setPhase('listen');
+      // Next was a press, so sound is allowed: the melody follows by itself, unless Stop all is pressed first.
+      const id = ++request.current;
+      const generation = stopAllGeneration();
+      setTimeout(() => {
+        if (request.current !== id) return;
+        if (generation !== stopAllGeneration()) setPhase('ready');
+        else void playSequence(notes, 'target', true);
+      }, AUTOPLAY_MS);
     }
   }
 
@@ -436,6 +460,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
         </div>}
         {phase === 'feedback' && <div class="game__fb" data-step-view="">
           <Verdict ok={firstMiss < 0} role="status" data-step>{firstMiss < 0 ? t('engGames.memoryMatch') : t('engGames.memoryMiss', { n: firstMiss + 1, target: seq[firstMiss] + 1, guess: taps[firstMiss] + 1 })}</Verdict>
+          {firstMiss >= 0 && <p>{firstMiss > 0 ? t('engGames.memoryRun', { count: firstMiss }) : t('engGames.memoryRunNone')}</p>}
           {row(seq, 'target')}
           {row(taps, 'mine')}
           <div class="cluster">
@@ -443,6 +468,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
             <button type="button" class="btn" aria-pressed={replay === 'mine'} onClick={() => playSequence(taps, 'mine')}>{t('engGames.memoryReplayMine')}</button>
             <button type="button" class="btn btn--solid" onClick={advance}>{t(round === MEMORY_ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
           </div>
+          {round < MEMORY_ROUNDS && <p class="small note">{t('engGames.memoryNextAuto')}</p>}
         </div>}
       </>}
     </section>

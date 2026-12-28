@@ -81,7 +81,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
 
   return (
     <section class="abx spot sd" ref={stage}>
-      <p class="small note">{t('sdet.note')}</p>
+      {state === 'idle' && !failed && <p class="small">{t('sdet.chance')}</p>}
       {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
       {state === 'idle' && !failed && <button type="button" class="btn btn--solid" data-step disabled={!clips.length} onClick={start}>{t('sdet.start')}</button>}
       {state === 'preparing' && <p role="status" data-step tabIndex={-1}>{t('spot.preparing')}</p>}
@@ -120,6 +120,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
         room={{ id: 'exhibit.stereo', label: t('sdet.toRoom') }} onAgain={start}>
         <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
       </PracticeResult>}
+      <p class="small note">{t('sdet.note')}</p>
     </section>
   );
 }
