@@ -212,6 +212,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onFiles(list: File[]) {
     if (!list.length) return;
     reveal.current = { y: window.scrollY };
+    autoLoad.current = false; // an example pair still on its way must not replace these files
     tabChosen.current = false;
     setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
     for (const file of list) openFile(file);

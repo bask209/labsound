@@ -278,7 +278,7 @@ test('every room and game has its own share image, in both languages', async ({ 
       seen.add(og);
     }
   }
-  expect(seen.size).toBe(44);
+  expect(seen.size).toBe(46);
 });
 
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {

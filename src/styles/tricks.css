@@ -5,7 +5,7 @@ html:has(.tricks) { scroll-padding-top: var(--header-h); scroll-snap-type: y pro
   scroll-snap-align: start; min-height: calc(100svh - var(--header-h)); color: var(--ink-on);
   padding: clamp(12px, 2vh, 24px) max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))) clamp(16px, 3vh, 32px);
 }
-.trick { --bg: var(--pink); display: grid; grid-template-rows: auto auto minmax(230px, 1fr) auto; background: var(--bg); overflow: hidden; }
+.trick { --bg: var(--pink); position: relative; display: grid; grid-template-rows: auto auto minmax(230px, 1fr) auto; background: var(--bg); overflow: hidden; }
 .trick[data-c='uv'] { --bg: var(--uv); --ink-on: #fff; } .trick[data-c='lemon'] { --bg: var(--lemon); } .trick[data-c='mint'] { --bg: var(--mint); }
 .trick[data-c='tangerine'] { --bg: var(--tangerine); } .trick[data-c='sky'] { --bg: var(--sky); } .trick[data-c='coral'] { --bg: var(--coral); } .trick[data-c='lilac'] { --bg: var(--lilac); }
 .trick :focus-visible, .trick-pause :focus-visible { outline-color: var(--ink-on); }
@@ -117,7 +117,21 @@ html:has(.tricks) { scroll-padding-top: var(--header-h); scroll-snap-type: y pro
   .trick__top { grid-column: 1 / -1; }
   .trick__stage { grid-column: 1; grid-row: 2 / 4; }
   .trick__ask, .trick__foot { grid-column: 2; }
-  .trick__ask h2 { font-size: 1.7rem; }
+  .trick__ask h2 { font-size: 1.6rem; }
+  .trick__lede { display: none; }
+  /* The question was just answered: its room goes to the explanation. It stays there for screen readers. */
+  .trick[data-open] .trick__ask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .trick[data-open] .trick__foot { grid-row: 2 / 4; }
+  .trick__answers button { min-height: 48px; font-size: 1rem; }
+  .trick__truth h3 { font-size: 1.35rem; }
+  .trick__why { font-size: .9375rem; line-height: 1.34; }
+  .trick__go { margin-top: 6px; }
+  .trick-pause { gap: 10px; }
+  .trick-pause h2 { font-size: 1.9rem; }
+  .trick-pause p { font-size: 1rem; }
+  .trick-pause__minis { width: min(100%, 400px); }
+  .trick-pause__minis[data-count='1'] { grid-template-columns: 150px; } .trick-pause__minis[data-count='2'] { grid-template-columns: repeat(2, 150px); }
+  .trick-pause__go { grid-auto-flow: column; align-items: center; gap: 20px; }
   .trick__disc { width: min(190px, 46vh); }
   .trick__foot { min-height: 0; padding-top: 10px; }
   .trick[data-open] .trick__stage { grid-template-rows: auto minmax(120px, 1fr) auto; margin-right: 0; max-height: calc(100svh - var(--header-h) - 40px); }

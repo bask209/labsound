@@ -32,6 +32,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const [quietDip, setQuietDip] = useState<number>();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const width = measuredWidth ?? W;
+  const fieldWidth = useRef(W);
   const [paintVersion, setPaintVersion] = useState(0);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState(false);
@@ -81,6 +82,8 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
       if (!pixels || !height) return;
       // The wide stage retains five metres vertically and extends the field horizontally.
       const metres = Math.max(W, pixels / height * H);
+      // A narrower field can move the listener: a quiet spot found before is no longer where they stand.
+      if (Math.abs(metres - fieldWidth.current) > 0.01) { cancelGlide(); setFound(null); fieldWidth.current = metres; }
       setMeasuredWidth(metres);
       setPos((previous) => ({
         ...previous,
@@ -108,8 +111,9 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     if (!rect.width || !rect.height) return;
     const wide = width > W + 0.01;
     // Keep roughly the same number of samples as the compact desktop field.
-    const gw = wide ? Math.round(Math.sqrt(12_500 * width / H)) : Math.max(80, Math.min(260, Math.round(rect.width / 4)));
-    const gh = Math.round(gw * H / width);
+    // The loudness map is drawn once, not animated, so it can be fine enough to show the narrow silent lines.
+    const gw = mode === 'level' ? Math.round(Math.sqrt(60_000 * width / H)) : wide ? Math.round(Math.sqrt(12_500 * width / H)) : Math.max(80, Math.min(260, Math.round(rect.width / 4)));
+    const gh = Math.round(gw * H / width) | 1; // odd: one row lies exactly on the line between two level speakers
     const re = new Float32Array(gw * gh), im = new Float32Array(gw * gh);
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
       const v = fieldAt({ x: ((i + 0.5) / gw) * width, y: ((j + 0.5) / gh) * H }, pos.s1, pos.s2, f, amp, ph);

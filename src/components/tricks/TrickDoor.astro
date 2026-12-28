@@ -36,15 +36,21 @@ const { door } = TRICK_TEXT[locale];
   .trickdoor__go { margin-top: var(--s-2); display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 999px; background: #1A0B47; color: #fff; font-weight: 750; }
   .trickdoor-wrap:has([data-compact]) { padding-top: var(--s-4); }
   .trickdoor[data-compact] { padding-block: 16px; }
-  .trickdoor[data-compact] .trickdoor__disc { height: 170px; }
-  .trickdoor[data-compact] .trickdoor__disc i { width: 150px; }
+  .trickdoor[data-compact] .trickdoor__disc { height: 132px; }
+  .trickdoor[data-compact] .trickdoor__disc i { width: 118px; } .trickdoor[data-compact] .trickdoor__disc svg { height: 44px; }
   .trickdoor[data-compact] strong { font-size: clamp(1.4rem, 2.6vw, 2.3rem); }
+  @media (min-width: 1000px) {
+    .trickdoor[data-compact] { grid-template-columns: 300px minmax(0, 1fr); padding-block: 12px; }
+    .trickdoor[data-compact] .trickdoor__text { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; justify-items: stretch; }
+    .trickdoor[data-compact] .trickdoor__text > :not(.trickdoor__go) { grid-column: 1; }
+    .trickdoor[data-compact] .trickdoor__go { grid-area: 1 / 2 / span 3; align-self: center; margin: 0; }
+  }
   @media (max-width: 720px) {
     .trickdoor { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 18px; }
     .trickdoor__disc svg { border-radius: 0; }
     .trickdoor__disc { height: 150px; margin-right: calc(-1 * clamp(20px, 3vw, 44px)); }
     .trickdoor__go { width: 100%; justify-content: center; }
-    .trickdoor[data-compact] { grid-template-columns: 76px minmax(0, 1fr); gap: 16px; padding: 14px 16px 14px 0; }
+    .trickdoor[data-compact] { grid-template-columns: 76px minmax(0, 1fr); gap: 16px; padding: 10px 16px 10px 0; }
     .trickdoor[data-compact] .trickdoor__disc { height: 100px; margin: 0; } .trickdoor[data-compact] .trickdoor__disc i { width: 74px; } .trickdoor[data-compact] .trickdoor__disc svg { height: 32px; }
     .trickdoor[data-compact] .trickdoor__text > span:nth-of-type(2) { display: none; }
     .trickdoor[data-compact] .trickdoor__go { width: auto; min-height: 44px; padding: 0 18px; margin-top: 4px; }

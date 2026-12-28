@@ -75,6 +75,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   const [progress, setProgress] = useState<{ step: PrepareStep; fraction: number } | null>(null);
   const [fileBusy, setFileBusy] = useState<[boolean, boolean]>([false, false]);
   const reading = useRef<[boolean, boolean]>([false, false]);
+  const pickTurn = useRef<[number, number]>([0, 0]);
   const pickQueue = useRef<Promise<void>>(Promise.resolve());
   const manifest = useManifest(asReference); const clips = manifest.clips;
   const [clipId, setClipId] = useState('castanets-transients');
@@ -261,24 +262,26 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   }
 
   function pickFile(i: 0 | 1, f: File | undefined) {
-    if (!f || reading.current[i]) return;
+    if (!f) return;
+    const turn = ++pickTurn.current[i];
+    const replaced = () => turn !== pickTurn.current[i]; // a newer file was chosen for this side
     reading.current[i] = true;
     setErr(null); setFileBusy([...reading.current]);
     pickQueue.current = pickQueue.current.then(async () => {
       try {
-        if (!alive.current) return;
+        if (!alive.current || replaced()) return;
         const audio = await decodeStandaloneFile(await analysisClient(), f, () => retainedBytes(), excerptNow.current);
-        if (!alive.current) return;
+        if (!alive.current || replaced()) return;
         requireBudget(retainedBytes(inputPcm([audio])));
         setPicked(i, { name: f.name, audio, file: f });
       } catch (e: any) {
-        if (!alive.current) return;
+        if (!alive.current || replaced()) return;
         // Keep a file that is only too long, so part of it can still be used.
         if (e?.code === 'E_TOO_LARGE' && !excerptNow.current) setPicked(i, { name: f.name, audio: null, file: f, overLimit: true });
         setErr(e?.code ?? 'E_DECODE_FAILED');
       } finally {
-        reading.current[i] = false;
-        if (alive.current) { setFileBusy([...reading.current]); alignExcerptStarts(); }
+        if (!replaced()) reading.current[i] = false;
+        if (alive.current && !replaced()) { setFileBusy([...reading.current]); alignExcerptStarts(); }
       }
     });
   }
@@ -298,7 +301,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     const picked = pickedFiles.current;
     pickedFiles.current = [picked[0] && { ...picked[0], audio: null }, picked[1] && { ...picked[1], audio: null }];
     setUserFiles(pickedFiles.current);
-    ([0, 1] as const).forEach((i) => pickFile(i, picked[i]?.file));
+    ([0, 1] as const).forEach((i) => { if (!reading.current[i]) pickFile(i, picked[i]?.file); });
   }
 
   function cancelPreparation() {

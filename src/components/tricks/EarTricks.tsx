@@ -12,7 +12,7 @@ import { playSound, type Playing } from '../../lib/tricks/play';
 import { prepare } from '../../lib/tricks/prepare';
 import { noteTrick, seenTricks } from '../../lib/tricks/progress';
 import { BEATS, FS, HEADPHONES, PAIRS, TRICKS, type Part, type TrickId } from '../../lib/tricks/sounds';
-import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
+import { getAudioContext, registerSound, stopAll, stopAllGeneration, unregisterSound } from '../../lib/state/audio';
 import { paint } from './paint';
 
 const COLOURS = ['pink', 'uv', 'lemon', 'mint', 'tangerine', 'sky', 'coral', 'lilac', 'pink', 'uv', 'mint', 'lemon'];
@@ -29,6 +29,13 @@ const goTo = (element: Element | null, focus?: string) => {
   element?.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' });
   (focus ? element?.querySelector<HTMLElement>(focus) : null)?.focus({ preventScroll: true });
 };
+
+/** Without the silence at the end, so the button does not say Stop after the last note. */
+function sounding(left: Float32Array, right: Float32Array | null): [Float32Array, Float32Array | null] {
+  let end = left.length;
+  while (end > 1 && !left[end - 1] && !right?.[end - 1]) end--;
+  return [left.subarray(0, end), right && right.subarray(0, end)];
+}
 
 /** The two notes of a pair on a circle of twelve, equally far both ways round. */
 function Circle({ from }: { from: number }) {
@@ -54,9 +61,12 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
   const [shown, setShown] = useState<Part>('trick');
   const [shared, setShared] = useState(false);
   const playing = useRef<Playing | null>(null), turn = useRef(0);
+  /** A sound still being prepared: Stop, Escape and other sounds can cancel it. */
+  const waiting = useRef<(() => void) | null>(null);
   const open = answer !== null;
 
-  function stop() { turn.current++; playing.current?.stop(); playing.current = null; setBusy(null); }
+  function settle() { if (waiting.current) unregisterSound('ear-tricks', waiting.current); waiting.current = null; }
+  function stop() { settle(); turn.current++; playing.current?.stop(); playing.current = null; setBusy(null); }
 
   // Ready before the press: the sound is made as soon as the card is one screen away. It stops when the card leaves.
   useEffect(() => {
@@ -80,6 +90,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
     stopAll();
     const mine = turn.current, generation = stopAllGeneration();
     setBusy(part); setError('');
+    registerSound('ear-tricks', waiting.current = () => stop(), { pending: true });
     void getAudioContext().catch(() => {}); // inside the press, or Safari keeps the sound locked
     try {
       let sound: { left: Float32Array; right: Float32Array | null };
@@ -91,8 +102,9 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
         if (open) await show(part);
       }
       if (turn.current !== mine) return;
-      const now = await playSound('ear-tricks', sound.left, sound.right, generation);
+      const now = await playSound('ear-tricks', ...sounding(sound.left, sound.right), generation);
       if (turn.current !== mine) { now?.stop(); return; }
+      settle();
       if (!now) { setBusy(null); return; }
       playing.current = now;
       const length = sound.left.length / FS, still = calm();
@@ -110,6 +122,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
       if (playing.current === now) { playing.current = null; setBusy(null); disc.current?.style.removeProperty('--beat'); }
     } catch (cause) {
       if (turn.current !== mine) return;
+      settle();
       setBusy(null);
       setError(id === 'reverse' && (cause as Error).message !== 'E_WORKER' ? t.offline : t.error);
     }
@@ -167,7 +180,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
       </button> : <>
         <button type="button" class="trick__half trick__half--top" data-again onClick={() => press('trick')}><Mark on={busy === 'trick'} />{busy === 'trick' ? t.stop : t.again}</button>
         <figure class="trick__inside" data-id={id}>
-          {id === 'tritone' ? <Circle from={PAIRS[shown]} /> : <canvas ref={canvas} role="img" aria-label={text.picture} />}
+          {id === 'tritone' ? <Circle from={PAIRS[shown]} /> : <canvas ref={canvas} role="img" aria-label={shown === 'trick' ? text.picture : text.apart} />}
           {id === 'tritone' && <figcaption class="visually-hidden">{text.picture}</figcaption>}
           <Labels locale={locale} id={id} />
           {id !== 'tritone' && id !== 'ears' && <div class="trick__head" ref={head} data-on={busy === 'trick' || busy === 'apart' ? '' : undefined} />}
@@ -189,7 +202,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
         {text.note && <p class="trick__note">{text.note}</p>}
         {error && <p role="alert">{error}</p>}
         <div class="trick__go">
-          <button type="button" class="trick__next" data-next onClick={(event) => goTo(event.currentTarget.closest('.trick')!.nextElementSibling, '[data-play], [data-go]')}>{t.next}
+          <button type="button" class="trick__next" data-next onClick={(event) => goTo(event.currentTarget.closest('.trick')!.nextElementSibling, '[data-play], [data-again], [data-go]')}>{t.next}
             <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v11M4 9l5 5 5-5" /></svg></button>
           <button type="button" class="trick__share" onClick={share}>{shared ? t.shared : t.share}</button>
           <a href={pathFor(TRICK_ROOM[id], locale)}>{put(t.room, { room })}</a>
@@ -233,14 +246,14 @@ export default function EarTricks({ locale, roomNames }: { locale: Locale; roomN
         pause >= 0 && <section class="trick-pause" key={`after-${id}`} aria-label={set.title}>
           <h2>{set.title}</h2>
           <ul class="trick-pause__minis" data-count={n + 1 - from}>
-            {TRICKS.slice(from, n + 1).map((trick) => <li key={trick}><a href={`#${trick}`} aria-label={put(t.replay, { trick: t.tricks[trick].ask })}>
+            {TRICKS.slice(from, n + 1).map((trick) => <li key={trick}><a href={`#${trick}`} aria-label={(trick in pictures ? '' : `${t.unopened}. `) + put(t.replay, { trick: t.tricks[trick].ask })}>
               {trick in pictures ? <Mini picture={pictures[trick]!} /> : <span class="trick-pause__shut"><i />{t.unopened}</span>}
             </a></li>)}
           </ul>
           <p>{set.body}</p>
           <div class="trick-pause__go">
             {n + 1 < TRICKS.length
-              ? <button type="button" class="trick__next" data-go onClick={(event) => goTo(event.currentTarget.closest('.trick-pause')!.nextElementSibling, '[data-play]')}>{set.go}</button>
+              ? <button type="button" class="trick__next" data-go onClick={(event) => goTo(event.currentTarget.closest('.trick-pause')!.nextElementSibling, '[data-play], [data-again]')}>{set.go}</button>
               : <a class="trick__next" data-go href={pathFor('challenges', locale)}>{set.go}</a>}
             {n + 1 < TRICKS.length && <a class="trick__end" href={pathFor('challenges', locale)}>{t.finish}</a>}
           </div>

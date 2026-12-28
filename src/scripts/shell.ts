@@ -126,6 +126,11 @@ window.addEventListener('labsound:volume', (event) => {
   syncSoundLevel();
   if (dlg?.open) syncSettings();
 });
+// Changed in another tab: the header and every sound here follow it. A blind test in progress keeps the level it started at.
+window.addEventListener('storage', (event) => {
+  if (event.key !== 'labsound.volumeDb' || document.documentElement.hasAttribute('data-abx-trial')) return;
+  window.dispatchEvent(new CustomEvent('labsound:volume', { detail: event.newValue === null ? DEFAULT_VOLUME_DB : Number(event.newValue) }));
+});
 soundRange?.addEventListener('input', () => changeVolume(soundRange.valueAsNumber));
 mute?.addEventListener('click', () => changeVolume(volume === MUTED_VOLUME_DB ? unmutedVolume : MUTED_VOLUME_DB));
 soundPanel?.addEventListener('beforetoggle', (event) => {
