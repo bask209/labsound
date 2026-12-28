@@ -26,6 +26,9 @@ const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
+// Rooms and games have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
+const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : undefined;
+const ogImage = new URL(ogCard ? `/og/${locale}/${ogCard}.png` : `/og/${locale}.png`, site).href;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
 
@@ -109,7 +112,10 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={locale === 'en' ? 'en_US' : 'es_419'} />
     <meta property="og:locale:alternate" content={locale === 'en' ? 'es_419' : 'en_US'} />
-    <meta property="og:image" content={new URL(`/og/${locale}.png`, site).href} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
     <script is:inline>

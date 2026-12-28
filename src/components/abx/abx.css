@@ -187,3 +187,17 @@
 @media (max-width: 520px) { .abx--formal .abx-pad .abx-key { display: none; } .abx-pad__eq { top: 8px; right: 8px; } }
 .abx--formal .abx-pad .abx-pad__eq { opacity: 0; padding: 0; }
 .abx--formal .abx-pad.is-live .abx-pad__eq { opacity: 1; }
+
+/* ---------- trial: everything needed to answer fits the first screen ---------- */
+html[data-abx-trial] :is(.abx-head, .abx-journey, .crumbbar) { display: none; }
+html[data-abx-trial] .abx-host { padding-top: var(--s-3); }
+.abx--trial { padding: clamp(12px, 2.2vh, 28px) clamp(14px, 3vw, 40px); gap: clamp(8px, 1.6vh, 20px); }
+.abx--trial .abx-trial__head h2 { font-size: var(--step-3); line-height: 1.05; margin: 0; }
+.abx--trial .abx-why { margin: 0; }
+.abx--formal.abx--trial .abx-pad { min-height: clamp(76px, 15vh, 150px); }
+.abx--trial .abx-pad b { font-size: clamp(2rem, 6vh, 3.6rem); }
+.abx--trial .abx-transport { padding: var(--s-3) var(--s-4); gap: var(--s-3); }
+.abx--trial .abx-ask { padding: var(--s-3) var(--s-4); gap: var(--s-2); }
+.abx--trial .abx__prompt { font-size: var(--step-1); }
+.abx--formal.abx--trial .abx__answer { min-height: 56px; }
+@media (max-height: 860px) { .abx--trial .abx-steps, .abx--trial .abx-why { display: none; } }

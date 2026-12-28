@@ -125,7 +125,7 @@ export default function MaskingMap({ locale }: { locale: Locale }) {
       </div>
       <div class="mm__stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <canvas ref={cv} class="ff__plot mm__plot" role="img" aria-label={t('perception.mmChart', { n: marks.length, h: nh })} />
-        <button ref={handle} type="button" class="mm__probe" aria-label={`${t('perception.mmHandle')}: ${desc}`} onKeyDown={onKey}><span aria-hidden="true">♪</span></button>
+        <button ref={handle} type="button" class="mm__probe" aria-label={desc} onKeyDown={onKey}><span aria-hidden="true">♪</span></button>
       </div>
       <p aria-live="polite" class="mm__readout"><strong>{desc}</strong></p>
       <div class="cluster">

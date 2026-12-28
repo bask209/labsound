@@ -147,8 +147,8 @@ export default function SpectroExplorer(p: Props) {
     for (let y = 0; y < NZ; y++) {
       for (let x = 0; x < nx; x++) colormap(grid[(NZ - 1 - y) * nx + x], raster.data, (y * nx + x) * 4);
     }
-    ctx.putImageData(raster, 0, 0);
     const paint = () => {
+      ctx.putImageData(raster, 0, 0); // every time: a graphics restart wipes this canvas as well
       const frame = setupPlot(canvas,
         { min: 0, max: duration, label: t('spectro.axisTime') },
         { min: axis.fMin, max: axis.nyq, scale: axis.log ? 'log' : 'linear', label: t('spectro.axisFreq'), format: formatHz },
@@ -162,8 +162,10 @@ export default function SpectroExplorer(p: Props) {
     const observer = new ResizeObserver(paint);
     observer.observe(canvas);
     addEventListener('labsound:theme', paint);
+    // When the graphics process restarts, the browser wipes 2D canvases too and says so once they can be painted again.
+    canvas.addEventListener('contextrestored', paint);
     paint();
-    return () => { observer.disconnect(); removeEventListener('labsound:theme', paint); mapFrame.current = null; repaintMap.current = null; };
+    return () => { observer.disconnect(); canvas.removeEventListener('contextrestored', paint); removeEventListener('labsound:theme', paint); mapFrame.current = null; repaintMap.current = null; };
   }, [grid, duration, axis, p.locale]);
 
   function paintMapMarkers(sec: number) {

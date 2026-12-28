@@ -11,11 +11,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, forListening } from '../../lib/state/library';
+import { loadVariant, type Clip, forListening } from '../../lib/state/library';
 import { truePeakOversamplingFactor, measureLoudness, decideGain } from '../../lib/loudness/bs1770';
 import { shortTermSeries, limit } from '../../lib/loudness/series';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 import { setupPlot, drawSeries, themeColors } from '../../lib/viz/plot2d';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 type Ver = 'M' | 'C';
 interface Side { ch: Float32Array[]; report: LoudnessReport; series: { t: number[]; lufs: number[] } }
@@ -35,7 +37,7 @@ function envelope(ch: Float32Array[], cols: number): Float32Array {
 
 export default function LoudnessWar({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(forListening); const clips = manifest.clips;
   const [clipId, setClipId] = useState('jazz-trio');
   const [rate, setRate] = useState(48000);
   const [master, setMaster] = useState<Side | null>(null);
@@ -59,8 +61,6 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
   const grab = useRef<{ y: number; d: number } | null>(null);
   const pendingRef = useRef(9);
   pendingRef.current = pending;
-
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
 
   // 1. load and measure the lossless master
   useLayoutEffect(() => {
@@ -217,6 +217,7 @@ export default function LoudnessWar({ locale }: { locale: Locale }) {
         {!busy && gains.att > 0.05 && <p class="small">{t('loudness.warCeiling', { db: formatFixed(gains.att, 1, locale) })}</p>}
         {master && <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('loudness.warMethod', { factor: truePeakOversamplingFactor(rate) })}</p>}
       </div>
+      <ManifestError locale={locale} load={manifest} />
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

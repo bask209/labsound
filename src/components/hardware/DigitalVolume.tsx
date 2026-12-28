@@ -12,11 +12,13 @@ import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
-import { loadManifest, type Clip, forListening } from '../../lib/state/library';
+import { type Clip, forListening } from '../../lib/state/library';
 import ClipLoadStatus from '../ClipLoadStatus';
 import { useClipLoad } from '../useClipLoad';
 import { digitalVolumePath } from './digitalVolumePath';
 import { useComparisonPlayback } from '../useComparisonPlayback';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 const PLAY_DB = -6;
 const PREFIX_SECONDS = 2;
@@ -32,7 +34,7 @@ interface Pair {
 
 export default function DigitalVolume({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(forListening); const clips = manifest.clips;
   const [clipId, setClipId] = useState('piano-nocturne');
   const [att, setAtt] = useState(48);
   const [pending, setPending] = useState(48);
@@ -45,8 +47,6 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
   const [latest, setLatest] = useState<Pair | null>(null);
   const [pair, setPair] = useState<Pair | null>(null);
   const { now, active, hear, stop, reset } = useComparisonPlayback('digital-volume', pair?.prepared ?? null, setErr, pair?.partial);
-
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL')); }, []);
   useLayoutEffect(() => { reset(); setLatest(null); setPair(null); setErr(null); }, [clipId]);
   useEffect(() => {
     if (!src) return;
@@ -137,6 +137,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
       </dl>
       <p class="dv__verdict" aria-live="polite" role="status">{!measured ? load.error ? '' : t('loudness.warMeasuring') : t(bits === 24 ? (eff >= 16 ? 'hardware.dvVerdict24' : 'hardware.dvVerdict24Low') : eff < 10 ? 'hardware.dvVerdictBad' : 'hardware.dvVerdictOk', { db: formatFixed(att, 0, locale), b: formatFixed(eff, 1, locale) })}</p>
       <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('hardware.dvMethod')}</p>
+      <ManifestError locale={locale} load={manifest} />
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

@@ -45,7 +45,7 @@ test('axe WCAG 2.2 AA with examples opened, loading and failed', async ({ page }
   await checkAxe(page, '.lab');
   const load = page.locator('.lab__ex .btn--solid');
   await load.click();
-  const loading = page.locator('.lab__list .small').filter({ hasText: 'Loading' });
+  const loading = page.locator('.lab__list .small').filter({ hasText: 'Step 1 of 3' });
   try {
     await expect(loading.first()).toBeVisible();
     await checkAxe(page, '.lab');

@@ -182,6 +182,7 @@ if (document.querySelector('[data-engage]')) void import('./engage');
 
 import { getProgress, noteVisit, onProgress } from '../lib/engagement/progress';
 import { bestFor, listPractice, PRACTICE_EVENT } from '../lib/engagement/practice';
+import { dailyStatus } from '../components/games/daily-day';
 import { JOURNEY_KEY } from '../lib/atlas';
 
 /* ===== engNav lane: passport, resume point and one consistent next step (append-only; independent of the code above) ===== */
@@ -209,10 +210,19 @@ function engNavInit(): void {
       if (best) el.textContent = (el.dataset.bestTpl ?? '').replace('{score}', String(best.score)).replace('{total}', String(best.total));
     });
   };
-  const sync = () => { syncStamps(); syncBest(); };
+  // The daily card: new today, unfinished, or played today (the visitor's own date), and how many days were played. Local storage only.
+  const syncDaily = () => {
+    document.querySelectorAll<HTMLElement>('[data-daily-card]').forEach((card) => {
+      const { state, tries, days } = dailyStatus();
+      const fill = (name: string, text: string) => { const el = card.querySelector<HTMLElement>(`[data-daily-${name}]`); if (el) el.textContent = text; };
+      fill('state', (card.dataset[state] ?? '').replace('{n}', String(tries)));
+      fill('days', days >= 2 ? (card.dataset.days ?? '').replace('{n}', String(days)) : '');
+    });
+  };
+  const sync = () => { syncStamps(); syncBest(); syncDaily(); };
   sync();
   onProgress(sync);
-  window.addEventListener(PRACTICE_EVENT, syncBest);
+  window.addEventListener(PRACTICE_EVENT, () => { syncBest(); syncDaily(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
 
   // On a guided journey, the next-room door and arrow follow the journey, so the banner and the big door always agree.

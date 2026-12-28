@@ -13,25 +13,14 @@ import { playLoop, type LoopHandle } from '../../lib/state/synth';
 import { animateWhenVisible } from '../fourier/visibleAnimation';
 import { stampRoom } from '../../lib/engagement/progress';
 import RoomOpening, { RoomPlayButton } from './RoomOpening';
+import { fieldAt, findQuietSpot, C_AIR, W, H, R0, QUIET_DB, type Pt } from './fieldPhysics';
 
-const C_AIR = 343; // m/s at 20 °C
-const W = 8, H = 5; // metres shown
-const R0 = 0.15; // near-field clamp (m)
 const FS = 48000;
-const QUIET_DB = -15; // at least 15 dB below the nearer speaker alone (about 5.6x quieter): clearly audible, reachable by a slow drag
-type Pt = { x: number; y: number };
+const GLIDE_MS = 2500;
+const AUDIO_STEP_MS = 90; // while gliding, rebuild the looped tone about 11 times a second, not every frame
 type Key = 's1' | 's2' | 'ear';
 
-export function fieldAt(p: Pt, s1: Pt, s2: Pt, f: number, a: [number, number], ph: [number, number]): { re: number; im: number } {
-  const k = (2 * Math.PI * f) / C_AIR;
-  let re = 0, im = 0;
-  for (const [s, A, P] of [[s1, a[0], ph[0]], [s2, a[1], ph[1]]] as const) {
-    const r = Math.max(R0, Math.hypot(p.x - s.x, p.y - s.y));
-    const th = P - k * r;
-    re += (A * Math.cos(th)) / r; im += (A * Math.sin(th)) / r;
-  }
-  return { re, im };
-}
+export { fieldAt };
 
 export default function InterferenceField({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
@@ -51,6 +40,11 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const loop = useRef<LoopHandle | null>(null);
   const drag = useRef<Key | null>(null);
   const quietDuringDrag = useRef<number | null>(null);
+  const glide = useRef<{ raf: number } | null>(null);
+  const lastAudio = useRef(0);
+  const refDb = useRef<number | null>(null);
+  const [found, setFound] = useState<'quiet' | 'none' | null>(null);
+  const [delta, setDelta] = useState<number | null>(null);
 
   const ph: [number, number] = [0, opp ? Math.PI : 0];
   const amp: [number, number] = [1, 1];
@@ -70,7 +64,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     // The stamp needs the quiet spot found WHILE the tone is playing: the visitor has to hear the cancellation.
     if (!playing || !changed || dip >= QUIET_DB || quietDip !== undefined) return;
     const quiet = mag < 1e-6 ? Infinity : -dip;
-    if (drag.current) {
+    if (drag.current || glide.current) {
       // Keep the field in place until the pointer is released.
       quietDuringDrag.current = Math.max(quietDuringDrag.current ?? 0, quiet);
     } else {
@@ -104,11 +98,18 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     }
     const off = document.createElement('canvas'); off.width = gw; off.height = gh;
     const octx = off.getContext('2d')!; const img = octx.createImageData(gw, gh);
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = 1; // a smooth field needs no more; sharper pixels cost four times the work on a phone
     canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
     const ctx = canvas.getContext('2d')!;
     const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     const norm = 1 / (2 / 1.0); // colour scale fixed: ±(two sources at 1 m)
+    // Pressure colours, looked up instead of computed for every point of every frame: pink (+), paper (0), ultraviolet (−).
+    const lut = new Uint8ClampedArray(513 * 3);
+    const paper = dark ? [22, 14, 58] : [250, 248, 255], plus = [255, 61, 139], minus = [91, 46, 255];
+    for (let i = 0; i <= 512; i++) {
+      const v = i / 256 - 1, w = Math.abs(v) ** 0.8, col = v >= 0 ? plus : minus;
+      for (let k = 0; k < 3; k++) lut[i * 3 + k] = paper[k]! + (col[k]! - paper[k]!) * w;
+    }
     const frame = (elapsed: number) => {
       const th = (elapsed / 1400) * 2 * Math.PI;
       const cs = Math.cos(th), sn = Math.sin(th);
@@ -117,11 +118,8 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
         let r: number, g: number, b: number;
         if (mode === 'pressure') {
           const v = Math.max(-1, Math.min(1, (re[n] * cs - im[n] * sn) * norm * 1.6));
-          // diverging: pink (+) / paper (0) / ultraviolet (−)
-          const base = dark ? [22, 14, 58] : [250, 248, 255];
-          const pos = [255, 61, 139], neg = [91, 46, 255];
-          const w = Math.abs(v) ** 0.8, col = v >= 0 ? pos : neg;
-          r = base[0] + (col[0] - base[0]) * w; g = base[1] + (col[1] - base[1]) * w; b = base[2] + (col[2] - base[2]) * w;
+          const at = Math.round((v + 1) * 256) * 3;
+          r = lut[at]!; g = lut[at + 1]!; b = lut[at + 2]!;
         } else {
           const L = 20 * Math.log10(Math.max(1e-6, Math.hypot(re[n], im[n]))); // dB re one source at 1 m
           const u = Math.max(0, Math.min(1, (L + 30) / 36));
@@ -140,7 +138,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     frame(0);
     if (mode !== 'pressure' || reduced) return;
     let elapsed = 0;
-    return animateWhenVisible(canvas, (delta) => { elapsed += delta; frame(elapsed); });
+    return animateWhenVisible(canvas, (delta) => { elapsed += delta; frame(elapsed); }, 32);
   }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode, paintVersion]);
 
   // Audio: tone at f whose level follows |C| at the listener (fixed mapping, never normalised).
@@ -149,10 +147,33 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     for (let i = 0; i < FS; i++) out[i] = g * Math.sin((2 * Math.PI * f * i) / FS);
     return out;
   };
-  useEffect(() => { if (loop.current) loop.current.update(toneFor(mag)); }, [mag, f]);
+  useEffect(() => {
+    if (!loop.current) return;
+    if (glide.current) {
+      const now = performance.now();
+      if (now - lastAudio.current < AUDIO_STEP_MS) return;
+      lastAudio.current = now;
+    }
+    loop.current.update(toneFor(mag));
+  }, [mag, f, found]);
+  // How the level changed since the move began, in plain words next to the stage.
+  useEffect(() => {
+    if (refDb.current === null) return;
+    setDelta(Math.round(levelDb - refDb.current));
+  }, [levelDb]);
+  const cancelGlide = () => {
+    if (!glide.current) return;
+    cancelAnimationFrame(glide.current.raf);
+    glide.current = null;
+    lastAudio.current = 0;
+  };
+  const markStart = () => { refDb.current = levelDb; setDelta(0); setFound(null); };
   const toggle = async () => {
-    if (loop.current) { loop.current.stop(); return; }
-    if (starting.current) return;
+    if (loop.current) { cancelGlide(); loop.current.stop(); return; }
+    await start();
+  };
+  const start = async () => {
+    if (loop.current || starting.current) return;
     starting.current = true;
     setError(false);
     try {
@@ -169,14 +190,14 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   };
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; loop.current?.stop(); };
+    return () => { mounted.current = false; cancelGlide(); loop.current?.stop(); };
   }, []);
 
   const toMetres = (e: PointerEvent): Pt => {
     const r = box.current!.getBoundingClientRect();
     return { x: Math.max(0.1, Math.min(W - 0.1, ((e.clientX - r.left) / r.width) * W)), y: Math.max(0.1, Math.min(H - 0.1, ((e.clientY - r.top) / r.height) * H)) };
   };
-  const onDown = (k: Key) => (e: PointerEvent) => { drag.current = k; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); };
+  const onDown = (k: Key) => (e: PointerEvent) => { cancelGlide(); markStart(); drag.current = k; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); };
   const onMove = (e: PointerEvent) => { const k = drag.current; if (k) { const point = toMetres(e); setChanged(true); setPos((p) => ({ ...p, [k]: point })); } };
   const onUp = () => {
     drag.current = null;
@@ -186,7 +207,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   };
   const onKey = (k: Key) => (e: KeyboardEvent) => {
     const step = e.shiftKey ? 0.5 : 0.1; const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (!d) return; e.preventDefault(); setChanged(true);
+    if (!d) return; e.preventDefault(); cancelGlide(); if (refDb.current === null || found) markStart(); setChanged(true);
     setPos((p) => ({ ...p, [k]: { x: Math.max(0.1, Math.min(W - 0.1, p[k].x + d[0])), y: Math.max(0.1, Math.min(H - 0.1, p[k].y + d[1])) } }));
   };
   const handle = (k: Key, label: string) => (
@@ -198,6 +219,39 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
       <span aria-hidden="true">{k === 'ear' ? '◉' : k === 's1' ? '1' : '2'}</span>
     </button>
   );
+  const showQuiet = async () => {
+    cancelGlide();
+    await start(); // a press is a user gesture: the tone starts here if it was not playing
+    if (!mounted.current) return;
+    const target = findQuietSpot(pos.ear, pos.s1, pos.s2, f, amp, ph);
+    markStart();
+    setChanged(true);
+    if (!target) { setFound('none'); return; }
+    const from = pos.ear, to = target.point;
+    const done = () => {
+      glide.current = null;
+      lastAudio.current = 0;
+      setFound('quiet');
+      const quiet = quietDuringDrag.current ?? -target.dip;
+      quietDuringDrag.current = null;
+      if (loop.current && quietDip === undefined) finishDiscovery(quiet);
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPos((p) => ({ ...p, ear: to }));
+      glide.current = { raf: 0 };
+      requestAnimationFrame(done);
+      return;
+    }
+    const t0 = performance.now();
+    glide.current = { raf: 0 };
+    const tick = (now: number) => {
+      if (!glide.current || !mounted.current) return;
+      const u = Math.min(1, (now - t0) / GLIDE_MS), e = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2;
+      setPos((p) => ({ ...p, ear: { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e } }));
+      if (u < 1) glide.current.raf = requestAnimationFrame(tick); else done();
+    };
+    glide.current.raf = requestAnimationFrame(tick);
+  };
   const verdict = dip < -10 ? t('field.destructive') : dip > 3 ? t('field.constructive') : t('field.between');
 
   return (
@@ -206,7 +260,10 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
         options={[{ id: 'yes', label: t('engRoomsA.wYes') }, { id: 'no', label: t('engRoomsA.wNo') }]}
         reveal={quietDip === undefined ? undefined : quietDip === Infinity
           ? t('engRoomsA.wSilent') : t('engRoomsA.wReveal', { dip: formatFixed(quietDip, 0, locale) })}
-        action={<RoomPlayButton play={t('engRoomsA.wPlay')} stop={t('field.stop')} playing={playing} onClick={toggle} />}>
+        action={<>
+          <RoomPlayButton play={t('engRoomsA.wPlay')} stop={t('field.stop')} playing={playing} onClick={toggle} />
+          <button type="button" class="btn if__show" onClick={showQuiet}>{t('engRoomsA.wQuietBtn')}</button>
+        </>}>
         <div class="if room-key-scope">
           <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />
@@ -214,6 +271,10 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
             {handle('s2', t('field.source2'))}
             {handle('ear', t('field.listener'))}
             <span class="if__scale" aria-hidden="true">1 m</span>
+          </div>
+          <div class="if__note small">
+            <p class="if__level" aria-hidden="true">{delta === null || delta === 0 ? '\u00a0' : delta < 0 ? t('engRoomsA.wLevelDown', { db: Math.abs(delta) }) : t('engRoomsA.wLevelUp', { db: delta })}</p>
+            <p class="if__found" role="status">{found === 'quiet' ? t('engRoomsA.wQuietFound') : found === 'none' ? t('engRoomsA.wQuietNone') : ''}</p>
           </div>
           <div class="if__side">
             <p class="small if__try">{t('engRoomsA.wTry')}</p>
@@ -226,9 +287,9 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
               </div>
             </div>
             <label class="field"><span class="label">{t('waves.frequency')}</span>
-              <span class="room-range"><input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /><output aria-live="off">{formatNumber(f, locale)} Hz</output></span></label>
+              <span class="room-range"><input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { cancelGlide(); setFound(null); setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /><output aria-live="off">{formatNumber(f, locale)} Hz</output></span></label>
             <p class="small" data-depth-min="understand">λ = {formatFixed(lambda, 2, locale)} m</p>
-            <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
+            <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { cancelGlide(); setFound(null); setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
             <dl class="readouts" aria-live="polite">
               <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m<span data-depth-min="understand"> = {formatFixed(dCycles, 2, locale)} λ</span></dd></div>
               <div><dt>{t('field.atEar')}</dt><dd>{formatFixed(dip, 1, locale)} dB</dd><dd>{verdict}</dd></div>

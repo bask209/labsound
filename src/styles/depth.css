@@ -52,7 +52,7 @@ html[data-depth='investigate'] [data-depth-max='understand'] { display: none !im
 [data-depth-new]::before { content: attr(data-depth-new); position: absolute; z-index: 2; top: -14px; right: 6px; font: 650 .72rem/1 var(--font-text); background: var(--room); color: var(--room-fg); padding: 4px 8px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
   .depth-new { animation: depth-reveal 3.1s var(--ease) both; }
-  [data-depth-new]::before { animation: depth-tag 3.1s var(--ease) both; }
+  [data-depth-new]::before { animation: depth-tag 0.4s var(--ease) both; }
 }
 @keyframes depth-reveal {
   0% { outline-color: transparent; background-color: transparent; }
@@ -60,7 +60,7 @@ html[data-depth='investigate'] [data-depth-max='understand'] { display: none !im
   70% { outline-color: var(--room); background-color: color-mix(in srgb, var(--room) 6%, transparent); }
   100% { outline-color: transparent; background-color: transparent; }
 }
-@keyframes depth-tag { 0% { opacity: 0; transform: translateY(4px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes depth-tag { 0% { opacity: 0; transform: translateY(4px); } 100% { opacity: 1; transform: none; } }
 
 /* Exhibit-wide pattern (every room picks it up through ExhibitShell): the method card holds the
    Investigate-level equations and parameters, so Explore hides it and Understand keeps it collapsed. */
@@ -71,7 +71,13 @@ html:not([data-depth='understand']):not([data-depth='investigate']) [data-depth-
 .room-intro--play .room-intro__inner { display: block; }
 .room-intro--play h1 { max-width: none; font-size: var(--step-2); }
 .room-body.room-body--play { padding-top: var(--s-2); }
-@media (max-width: 560px) { .room-intro.room-intro--play { padding-block: 8px; } .room-body.room-body--play { padding-top: 4px; } }
+@media (max-width: 560px) { .room-intro.room-intro--play { padding-block: clamp(6px, 1.25vh, 13px); } .room-intro--play h1 { font-size: clamp(1.15rem, 5.9vw, 1.45rem); line-height: 1.15; } .room-body.room-body--play { padding-top: 4px; } }
+/* Phones on their side: the room's own controls get the height. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .room-intro.room-intro--play { padding-block: 8px; }
+  [data-room] .room-intro--play h1 { font-size: 1.15rem; line-height: 1.15; text-decoration: none; }
+  .depth-switch__options button { min-height: 36px; }
+}
 .room-body > .room-section.room-opener:first-child { margin: 0; padding: 0 0 var(--s-4); background: none; color: var(--ink); box-shadow: none; }
 .room-why { margin-block: var(--s-3); }
 .room-why summary { width: fit-content; min-height: 44px; padding: 10px 16px; font-weight: 700; cursor: pointer; border-radius: var(--radius-control); background: var(--paper); border: 1px solid var(--line-strong); }

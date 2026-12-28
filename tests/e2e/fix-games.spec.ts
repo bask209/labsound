@@ -152,7 +152,7 @@ test('Sound of the day: "copied" appears beside the button, on screen', async ({
   await page.goto('/en/challenges/sound-of-the-day');
   await page.getByRole('button', { name: 'Play 0.5 s' }).click();
   await page.getByRole('button', { name: 'Bass', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Solved on try 1' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Solved in 1 of 4 tries' })).toBeInViewport();
   const button = page.getByRole('button', { name: 'Copy result' });
   await button.click();
   const copied = page.getByText('Result copied');
@@ -230,6 +230,7 @@ test('Frequency hunter: 25-cent arrows, fine with Shift, − and + buttons, and 
 });
 
 test('Audio memory: the pads stay put when the turn starts', async ({ page }) => {
+  await pinRandom(page); // the melody is all note 1, so the first tap is right and the round goes on
   await page.setViewportSize(phone);
   await page.goto('/en/challenges/audio-memory');
   await page.getByRole('button', { name: 'Start', exact: true }).click();

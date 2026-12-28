@@ -229,6 +229,7 @@ export default function FourierFactory({ locale }: { locale: Locale }) {
               }) : ''} />}
           {mode === '2d' && <>
             {spatial.notice && <p role="status">{spatial.notice}</p>}
+            <p class="small ff__drag-hint">{t('fourier.ui.dragDots')}</p>
             <PhasorStage partials={partials} f0={mix.f0} clock={clock} hover={hover} selected={selection}
               showLabels={understand} labels={stageLabels} formatHz={(hz) => formatNumber(hz, locale)}
               setHover={setHover} select={setSelection} onEdit={editPhasor} onKey={(e) => keyEdit(e, true)} />

@@ -10,7 +10,7 @@ const d = dict(locale);
 const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title }, { label: d.abx.title }];
 ---
 <Base locale={locale} routeId={routeId} title={d.abx.metaTitle} description={d.abx.lede} room="challenges" crumbs={crumbs}>
-  <div class="wrap"><JourneyBar client:load locale={locale} routeId={routeId} /></div>
+  <div class="wrap abx-journey"><JourneyBar client:load locale={locale} routeId={routeId} /></div>
   <header class="wrap abx-head">
     <h1>{d.abx.title}</h1>
     <p class="lede">{d.abx.lede}</p>

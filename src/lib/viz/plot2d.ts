@@ -137,8 +137,10 @@ export function clipped(f: PlotFrame, fn: () => void) {
 /** Polyline of y(x) samples with min/max decimation per pixel column (no aliasing of peaks). */
 export function drawSeries(f: PlotFrame, xs: ArrayLike<number>, ys: ArrayLike<number>, color: string, width = 1.5, dash: number[] = []) {
   const { ctx } = f;
+  // Where many samples share a pixel column the line is a solid band: dashes would be invisible and very slow to draw.
+  const dense = xs.length > 8 * f.plot.w;
   clipped(f, () => {
-    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.lineJoin = 'round';
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dense ? [] : dash); ctx.lineJoin = dense ? 'bevel' : 'round';
     ctx.beginPath();
     let col = -Infinity, lo = 0, hi = 0, first = true;
     const flush = () => {

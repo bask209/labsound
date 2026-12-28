@@ -264,6 +264,23 @@ test('Spot offers three pairs, reveals the measured difference and saves the set
   await expect(page.getByText('Round 1 of 18 · Level 1 of 6')).toBeVisible({ timeout: 45_000 });
 });
 
+test('every room and game has its own share image, in both languages', async ({ page, request }) => {
+  const seen = new Set<string>();
+  for (const hub of ['/en/museum', '/en/challenges', '/es/museo', '/es/retos']) {
+    await page.goto(hub);
+    const links = await page.locator('main a').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')!))].filter((h) => /^\/(en|es)\/(museum|challenges|museo|retos)\//.test(h)));
+    expect(links.length).toBeGreaterThanOrEqual(10);
+    for (const href of links) {
+      const html = await (await request.get(href)).text();
+      const og = new URL(html.match(/property="og:image" content="([^"]+)"/)![1]!).pathname;
+      expect(og, href).toMatch(new RegExp(`^/og/${href.slice(1, 3)}/[\\w-]+\\.png$`));
+      expect((await request.get(og)).headers()['content-type'], og).toContain('image/png');
+      seen.add(og);
+    }
+  }
+  expect(seen.size).toBe(44);
+});
+
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {
   for (const l of ['en', 'es']) {
     await page.goto(`/${l}`);
@@ -1022,8 +1039,8 @@ test('Audio Quality Center: library-rate row is labelled inferred and OS rate as
 
 test('the microscope describes the error statistics of unclipped TPDF dither in both languages', async ({ page }) => {
   for (const [path, explanation] of [
-    ['/en/museum/digital-microscope', /without clipping.*variance.*constant/i],
-    ['/es/museo/microscopio-digital', /sin recorte.*varianza.*constante/i],
+    ['/en/museum/digital-microscope', /does not clip.*variance.*constant/i],
+    ['/es/museo/microscopio-digital', /no se recorte.*varianza.*constante/i],
   ] as const) {
     await page.goto(path);
     await expect(page.locator('.mic__qctl')).toContainText(explanation);
@@ -2696,7 +2713,7 @@ test.describe('A7 release blockers (Opus)', () => {
     ]);
     const picks = page.locator('.lab__pick');
     await expect(picks).toHaveCount(2);
-    await expect(page.locator('.lab__list .small').filter({ hasText: 'Loading' })).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('.lab__list .small').filter({ hasText: 'Step 1 of 3' })).toHaveCount(0, { timeout: 30_000 });
     await picks.nth(0).click();
     await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });
@@ -3039,4 +3056,20 @@ test.describe('Laptop test follow-ups (Opus)', () => {
     await expect(page.locator('.lab__compare')).toContainText('300 samples', { timeout: 30_000 });
     await expect(page.locator('[data-lag-direction]')).toHaveText("y.wav starts 300 samples later than x.wav.");
   });
+});
+
+test('hovering never moves a button out from under the pointer', async ({ page }) => {
+  // A button that lifts on hover trembles without end when the pointer rests on its lower edge.
+  for (const path of ['/en', '/en/challenges/sound-of-the-day', '/en/challenges/abx', '/en/museum/lossy', '/en/lab']) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    for (const button of (await page.locator('main .btn:visible, main [class*="pad"]:is(button):visible, .nav-abx:visible').all()).slice(0, 12)) {
+      await button.scrollIntoViewIfNeeded();
+      const y = await button.evaluate((e) => e.getBoundingClientRect().bottom + scrollY);
+      const box = (await button.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(220);
+      expect(await button.evaluate((e) => e.getBoundingClientRect().bottom + scrollY), `${path} ${await button.textContent()}`).toBeCloseTo(y, 0);
+    }
+  }
 });

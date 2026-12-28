@@ -9,7 +9,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import { LabSoundError, type DecodedAudio, type ExperimentResult, type Locale, type PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
+import { loadVariant, type Clip, asReference } from '../../lib/state/library';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { requireBudget } from '../../lib/memory/budget';
 import type { AnalysisClient } from '../../lib/worker-client';
@@ -40,12 +40,14 @@ type Phase = 'configure' | 'preparing' | 'setup' | 'trial' | 'completed' | 'inva
 interface UserFile { name: string; audio: FileAudio }
 /** `audio` is null while a file is too long to decode whole; `file` lets an excerpt be read from it. */
 interface PickedFile { name: string; audio: FileAudio | null; file?: File; overLimit?: boolean }
-type PrepareStep = 'prepAlign' | 'prepLevels' | 'prepRender';
+type PrepareStep = 'prepLoad' | 'prepAlign' | 'prepLevels' | 'prepRender';
 interface RunOwner { id: string; release: () => void; writing: boolean; pendingReason?: string }
 type TerminalResult = ExperimentResult & { status: 'completed' | 'invalid' };
 
 /** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
 import { setPreset } from '../../lib/state/journey';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an answer is accepted
 
@@ -64,18 +66,20 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   const [excerpt, setExcerptState] = useState<Excerpt | null>(initialExcerpt);
   const excerptNow = useRef(excerpt);
   const setExcerpt = (next: Excerpt | null) => { excerptNow.current = next; setExcerptState(next); };
+  /** Set when the visitor chose a 30-second part: load and check as soon as both parts are read. */
+  const [autoPrepare, setAutoPrepare] = useState(false);
   const [progress, setProgress] = useState<{ step: PrepareStep; fraction: number } | null>(null);
   const [fileBusy, setFileBusy] = useState<[boolean, boolean]>([false, false]);
   const reading = useRef<[boolean, boolean]>([false, false]);
   const pickQueue = useRef<Promise<void>>(Promise.resolve());
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(asReference); const clips = manifest.clips;
   const [clipId, setClipId] = useState('castanets-transients');
   const [variantId, setVariantId] = useState('mp3-128');
   const [n, setN] = useState(16);
   const [phase, setPhase] = useState<Phase>(files ? 'configure' : 'preparing');
   const [checks, setChecks] = useState([false, false, false]);
   const [err, setErr] = useState<string | null>(null);
-  const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | 'discarded' | null>(null);
+  const [notice, setNotice] = useState<'continuedElsewhere' | 'endedElsewhere' | 'discarded' | 'paused' | null>(null);
   const [activeSetup, setActiveSetup] = useState<ReturnType<typeof getActiveProfile>>(null);
   useEffect(() => {
     const refresh = () => setActiveSetup(getActiveProfile());
@@ -201,7 +205,6 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   }, []);
 
   useEffect(() => {
-    loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
     const unsubscribeVersion = onResultsVersionChange(() => storageError(new ResultsDatabaseError('E_DB_RELOAD')));
     if (!files) void restorePage();
     try {
@@ -213,6 +216,18 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       void clientPromise.current?.then(client => client.dispose());
     };
   }, []);
+  useEffect(() => {
+    if (!autoPrepare || fileBusy.some(Boolean) || phase !== 'configure') return;
+    setAutoPrepare(false);
+    if (filesReady && !err) void prepare();
+  }, [autoPrepare, fileBusy, filesReady, err, phase]);
+  // While a trial runs the page header steps aside so A, B, X and both answers fit the first screen.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-abx-trial', phase === 'trial');
+    if (phase === 'trial') window.scrollTo(0, 0);
+    return () => root.removeAttribute('data-abx-trial');
+  }, [phase]);
   // Each trial is a new heading element, so focusing it announces the new number even if the old one had focus.
   useEffect(() => { heading.current?.focus(); }, [phase, trialIndex]);
 
@@ -291,7 +306,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     releaseSlots(); resetTransport();
     setPhase('preparing'); setErr(null);
     const report = (step: PrepareStep, fraction: number) => { if (!stale()) setProgress({ step, fraction }); };
-    report('prepAlign', 0);
+    report(sel.source === 'library' ? 'prepLoad' : 'prepAlign', 0);
     try {
       const playbackRate = (await getAudioContext().catch(() => { throw { code: 'E_NO_AUDIO_CONTEXT' }; })).sampleRate;
       let a: FileAudio, b: FileAudio, hashes: [string, string];
@@ -303,6 +318,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       } else {
         const master = sel.clip!.variants.find((v) => v.id === 'flac')!, cand = sel.clip!.variants.find((v) => v.id === sel.variantId)!;
         [a, b] = await Promise.all([loadVariant(sel.clip!, master), loadVariant(sel.clip!, cand)]);
+        report('prepAlign', 0);
         // The bytes actually fetched must be the assets the manifest describes (Astra UX review #6).
         const ha = a.descriptor.sha256, hb = b.descriptor.sha256;
         if (ha !== master.sha256 || hb !== cand.sha256) throw { code: 'E_CHECKSUM_MISMATCH' };
@@ -766,6 +782,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     pauseTrial();
     releaseRun();
     session.current = null; conditions.current = null; resetGate();
+    setNotice('paused');
     void restorePage();
   }
   /** Discard: delete the unfinished run, its key and this tab's pointer now (audit M1). */
@@ -855,7 +872,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       onDrop={(e) => { e.preventDefault(); setDragOver(null); if (!busy) void pickFile(i, e.dataTransfer?.files?.[0]); }}>
       <span class="abx-drop__slot" aria-hidden="true">{i === 0 ? 'A' : 'B'}</span>
       <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
-      <label class="btn" aria-disabled={busy}>{fileBusy[i] ? t('common.loading') : userFiles[i] ? t('abx.changeFile') : t('abx.chooseFile')}
+      <label class="btn" aria-disabled={busy}>{fileBusy[i] ? t('abx.reading') : userFiles[i] ? t('abx.changeFile') : t('abx.chooseFile')}
         <input type="file" class="visually-hidden" accept={ACCEPT} disabled={busy} aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
       </label>
       {userFiles[i]
@@ -867,18 +884,21 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     : code === 'resumeMismatch' ? t('abx.resumeMismatch') : t(`errors.${code}`);
   const refusedFile = source === 'files' && userFiles.some((file) => file?.overLimit);
   const setupError = err ?? (refusedFile ? 'E_TOO_LARGE' : null);
-  const errorBlock = (onLibrary?: () => void) => setupError && (isRefusal(setupError)
-    ? <RefusalHelp t={t} code={setupError} onLibrary={onLibrary} />
-    : <p class="error" role="alert">{errorText(setupError)}</p>);
   const reread = files || userFiles.some((file) => file?.file);
   const durations = userFiles.flatMap((file) => file?.audio ? [file.audio.descriptor.durationSeconds] : []);
+  /** Over the memory budget but a 30-second part is possible: a neutral offer, not an error. */
+  const offerExcerpt = source === 'files' && !excerpt && (refusedFile || err === 'E_TOO_LARGE') && phase === 'configure' && reread
+    && !(durations.length === 2 && Math.min(...durations) <= EXCERPT_SECONDS);
+  const errorBlock = (onLibrary?: () => void) => setupError && !(offerExcerpt && setupError === 'E_TOO_LARGE') && (isRefusal(setupError)
+    ? <RefusalHelp t={t} code={setupError} onLibrary={onLibrary} />
+    : <p class="error" role="alert">{errorText(setupError)}</p>);
   const excerptBlock = source === 'files' && (excerpt
     ? <div class="abx-excerpt"><p class="small" role="status">{t('abx.excerptInUse', { excerpt: excerptLabel(locale, excerpt) })}</p>
         {phase !== 'resume' && reread && <button type="button" class="btn btn--small" disabled={busy || fileBusy.some(Boolean)} onClick={() => changeExcerpt(null)}>{t('abx.excerptOff')}</button>}</div>
-    : (refusedFile || err === 'E_TOO_LARGE') && phase === 'configure' && reread && !(durations.length === 2 && Math.min(...durations) <= EXCERPT_SECONDS) && <div class="abx-excerpt">
-        <p>{t('abx.excerptOffer')}</p>
-        <ExcerptOffer locale={locale} totalSeconds={durations.length === 2 ? Math.min(...durations) : undefined}
-          onUse={(startSeconds) => changeExcerpt({ startSeconds, seconds: EXCERPT_SECONDS })} /></div>);
+    : offerExcerpt && <div class="abx-excerpt">
+        <p role="status">{t('abx.excerptOffer')}</p>
+        <ExcerptOffer locale={locale} totalSeconds={durations.length === 2 ? Math.min(...durations) : undefined} useKey="abx.excerptLoad"
+          onUse={(startSeconds) => { setAutoPrepare(true); changeExcerpt({ startSeconds, seconds: EXCERPT_SECONDS }); }} /></div>);
 
   if (phase === 'busy') return (
     <section class="abx abx--formal abx--resume" aria-labelledby="abx-h">
@@ -898,6 +918,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     <section class="abx abx--formal abx--resume" aria-labelledby="abx-h">
       <Stepper t={t} current={2} />
       <h2 id="abx-h" ref={heading} tabIndex={-1}>{t('abx.resumeTitle')}</h2>
+      {notice && <p class="note" role="status">{t(`abx.${notice}`)}</p>}
       <p>{t('abx.resumeBody', { n: done + 1, total })}</p>
       <div class="abx__progress abx-prog" aria-hidden="true">
         {Array.from({ length: total }, (_, i) => <i class={i < done ? 'is-done' : i === done ? 'is-now' : ''} />)}
@@ -945,6 +966,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         <button type="button" class="btn btn--solid" onClick={prepare} disabled={busy || !clip}>{t('abx.quickStart')}</button>
         <span class="small">{t('abx.quickNow', { clip: t(`samples.${clipId}`), version: variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId], n })}</span>
       </div>}
+      {source === 'library' && <ManifestError locale={locale} load={manifest} />}
       {source === 'library' && errorBlock()}
       <div class="field">
         <span class="label" id="abx-src">{t('abx.source')}</span>

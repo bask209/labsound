@@ -8,7 +8,7 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
 import type { DecodedAudio, Locale, LoudnessReport } from '../../contracts';
 import { translate, formatDb, formatNumber } from '../../lib/i18n';
-import { loadManifest, type Clip } from '../../lib/state/library';
+import { type Clip } from '../../lib/state/library';
 import { loopExcerpt } from '../../lib/playback/loop';
 import ClipLoadStatus from '../ClipLoadStatus';
 import { useClipLoad } from '../useClipLoad';
@@ -18,6 +18,8 @@ import { binomialTail } from '../../lib/experiments/stats';
 import { getEngine, claim, currentOwner } from '../../lib/state/session';
 import { useDepth, atLeast } from '../../lib/state/depth';
 import { setupPlot, drawSeries } from '../../lib/viz/plot2d';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 const PAIRS = 6;
 const MIN_PROBABILITY_PAIRS = 5;
@@ -43,7 +45,7 @@ function biquadDb(c: { b: number[]; a: number[] }, f: number, fs: number) {
 export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth] = useDepth();
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(); const clips = manifest.clips;
   const [clipId, setClipId] = useState('piano-nocturne');
   /** The first seconds, looped, when both rounds began before the whole recording was here: they keep what they began with. */
   const [excerpt, setExcerpt] = useState<DecodedAudio | null>(null);
@@ -68,7 +70,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const heard = useRef(new Set<string>());
   const source = useRef<AbortController | null>(null);
 
-  useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => setErr('E_INTERNAL')); return () => unsub.current?.(); }, []);
+  useEffect(() => () => unsub.current?.(), []);
   const clip = clips.find((c) => c.id === clipId);
   const load = useClipLoad(clip, 2);
   const audio = load.full ?? load.prefix;
@@ -274,6 +276,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
             <button type="button" class="btn" onClick={() => { setGuessReveal(false); setPhase('intro'); }}>{t('loudness.restart')}</button>
           </div>
         )}
+        <ManifestError locale={locale} load={manifest} />
         {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
       </section>
 

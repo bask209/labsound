@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import HeroWave from '../components/HeroWave';
 import SoundPad from '../components/SoundPad';
 import RoomArt from '../components/RoomArt.astro';
+import DailyChip from '../components/games/DailyChip.astro';
 import QuickCompare from '../components/engage/QuickCompare';
 import ResumeCard, { type ResumeTarget } from '../components/engage/ResumeCard';
 import PassportStrip from '../components/engage/PassportStrip';
@@ -64,7 +65,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
     <p>{nv.hub.quickLede}</p>
     <ul>
       {quickGames.map((x) => (
-        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong></a></li>
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong>{x.key === 'daily' && <DailyChip locale={locale} />}</a></li>
       ))}
     </ul>
   </section>
@@ -205,7 +206,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   .start h2 { font-size: var(--step-4); max-width: 18ch; margin-bottom: var(--s-5); }
   .start__doors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto; gap: clamp(10px, 1.4vw, 18px); }
   .door { position: relative; display: grid; align-content: start; gap: var(--s-3); padding: clamp(22px, 2.6vw, 36px); border-radius: var(--radius-tile); color: #1A0B47; transition: transform .25s var(--ease); }
-  .door:has(.door__go:hover) { transform: translateY(-4px); }
+  .door:has(.door__go:hover) { box-shadow: 0 14px 24px -14px rgba(26, 11, 71, .65); }
   .door h3 { font: 780 var(--step-3)/1.05 var(--font-display); letter-spacing: -.04em; margin: 0; }
   .door p { margin: 0; font-weight: 500; max-width: 44ch; }
   /* the main button stretches over the whole door: one big target, one accessible name */
@@ -227,7 +228,6 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   .door__go--room { --btn-bg: var(--room-fg); --btn-fg: var(--room); --btn-bd: var(--room-fg); }
   .door--lab { background: var(--mint); }
   .door__icon { height: 48px; }
-  @media (prefers-reduced-motion: reduce) { .door:has(.door__go:hover) { transform: none; } }
   @media (max-width: 900px) {
     .start__doors { grid-template-columns: 1fr; }
     .door--abx { grid-row: auto; }
@@ -239,13 +239,13 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
   .roomstrip h2 { font-size: var(--step-3); margin-bottom: var(--s-4); }
   .roomstrip__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
   .roomstrip__list a { position: relative; display: grid; grid-template-rows: 64px auto; gap: 8px; align-content: start; height: 100%; padding: 12px 14px 14px; border-radius: 18px; background: var(--room); color: var(--room-fg); text-decoration: none; font: 720 .95rem/1.15 var(--font-display); letter-spacing: -.02em; transition: transform .2s var(--ease); }
-  .roomstrip__list a:hover { transform: translateY(-3px); }
+  .roomstrip__list li:hover > a { transform: translateY(-3px); }
   .roomstrip__list :global(.room-art) { width: 100%; height: 64px; }
   .roomstrip__also { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-4); margin: var(--s-5) 0 0; color: var(--ink-2); font-weight: 600; }
   .roomstrip__also a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); }
   @media (max-width: 1000px) { .roomstrip__list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 640px) { .roomstrip__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .roomstrip__list a { grid-template-rows: 44px auto; } .roomstrip__list :global(.room-art) { height: 44px; } }
-  @media (prefers-reduced-motion: reduce) { .roomstrip__list a:hover { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .roomstrip__list li:hover > a { transform: none; } }
   .promise { background: var(--lemon); color: #1A0B47; border-radius: var(--radius-tile); margin-inline: clamp(8px, 1.5vw, 20px); padding-block: var(--s-8); }
   .playrow { padding-block: var(--s-7) var(--s-4); }
   .playrow h2 { margin: 0; font-size: var(--step-3); }

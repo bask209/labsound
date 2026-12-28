@@ -237,7 +237,7 @@ test('loudness: a test begun on the first seconds keeps them for all its pairs',
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('dsd: plays before the DFF file arrives, and says nothing about the bits until it has compared them', async ({ page }) => {
+test('dsd: plays before the DFF file arrives, and answers the opening question at once and states DSF against DFF only once it has compared them', async ({ page }) => {
   test.setTimeout(90_000);
   await gate(page, 'piano-nocturne\\.dff$', 100_000);
   await page.goto('/en/museum/dsd');
@@ -247,7 +247,7 @@ test('dsd: plays before the DFF file arrives, and says nothing about the bits un
   await play.click();
   await pressed(play);
   await expect(page.getByTestId('dsd-identical')).toHaveText('…');
-  await expect(listen.locator('.predict__reveal')).toHaveCount(0);
+  await expect(listen.locator('.predict__reveal')).toContainText('on/off pulses');
   await expect.poll(() => page.evaluate(() => (window as any).__load.requests.length)).toBe(1);
   await fail(page);
   await expect(listen).toContainText('Couldn’t load the DFF file to compare.');

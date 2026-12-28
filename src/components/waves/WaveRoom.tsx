@@ -60,7 +60,12 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
     for (let i = 0; i < len; i++) { const g = Math.min(1, i / fade, (len - 1 - i) / fade); out[i] = 0.5 * src[i] * g; }
     return out;
   };
-  useEffect(() => { if (playing) loop.current?.update(audio(playing)); }, [s.a, s.b]);
+  // While a slider moves, the tone follows at most every 60 ms: rebuilding a second of sound per event would queue up.
+  useEffect(() => {
+    if (!playing) return;
+    const id = setTimeout(() => loop.current?.update(audio(playing)), 60);
+    return () => clearTimeout(id);
+  }, [s.a, s.b]);
   const toggle = async (w: Which) => {
     if (playing === w) { loop.current?.stop(); return; }
     if (loop.current) { loop.current.update(audio(w)); setPlaying(w); return; }
@@ -75,6 +80,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
     const b = { beats: { f: 444, a: 0.8, phase: 0 }, cancel: { f: 440, a: 0.8, phase: Math.PI }, octave: { f: 880, a: 0.8, phase: 0 }, fifth: { f: 660, a: 0.8, phase: 0 }, unison: { f: 440, a: 0.8, phase: 0 } }[p];
     setS({ ...s, a: base, b, windowMs: p === 'beats' ? 500 : 20 });
   };
+  const silent = peak < 0.02 * Math.max(1e-9, s.a.a + s.b.a);
   const phaseShown = (ph: number) => (s.deg ? formatFixed((ph * 180) / Math.PI, 0, locale) + '°' : formatFixed(ph, 3, locale) + ' rad');
 
   const toneCtl = (k: 'a' | 'b', label: string) => (
@@ -109,12 +115,13 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
               <button type="button" aria-pressed={!s.deg} onClick={() => setS({ ...s, deg: false })}>{t('waves.radians')}</button>
             </div>
           )}
-          <div class="cluster">
+          <div class="cluster wr__cluster">
             {(['A', 'B', 'S'] as Which[]).map((w) => (
               <RoomPlayButton key={w} play={t(w === 'A' ? 'waves.listenA' : w === 'B' ? 'waves.listenB' : 'waves.listenSum')}
                 stop={t('waves.stop')} playing={playing === w} secondary={w !== 'S'} onClick={() => toggle(w)} />
             ))}
           </div>
+          <p class="small wr__silent" role="status">{silent ? t('waves.silenceHere') : ''}</p>
           <p class="small note note--safety">{t('waves.listenNote')} {t('safety.short')}</p>
         </div>
         <div class="wr__plots">
@@ -126,7 +133,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
             </div>
             <canvas ref={canvas} class="ff__plot ff__plot--tall" role="img" aria-label={`${t('waves.beatReadout', { value: formatFixed(beatFrequency(s.a, s.b), 1, locale) })}. ${t('waves.peakReadout', { value: formatFixed(peak, 3, locale), max: formatFixed(s.a.a + s.b.a, 2, locale) })}`} />
           </figure>
-          <figure class="panel"><canvas ref={zoom} class="ff__plot" role="img" aria-label={t('waves.sum')} /></figure>
+          <figure class="panel wr__zoom"><canvas ref={zoom} class="ff__plot" role="img" aria-label={t('waves.sum')} /></figure>
           <dl class="readouts" aria-live="polite">
             <div><dt>|f₁ − f₂|</dt><dd>{formatFixed(beatFrequency(s.a, s.b), 1, locale)} Hz</dd></div>
             <div><dt>{t('waves.sum')}</dt><dd>{formatFixed(peak, 3, locale)}</dd><dd>{t('waves.peakReadout', { value: formatFixed(peak, 3, locale), max: formatFixed(s.a.a + s.b.a, 2, locale) })}</dd></div>
@@ -134,7 +141,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
           </dl>
         </div>
       </div>
-      {peak < 0.02 * Math.max(1e-9, s.a.a + s.b.a) && <p class="stamp stamp--silence" role="status">{t('waves.silence')}</p>}
+      {silent && <p class="stamp stamp--silence" role="status">{t('waves.silence')}</p>}
       <div class="explain">
         <p>{t('waves.explore')}</p>
         {atLeast(depth, 'understand') && <p>{t('waves.understand')}</p>}

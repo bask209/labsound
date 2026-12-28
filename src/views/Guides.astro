@@ -16,10 +16,9 @@ const colors = ['lemon', 'mint', 'sky'];
   </ul>
 </Base>
 <style>
-  .page-head { padding-block: var(--s-8) var(--s-5); }
   .guides { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
   .guides a { display: grid; gap: var(--s-3); align-content: start; height: 100%; padding: clamp(20px, 2vw, 30px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
-  .guides a:hover { transform: translateY(-4px); }
+  .guides li:hover > a { transform: translateY(-4px); }
   .guides [data-c='lemon'] a { background: var(--lemon); } .guides [data-c='mint'] a { background: var(--mint); } .guides [data-c='sky'] a { background: var(--sky); }
   .guides strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
   .guides em { font-style: normal; font-weight: 700; }

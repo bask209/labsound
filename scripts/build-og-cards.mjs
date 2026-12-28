@@ -1,0 +1,56 @@
+// One Open Graph image (1200×630) per room and per game, in both languages, taken from the built site so
+// titles, colours and artwork always match. Usage: npm run build && node scripts/serve.mjs 4711 &
+// then: node scripts/build-og-cards.mjs http://localhost:4711
+import { chromium } from '@playwright/test';
+import { mkdirSync, readFileSync } from 'node:fs';
+const base = process.argv[2] ?? 'http://localhost:4711';
+const b64 = (p) => readFileSync(p).toString('base64');
+const disp = b64('node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2');
+const text = b64('node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2');
+const HUB = { en: ['/en/museum', '/en/challenges'], es: ['/es/museo', '/es/retos'] };
+const PLAY = { en: 'Free, in your browser', es: 'Gratis, en tu navegador' };
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+const browser = await chromium.launch();
+const read = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+const out = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+for (const l of ['en', 'es']) {
+  mkdirSync(`public/og/${l}`, { recursive: true });
+  await read.goto(base + HUB[l][0]);
+  const rooms = await read.$$eval('.bento .tile[data-stamp]', (tiles) => tiles.map((t) => {
+    const s = getComputedStyle(t), v = (n) => s.getPropertyValue(n).trim();
+    return { file: t.dataset.room, title: t.querySelector('h3').textContent, line: t.querySelector('p').textContent, art: t.querySelector('svg').outerHTML, bg: v('--room'), fg: v('--room-fg'), accent: v('--art-accent') };
+  }));
+  await read.goto(base + HUB[l][1]);
+  const links = await read.$$eval('main a[href*="/challenges/"], main a[href*="/retos/"]', (as) => [...new Set(as.map((a) => a.getAttribute('href')))]);
+  const games = [];
+  for (const href of links) {
+    await read.goto(base + href);
+    const g = await read.evaluate(() => {
+      const st = document.querySelector('.gstage'), h = document.querySelector('main h1');
+      return { file: document.querySelector('meta[property="og:image"]').content.match(/([^/]+)\.png$/)[1], title: h.textContent.trim(), line: (st ?? document.querySelector('main')).querySelector('.lede').textContent.trim(),
+        glyph: st ? st.querySelector('.gstage__glyph').textContent : 'A B X', bg: st ? getComputedStyle(st).backgroundColor : '#FFE14D' };
+    });
+    games.push({ ...g, fg: '#1A0B47' });
+  }
+  for (const c of [...rooms, ...games]) {
+    const long = c.title.length > 16;
+    await out.setContent(`<!doctype html><html lang="${l}"><style>
+    @font-face{font-family:D;src:url(data:font/woff2;base64,${disp});font-weight:200 900} @font-face{font-family:T;src:url(data:font/woff2;base64,${text});font-weight:100 900}
+    *{box-sizing:border-box;margin:0} body{width:1200px;height:630px;background:${c.bg};color:${c.fg};--art-accent:${c.accent ?? c.fg};font-family:T;position:relative;overflow:hidden}
+    .brand{position:absolute;left:64px;top:52px;font:800 32px D;letter-spacing:-.04em;display:flex;gap:14px;align-items:center}
+    .copy{position:absolute;left:64px;bottom:56px;width:${c.art ? 620 : 700}px} h1{font:800 ${long ? 66 : 80}px/1 D;letter-spacing:-.05em;overflow-wrap:break-word}
+    p{font:600 34px/1.28 T;margin-top:22px} .free{position:absolute;right:64px;top:54px;font:700 26px T}
+    .art{position:absolute;right:48px;top:150px;width:460px;height:400px;display:grid;place-items:center} .art svg{width:460px;height:auto;overflow:visible}
+    .glyph{position:absolute;right:64px;top:170px;font:800 ${c.glyph?.length > 5 ? 92 : 124}px/1 D;letter-spacing:-.05em;white-space:nowrap}</style>
+    <div class="brand"><svg width="46" height="46" viewBox="0 0 32 32"><clipPath id="d"><circle cx="16" cy="16" r="15"/></clipPath><circle cx="16" cy="16" r="16" fill="#fff"/><g clip-path="url(#d)"><rect width="32" height="32" fill="#FF3D8B"/><path d="M0 0H32V16C28 16 26 8.5 22 8.5S16 23.5 10 23.5 4 16 0 16Z" fill="#5B2EFF"/></g></svg>LabSound</div>
+    <div class="free">${PLAY[l]}</div>${c.art ? `<div class="art">${c.art}</div>` : `<div class="glyph">${esc(c.glyph)}</div>`}
+    <div class="copy"><h1>${esc(c.title)}</h1><p>${esc(c.line)}</p></div></html>`);
+    await out.evaluate(() => document.fonts.ready);
+    const box = await out.evaluate(() => { const r = document.querySelector('.copy').getBoundingClientRect(); return { top: r.top, over: document.querySelector('h1').scrollWidth > document.querySelector('.copy').clientWidth }; });
+    if (box.top < 110 || box.over) console.warn(`check ${l}/${c.file}: top ${box.top}, overflow ${box.over}`);
+    await out.screenshot({ path: `public/og/${l}/${c.file}.png` });
+  }
+  console.log(l, rooms.length, 'rooms', games.length, 'games');
+}
+await browser.close();

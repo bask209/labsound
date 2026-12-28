@@ -104,7 +104,7 @@ test('Mastering earns its stamp after changing a preset and hearing the new A/B 
   const original = studio.locator('.rooms-b-transport button').nth(0);
   const processed = studio.locator('.rooms-b-transport button').nth(1);
   await studio.locator('.predict__opt').first().click();
-  await expect(studio.locator('.predict__hint')).toContainText(/Over-cooked.*Before.*After/);
+  await expect(studio.locator('.predict__hint')).toContainText(/original.*your master.*Over-cooked/i);
   await expect(studio.locator('.predict__reveal')).toHaveCount(0);
   await studio.getByRole('button', { name: 'Over-cooked', exact: true }).click();
   await expect(page.getByTestId('ms-status')).toContainText('same measured loudness', { timeout: 40_000 });

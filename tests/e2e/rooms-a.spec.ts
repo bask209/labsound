@@ -366,3 +366,70 @@ test('Frequency receives its measured tour landmarks in the worker spectrum repl
   await expect(page.locator('html')).toHaveAttribute('data-spectrum-landmarks', 'received', { timeout: 60_000 });
   await expect(page.locator('.sx__map')).toBeVisible();
 });
+
+test('Waves: "Show me a quiet spot" starts the tone, glides to a true quiet point and stamps once', async ({ page }) => {
+  await open(page, 'waves');
+  await page.getByRole('button', { name: 'Show me a quiet spot' }).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.if__found')).toContainText('Quiet spot found', { timeout: 6000 });
+  await expect(page.locator('.if__level')).toContainText(/\d+ dB quieter than where you started/);
+  await expect(reveal(page)).toContainText(/quieter|silent/);
+  expect(await passport(page, 'waves')).toBeTruthy();
+  const quietLabel = await page.getByRole('button', { name: /^Listener:/ }).getAttribute('aria-label');
+  await page.getByRole('button', { name: /^Listener:/ }).press('Shift+ArrowLeft');
+  await expect(page.locator('.if__found')).toHaveText('');
+  expect(await page.getByRole('button', { name: /^Listener:/ }).getAttribute('aria-label')).not.toBe(quietLabel);
+});
+
+test('Waves: with reduced motion the quiet spot is reached at once, and Stop cancels a glide', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'waves');
+  await page.getByRole('button', { name: 'Show me a quiet spot' }).click();
+  await expect(page.locator('.if__found')).toContainText('Quiet spot found', { timeout: 1500 });
+  await page.reload();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.room-opener astro-island[ssr]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show me a quiet spot' }).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
+  await action(page).click();
+  await page.waitForTimeout(3000);
+  await expect(page.locator('.if__found')).toHaveText('');
+});
+
+test('Waves: the guess hint never moves or sits under the Stop button on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'waves');
+  const before = (await page.locator('.predict__hint').boundingBox())!;
+  await page.locator('.predict__opt').first().click();
+  const hint = (await page.locator('.predict__hint').boundingBox())!;
+  const act = (await page.locator('.room-play__action').boundingBox())!;
+  expect(hint.y).toBeCloseTo(before.y);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(act.y + 0.5);
+});
+
+test('Depth switch: the added items keep a "New in" marker and Show me steps through them', async ({ page }) => {
+  await open(page, 'waves');
+  await page.locator('.depth-switch').getByRole('button', { name: /Understand/ }).click();
+  const show = page.locator('.depth-switch__change').getByRole('button');
+  await expect(show).toHaveText('Show me');
+  await expect(page.locator('[data-depth-new]').first()).toBeAttached();
+  await page.waitForTimeout(3600);
+  await expect(page.locator('[data-depth-new]').first()).toBeAttached();
+  await show.click();
+  await expect(show).toContainText(/Next new item \(2 of \d+\)/);
+});
+
+test('Frequency Universe: losing the graphics context brings the painted 2D map back', async ({ page }) => {
+  await page.goto('/en/museum/frequency-universe');
+  const inked = () => page.locator('.sx__map').evaluate((el) => {
+    const c = el as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(c.width / 2 | 0, c.height / 3 | 0, 40, 40).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) n += Number(d[i]! > 0); return n;
+  });
+  await expect.poll(inked, { timeout: 30_000 }).toBe(1600);
+  await page.getByRole('button', { name: '3D landscape' }).click();
+  await expect(page.locator('.sx__stage canvas, .sx canvas').nth(1)).toBeAttached({ timeout: 20_000 });
+  await page.evaluate(() => { for (const c of document.querySelectorAll('canvas')) c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); });
+  await expect(page.getByText('3D is not available on this device', { exact: false })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(800); // the browser wipes and restores 2D canvases shortly after
+  expect(await inked()).toBe(1600);
+});

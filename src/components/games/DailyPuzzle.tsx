@@ -7,7 +7,8 @@ import ShareCard from '../engage/ShareCard';
 import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { playOnce } from '../../lib/state/synth';
-import { archiveDays, BANDS, type Band, clueSamples, DURATIONS, filteredExcerpt, puzzleFor, readTries, resultGrid, saveTries, utcDate } from './daily-puzzle';
+import { archiveDays, BANDS, type Band, clueSamples, DURATIONS, filteredExcerpt, fullExcerpt, localDate, puzzleFor, readTries, resultGrid, saveTries, utcDate } from './daily-puzzle';
+import { dailyLine } from './daily-lines';
 import { CONNECTION, failureCode } from './failure';
 import { gameTitle } from './game-titles';
 import { nextGame } from './next-game';
@@ -27,14 +28,14 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const [choices, setChoices] = useState<Band[]>([]);
   const [lastHeard, setLastHeard] = useState(-1);
   const [score, setScore] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<'clue' | 'full' | null>(null);
   const [error, setError] = useState('');
   const [moves, setMoves] = useState(0);
   const [copied, setCopied] = useState<'yes' | 'manual' | null>(null);
   const playback = useRef(0);
   const stage = useStep(String(moves));
   const doneAt = useRef(new Date().toISOString());
-  const clipCache = useRef<{ day: string; samples: Float32Array; sampleRate: number } | null>(null);
+  const clipCache = useRef<{ day: string; samples: Float32Array; full: Float32Array; sampleRate: number } | null>(null);
   const day = selected || today;
   const puzzle = puzzleFor(day);
   const saved = runs.find((run) => run.game === 'daily' && run.level === day && run.total === DURATIONS.length);
@@ -42,16 +43,16 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const attempt = Math.min(choices.length, DURATIONS.length - 1);
   const reveal = finalScore !== null;
   const correctAt = DURATIONS.length - (finalScore ?? 0);
-  const solvedIn = finalScore === null ? 0 : DURATIONS.length - finalScore + 1;
+  const resultLine = finalScore === null ? '' : dailyLine(locale, finalScore);
   /** Result and public page address only: no parameters, nothing about the visitor. */
-  const share = () => [`${t('dailyTitle')} · ${day}`, resultGrid(finalScore ?? 0),
+  const share = () => [`${t('dailyTitle')} · ${day}`, resultLine, resultGrid(finalScore ?? 0),
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? location.origin + pathFor('challenge.daily', locale)].join('\n');
   const earlier = bestFor('daily', undefined, runs.filter((run) => run.level !== day));
   const next = nextGame('daily', runs);
   const dates = today ? archiveDays(today, runs) : [];
 
   useEffect(() => {
-    const updateDay = () => setToday(utcDate());
+    const updateDay = () => setToday(localDate());
     const updateRuns = () => setRuns(listPractice());
     updateDay();
     document.addEventListener('visibilitychange', updateDay);
@@ -79,20 +80,20 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
     setChoices(value === today ? readTries(value) : []);
     setScore(null);
     setLastHeard(-1);
-    setPlaying(false);
+    setPlaying(null);
     setError('');
     setCopied(null);
     if (byButton) setMoves(moves + 1);
   }
 
-  async function play() {
+  async function play(kind: 'clue' | 'full' = 'clue') {
     if (!day || playing) return;
-    // Keep the selected UTC date stable if the visitor starts just before midnight.
+    // Keep the selected date stable if the visitor starts just before midnight.
     setSelected(day);
     stopAll();
     const generation = stopAllGeneration();
     const id = ++playback.current;
-    setPlaying(true);
+    setPlaying(kind);
     setError('');
     try {
       await getAudioContext();
@@ -105,21 +106,21 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
         if (!clip || !master) throw new Error('Missing puzzle clip');
         const audio = await loadVariant(clip, master);
         if (playback.current !== id || stopAllGeneration() !== generation) return;
-        prepared = { day, sampleRate: audio.sampleRate, samples: filteredExcerpt(audio.float, audio.sampleRate, puzzle.band.hz) };
+        prepared = { day, sampleRate: audio.sampleRate, samples: filteredExcerpt(audio.float, audio.sampleRate, puzzle.band.hz), full: fullExcerpt(audio.float, audio.sampleRate) };
         clipCache.current = prepared;
       }
-      const samples = clueSamples(prepared.samples, prepared.sampleRate, reveal ? DURATIONS.length - 1 : attempt);
+      const samples = clueSamples(kind === 'full' ? prepared.full : prepared.samples, prepared.sampleRate, reveal ? DURATIONS.length - 1 : attempt);
       const heard = await playOnce('daily-puzzle', samples, prepared.sampleRate, -26);
-      if (playback.current === id && heard === 'completed') setLastHeard(attempt);
+      if (kind === 'clue' && playback.current === id && heard === 'completed') setLastHeard(attempt);
     } catch (cause) {
       if (playback.current === id) setError(failureCode(cause) === CONNECTION ? 'dailyLost' : 'dailyError');
     } finally {
-      if (playback.current === id) setPlaying(false);
+      if (playback.current === id) setPlaying(null);
     }
   }
 
   function guess(band: Band) {
-    if (reveal || playing || lastHeard !== attempt || choices.includes(band)) return;
+    if (reveal || !!playing || lastHeard !== attempt || choices.includes(band)) return;
     const answers = [...choices, band];
     setChoices(answers);
     setMoves(moves + 1);
@@ -156,13 +157,17 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
         {choices.length > 0 && <><span class="game__mark" aria-hidden="true">✗</span> {t('dailyMiss', { band: bandLabel(choices[choices.length - 1]) })} </>}
         {t('dailyAttempt', { n: attempt + 1, total: DURATIONS.length })}
       </p>}
-      <button type="button" class="btn btn--solid daily__play" disabled={!day} aria-disabled={playing} aria-pressed={playing} onClick={play}>
-        {playing ? t('dailyPlaying') : t('dailyPlay', { seconds: formatNumber(playDuration, locale) })}
+      <button type="button" class="btn btn--solid daily__play" disabled={!day} aria-disabled={!!playing} aria-pressed={playing === 'clue'} onClick={() => play()}>
+        {playing === 'clue' ? t('dailyPlaying') : t(reveal ? 'dailyClueAgain' : 'dailyPlay', { seconds: formatNumber(playDuration, locale) })}
       </button>
       {error && <p role="alert">{t(error)}</p>}
       {reveal ? <div class="game__finish daily__finish" data-step-view="">
-        <h2 data-step="" tabIndex={-1}>{t(finalScore ? 'dailySolved' : 'dailyReveal', { n: solvedIn })}</h2>
+        <h2 data-step="" tabIndex={-1}>{resultLine}</h2>
         <p>{t('dailyAnswer', { band: bandLabel(puzzle.band.id), hz: formatNumber(puzzle.band.hz, locale) })}</p>
+        <p class="daily__full">
+          <button type="button" class="btn" disabled={!day} aria-disabled={!!playing} aria-pressed={playing === 'full'} onClick={() => play('full')}>{t('dailyFull')}</button>
+          <span class="small note">{t('dailyFullHint')}</span>
+        </p>
         <div class="daily__grid" aria-hidden="true">
           {DURATIONS.map((seconds, i) => <span key={seconds}
             data-result={i < correctAt ? 'miss' : i === correctAt ? 'hit' : 'empty'}>
@@ -183,10 +188,10 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
           <textarea rows={3} readOnly value={share()} ref={(element) => { element?.focus(); element?.select(); }} />
         </label>}
         <p class="small note" data-daily-tomorrow>{t('dailyTomorrow')}</p>
-        <ShareCard locale={locale} data={{ game: t('dailyTitle'), kind: 'practice', score: finalScore ?? 0, total: DURATIONS.length, at: saved?.at ?? doneAt.current }} />
+        <ShareCard locale={locale} data={{ game: t('dailyTitle'), kind: 'practice', score: finalScore ?? 0, total: DURATIONS.length, at: saved?.at ?? doneAt.current, line: resultLine }} />
       </div> : <div class="daily__bands" role="group" aria-label={t('dailyQuestion')}>
         {BANDS.map(({ id }, i) => <button type="button" key={id} class="btn daily__band" data-band={id} data-missed={choices.includes(id) ? '' : undefined}
-          disabled={playing || lastHeard !== attempt || choices.includes(id)} onClick={() => guess(id)}>
+          disabled={!!playing || lastHeard !== attempt || choices.includes(id)} onClick={() => guess(id)}>
           <svg viewBox="0 0 60 30" aria-hidden="true"><path d={bandShape(i)} /></svg>{bandLabel(id)}</button>)}
       </div>}
       <details class="daily__archive">
