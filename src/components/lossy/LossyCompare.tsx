@@ -6,7 +6,7 @@ import ClipOptions, { ClipCredit } from '../ClipOptions';
 import ClipLoadStatus from '../ClipLoadStatus';
 import type { DecodedAudio, Locale, PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatBytes, formatDb, formatNumber, formatRate, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type LoadOptions, type Clip, type Variant, asReference } from '../../lib/state/library';
+import { loadVariant, type LoadOptions, type Clip, type Variant, asReference } from '../../lib/state/library';
 import { AnalysisClient } from '../../lib/worker-client';
 import { comparisonReport, type Comparison } from '../../lib/compare/pipeline';
 import { PlaybackEngine } from '../../lib/playback/engine';
@@ -19,6 +19,8 @@ import { differenceSpectrogram } from '../spectro/difference';
 import { setPreset, takePreset } from '../../lib/state/journey';
 import CodecLens, { type Rung } from './CodecLens';
 import { bandChange } from './bandChange';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 const VARIANT_ORDER = ['mp3-128', 'mp3-v2', 'mp3-320', 'aac-128', 'opus-64', 'opus-128', 'vorbis-q3'];
 const VARIANT_LABEL: Record<string, string> = {
@@ -55,7 +57,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const [depth] = useDepth();
   const [s, setS] = usePersisted<S>('lossy', { clip: 'jazz-trio', variant: 'mp3-128', residualGainDb: 12 });
   useEffect(() => { const p = takePreset('lossy'); if (p) setS({ ...s, clip: p.clip, variant: p.b }); }, []);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(asReference); const clips = manifest.clips;
   const [pair, setPair] = useState<Pair | null>(null);
   const cmp = pair?.comparison ?? null;
   const full = pair?.full ?? null;
@@ -172,7 +174,6 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   }
 
   useEffect(() => {
-    loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
     const off = onOwnerChange((owner) => {
       if (owner !== me.current) { dropPlace(); releasePlayback(); }
     });
@@ -557,6 +558,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         <p class="error" role="alert">{t(`errors.${switchError.code}`)}</p>
         <button type="button" class="btn btn--small" onClick={() => requestVariant(switchError.variant)}>{t('common.retry')}</button>
       </div>}
+      <ManifestError locale={locale} load={manifest} />
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
 
       <div ref={plotsAnchor} class="lossy-b-plots-anchor" />

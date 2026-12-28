@@ -6,8 +6,10 @@ import { correlation } from '../../lib/dsp/stereo';
 import { dict, translate, formatFixed, formatNumber } from '../../lib/i18n';
 import { requireBudget } from '../../lib/memory/budget';
 import { downloadText } from '../../lib/state/depth';
-import { loadManifest, type Clip } from '../../lib/state/library';
+import { type Clip } from '../../lib/state/library';
 import ClipLoadStatus from '../ClipLoadStatus';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 import { useClipLoad, useHeld } from '../useClipLoad';
 import { SpatialToggle, SpatialView, useSpatialView } from '../spatial/SpatialView';
 import { useRoomLoop } from '../spatial/useRoomLoop';
@@ -19,7 +21,7 @@ import RoomOpening, { RoomPlayButton } from '../waves/RoomOpening';
 export default function StereoStage({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const text = dict(locale).spatial;
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(); const clips = manifest.clips;
   const [clipId, setClipId] = useState('jazz-trio');
   const clip = clips.find((entry) => entry.id === clipId);
   const load = useClipLoad(clip, 2);
@@ -54,11 +56,6 @@ export default function StereoStage({ locale }: { locale: Locale }) {
     stampRoom('exhibit.stereo');
   }, [heard, playing, moved, cancelled]);
 
-  useEffect(() => {
-    let live = true;
-    loadManifest().then((m) => { if (live) setClips(m.clips); }).catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, []);
   useEffect(() => {
     if (!audio) { setWhole(null); return; }
     try {
@@ -206,6 +203,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
         <label class="if__check"><input type="checkbox" checked={p.inv} onChange={(e) => setP({ ...p, inv: (e.target as HTMLInputElement).checked })} /> {t('stereo.invert')}</label>
         <label class="if__check"><input type="checkbox" checked={p.mono} onChange={(e) => setP({ ...p, mono: (e.target as HTMLInputElement).checked })} /> {t('stereo.monoTry')}</label>
         {p.mono && <p class="small note">{t('stereo.monoWarn')}</p>}
+        <ManifestError locale={locale} load={manifest} />
         {(failed || error) && <p role="status">{t('errors.E_DECODE_FAILED')}</p>}
         <p class="small note note--safety">{t('safety.short')}</p>
       </div>

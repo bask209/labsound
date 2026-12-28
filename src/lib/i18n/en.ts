@@ -2011,6 +2011,7 @@ const en = {
     E_ABX_CHANNEL_SWAP: 'The left and right channels appear to be exchanged. Switching between these files could give the answer away.',
     E_POLARITY_INVERTED: 'One file is the other with its polarity inverted. Switching between them would make an audible dip that gives the answer away, so they cannot be used for a formal test.',
     E_STORAGE: 'Your browser refused to store data for this site (storage may be full, blocked, or in a private window). Nothing was saved; free some space or allow site storage, then try again.',
+    E_CONNECTION: 'The connection was lost, so the recordings could not load.',
     E_INTERNAL: 'Something went wrong inside LabSound. Reloading the page usually helps.',
     E_CONDITIONS_CHANGED: 'The volume or the audio output changed while the test was starting. Nothing was recorded. Check your setup and select Begin test again.',
   },

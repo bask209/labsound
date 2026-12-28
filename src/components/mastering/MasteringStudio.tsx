@@ -12,7 +12,7 @@ import { stampRoom } from '../../lib/engagement/progress';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import type { DecodedAudio, Locale, ProcessingRecord } from '../../contracts';
 import { translate, formatDb, formatFixed } from '../../lib/i18n';
-import { loadManifest, type Clip, forListening } from '../../lib/state/library';
+import { type Clip, forListening } from '../../lib/state/library';
 import ClipLoadStatus from '../ClipLoadStatus';
 import { useClipLoad } from '../useClipLoad';
 import { PREVIEW_SECONDS } from './preview';
@@ -21,6 +21,8 @@ import { truePeakOversamplingFactor } from '../../lib/loudness/bs1770';
 import { useComparisonPlayback } from '../useComparisonPlayback';
 import { setupPlot, drawSeries, themeColors, formatHz } from '../../lib/viz/plot2d';
 import type { MasteringStage, GainStagingMeasurement } from '../../lib/mastering';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 export interface Params {
   gain: number; eqOn: boolean; low: number; mid: number; high: number;
@@ -70,7 +72,7 @@ const newWorker = () => new Worker(new URL('./preview.worker.ts', import.meta.ur
 export default function MasteringStudio({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const fmt = (v: number, d = 1) => formatFixed(v, d, locale);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(forListening); const clips = manifest.clips;
   const [clipId, setClipId] = useState('jazz-trio');
   const load = useClipLoad(clips.find((c) => c.id === clipId), PREVIEW_SECONDS);
   const source = load.full ?? load.prefix;
@@ -94,7 +96,6 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
   const key = JSON.stringify(p) + clipId + match;
 
   useEffect(() => {
-    loadManifest().then((m) => setClips(m.clips.filter(forListening))).catch(() => setErr('E_INTERNAL'));
   }, []);
   useLayoutEffect(() => {
     reset();
@@ -308,6 +309,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         {r && <p class="small">{t('mastering.renderTime', { s: fmt(r.ms / 1000, 2) })}</p>}
       </details>
       {src && r?.key === key && <p class="small" data-depth-min="understand"><span class="evidence" data-e="measured">{t('common.measured')}</span> {t('mastering.method', { factor: truePeakOversamplingFactor(src.rate) })}</p>}
+      <ManifestError locale={locale} load={manifest} />
       {err && <p class="error" role="alert">{t(`errors.${err}`)}</p>}
     </section>
   );

@@ -9,7 +9,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hook
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import { LabSoundError, type DecodedAudio, type ExperimentResult, type Locale, type PlaybackState } from '../../contracts';
 import { translate, formatFixed, formatNumber, pathFor } from '../../lib/i18n';
-import { loadManifest, loadVariant, type Clip, asReference } from '../../lib/state/library';
+import { loadVariant, type Clip, asReference } from '../../lib/state/library';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { requireBudget } from '../../lib/memory/budget';
 import type { AnalysisClient } from '../../lib/worker-client';
@@ -46,6 +46,8 @@ type TerminalResult = ExperimentResult & { status: 'completed' | 'invalid' };
 
 /** `files`: optional pair handed over in-memory (e.g. from the Audio Lab); never persisted. */
 import { setPreset } from '../../lib/state/journey';
+import { useManifest } from '../useManifest';
+import ManifestError from '../ManifestError';
 
 const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an answer is accepted
 
@@ -70,7 +72,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   const [fileBusy, setFileBusy] = useState<[boolean, boolean]>([false, false]);
   const reading = useRef<[boolean, boolean]>([false, false]);
   const pickQueue = useRef<Promise<void>>(Promise.resolve());
-  const [clips, setClips] = useState<Clip[]>([]);
+  const manifest = useManifest(asReference); const clips = manifest.clips;
   const [clipId, setClipId] = useState('castanets-transients');
   const [variantId, setVariantId] = useState('mp3-128');
   const [n, setN] = useState(16);
@@ -203,7 +205,6 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   }, []);
 
   useEffect(() => {
-    loadManifest().then((m) => setClips(m.clips.filter(asReference))).catch(() => setErr('E_INTERNAL'));
     const unsubscribeVersion = onResultsVersionChange(() => storageError(new ResultsDatabaseError('E_DB_RELOAD')));
     if (!files) void restorePage();
     try {
@@ -965,6 +966,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         <button type="button" class="btn btn--solid" onClick={prepare} disabled={busy || !clip}>{t('abx.quickStart')}</button>
         <span class="small">{t('abx.quickNow', { clip: t(`samples.${clipId}`), version: variantId === 'flac' ? t('abx.nullOption') : LABEL[variantId], n })}</span>
       </div>}
+      {source === 'library' && <ManifestError locale={locale} load={manifest} />}
       {source === 'library' && errorBlock()}
       <div class="field">
         <span class="label" id="abx-src">{t('abx.source')}</span>
