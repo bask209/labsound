@@ -38,10 +38,10 @@ test('Sound of the day: one scale everywhere, a clue button that says what it do
   await page.goto('/en/my-results');
   await expect(page.getByText('Best: solved in 2 of 4 tries')).toBeVisible();
   await page.goto('/en/challenges');
-  await expect(chip).toHaveText('Played today: solved in 2 tries');
+  await expect(chip).toHaveText('Played today: solved on try 2');
   await shot(page, 'hub-played-390');
   await page.goto('/en');
-  await expect(page.locator('.playrow [data-daily-state]')).toHaveText('Played today: solved in 2 tries');
+  await expect(page.locator('.playrow [data-daily-state]')).toHaveText('Played today: solved on try 2');
 
   // Coming back with the back button: the page is restored from memory and must catch up.
   await page.evaluate(() => localStorage.setItem('labsound.practice', JSON.stringify({ v: 1, runs: [
