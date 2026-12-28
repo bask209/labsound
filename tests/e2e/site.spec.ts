@@ -2713,7 +2713,7 @@ test.describe('A7 release blockers (Opus)', () => {
     ]);
     const picks = page.locator('.lab__pick');
     await expect(picks).toHaveCount(2);
-    await expect(page.locator('.lab__list .small').filter({ hasText: 'Loading' })).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('.lab__list .small').filter({ hasText: 'Step 1 of 3' })).toHaveCount(0, { timeout: 30_000 });
     await picks.nth(0).click();
     await openInspector(page, 'Provenance');
     const run = page.getByRole('button', { name: 'Check for signs of past lossy encoding' });

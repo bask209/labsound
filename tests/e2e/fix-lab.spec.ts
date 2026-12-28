@@ -520,3 +520,22 @@ test('Lab: a pair too long to compare whole is compared on 30 seconds from the m
   await expect(verdict).toContainText(/audio|Bit-identical/i);
   await expect(verdict).not.toContainText(/memory/i);
 });
+
+test('Lab: a second file that finishes loading does not take the visitor away from the tab they opened', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [a, b] = wavPair(4);
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Analyze your own files/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles([wav('mine-a.wav', a), wav('mine-b.wav', b)]);
+  // As soon as the first file is ready, while the second is still being read.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const open = () => {
+      const tab = [...document.querySelectorAll<HTMLElement>('[role=tab]')].find((e) => e.textContent === 'Provenance' && e.getClientRects().length);
+      if (!tab) return requestAnimationFrame(open);
+      tab.click(); resolve();
+    };
+    open();
+  }));
+  await expect(page.getByTestId('pair-verdict')).toContainText('Same audio', { timeout: 60_000 });
+  await expect(page.getByRole('tab', { name: 'Provenance' })).toHaveAttribute('aria-selected', 'true');
+});

@@ -106,6 +106,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [abxPair, setAbxPair] = useState<string | null>(null);
   const [wide, setWide] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('file');
+  /** The visitor picked a tab since the last files were opened: a file that finishes loading must not take them away from it. */
+  const tabChosen = useRef(false);
   const [encoderOpen, setEncoderOpen] = useState(false);
   const [clips, setClips] = useState<Clip[]>([]);
   const [ex, setEx] = useState({ clip: 'jazz-trio', a: 'flac', b: 'mp3-128' });
@@ -200,6 +202,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function onFiles(list: File[]) {
     if (!list.length) return;
     reveal.current = { y: window.scrollY };
+    tabChosen.current = false;
     setWorkflow((w) => (w === 'make' ? 'make' : 'files'));
     for (const file of list) openFile(file);
   }
@@ -496,7 +499,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   useLayoutEffect(() => {
     setComparison(null);
     setAbxPair(null);
-    setInspectorTab(pairKey ? 'compare' : 'file');
+    if (!tabChosen.current) setInspectorTab(pairKey ? 'compare' : 'file');
+    else if (!pairKey) setInspectorTab((tab) => tab === 'compare' ? 'file' : tab);
   }, [pairKey]);
 
   function retryComparison() {
@@ -784,7 +788,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               <button key={tab} type="button" role="tab" id={`lab-tab-${tab}`}
                 aria-selected={inspectorTab === tab} aria-controls={`lab-panel-${tab}`}
                 tabIndex={inspectorTab === tab ? 0 : -1}
-                onClick={() => setInspectorTab(tab)}
+                onClick={() => { tabChosen.current = true; setInspectorTab(tab); }}
                 onKeyDown={(event) => {
                   const last = inspectorTabs.length - 1;
                   let next: number;
@@ -795,6 +799,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                   else return;
                   event.preventDefault();
                   const nextTab = inspectorTabs[next];
+                  tabChosen.current = true;
                   setInspectorTab(nextTab);
                   document.getElementById(`lab-tab-${nextTab}`)?.focus();
                 }}>{t(`lab.tab_${tab}`)}</button>
