@@ -16,6 +16,8 @@ const stoppers = new Map<string, Set<Stopper>>();
 const listeners = new Set<(active: number) => void>();
 /** Bumped by every Stop All, so starts that were still waiting for the AudioContext can cancel themselves. */
 let stopGeneration = 0;
+let tabChannel: BroadcastChannel | undefined;
+let tabId: string;
 
 export const DEFAULT_VOLUME_DB = -18;
 export const MAX_VOLUME_DB = 0;
@@ -67,11 +69,13 @@ export function synthOutput(context: AudioContext): AudioNode {
 /** Read before awaiting the AudioContext; if it changed afterwards, Stop All happened meanwhile and the start must not sound. */
 export function stopAllGeneration(): number { return stopGeneration; }
 
-export function registerSound(id: string, stop: Stopper): void {
+export function registerSound(id: string, stop: Stopper, { pending = false } = {}): void {
   let set = stoppers.get(id);
   if (!set) stoppers.set(id, (set = new Set()));
   if (set.has(stop)) return;
   set.add(stop);
+  // Pending work can be cancelled locally before it emits any sound.
+  if (!pending) tabChannel?.postMessage({ type: 'started', tabId });
   notify();
 }
 /** With `stop`, removes only that sound; without it, every sound under `id`. */
@@ -106,6 +110,15 @@ function notify() { const n = activeCount(); for (const l of listeners) l(n); }
 export function dbToGain(db: number): number { return Math.pow(10, db / 20); }
 
 if (typeof window !== 'undefined') {
+  if (typeof window.BroadcastChannel === 'function') {
+    tabId = Array.from(window.crypto.getRandomValues(new Uint32Array(4))).join('-');
+    try {
+      tabChannel = new BroadcastChannel('labsound.audio');
+      tabChannel.onmessage = ({ data }) => {
+        if (data?.type === 'started' && typeof data.tabId === 'string' && data.tabId !== tabId) stopAll();
+      };
+    } catch { /* channel unavailable in this browsing context */ }
+  }
   // Stop on page hide (navigation, tab close) — never keep sounding in background unexpectedly.
   window.addEventListener('pagehide', stopAll);
   window.addEventListener('labsound:stop-all', stopAll);

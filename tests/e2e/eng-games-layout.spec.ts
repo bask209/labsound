@@ -49,3 +49,62 @@ for (const { width, height, theme, locale } of screens) {
     }
   });
 }
+
+test('related games wrap in hub order below the stage and keep their place during play', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/challenges/codec-detective');
+  const strip = page.getByRole('region', { name: 'More quick games' });
+  const links = strip.getByRole('link');
+  await expect(links).toHaveCount(4);
+  await expect(links.nth(0)).toHaveAttribute('href', '/en/challenges/sound-of-the-day');
+  await expect(links.nth(1)).toHaveAttribute('href', '/en/challenges/spot-the-compressed');
+  await expect(links.nth(2)).toHaveAttribute('href', '/en/challenges/frequency-hunter');
+  await expect(links.nth(3)).toHaveAttribute('href', '/en/challenges/guess-the-codec');
+  const [first, second, third] = await Promise.all([0, 1, 2].map((i) => links.nth(i).boundingBox()));
+  expect(first!.y).toBe(second!.y);
+  expect(third!.y).toBeGreaterThan(first!.y);
+  const top = () => strip.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const before = await top();
+  await page.getByRole('button', { name: 'Open five cases' }).click();
+  await expect(page.getByText('Case 1 of 5', { exact: false }).first()).toBeVisible();
+  expect(await top()).toBeCloseTo(before, 0);
+});
+
+test('the decorative game illustration pauses offscreen and respects reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/challenges/frequency-hunter');
+  const picture = page.locator('[data-illustration]');
+  await expect(picture).toHaveAttribute('aria-hidden', 'true');
+  const wave = picture.locator('.wave');
+  await expect(wave).toHaveCSS('animation-play-state', 'running');
+  await page.locator('.gstage-more').scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(wave).toHaveCSS('animation-play-state', 'paused');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(wave).toHaveCSS('animation-play-state', 'running');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(wave).toHaveCSS('animation-name', 'none');
+});
+
+test('the hub fits two tiles after the full-width daily card on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/es/retos');
+  const cards = page.locator('.games--quick a');
+  const [daily, spot, pitch] = await Promise.all([0, 1, 2].map((i) => cards.nth(i).boundingBox()));
+  expect(daily!.height).toBeGreaterThanOrEqual(150);
+  expect(spot!.height).toBeGreaterThanOrEqual(150);
+  expect(spot!.y).toBe(pitch!.y);
+  expect(daily!.width).toBeGreaterThan(spot!.width * 2);
+  await expect(cards.nth(1).locator('.games__short')).toBeVisible();
+  await expect(cards.nth(1).locator('.games__learn')).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(cards.nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(cards.nth(1).locator('.games__learn')).toBeVisible();
+});
+
+test('small game instructions are at least 14 pixels on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/challenges/beyond-cd');
+  const note = page.locator('.gstage__play .note').first();
+  expect(parseFloat(await note.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+});

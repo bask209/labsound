@@ -282,7 +282,7 @@ export default function ClipPlayer({ locale, audio, label, gainDb = 0, offsetSec
       if (startsListening) {
         listening.current = true;
         onListeningChange(true);
-        registerSound(id.current, stopListening);
+        registerSound(id.current, stopListening, { pending: true });
       }
       let engine = await run;
       checkIntent(valid);

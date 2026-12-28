@@ -31,10 +31,14 @@
 
 /* ---------- source choice ---------- */
 .abx-src { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
-.abx-src button { font: inherit; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; display: grid; gap: 4px; align-content: start;
+.abx-src :is(button, summary) { font: inherit; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; display: grid; gap: 4px; align-content: start;
   min-height: 44px; padding: var(--s-4) var(--s-5); border-radius: var(--radius-panel); background: var(--wall); border: 2px solid var(--line); transition: border-color .15s, background .15s; }
-.abx-src button:hover { border-color: var(--line-strong); }
+.abx-src :is(button, summary):hover { border-color: var(--line-strong); }
 .abx-src button[aria-pressed='true'] { border-color: var(--uv); background: color-mix(in srgb, var(--uv) 8%, var(--paper)); box-shadow: inset 0 0 0 1px var(--uv); }
+.abx-src__early summary { height: 100%; }
+.abx-src__early summary::-webkit-details-marker { display: none; }
+.abx-file-source { display: none; }
+.abx-file-source[data-selected], .abx--config:has(.abx-src__early[open]:not([hidden])) .abx-file-source { display: grid; gap: var(--s-3); }
 .abx-src__desc { font-weight: 420; font-size: var(--step--1); color: var(--ink-2); }
 @media (max-width: 520px) { .abx-src { grid-template-columns: 1fr; } }
 

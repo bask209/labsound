@@ -2085,6 +2085,18 @@ const en = {
     },
     hub: {
       quickTitle: 'Quick games',
+      relatedTitle: 'More quick games',
+      short: {
+        daily: 'Guess the sound.',
+        spot: 'Spot compression.',
+        pitch: 'Match the pitch.',
+        codec: 'Name the codec.',
+        memory: 'Repeat a tune.',
+        volume: 'Compare levels.',
+        stereo: 'Spot stereo edits.',
+        beyondcd: 'Pick CD quality.',
+        detective: 'Read a spectrum.',
+      },
       quickLede: 'One or two minutes each. Pick one and play.',
       moreTitle: 'Longer games',
       moreLede: 'A few more minutes each, for when you want to go deeper.',

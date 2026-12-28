@@ -23,6 +23,11 @@ for (const [name, url] of ROOMS) {
     const alert = page.getByRole('alert').filter({ hasText: 'The connection was lost' }).first();
     await alert.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await expect(alert).toBeVisible();
+    if (name === 'loudness-illusion') {
+      const start = page.locator('.ld__exp .rooms-b-transport button');
+      await expect(start).toHaveText('Start');
+      await expect(start).toBeDisabled();
+    }
     await expect(page.getByText('Something went wrong inside LabSound')).toHaveCount(0);
     const retry = page.getByRole('button', { name: 'Try again' }).first();
     await expect(retry).toBeVisible();

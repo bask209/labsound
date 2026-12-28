@@ -74,6 +74,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const clip = clips.find((c) => c.id === clipId);
   const load = useClipLoad(clip, 2);
   const audio = load.full ?? load.prefix;
+  const startLoading = starting || (!audio && !manifest.error && !load.error);
   useLayoutEffect(() => {
     if (!clip) return;
     const request = new AbortController();
@@ -229,7 +230,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
               {pairMap(0, false)}
               <div class="rooms-b-transport">
                 <button type="button" class="btn btn--solid" disabled={!audio || starting}
-                  onClick={begin}>{audio && !starting ? t('loudness.start') : t('common.loading')}</button>
+                  onClick={begin}>{startLoading ? t('common.loading') : t('loudness.start')}</button>
               </div>
               <ClipLoadStatus locale={locale} load={load} />
               <p class="small note note--safety">{t('safety.short')}</p>

@@ -18,7 +18,7 @@ const [title, lede] = meta[routeId];
 const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title }, { label: title }];
 ---
 <Base locale={locale} routeId={routeId} title={`${title} | LabSound`} description={lede} room="challenges" crumbs={crumbs}>
-  <GameStage routeId={routeId} title={title} lede={lede}>
+  <GameStage locale={locale} routeId={routeId} title={title} lede={lede}>
     {routeId === 'challenge.codec' && <GuessCodec client:load locale={locale} />}
     {routeId === 'challenge.pitch' && <PitchHunter client:load locale={locale} />}
     {routeId === 'challenge.memory' && <AudioMemory client:load locale={locale} />}

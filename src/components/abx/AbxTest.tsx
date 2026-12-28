@@ -61,6 +61,10 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   const [source, setSource] = useState<'library' | 'files'>(files ? 'files' : 'library');
   const [userFiles, setUserFiles] = useState<[PickedFile | null, PickedFile | null]>(files ?? [null, null]);
   const pickedFiles = useRef(userFiles);
+  const fileA = useRef<HTMLInputElement>(null);
+  const fileB = useRef<HTMLInputElement>(null);
+  const earlyFiles = useRef<HTMLDetailsElement>(null);
+  const [filePickersReady, setFilePickersReady] = useState(!!files);
   const filesReady = !!userFiles[0]?.audio && !!userFiles[1]?.audio;
   /** Part of the visitor's files under test, when the whole files do not fit in memory. */
   const [excerpt, setExcerptState] = useState<Excerpt | null>(initialExcerpt);
@@ -206,7 +210,18 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
 
   useEffect(() => {
     const unsubscribeVersion = onResultsVersionChange(() => storageError(new ResultsDatabaseError('E_DB_RELOAD')));
-    if (!files) void restorePage();
+    if (!files) {
+      // Preact hydrates the existing pickers. Read them before replacing the early disclosure.
+      const a = fileA.current?.files?.[0], b = fileB.current?.files?.[0];
+      if (a || b || earlyFiles.current?.open) setSource('files');
+      setFilePickersReady(true);
+      const generation = page.current.generation;
+      void restorePage().then(() => {
+        if (!alive.current || generation !== page.current.generation) return;
+        pickFile(0, a);
+        pickFile(1, b);
+      });
+    }
     try {
       const raw = sessionStorage.getItem('labsound.state.abx.preset');
       if (raw) { const p = JSON.parse(raw); if (p.clip) setClipId(p.clip); if (p.variant) setVariantId(p.variant); sessionStorage.removeItem('labsound.state.abx.preset'); }
@@ -872,8 +887,8 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       onDrop={(e) => { e.preventDefault(); setDragOver(null); if (!busy) void pickFile(i, e.dataTransfer?.files?.[0]); }}>
       <span class="abx-drop__slot" aria-hidden="true">{i === 0 ? 'A' : 'B'}</span>
       <span class="label">{t(i === 0 ? 'abx.fileA' : 'abx.fileB')}</span>
-      <label class="btn" aria-disabled={busy}>{fileBusy[i] ? t('abx.reading') : userFiles[i] ? t('abx.changeFile') : t('abx.chooseFile')}
-        <input type="file" class="visually-hidden" accept={ACCEPT} disabled={busy} aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
+      <label class="btn" aria-disabled={busy && filePickersReady}>{fileBusy[i] ? t('abx.reading') : userFiles[i] ? t('abx.changeFile') : t('abx.chooseFile')}
+        <input ref={i === 0 ? fileA : fileB} type="file" class="visually-hidden" accept={ACCEPT} disabled={busy && filePickersReady} aria-label={t(i === 0 ? 'abx.fileA' : 'abx.fileB')} onChange={(e) => pickFile(i, (e.target as HTMLInputElement).files?.[0])} />
       </label>
       {userFiles[i]
         ? <span class="small abx__fname">{userFiles[i]!.name}{rate && userFiles[i]!.audio && ` · ${formatNumber(userFiles[i]!.audio!.sampleRate / 1000, locale)} kHz`}</span>
@@ -974,17 +989,19 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
           <button type="button" aria-pressed={source === 'library'} aria-describedby="abx-src-lib" disabled={busy} onClick={() => { setSource('library'); setErr(null); }}>
             {t('abx.sourceLibrary')}<span id="abx-src-lib" class="abx-src__desc" aria-hidden="true">{t('abx.sourceLibraryDesc')}</span>
           </button>
-          <button type="button" aria-pressed={source === 'files'} aria-describedby="abx-src-files" disabled={busy} onClick={() => { setSource('files'); setErr(null); }}>
+          <details ref={earlyFiles} class="abx-src__early" hidden={filePickersReady}>
+            <summary aria-controls="abx-file-source">{t('abx.sourceFiles')}<span class="abx-src__desc">{t('abx.sourceFilesDesc')}</span></summary>
+          </details>
+          <button type="button" hidden={!filePickersReady} aria-pressed={source === 'files'} aria-describedby="abx-src-files" disabled={busy} onClick={() => { setSource('files'); setErr(null); }}>
             {t('abx.sourceFiles')}<span id="abx-src-files" class="abx-src__desc" aria-hidden="true">{t('abx.sourceFilesDesc')}</span>
           </button>
         </div>
       </div>
-      {source === 'files' ? (
-        <>
-          <div class="abx-files">{filePicker(0, true)}{filePicker(1, true)}</div>
-          <p class="small note">{t('abx.filesHint')}</p>
-        </>
-      ) : (
+      <div id="abx-file-source" class="abx-file-source" data-selected={source === 'files' ? '' : undefined}>
+        <div class="abx-files">{filePicker(0, true)}{filePicker(1, true)}</div>
+        <p class="small note">{t('abx.filesHint')}</p>
+      </div>
+      {source === 'library' && (
         <>
           <div class="field"><label for="abx-clip">{t('abx.material')}</label>
             <select id="abx-clip" value={clipId} disabled={busy} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>

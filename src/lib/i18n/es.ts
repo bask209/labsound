@@ -2087,6 +2087,18 @@ const es: Dict = {
     },
     hub: {
       quickTitle: 'Juegos rápidos',
+      relatedTitle: 'Más juegos rápidos',
+      short: {
+        daily: 'Adivina el sonido.',
+        spot: 'Oye la compresión.',
+        pitch: 'Iguala un tono.',
+        codec: 'Nombra el códec.',
+        memory: 'Repite una melodía.',
+        volume: 'Compara niveles.',
+        stereo: 'Detecta cambios.',
+        beyondcd: 'Elige calidad CD.',
+        detective: 'Lee un espectro.',
+      },
       quickLede: 'Uno o dos minutos cada uno. Elige y juega.',
       moreTitle: 'Juegos más largos',
       moreLede: 'Unos minutos más cada uno, para cuando quieras profundizar.',
