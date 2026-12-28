@@ -433,3 +433,22 @@ test('Frequency Universe: losing the graphics context brings the painted 2D map 
   await page.waitForTimeout(800); // the browser wipes and restores 2D canvases shortly after
   expect(await inked()).toBe(1600);
 });
+
+test('Waves extends the desktop field without changing the metre scale', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'waves');
+  const field = page.locator('.if__stage');
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(action(page)).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => {
+    const metre = (await page.locator('.if__scale').boundingBox())!.width;
+    return Math.abs(metre - (await field.boundingBox())!.height / 5);
+  }).toBeLessThan(1);
+  const bounds = (await field.boundingBox())!;
+  const card = (await page.locator('.if__opening .room-play').boundingBox())!;
+  expect(bounds.width / card.width).toBeGreaterThan(0.9);
+  const listener = page.getByRole('button', { name: /^Listener:/ });
+  for (let i = 0; i < 5; i++) await listener.press('Shift+ArrowRight');
+  await expect(listener).toHaveAccessibleName(/8\.7 m, 2\.5 m/);
+});

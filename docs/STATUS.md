@@ -2,6 +2,11 @@
 
 _Last updated: 2026-12-09. Last full gate on b08d5da: i18n 1627, unit 697, Chromium 305 passed / 14 skipped, Firefox 211 passed / 8 skipped / 1 known flaky, 0 failed. Astra A17: RELEASE-READY. CI green on 9e5595a. Owner hardware tests (Arc 130V, RTX 5080): no blockers. Deployed to main on 2026-12-09 with owner approval. **Production** (labsound.org, from `main` 26e4aed) = the pre-review release. **`integration`** (draft PR #1) = all review and phase-2 work, not deployed. Merging into `main` deploys automatically and needs the owner's approval. Detailed per-item status: docs/review/PHASE2_DELTA.md._
 
+## Round 4 improvements (2026-12-28)
+**Ear Tricks / Trampas para el oído** (`challenge.tricks`): twelve short sounds that fool the ear, one per screen. Listen, answer, and the play disc opens to show the picture of what really played, with one action that takes the trick apart. Sounds are generated on the device (`src/lib/tricks/sounds.ts`, checked in `tests/unit/tricks.test.ts`), the pictures are computed from the same samples, and only the list of opened tricks is kept (`labsound.tricks`, removed by Delete all results). Entrances on the home page, the games hub and the Perception room.
+**Rooms:** on wide screens Wave Room, DSD, Hardware, Loudness, Lossy, Perception and Mastering open with their subject at full size. **Games:** a picture on every start card, four more games under each game, a compact hub on phones, files chosen before a page is ready are kept, and starting a sound in one tab stops the other LabSound tabs.
+Not verified by ear on real phones: masking, missing low tones and the endless rise depend on the speaker.
+
 ## Round 3 improvements (2026-12-27)
 Six tester runs (visitors, designer, Lab user, speed) and five fix lanes. Main changes: plain answers in the Audio Lab and an automatic 30-second comparison for long pairs; loudness measured 8 to 20 times faster with identical results (`src/lib/loudness/truePeak.ts`, checked against the direct method in `tests/unit/true-peak.test.ts`); about half the idle work in the Wave Room; Try again after a lost connection in every room; one share image per page and language; the daily puzzle follows the visitor's date.
 

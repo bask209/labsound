@@ -1,0 +1,16 @@
+---
+import type { Locale } from '../contracts';
+import Base from '../layouts/Base.astro';
+import EarTricks from '../components/tricks/EarTricks';
+import { TRICK_ROOM, TRICK_TEXT } from '../content/tricks';
+import { dict, ROOM_KEY } from '../lib/i18n';
+import type { ExhibitId } from '../lib/i18n/routes';
+import '../styles/tricks.css';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = TRICK_TEXT[locale], rooms = dict(locale).museum.rooms;
+const roomNames = Object.fromEntries(Object.entries(TRICK_ROOM).map(([id, route]) => [id, rooms[ROOM_KEY[route as ExhibitId] as keyof typeof rooms].title]));
+---
+<Base locale={locale} routeId="challenge.tricks" title={`${t.title} | LabSound`} description={t.description} room="challenges">
+  <EarTricks client:load locale={locale} roomNames={roomNames as any} />
+</Base>

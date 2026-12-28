@@ -1,0 +1,79 @@
+---
+import type { GameMeta } from '../../lib/games-meta';
+interface Props { game: GameMeta['key'] }
+const { game } = Astro.props;
+---
+<svg class="game-illustration" data-illustration={game} aria-hidden="true" viewBox="0 0 120 72"
+  fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect class="frame" x="1.5" y="1.5" width="117" height="69" rx="15" />
+  {game === 'daily' && <>
+    <path d="M18 55h84M22 51v-9m11 9V31m11 20V23m11 28V16m22 35V28m11 23V35m11 16V44" />
+    <path class="pulse" d="M66 50V20" stroke-width="7" />
+  </>}
+  {game === 'spot' && <>
+    <path d="M15 24h8l5-8 8 16 8-16 8 16 5-8h9m-51 24h8l5-8 8 16 8-16 8 16 5-8h9" />
+    <circle class="pulse" cx="88" cy="32" r="12" /><path d="m97 41 9 9" />
+  </>}
+  {game === 'pitch' && <>
+    <path class="guide" d="M12 36h96" />
+    <path class="wave" d="M13 36c8-26 16-26 24 0s16 26 24 0 16-26 24 0 16 26 22 0" />
+  </>}
+  {game === 'codec' && <>
+    <path d="M17 23h22m-22 13h22m-22 13h22m8-33 17 14v12L47 56m25-20h30m-6-6 6 6-6 6" />
+    <circle class="pan" cx="81" cy="36" r="3.5" fill="currentColor" />
+  </>}
+  {game === 'memory' && <>
+    <path class="guide" d="M18 29h84M18 40h84M18 51h84" />
+    <path d="M34 46V27m24 12V20m24 30V31" />
+    <g fill="currentColor"><ellipse cx="30" cy="48" rx="5" ry="3.5" /><ellipse class="pulse" cx="54" cy="41" rx="5" ry="3.5" /><ellipse cx="78" cy="52" rx="5" ry="3.5" /></g>
+  </>}
+  {game === 'volume' && <>
+    <rect class="meter" x="38" y="20" width="14" height="32" rx="4" fill="currentColor" />
+    <rect class="meter meter--second" x="68" y="20" width="14" height="32" rx="4" fill="currentColor" />
+    <path d="M30 56h60" />
+  </>}
+  {game === 'stereo' && <>
+    <path d="M24 28v16m72-16v16M24 36h72" />
+    <circle class="pan pan--wide" cx="60" cy="36" r="6" fill="currentColor" />
+  </>}
+  {game === 'beyondcd' && <>
+    <path class="wave" d="M14 40c13 0 16-22 29-22s21 32 33 32 14-15 30-15" />
+    <path class="guide" d="M14 47h16V33h16v-8h16v16h16v16h16V42h12" />
+  </>}
+  {game === 'detective' && <>
+    <path d="M16 15v42h90M22 23l7 8 8-5 9 9 10-1 9 9 9-3 9 7 14 3" />
+    <circle class="pan" cx="68" cy="39" r="13" /><path class="pan" d="m78 49 7 7" />
+  </>}
+</svg>
+
+<style>
+  .game-illustration { width: min(100%, 210px); height: auto; }
+  .frame { fill: currentColor; fill-opacity: .06; stroke-opacity: .3; }
+  .guide { opacity: .45; }
+  .wave, .meter { transform-box: fill-box; transform-origin: center; }
+  .meter { transform-origin: bottom; }
+  .wave { animation: wave 6s ease-in-out infinite alternate; }
+  .pan { animation: pan 5s ease-in-out infinite alternate; }
+  .pan--wide { animation-name: pan-wide; }
+  .pulse { animation: pulse 4s ease-in-out infinite alternate; }
+  .meter { animation: meter 4s ease-in-out infinite alternate; }
+  .meter--second { animation-direction: alternate-reverse; }
+  .game-illustration:not([data-moving]) :is(.wave, .pan, .pulse, .meter) { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) {
+    .game-illustration :is(.wave, .pan, .pulse, .meter) { animation: none; }
+  }
+  @keyframes wave { from { transform: scaleX(1); } to { transform: scaleX(.77); } }
+  @keyframes pan { from { transform: translateX(-5px); } to { transform: translateX(9px); } }
+  @keyframes pan-wide { from { transform: translateX(-23px); } to { transform: translateX(23px); } }
+  @keyframes pulse { from { opacity: .6; } to { opacity: 1; } }
+  @keyframes meter { from { transform: scaleY(.8); } to { transform: scaleY(1); } }
+</style>
+
+<script>
+  import { observeVisibility } from '../fourier/visibleAnimation';
+  if (typeof IntersectionObserver !== 'undefined') {
+    for (const picture of document.querySelectorAll('[data-illustration]')) {
+      observeVisibility([picture], (visible) => picture.toggleAttribute('data-moving', visible));
+    }
+  }
+</script>

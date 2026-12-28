@@ -1,19 +1,20 @@
 ---
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
+import TrickDoor from '../components/tricks/TrickDoor.astro';
 import QuickCompare from '../components/engage/QuickCompare';
 import DailyChip from '../components/games/DailyChip.astro';
 import { GAMES } from '../lib/games-meta';
+import { gameTitle } from '../components/games/game-titles';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), g = d.games, nv = d.engNav;
-const text = {
-  daily: [d.engGames.dailyTitle, d.engGames.dailyLede], spot: [d.spot.title, d.spot.lede], pitch: [g.pitchTitle, g.pitchLede],
-  codec: [g.codecTitle, g.codecLede], memory: [g.memoryTitle, g.memoryLede], volume: [d.volume.title, d.volume.lede],
-  stereo: [d.sdet.title, d.sdet.lede], beyondcd: [d.bcd.title, d.bcd.lede], detective: [d.cdet.title, d.cdet.lede],
-} as const;
-const games = GAMES.map((x) => ({ ...x, title: text[x.key][0], body: text[x.key][1] }));
+const descriptions = {
+  daily: d.engGames.dailyLede, spot: d.spot.lede, pitch: g.pitchLede, codec: g.codecLede, memory: g.memoryLede,
+  volume: d.volume.lede, stereo: d.sdet.lede, beyondcd: d.bcd.lede, detective: d.cdet.lede,
+};
+const games = GAMES.map((x) => ({ ...x, title: gameTitle(locale, x.key), body: descriptions[x.key] }));
 const quick = games.filter((x) => x.min <= 2), longer = games.filter((x) => x.min > 2);
 const bestTpl = nv.hub.best;
 ---
@@ -22,6 +23,7 @@ const bestTpl = nv.hub.best;
     <h1>{d.challenges.title}</h1>
     <p class="lede">{d.challenges.lede}</p>
   </header>
+  <TrickDoor locale={locale} compact />
   <div class="wrap">
     <h2 class="games-title">{nv.hub.quickTitle}</h2>
     <p class="games-lede">{nv.hub.quickLede}</p>
@@ -32,6 +34,7 @@ const bestTpl = nv.hub.best;
           <span class="games__glyph" aria-hidden="true">{x.glyph}</span>
           <strong>{x.title}</strong>
           <span class="games__body">{x.body}</span>
+          <span class="games__short">{nv.hub.short[x.key]}</span>
           <span class="games__learn"><b>{nv.hub.learn}</b> {nv.games[x.key]}</span>
           {x.key === 'daily' ? <DailyChip locale={locale} /> : <span class="games__best" data-best-game={x.key} data-best-tpl={bestTpl} hidden></span>}
           <span class="games__go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -50,6 +53,7 @@ const bestTpl = nv.hub.best;
           <span class="games__glyph" aria-hidden="true">{x.glyph}</span>
           <strong>{x.title}</strong>
           <span class="games__body">{x.body}</span>
+          <span class="games__short">{nv.hub.short[x.key]}</span>
           <span class="games__learn"><b>{nv.hub.learn}</b> {nv.games[x.key]}</span>
           {x.key === 'daily' ? <DailyChip locale={locale} /> : <span class="games__best" data-best-game={x.key} data-best-tpl={bestTpl} hidden></span>}
           <span class="games__go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 9h10M10 4l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -71,7 +75,8 @@ const bestTpl = nv.hub.best;
   </div>
 </Base>
 <style>
-  .page-head { padding-block: var(--s-8) var(--s-6); }
+  .page-head { padding-block: var(--s-5) 0; }
+  .page-head h1 { font-size: clamp(2.3rem, 4vw, 3.5rem); }
   .formal { display: grid; grid-template-columns: auto 1fr; gap: var(--s-6); align-items: center; padding: clamp(20px, 3vw, 32px); border-radius: var(--radius-tile); background: var(--lemon); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
   .formal:hover { box-shadow: 0 14px 24px -14px rgba(26, 11, 71, .65); }
   .formal__glyph { display: flex; gap: 10px; }
@@ -92,17 +97,19 @@ const bestTpl = nv.hub.best;
   .games--quick { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .games--quick li { grid-column: span 2; }
   .games--quick li:nth-child(-n+2) { grid-column: span 3; }
-  .games a { position: relative; display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); min-height: 220px; }
-  .games li:hover > a { transform: translateY(-4px) rotate(-.5deg); }
+  .games a { position: relative; display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; min-height: 220px; }
+  .games a:hover strong { text-decoration: underline; }
   .games [data-c='pink'] a { background: var(--pink); } .games [data-c='mint'] a { background: var(--mint); }
   .games [data-c='sky'] a { background: var(--sky); } .games [data-c='tangerine'] a { background: var(--tangerine); } .games [data-c='lemon'] a { background: var(--lemon); } .games [data-c='lilac'] a { background: var(--lilac, #C9B6FF); }
   .games__glyph { font: 800 var(--step-3)/1 var(--font-display); letter-spacing: -.04em; margin-block: var(--s-2) var(--s-3); }
   .games strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
   .games__body { font-weight: 500; }
+  .games__short { display: none; }
   .games__time { justify-self: start; padding: .25em .75em; border-radius: 999px; background: #1A0B47; color: #fff; font: 700 var(--step--1)/1.2 var(--font-text); }
   .games__learn { font-size: var(--step--1); font-weight: 500; margin-top: auto; padding-top: var(--s-2); }
   .games__best { justify-self: start; padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.75); font: 700 var(--step--1)/1.2 var(--font-text); }
-  .games__best[hidden] { display: none; }
+  .games__best { min-block-size: 1.7em; }
+  .games__best[hidden] { display: block !important; visibility: hidden; }
   .games__go { position: absolute; top: clamp(16px, 1.6vw, 22px); right: clamp(16px, 1.6vw, 22px); width: 40px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: #1A0B47; color: #fff; }
   .games-note { margin-top: var(--s-4); }
   .hub-demo { margin-top: var(--s-7); }
@@ -110,14 +117,22 @@ const bestTpl = nv.hub.best;
   @media (max-width: 1000px) {
     .games { grid-template-columns: 1fr 1fr; }
     .games--quick li, .games--quick li:nth-child(-n+2) { grid-column: auto; }
-    .games--quick li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .games--quick li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
   }
   @media (max-width: 640px) {
     .page-head { padding-block: var(--s-3) var(--s-1); }
     .page-head h1 { font-size: clamp(1.7rem, 8vw, 2.3rem); line-height: 1.05; }
     .page-head .lede { margin-top: var(--s-2); font-size: var(--step-0); line-height: 1.35; }
     .games-title { margin-top: var(--s-4); font-size: var(--step-2); }
-    .games-lede { margin-bottom: var(--s-2); }
+    .games-lede { display: none; }
+    .games-title { margin-bottom: var(--s-2); }
+    .games a { min-height: 150px; gap: 4px; padding: 12px; }
+    .games strong { font-size: var(--step-1); }
+    .games__glyph { font-size: var(--step-1); margin-block: 4px 2px; }
+    .games__body, .games__learn, .games__go { display: none; }
+    .games__best { min-block-size: 2.9em; }
+    .games__short { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+    .hearing-link { grid-template-columns: 1fr; }
+    .formal { grid-template-columns: 1fr; gap: var(--s-4); }
   }
-  @media (max-width: 640px) { .hearing-link { grid-template-columns: 1fr; } .games { grid-template-columns: 1fr; } .games a { min-height: 0; } .formal { grid-template-columns: 1fr; gap: var(--s-4); } }
 </style>

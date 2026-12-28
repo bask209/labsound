@@ -9,6 +9,9 @@ const disp = b64('node_modules/@fontsource-variable/unbounded/files/unbounded-la
 const text = b64('node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2');
 const HUB = { en: ['/en/museum', '/en/challenges'], es: ['/es/museo', '/es/retos'] };
 const PLAY = { en: 'Free, in your browser', es: 'Gratis, en tu navegador' };
+const ONLY = process.argv[3]; // one image, for example game-tricks
+// Ear Tricks shows its opened disc: two halves and the sound between them.
+const DISC = '<svg viewBox="0 0 200 200"><path d="M12 78a88 74 0 0 1 176 0ZM12 122a88 74 0 0 0 176 0Z" fill="#fff"/><path d="M-14 76H214V124H-14Z" fill="#1A0B47"/><path d="M-14 110H214" stroke="#BEACFF" stroke-width="4"/><path d="M-14 92H26M38 92H78M90 92H130M142 92H182M194 92H214" stroke="#FFE14D" stroke-width="7"/></svg>';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const browser = await chromium.launch();
@@ -28,12 +31,12 @@ for (const l of ['en', 'es']) {
     await read.goto(base + href);
     const g = await read.evaluate(() => {
       const st = document.querySelector('.gstage'), h = document.querySelector('main h1');
-      return { file: document.querySelector('meta[property="og:image"]').content.match(/([^/]+)\.png$/)[1], title: h.textContent.trim(), line: (st ?? document.querySelector('main')).querySelector('.lede').textContent.trim(),
-        glyph: st ? st.querySelector('.gstage__glyph').textContent : 'A B X', bg: st ? getComputedStyle(st).backgroundColor : '#FFE14D' };
+      return { file: document.querySelector('meta[property="og:image"]').content.match(/([^/]+)\.png$/)[1], title: h.textContent.trim(), line: (st ?? document.querySelector('main')).querySelector('.lede, .trick__lede').textContent.trim(),
+        tricks: !!document.querySelector('.trick'), glyph: st ? st.querySelector('.gstage__glyph').textContent : 'A B X', bg: document.querySelector('.trick') ? '#FF3D8B' : st ? getComputedStyle(st).backgroundColor : '#FFE14D' };
     });
-    games.push({ ...g, fg: '#1A0B47' });
+    games.push({ ...g, art: g.tricks ? DISC : undefined, fg: '#1A0B47' });
   }
-  for (const c of [...rooms, ...games]) {
+  for (const c of [...rooms, ...games].filter((x) => !ONLY || x.file === ONLY)) {
     const long = c.title.length > 16;
     await out.setContent(`<!doctype html><html lang="${l}"><style>
     @font-face{font-family:D;src:url(data:font/woff2;base64,${disp});font-weight:200 900} @font-face{font-family:T;src:url(data:font/woff2;base64,${text});font-weight:100 900}

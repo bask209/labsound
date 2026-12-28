@@ -74,6 +74,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
   const clip = clips.find((c) => c.id === clipId);
   const load = useClipLoad(clip, 2);
   const audio = load.full ?? load.prefix;
+  const startLoading = starting || (!audio && !manifest.error && !load.error);
   useLayoutEffect(() => {
     if (!clip) return;
     const request = new AbortController();
@@ -206,7 +207,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
       {Array.from({ length: 2 }, (_, round) => (
         <div key={round}>{Array.from({ length: PAIRS }, (_, i) => {
           const step = round * PAIRS + i;
-          return <span key={i} data-completed={step < completed} data-current={started && step === completed} />;
+          return <span key={i} data-slot={i + 1} data-completed={step < completed} data-current={started && step === completed} />;
         })}</div>
       ))}
     </div>
@@ -229,7 +230,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
               {pairMap(0, false)}
               <div class="rooms-b-transport">
                 <button type="button" class="btn btn--solid" disabled={!audio || starting}
-                  onClick={begin}>{audio && !starting ? t('loudness.start') : t('common.loading')}</button>
+                  onClick={begin}>{startLoading ? t('common.loading') : t('loudness.start')}</button>
               </div>
               <ClipLoadStatus locale={locale} load={load} />
               <p class="small note note--safety">{t('safety.short')}</p>
@@ -238,7 +239,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         </div>
         {phase === 'intro' && (
           <div class="ld__intro">
-            <p class="ld__map">{t('loudness.pageMap')}</p>
+            <p class="ld__map rooms-b-explanation">{t('loudness.pageMap')}</p>
             <div class="field"><label for="ld-clip">{t('samples.choose')}</label>
               <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
             <SampleCaveat clip={clip} locale={locale} />

@@ -1,41 +1,102 @@
 ---
-/** A game page's stage: the colour and glyph of the hub card the visitor came from, around the game itself. */
+import type { Locale } from '../../contracts';
 import type { SiteRouteId } from '../../lib/i18n/routes';
+import { dict, pathFor } from '../../lib/i18n';
 import { GAMES } from '../../lib/games-meta';
-interface Props { routeId: SiteRouteId; title: string; lede: string }
-const { routeId, title, lede } = Astro.props;
-const game = GAMES.find((x) => x.id === routeId)!;
+import { gameTitle } from './game-titles';
+import GameIllustration from './GameIllustration.astro';
+
+interface Props { locale: Locale; routeId: SiteRouteId; title: string; lede: string }
+const { locale, routeId, title, lede } = Astro.props;
+const hub = dict(locale).engNav.hub;
+const index = GAMES.findIndex((game) => game.id === routeId);
+const game = GAMES[index];
+const more = [...GAMES.slice(index + 1), ...GAMES.slice(0, index)].slice(0, 4);
 ---
 <div class="wrap gstage-wrap">
   <div class="gstage" data-c={game.color}>
-    <header class="gstage__head">
+    <header class="gstage__head" data-picture={game.key}>
       <h1>{title}</h1>
       <p class="lede">{lede}</p>
-      <span class="gstage__glyph" aria-hidden="true">{game.glyph}</span>
+      <div class="gstage__art" aria-hidden="true">
+        <span class="gstage__glyph">{game.glyph}</span>
+        <GameIllustration game={game.key} />
+      </div>
     </header>
     <div class="gstage__play"><slot /></div>
   </div>
+  <section class="gstage-more" aria-labelledby="more-games-heading">
+    <h2 id="more-games-heading">{hub.relatedTitle}</h2>
+    <ul>
+      {more.map((next) => (
+        <li><a href={pathFor(next.id, locale)} data-c={next.color}>
+          <span class="gstage-more__glyph" aria-hidden="true">{next.glyph}</span>
+          <strong>{gameTitle(locale, next.key)}</strong>
+          <span class="gstage-more__time">{hub.time.replace('{n}', String(next.min))}</span>
+        </a></li>
+      ))}
+    </ul>
+  </section>
 </div>
 <style>
+  [data-c='lilac'] { --stage: var(--lilac); }
+  [data-c='pink'] { --stage: var(--pink); }
+  [data-c='sky'] { --stage: var(--sky); }
+  [data-c='mint'] { --stage: var(--mint); }
+  [data-c='tangerine'] { --stage: var(--tangerine); }
   .gstage-wrap { padding-top: var(--s-3); }
   .gstage {
-    --stage: var(--lilac); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(20px, 3vw, 48px);
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    gap: clamp(20px, 3vw, 48px); min-block-size: max(470px, 60svh);
     padding: clamp(16px, 2.6vw, 40px); border-radius: var(--radius-tile); background: var(--stage); color: #1A0B47;
   }
-  .gstage[data-c='pink'] { --stage: var(--pink); } .gstage[data-c='sky'] { --stage: var(--sky); }
-  .gstage[data-c='mint'] { --stage: var(--mint); } .gstage[data-c='tangerine'] { --stage: var(--tangerine); }
-  .gstage__head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); min-width: 0; }
-  .gstage__head h1 { margin: 0; font-size: clamp(2rem, 3.25vw, 3.1rem); color: inherit; text-wrap: balance; overflow-wrap: normal; }
+  .gstage__head { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: var(--s-3); min-width: 0; }
+  .gstage__head h1 { margin: 0; font-size: clamp(2rem, 3.25vw, 3.1rem); color: inherit; }
   .gstage__head .lede { margin: 0; color: inherit; max-width: 34ch; font-weight: 500; }
-  .gstage__glyph { margin-top: auto; padding-top: var(--s-5); font: 800 clamp(3.4rem, 8vw, 7.5rem)/.9 var(--font-display); letter-spacing: -.05em; white-space: nowrap; opacity: .9; }
-  .gstage__play { min-width: 0; color: var(--ink); }
+  .gstage__art { display: grid; align-content: end; justify-items: start; gap: var(--s-3); }
+  .gstage__glyph { font: 800 clamp(3.4rem, 6vw, 6rem)/.95 var(--font-display); letter-spacing: -.05em; white-space: nowrap; }
+  .gstage__play {
+    display: grid; align-content: center; min-width: 0; color: var(--ink);
+    --step--1: clamp(.875rem, .82rem + .1vw, .9rem);
+  }
   .gstage__play :global(:is(.game, .abx)) { max-width: none; box-shadow: none; padding: clamp(16px, 2.6vw, 32px); }
-  @media (max-width: 900px) {
+  .gstage-more { margin-block: var(--s-5); }
+  .gstage-more h2 { font-size: var(--step-1); margin-bottom: var(--s-3); }
+  .gstage-more ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); list-style: none; padding: 0; margin: 0; }
+  .gstage-more a {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center;
+    gap: 2px var(--s-3); height: 100%; min-height: 74px; padding: var(--s-3);
+    border-radius: var(--radius-panel); background: var(--stage); color: #1A0B47; text-decoration: none;
+  }
+  .gstage-more a:hover strong { text-decoration: underline; }
+  .gstage-more strong { line-height: 1.2; }
+  .gstage-more__glyph { grid-row: span 2; font: 800 var(--step-0)/1 var(--font-display); white-space: nowrap; }
+  .gstage-more__time { grid-column: 2; font-size: .875rem; }
+  @media (min-width: 761px) and (max-width: 900px) {
+    .gstage { min-block-size: max(470px, 53svh); }
+  }
+  @media (max-width: 760px) {
     .gstage-wrap { padding-top: 0; }
-    .gstage { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding: 12px; }
-    .gstage__head { gap: var(--s-1); padding: 4px 6px 0; }
+    .gstage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-block-size: max(420px, 56svh); gap: var(--s-3); padding: 12px; }
+    .gstage__head { grid-template-rows: auto auto; gap: var(--s-1) var(--s-2); padding: 4px 6px 0; }
     .gstage__head .lede { max-width: none; font-size: var(--step-0); line-height: 1.35; }
-    .gstage__glyph { display: none; }
     .gstage__head h1 { font-size: clamp(1.5rem, 6.4vw, 2.4rem); }
+    .gstage__glyph, .gstage__art { display: none; }
+    .gstage__play { align-content: start; }
+  }
+  @media (min-width: 375px) and (max-width: 760px) and (min-height: 730px) {
+    .gstage__head { grid-template-columns: minmax(0, 1fr) auto; }
+    .gstage__art { display: block; grid-area: 1 / 2 / span 2; align-self: center; }
+    .gstage__art :global(svg) { width: clamp(96px, 28vw, 120px); }
+  }
+  @media (max-width: 419px) {
+    .gstage__head[data-picture='spot'] { grid-template-columns: minmax(0, 1fr); }
+    .gstage__head[data-picture='spot'] .gstage__art { display: none; }
+  }
+  @media (max-width: 640px) {
+    .gstage-more ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gstage-more a { grid-template-columns: minmax(0, 1fr); gap: 4px; min-height: 100px; }
+    .gstage-more__glyph { grid-row: auto; }
+    .gstage-more__time { grid-column: auto; }
   }
 </style>

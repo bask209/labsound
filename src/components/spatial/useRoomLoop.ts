@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, PlaybackState } from '../../contracts';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import { requireBudget } from '../../lib/memory/budget';
+import { stopAllGeneration } from '../../lib/state/audio';
 import { claim, currentOwner, getEngine, onOwnerChange } from '../../lib/state/session';
 
 export type RoomPosition = Pick<PlaybackState, 'positionFrames' | 'contextRate' | 'underruns' | 'status'>;
@@ -32,6 +33,8 @@ export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gain
   const loading = useRef(false);
   const pendingSlot = useRef<string | undefined>(undefined);
   const generation = useRef(0);
+  /** Stop All, or a sound started since the press, cancels a start that is still loading. */
+  const pressedAt = useRef(0);
 
   function release() {
     generation.current++;
@@ -70,6 +73,7 @@ export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gain
       }
       previous?.release();
       if (version !== generation.current) return;
+      if (first && stopAllGeneration() !== pressedAt.current) { release(); return; }
       loaded.current = source;
       if (state.current?.activeSlot !== slot) {
         pendingSlot.current = slot;
@@ -105,6 +109,7 @@ export function useRoomLoop(id: string, audio: (() => DecodedAudio) | null, gain
     setBusy(true);
     setError(false);
     const version = ++generation.current;
+    pressedAt.current = stopAllGeneration();
     try {
       const engine = await getEngine();
       if (version !== generation.current) return;

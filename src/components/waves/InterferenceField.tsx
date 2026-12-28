@@ -30,6 +30,9 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const [mode, setMode] = useState<'pressure' | 'level'>('pressure');
   const [playing, setPlaying] = useState(false);
   const [quietDip, setQuietDip] = useState<number>();
+  const [measuredWidth, setMeasuredWidth] = useState<number>();
+  const width = measuredWidth ?? W;
+  const fieldWidth = useRef(W);
   const [paintVersion, setPaintVersion] = useState(0);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState(false);
@@ -74,7 +77,22 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     const repaint = () => setPaintVersion((v) => v + 1);
-    const observer = new ResizeObserver(repaint);
+    const observer = new ResizeObserver(([entry]) => {
+      const { width: pixels, height } = entry.contentRect;
+      if (!pixels || !height) return;
+      // The wide stage retains five metres vertically and extends the field horizontally.
+      const metres = Math.max(W, pixels / height * H);
+      // A narrower field can move the listener: a quiet spot found before is no longer where they stand.
+      if (Math.abs(metres - fieldWidth.current) > 0.01) { cancelGlide(); setFound(null); fieldWidth.current = metres; }
+      setMeasuredWidth(metres);
+      setPos((previous) => ({
+        ...previous,
+        s1: { ...previous.s1, x: Math.min(previous.s1.x, metres - 0.1) },
+        s2: { ...previous.s2, x: Math.min(previous.s2.x, metres - 0.1) },
+        ear: { ...previous.ear, x: Math.min(previous.ear.x, metres - 0.1) },
+      }));
+      repaint();
+    });
     if (box.current) observer.observe(box.current);
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     motion.addEventListener('change', repaint);
@@ -90,15 +108,21 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     const canvas = cv.current; if (!canvas) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const rect = canvas.getBoundingClientRect();
-    const gw = Math.max(80, Math.min(260, Math.round(rect.width / 4))), gh = Math.round((gw * H) / W);
+    if (!rect.width || !rect.height) return;
+    const wide = width > W + 0.01;
+    // Keep roughly the same number of samples as the compact desktop field.
+    // The loudness map is drawn once, not animated, so it can be fine enough to show the narrow silent lines.
+    const gw = mode === 'level' ? Math.round(Math.sqrt(60_000 * width / H)) : wide ? Math.round(Math.sqrt(12_500 * width / H)) : Math.max(80, Math.min(260, Math.round(rect.width / 4)));
+    const gh = Math.round(gw * H / width) | 1; // odd: one row lies exactly on the line between two level speakers
     const re = new Float32Array(gw * gh), im = new Float32Array(gw * gh);
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-      const v = fieldAt({ x: ((i + 0.5) / gw) * W, y: ((j + 0.5) / gh) * H }, pos.s1, pos.s2, f, amp, ph);
+      const v = fieldAt({ x: ((i + 0.5) / gw) * width, y: ((j + 0.5) / gh) * H }, pos.s1, pos.s2, f, amp, ph);
       re[j * gw + i] = v.re; im[j * gw + i] = v.im;
     }
     const off = document.createElement('canvas'); off.width = gw; off.height = gh;
     const octx = off.getContext('2d')!; const img = octx.createImageData(gw, gh);
-    const dpr = 1; // a smooth field needs no more; sharper pixels cost four times the work on a phone
+    // Cap the wide backing surface too. CSS scales the smooth field to the full stage.
+    const dpr = wide ? Math.min(1, Math.sqrt(200_000 / (rect.width * rect.height))) : 1;
     canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
     const ctx = canvas.getContext('2d')!;
     const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -110,6 +134,19 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
       const v = i / 256 - 1, w = Math.abs(v) ** 0.8, col = v >= 0 ? plus : minus;
       for (let k = 0; k < 3; k++) lut[i * 3 + k] = paper[k]! + (col[k]! - paper[k]!) * w;
     }
+    const grid = new Path2D();
+    for (let x = 1; x < width; x++) {
+      const px = x / width * canvas.width;
+      grid.moveTo(px, 0); grid.lineTo(px, canvas.height);
+    }
+    for (let y = 1; y < H; y++) {
+      const py = y / H * canvas.height;
+      grid.moveTo(0, py); grid.lineTo(canvas.width, py);
+    }
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(26,11,71,.10)';
+    ctx.lineWidth = dpr;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     const frame = (elapsed: number) => {
       const th = (elapsed / 1400) * 2 * Math.PI;
       const cs = Math.cos(th), sn = Math.sin(th);
@@ -128,18 +165,14 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
         d[n * 4] = r; d[n * 4 + 1] = g; d[n * 4 + 2] = b; d[n * 4 + 3] = 255;
       }
       octx.putImageData(img, 0, 0);
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
-      // metre grid
-      ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(26,11,71,.10)'; ctx.lineWidth = dpr;
-      for (let x = 1; x < W; x++) { const px = (x / W) * canvas.width; ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, canvas.height); ctx.stroke(); }
-      for (let y = 1; y < H; y++) { const py = (y / H) * canvas.height; ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(canvas.width, py); ctx.stroke(); }
+      ctx.stroke(grid);
     };
     frame(0);
     if (mode !== 'pressure' || reduced) return;
     let elapsed = 0;
     return animateWhenVisible(canvas, (delta) => { elapsed += delta; frame(elapsed); }, 32);
-  }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode, paintVersion]);
+  }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode, width, paintVersion]);
 
   // Audio: tone at f whose level follows |C| at the listener (fixed mapping, never normalised).
   const toneFor = (m: number) => {
@@ -195,7 +228,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
 
   const toMetres = (e: PointerEvent): Pt => {
     const r = box.current!.getBoundingClientRect();
-    return { x: Math.max(0.1, Math.min(W - 0.1, ((e.clientX - r.left) / r.width) * W)), y: Math.max(0.1, Math.min(H - 0.1, ((e.clientY - r.top) / r.height) * H)) };
+    return { x: Math.max(0.1, Math.min(width - 0.1, ((e.clientX - r.left) / r.width) * width)), y: Math.max(0.1, Math.min(H - 0.1, ((e.clientY - r.top) / r.height) * H)) };
   };
   const onDown = (k: Key) => (e: PointerEvent) => { cancelGlide(); markStart(); drag.current = k; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); e.preventDefault(); };
   const onMove = (e: PointerEvent) => { const k = drag.current; if (k) { const point = toMetres(e); setChanged(true); setPos((p) => ({ ...p, [k]: point })); } };
@@ -208,12 +241,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
   const onKey = (k: Key) => (e: KeyboardEvent) => {
     const step = e.shiftKey ? 0.5 : 0.1; const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return; e.preventDefault(); cancelGlide(); if (refDb.current === null || found) markStart(); setChanged(true);
-    setPos((p) => ({ ...p, [k]: { x: Math.max(0.1, Math.min(W - 0.1, p[k].x + d[0])), y: Math.max(0.1, Math.min(H - 0.1, p[k].y + d[1])) } }));
+    setPos((p) => ({ ...p, [k]: { x: Math.max(0.1, Math.min(width - 0.1, p[k].x + d[0])), y: Math.max(0.1, Math.min(H - 0.1, p[k].y + d[1])) } }));
   };
   const handle = (k: Key, label: string) => (
     <button type="button" class={`if__h if__h--${k} room-key-target`}
       // CSSOM, not a style attribute: the strict CSP blocks server-rendered style attributes
-      ref={(el) => { if (el) { el.style.left = `${(pos[k].x / W) * 100}%`; el.style.top = `${(pos[k].y / H) * 100}%`; } }}
+      ref={(el) => { if (el) { el.style.left = `${(pos[k].x / width) * 100}%`; el.style.top = `${(pos[k].y / H) * 100}%`; } }}
       aria-label={`${label}: ${formatFixed(pos[k].x, 1, locale)} m, ${formatFixed(pos[k].y, 1, locale)} m`} aria-describedby="if-keys"
       onPointerDown={onDown(k)} onKeyDown={onKey(k)}>
       <span aria-hidden="true">{k === 'ear' ? '◉' : k === 's1' ? '1' : '2'}</span>
@@ -223,7 +256,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     cancelGlide();
     await start(); // a press is a user gesture: the tone starts here if it was not playing
     if (!mounted.current) return;
-    const target = findQuietSpot(pos.ear, pos.s1, pos.s2, f, amp, ph);
+    const target = findQuietSpot(pos.ear, pos.s1, pos.s2, f, amp, ph, width);
     markStart();
     setChanged(true);
     if (!target) { setFound('none'); return; }
@@ -265,12 +298,12 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
           <button type="button" class="btn if__show" onClick={showQuiet}>{t('engRoomsA.wQuietBtn')}</button>
         </>}>
         <div class="if room-key-scope">
-          <div class="if__stage" ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+          <div class="if__stage" data-measured={measuredWidth !== undefined || undefined} ref={box} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             <canvas ref={cv} class="if__canvas" role="img" aria-label={`${t('field.canvasLabel')} ${verdict}`} />
             {handle('s1', t('field.source1'))}
             {handle('s2', t('field.source2'))}
             {handle('ear', t('field.listener'))}
-            <span class="if__scale" aria-hidden="true">1 m</span>
+            <span class="if__scale" aria-hidden="true" ref={(el) => { if (el) el.style.width = `${100 / width}%`; }}>1 m</span>
           </div>
           <div class="if__note small">
             <p class="if__level" aria-hidden="true">{delta === null || delta === 0 ? '\u00a0' : delta < 0 ? t('engRoomsA.wLevelDown', { db: Math.abs(delta) }) : t('engRoomsA.wLevelUp', { db: delta })}</p>
