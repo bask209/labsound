@@ -6,6 +6,7 @@ import SoundPad from '../components/SoundPad';
 import RoomArt from '../components/RoomArt.astro';
 import DailyChip from '../components/games/DailyChip.astro';
 import QuickCompare from '../components/engage/QuickCompare';
+import TrickDoor from '../components/tricks/TrickDoor.astro';
 import ResumeCard, { type ResumeTarget } from '../components/engage/ResumeCard';
 import PassportStrip from '../components/engage/PassportStrip';
 import { GAMES } from '../lib/games-meta';
@@ -57,6 +58,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
     </div>
   </section>
 
+  <TrickDoor locale={locale} />
   <div class="wrap qc-wrap" id="quick-compare">
     <QuickCompare client:visible locale={locale} />
   </div>

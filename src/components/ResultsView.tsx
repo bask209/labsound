@@ -10,6 +10,7 @@ import { deleteAbxKey } from '../lib/experiments/abx-resume';
 import { getProgress, stampCount, nextUnstamped, clearProgress, onProgress, type Progress } from '../lib/engagement/progress';
 import { DURATIONS } from './games/daily-day';
 import { dailyBestLine, dailyLine } from './games/daily-lines';
+import { clearTricks, seenTricks } from '../lib/tricks/progress';
 import { listPractice, bestFor, clearPractice, hasDailyTries, PRACTICE_EVENT, type PracticeRun } from '../lib/engagement/practice';
 import ShareCard from './engage/ShareCard';
 import { gameTitle } from './games/game-titles';
@@ -52,7 +53,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const refresh = async () => {
     try {
       const [currentRows, currentProfiles, anything] = await Promise.all([listResults(), listProfiles(), hasStoredResults()]);
-      setStored(anything || hasDailyTries());
+      setStored(anything || (hasDailyTries() || seenTricks().length > 0));
       setRows(displayResults(currentRows)); setProfiles(currentProfiles); setActive(getActiveProfile()?.id ?? null);
       setReadFailed(false);
     } catch (error) {
@@ -96,7 +97,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
     try {
       await Promise.all((await clearResults()).map(deleteAbxKey));
       // Stamps and practice scores are stored apart from formal results; "Delete all" clears them too.
-      clearProgress(); clearPractice();
+      clearProgress(); clearPractice(); clearTricks();
       setMsg({ text: t('results.deleted') });
       manageSummary.current?.focus(); // the delete button leaves with the data
       void refresh();
