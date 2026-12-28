@@ -13,7 +13,8 @@ html:has(.tricks) { scroll-padding-top: var(--header-h); scroll-snap-type: y pro
 .trick h3:focus { outline: none; }
 
 .trick__top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); font: 700 1rem/1.2 var(--font-display); letter-spacing: -.02em; }
-.trick__count { white-space: nowrap; }
+.trick__count, .trick__deck { white-space: nowrap; }
+@media (max-width: 359px) { .trick__top { font-size: .86rem; } }
 .trick__deck { margin: 0; font: inherit; letter-spacing: inherit; }
 .trick__ask { padding-top: clamp(10px, 3vh, 36px); text-align: center; }
 .trick__ask h2 { margin: 0 auto; max-width: 18ch; font-size: clamp(1.9rem, min(5.4vw, 8vh), 4.6rem); font-weight: 800; line-height: 1; letter-spacing: -.05em; overflow-wrap: normal; }

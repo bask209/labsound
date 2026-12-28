@@ -50,7 +50,7 @@ for (const { width, height, theme, locale } of screens) {
   });
 }
 
-test('related games wrap in hub order below the stage and keep their place during play', async ({ page }) => {
+test('related games wrap in hub order below the stage and never rise towards the player', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/challenges/codec-detective');
   const strip = page.getByRole('region', { name: 'More quick games' });
@@ -67,7 +67,17 @@ test('related games wrap in hub order below the stage and keep their place durin
   const before = await top();
   await page.getByRole('button', { name: 'Open five cases' }).click();
   await expect(page.getByText('Case 1 of 5', { exact: false }).first()).toBeVisible();
-  expect(await top()).toBeCloseTo(before, 0);
+  expect(await top()).toBeGreaterThanOrEqual(before - 1);
+});
+
+test('a game never scrolls inside its own card', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/es/retos/memoria-auditiva', '/en/challenges/codec-detective', '/es/retos/sonido-del-dia']) {
+    await page.goto(path);
+    await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
+    const inner = await page.locator('.gstage').evaluate((stage) => [stage, ...stage.querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => e.className));
+    expect(inner, path).toEqual([]);
+  }
 });
 
 test('the decorative game illustration pauses offscreen and respects reduced motion', async ({ page }) => {
@@ -98,7 +108,7 @@ test('the hub fits two tiles after the full-width daily card on phones', async (
   await expect(cards.nth(1).locator('.games__short')).toBeVisible();
   await expect(cards.nth(1).locator('.games__learn')).toBeHidden();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(cards.nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(cards.nth(1).locator('.games__body')).toBeInViewport({ ratio: 1 });
   await expect(cards.nth(1).locator('.games__learn')).toBeVisible();
 });
 

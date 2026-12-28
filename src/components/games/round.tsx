@@ -18,17 +18,14 @@ function scrollTo(element: Element, block: ScrollLogicalPosition) {
 /** A new round starts at the top of the stage; anything else only moves the page if it is out of view. */
 function bringIntoView(target: Element, stage: Element) {
   const head = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-  const panel = stage.closest('.gstage__play')?.getBoundingClientRect();
-  const visibleTop = Math.max(head, panel?.top ?? 0);
-  const visibleBottom = Math.min(innerHeight, panel?.bottom ?? innerHeight);
   if (target.getAttribute('data-step') === 'round') {
-    const { top, bottom } = target.getBoundingClientRect();
-    if (top < visibleTop || bottom > visibleBottom || (!panel && top > innerHeight * 0.4)) scrollTo(stage, 'start');
+    const { top } = target.getBoundingClientRect();
+    if (top < head || top > innerHeight * 0.4) scrollTo(stage, 'start');
     return;
   }
   const view = target.closest('[data-step-view]') ?? target;
   const { top, bottom, height } = view.getBoundingClientRect();
-  if (top < visibleTop || bottom > visibleBottom) scrollTo(view, height > visibleBottom - visibleTop ? 'start' : 'nearest');
+  if (top < head || bottom > innerHeight) scrollTo(view, height > innerHeight - head ? 'start' : 'nearest');
 }
 
 /**

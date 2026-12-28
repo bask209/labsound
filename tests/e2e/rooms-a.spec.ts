@@ -442,8 +442,8 @@ test('Waves extends the desktop field without changing the metre scale', async (
   await expect(field).toBeInViewport({ ratio: 1 });
   await expect(action(page)).toBeInViewport({ ratio: 1 });
   await expect.poll(async () => {
-    const metres = await page.locator('.if__rule').evaluate((line: SVGLineElement) => line.x2.baseVal.value);
-    return Math.abs(metres - (await field.boundingBox())!.height / 5);
+    const metre = (await page.locator('.if__scale').boundingBox())!.width;
+    return Math.abs(metre - (await field.boundingBox())!.height / 5);
   }).toBeLessThan(1);
   const bounds = (await field.boundingBox())!;
   const card = (await page.locator('.if__opening .room-play').boundingBox())!;

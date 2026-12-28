@@ -3,6 +3,7 @@ import type { Locale } from '../../contracts';
 import ExhibitShell from '../../components/ExhibitShell.astro';
 import MethodCard from '../../components/MethodCard.astro';
 import PerceptionRoom from '../../components/perception/PerceptionRoom';
+import TrickDoor from '../../components/tricks/TrickDoor.astro';
 import MaskingMap from '../../components/perception/MaskingMap';
 import { dict } from '../../lib/i18n';
 interface Props { locale: Locale }
@@ -23,5 +24,6 @@ const refs = [
   <section class="room-section rooms-b-stage" aria-label={f.title}><PerceptionRoom client:load locale={locale} /></section>
   <section class="room-section explain" data-glossary-scope><p><strong>{f.question}</strong></p><p>{f.intro}</p></section>
   <section class="room-section" aria-label={f.mmTitle}><MaskingMap client:visible locale={locale} /></section>
+  <TrickDoor locale={locale} />
   <MethodCard locale={locale} room="perception" />
 </ExhibitShell>

@@ -1,6 +1,7 @@
 ---
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
+import TrickDoor from '../components/tricks/TrickDoor.astro';
 import QuickCompare from '../components/engage/QuickCompare';
 import DailyChip from '../components/games/DailyChip.astro';
 import { GAMES } from '../lib/games-meta';
@@ -22,6 +23,7 @@ const bestTpl = nv.hub.best;
     <h1>{d.challenges.title}</h1>
     <p class="lede">{d.challenges.lede}</p>
   </header>
+  <TrickDoor locale={locale} compact />
   <div class="wrap">
     <h2 class="games-title">{nv.hub.quickTitle}</h2>
     <p class="games-lede">{nv.hub.quickLede}</p>
@@ -73,7 +75,7 @@ const bestTpl = nv.hub.best;
   </div>
 </Base>
 <style>
-  .page-head { padding-block: var(--s-6) var(--s-2); }
+  .page-head { padding-block: var(--s-5) 0; }
   .page-head h1 { font-size: clamp(2.3rem, 4vw, 3.5rem); }
   .formal { display: grid; grid-template-columns: auto 1fr; gap: var(--s-6); align-items: center; padding: clamp(20px, 3vw, 32px); border-radius: var(--radius-tile); background: var(--lemon); color: #1A0B47; text-decoration: none; transition: transform .25s var(--ease); }
   .formal:hover { box-shadow: 0 14px 24px -14px rgba(26, 11, 71, .65); }
