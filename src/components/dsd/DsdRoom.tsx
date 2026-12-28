@@ -306,10 +306,10 @@ export function DsdListen({ locale }: { locale: Locale }) {
       <h2 id="dsd-listen" class="visually-hidden">{t('dsd.listenTitle')}</h2>
       <div class="rooms-b-opener">
         <Predict locale={locale} question={t('engRoomsB.dsd.question')} options={[
-          { id: 'same', label: t('engRoomsB.dsd.same') },
-          { id: 'different', label: t('engRoomsB.dsd.different') },
-        ]} correct={dff ? dff.identical ? 'same' : 'different' : undefined} revealed={revealed && !!dff}>
-          {same}
+          { id: 'yes', label: t('engRoomsB.dsd.yes') },
+          { id: 'no', label: t('engRoomsB.dsd.no') },
+        ]} correct="yes" revealed={revealed && !!res}>
+          {res && t('engRoomsB.dsd.reveal', { rate: fmt(res.info.sampleRate / 1e6, 4) })}
         </Predict>
         <div class="rooms-b-console">
           <figure>

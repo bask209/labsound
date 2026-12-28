@@ -1421,6 +1421,8 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .lossy-b-opener .lc__slots button:disabled { opacity: .5; cursor: default; }
 .lossy-b-rate { min-block-size: 1lh; }
 .lossy-b-other { display: grid; min-block-size: 44px; }
+.lossy-b-opener [data-busy], .lc__controls [data-busy], .fz__ticks [data-busy] { background-image: linear-gradient(var(--data-a), var(--data-a)); background-repeat: no-repeat; background-position: left bottom; background-size: 20% 4px; }
+[data-busy='1'] { background-size: 40% 4px !important; } [data-busy='2'] { background-size: 60% 4px !important; } [data-busy='3'] { background-size: 80% 4px !important; } [data-busy='4'] { background-size: 100% 4px !important; }
 .lossy-b-sizes { display: grid; gap: 3px 8px; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .lossy-b-sizes meter { inline-size: 100%; block-size: 14px; accent-color: var(--data-a); }
 .lossy-b-plots-anchor { height: 1px; }
@@ -1433,6 +1435,10 @@ main:has(.rooms-b-stage) > .room-intro h1 {
 .mastering-b-console .seg { flex-wrap: wrap; justify-self: start; }
 .mastering-b-console .seg button { min-height: 44px; }
 .mastering-b-console .ms__what { min-block-size: 1lh; }
+.ms__crest { display: block; min-block-size: 2lh; font-variant-numeric: tabular-nums; }
+.ms__state { display: grid; }
+.ms__state > * { grid-area: 1 / 1; min-inline-size: 0; }
+.ms__state > .ms__what { align-self: start; }
 .rooms-b-stage .rooms-b-status[data-stamped='true'] {
   justify-self: start; width: fit-content; padding: 4px 10px;
   background: var(--lemon); color: #1A0B47; border-radius: 999px;

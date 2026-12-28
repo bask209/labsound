@@ -62,8 +62,8 @@ export function lensStats(freqs: ArrayLike<number>, a: ArrayLike<number>, b: Arr
   return { droppedShare: n ? d / n : 0, cutoffHz: cutoff };
 }
 
-export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, current, onRung, time: time0, onTime }: {
-  locale: Locale; refSig: Float32Array; candSig: Float32Array; sampleRate: number; rungs: Rung[]; current: string; onRung: (id: string) => void;
+export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, busy = null, current, onRung, time: time0, onTime }: {
+  locale: Locale; refSig: Float32Array; candSig: Float32Array; sampleRate: number; rungs: Rung[]; busy?: { id: string; step: number } | null; current: string; onRung: (id: string) => void;
   /** Kept by the parent so switching bitrate keeps the same moment. */ time?: number; onTime?: (t: number) => void;
 }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
@@ -153,7 +153,7 @@ export default function CodecLens({ locale, refSig, candSig, sampleRate, rungs, 
         <label for="fmt-rate"><strong>{t('fmt.lossy.rate', { name: rungs[ix]?.label ?? '' })}</strong></label>
         <div class="room-range"><input id="fmt-rate" type="range" min={0} max={rungs.length - 1} step={1} value={Math.max(0, ix)}
           aria-valuetext={rungs[ix] ? `${rungs[ix].label}, ${rungs[ix].kbps} kbps` : ''} onChange={(e) => onRung(rungs[+(e.target as HTMLInputElement).value].id)} /><output aria-live="off" for="fmt-rate">{formatNumber(rungs[ix]?.kbps ?? 0, locale)} kbps</output></div>
-        <div class="fz__ticks">{rungs.map((r) => <button type="button" aria-pressed={r.id === current} onClick={() => onRung(r.id)}>{r.label}</button>)}</div>
+        <div class="fz__ticks">{rungs.map((r) => <button type="button" aria-pressed={r.id === current} aria-busy={busy?.id === r.id ? 'true' : undefined} data-busy={busy?.id === r.id ? String(busy.step) : undefined} onClick={() => onRung(r.id)}>{r.label}</button>)}</div>
       </div>
       <canvas ref={strip} class="fz__canvas fz__time room-key-target" tabIndex={0} role="slider" aria-label={t('fmt.lossy.when')} aria-describedby="fmt-lossy-strip-keys"
         aria-valuemin={0} aria-valuemax={Math.round(dur * 10) / 10} aria-valuenow={Math.round(time * 10) / 10} aria-valuetext={`${formatFixed(time, 1, locale)} s`}
