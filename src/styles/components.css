@@ -1546,3 +1546,19 @@ html:not([data-depth='understand']):not([data-depth='investigate']) .room-body .
 .room-key-hint { display: none; position: absolute; z-index: 6; margin: 0; padding: 6px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-lift); pointer-events: none; }
 .room-key-scope:has(.room-key-target:focus-visible) .room-key-hint { display: block; }
 .lc__deck > .lc__keys { top: 100%; inset-inline-start: 0; }
+
+/* Lab verdict lines and measurement progress (lab lane, round 3) */
+.five__prog { display: flex; align-items: center; gap: var(--s-2); min-height: 1.5rem; }
+.five__prog progress { flex: none; inline-size: 7rem; block-size: 0.6rem; }
+.five__prog span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.five__verdict { display: grid; gap: var(--s-1); }
+.five__vh { margin: 0; font-size: var(--step-0); }
+.five__verdict ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.five__verdict li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--s-2); align-items: start; min-height: 3.2em; line-height: 1.4; }
+.five__verdict li b { color: var(--ink-2); font-size: var(--step--1); padding-top: 0.15em; }
+.lab__bench[data-ready] .five__verdict li { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 5.2em; }
+.lab__bench[data-ready] .lab__stage .five__verdict li { grid-template-columns: 6.5rem minmax(0, 1fr); min-height: 3.2em; }
+@media (max-width: 40rem) { .five__verdict li { grid-template-columns: minmax(0, 1fr); gap: 0; min-height: 5.2em; } }
+.five h2 { scroll-margin-top: var(--s-4); }
+.lab__verdict { margin: 0; min-height: 3.2em; font-weight: 600; line-height: 1.4; }
+.lab__verdict small { display: block; font-weight: 400; color: var(--ink-2); }
