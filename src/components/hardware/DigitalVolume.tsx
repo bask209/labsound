@@ -107,6 +107,12 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
           <p class="rooms-b-cue">{t('engRoomsB.hardware.compare')}</p>
           <figure class="dv__fig">
             <div class="dv__meter" aria-hidden="true"><span ref={full} class="dv__full" /><span ref={bar} class="dv__eff" /></div>
+            <svg class="dv__bit-picture" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="dv__bit-bed" width="240" height="56" />
+              <rect class="dv__bit-output" width={bits * 10} height="56" />
+              <rect class="dv__bit-effective" width={eff * 10} height="56" />
+              <path class="dv__bit-divisions" d={Array.from({ length: 23 }, (_, i) => `M${(i + 1) * 10} 0v56`).join(' ')} vector-effect="non-scaling-stroke" />
+            </svg>
             <figcaption class="small">{t('hardware.dvMeter', { bits })}</figcaption>
           </figure>
           <div class="rooms-b-transport">
@@ -119,7 +125,7 @@ export default function DigitalVolume({ locale }: { locale: Locale }) {
           <p class="small note note--safety">{t('safety.short')}</p>
         </div>
       </div>
-      <p>{t('hardware.dvIntro')}</p>
+      <p class="rooms-b-explanation">{t('hardware.dvIntro')}</p>
       <div class="lw__controls">
         <div class="field"><label for="dv-clip">{t('samples.choose')}</label>
           <select id="dv-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>

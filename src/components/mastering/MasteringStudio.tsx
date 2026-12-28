@@ -201,7 +201,11 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
       drawSeries(f, xs, b, f.colors.ink2, 1.5, [6, 4]);
       drawSeries(f, xs, a, f.colors.room, 2.5);
     };
-    draw(); const ro = new ResizeObserver(draw); if (spec.current) ro.observe(spec.current); return () => ro.disconnect();
+    draw();
+    const ro = new ResizeObserver(draw);
+    for (const canvas of [envO.current, envP.current, spec.current]) if (canvas) ro.observe(canvas);
+    window.addEventListener('labsound:theme', draw);
+    return () => { ro.disconnect(); window.removeEventListener('labsound:theme', draw); };
   }, [r, src, playingPair, locale]);
 
   const set = (patch: Partial<Params>) => setP((q) => ({ ...q, ...patch }));
@@ -259,7 +263,7 @@ export default function MasteringStudio({ locale }: { locale: Locale }) {
         </div>
         </div>
       </div>
-      <p>{t('mastering.studioIntro')}</p>
+      <p class="rooms-b-explanation">{t('mastering.studioIntro')}</p>
       <div class="cluster ms__top">
         <div class="field"><label for="ms-clip">{t('samples.choose')}</label>
           <select id="ms-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>

@@ -116,3 +116,62 @@ test('Mastering earns its stamp after changing a preset and hearing the new A/B 
   await expect(studio.locator('.predict__reveal')).toContainText('dB over the whole recording');
   expect(await roomStamp(page, 'exhibit.mastering')).toEqual(expect.any(String));
 });
+
+for (const { room, visual, count } of [
+  { room: 'hardware', visual: '.dv__bit-picture', count: 1 },
+  { room: 'loudness-illusion', visual: '.loudness-b-framing .loudness-b-pairs span', count: 12 },
+  { room: 'lossy', visual: '.lossy-b-sizes meter', count: 2 },
+  { room: 'perception', visual: '.perception-b-notes span', count: 2 },
+  { room: 'mastering', visual: '.ms__waves canvas', count: 2 },
+]) {
+  test(`${room} gives its opening graphic room on desktop`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/en/museum/${room}`);
+    const visuals = page.locator(visual);
+    await expect(visuals).toHaveCount(count);
+    for (const item of await visuals.all()) await expect(item).toBeInViewport({ ratio: 1 });
+    const box = (await visuals.first().boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(room === 'mastering' ? 110 : 80);
+    if (room === 'mastering') {
+      const master = (await visuals.last().boundingBox())!;
+      expect(box.width).toBeGreaterThan(700);
+      expect(master.width).toBe(box.width);
+      expect(master.height).toBe(box.height);
+      await expect(page.locator('.ms .rooms-b-transport button').first()).toBeEnabled();
+      const changed = await visuals.first().evaluate((canvas: HTMLCanvasElement) => {
+        const light = canvas.toDataURL();
+        document.documentElement.dataset.theme = 'dark';
+        window.dispatchEvent(new CustomEvent('labsound:theme'));
+        return canvas.toDataURL() !== light;
+      });
+      expect(changed).toBe(true);
+    }
+  });
+}
+
+test('DSD shows changes in the measured pulse density during playback', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/en/museum/dsd');
+  const trace = page.locator('.dsd-b-density-trace');
+  await expect(trace).toHaveAttribute('d', /^M.+L/);
+  const initial = await trace.getAttribute('d');
+  const play = page.getByRole('button', { name: 'Play the converted DSD', exact: true });
+  await play.click();
+  await expect(trace).not.toHaveAttribute('d', initial!);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(100);
+  const still = await trace.getAttribute('d');
+  await page.waitForTimeout(200);
+  await expect(trace).toHaveAttribute('d', still!);
+});
+
+test('desktop room explanations and helpers are readable', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/en/museum/hardware');
+  const helperSize = await page.locator('.dv .predict__hint').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(helperSize).toBeGreaterThanOrEqual(14);
+  const explanation = await page.locator('.rooms-b-desktop-explanation').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(explanation).toBeGreaterThanOrEqual(16);
+  expect(explanation).toBeLessThanOrEqual(17);
+});

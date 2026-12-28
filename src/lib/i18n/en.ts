@@ -2234,6 +2234,7 @@ const en = {
       no: 'No, it would sound crude',
       reveal: 'Yes. This piano is stored as {rate} million on/off pulses a second, with no level steps at all. Your browser filtered them into the sound you hear.',
       strip: 'One-bit piano signal',
+      density: 'Share of 1s in each block of 1,024 bits',
       loading: 'Preparing the piano…',
       retry: 'Try loading again',
       checking: 'Ready to play. Checking DSF against DFF…',

@@ -206,7 +206,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
       {Array.from({ length: 2 }, (_, round) => (
         <div key={round}>{Array.from({ length: PAIRS }, (_, i) => {
           const step = round * PAIRS + i;
-          return <span key={i} data-completed={step < completed} data-current={started && step === completed} />;
+          return <span key={i} data-slot={i + 1} data-completed={step < completed} data-current={started && step === completed} />;
         })}</div>
       ))}
     </div>
@@ -238,7 +238,7 @@ export default function LoudnessRoom({ locale }: { locale: Locale }) {
         </div>
         {phase === 'intro' && (
           <div class="ld__intro">
-            <p class="ld__map">{t('loudness.pageMap')}</p>
+            <p class="ld__map rooms-b-explanation">{t('loudness.pageMap')}</p>
             <div class="field"><label for="ld-clip">{t('samples.choose')}</label>
               <select id="ld-clip" value={clipId} onChange={(e) => setClipId((e.target as HTMLSelectElement).value)}><ClipOptions clips={clips} locale={locale} /></select></div>
             <SampleCaveat clip={clip} locale={locale} />
