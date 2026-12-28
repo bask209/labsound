@@ -264,6 +264,23 @@ test('Spot offers three pairs, reveals the measured difference and saves the set
   await expect(page.getByText('Round 1 of 18 · Level 1 of 6')).toBeVisible({ timeout: 45_000 });
 });
 
+test('every room and game has its own share image, in both languages', async ({ page, request }) => {
+  const seen = new Set<string>();
+  for (const hub of ['/en/museum', '/en/challenges', '/es/museo', '/es/retos']) {
+    await page.goto(hub);
+    const links = await page.locator('main a').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')!))].filter((h) => /^\/(en|es)\/(museum|challenges|museo|retos)\//.test(h)));
+    expect(links.length).toBeGreaterThanOrEqual(10);
+    for (const href of links) {
+      const html = await (await request.get(href)).text();
+      const og = new URL(html.match(/property="og:image" content="([^"]+)"/)![1]!).pathname;
+      expect(og, href).toMatch(new RegExp(`^/og/${href.slice(1, 3)}/[\\w-]+\\.png$`));
+      expect((await request.get(og)).headers()['content-type'], og).toContain('image/png');
+      seen.add(og);
+    }
+  }
+  expect(seen.size).toBe(44);
+});
+
 test('localized Open Graph images exist for both languages', async ({ page, request }) => {
   for (const l of ['en', 'es']) {
     await page.goto(`/${l}`);
