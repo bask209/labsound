@@ -507,3 +507,16 @@ test('blind test on a phone: a failed quick start explains itself next to the bu
   expect(box.y).toBeGreaterThanOrEqual(above.y + above.height);
   expect(box.y).toBeLessThan(below.y);
 });
+
+test('Lab: a pair too long to compare whole is compared on 30 seconds from the middle, and the answer says so', async ({ page }) => {
+  test.setTimeout(150_000);
+  await smallMemory(page, 1.6);
+  const [a, b] = wavPair(60);
+  await page.goto('/en/lab');
+  await page.getByRole('button', { name: /Analyze your own files/ }).click();
+  await page.locator('.lab input[type=file]').first().setInputFiles([wav('mine-a.wav', a), wav('mine-b.wav', b)]);
+  const verdict = page.getByTestId('pair-verdict');
+  await expect(verdict).toContainText('30 s excerpt from 0:15', { timeout: 90_000 });
+  await expect(verdict).toContainText(/audio|Bit-identical/i);
+  await expect(verdict).not.toContainText(/memory/i);
+});

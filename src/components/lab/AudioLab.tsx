@@ -509,6 +509,15 @@ export default function AudioLab({ locale }: { locale: Locale }) {
         workspaceBytes() < pairState.attemptedBytes) retryComparison();
   }, [pairState, cmpError, items, retentionChange]);
 
+  // Not even the search for the offset fits: compare the same 30 seconds of both instead of stopping, once per pair.
+  const triedExcerpt = useRef(new Set<string>());
+  useEffect(() => {
+    if (cmpError !== 'E_TOO_LARGE' || !pairKey || excerpt || pairSeconds <= EXCERPT_SECONDS || triedExcerpt.current.has(pairKey)) return;
+    triedExcerpt.current.add(pairKey);
+    setComparison(null);
+    setPairExcerpt({ key: pairKey, excerpt: { startSeconds: Math.max(0, Math.round(pairSeconds / 2 - EXCERPT_SECONDS / 2)), seconds: EXCERPT_SECONDS } });
+  }, [cmpError, pairKey, excerpt, pairSeconds]);
+
   useLayoutEffect(() => {
     if (!pair || !pairKey || !material) return;
     const ac = new AbortController();
@@ -525,10 +534,18 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       let measurementError: string | undefined;
       if (match.condition === 'stable' && a.channels === b.channels) {
         try {
-          const { comparison, excerpt: used } = await compareAligned(client, a, b, match.alignment, attemptedBytes, { signal: ac.signal, excerpt });
+          // Too long to measure whole on this device: measure 30 seconds from the middle, at the offset just found, and say so.
+          const middle = { startSeconds: Math.max(0, Math.round(pairSeconds / 2 - EXCERPT_SECONDS / 2)), seconds: EXCERPT_SECONDS };
+          let part = excerpt;
+          const attempt = () => compareAligned(client, a, b, match.alignment, attemptedBytes, { signal: ac.signal, excerpt: part });
+          const { comparison, excerpt: used } = await attempt().catch((error) => {
+            if (part || errorCode(error) !== 'E_TOO_LARGE' || pairSeconds <= EXCERPT_SECONDS) throw error;
+            part = middle;
+            return attempt();
+          });
           const { gain, loudness, residualRelDb, eligible, method, ref, cand } = comparison;
           measurement = {
-            gain, loudness, residualRelDb, eligible, method, excerpt: excerpt && used,
+            gain, loudness, residualRelDb, eligible, method, excerpt: part && used,
             identical: eligible && identicalPlayback(ref, cand, gain.gainsDb.ref ?? 0, gain.gainsDb.cand ?? 0),
           };
         } catch (error) {
@@ -596,7 +613,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       loudnessRefLufs: m.loudness.ref.integratedLufs, loudnessCandLufs: m.loudness.cand.integratedLufs,
       gainDiffDb: (m.gain.gainsDb.cand ?? 0) - (m.gain.gainsDb.ref ?? 0), residualRelDb: m.residualRelDb, identical: m.identical,
     } : null, (v, d) => formatFixed(v, d, locale));
-    return { text: `${verdict.parts.map(say).join(', ')}.`, notes: [...verdict.notes.map(say), ...(cmp.measurementError ? [t(labComparisonError(cmp.measurementError))] : [])].join(' ') };
+    return { text: `${verdict.parts.map(say).join(', ')}.`, notes: [...(m?.excerpt ? [t('lab.excerptPair', { excerpt: excerptLabel(locale, m.excerpt) })] : []), ...verdict.notes.map(say), ...(cmp.measurementError ? [t(labComparisonError(cmp.measurementError))] : [])].join(' ') };
   })();
   const pairCard = pairHeadline && current?.audio
     ? <p class="lab__verdict" role="status" data-testid="pair-verdict">{pairHeadline.text}<small>{pairHeadline.notes}</small></p> : null;
@@ -885,7 +902,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing'
                 : ready[0].referenceEligible === false ? 'lab.referenceUnavailable' : 'lab.compareHint')}</p>}
               {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
-              {cmpError === 'E_TOO_LARGE' && pair && !excerpt && pairSeconds > EXCERPT_SECONDS && <>
+              {(cmpError === 'E_TOO_LARGE' || (cmp?.measurement?.excerpt && !excerpt)) && pair && !excerpt && pairSeconds > EXCERPT_SECONDS && <>
                 <p>{t('lab.excerptCompare')}</p>
                 <ExcerptOffer key={pairKey} locale={locale} totalSeconds={pairSeconds}
                   onUse={(startSeconds) => { setComparison(null); setPairExcerpt({ key: pairKey!, excerpt: { startSeconds, seconds: EXCERPT_SECONDS } }); }} />
