@@ -510,7 +510,7 @@ test('blind test on a phone: a failed quick start explains itself next to the bu
 
 test('Lab: a pair too long to compare whole is compared on 30 seconds from the middle, and the answer says so', async ({ page }) => {
   test.setTimeout(150_000);
-  await smallMemory(page, 1.6);
+  await smallMemory(page, 1.15);
   const [a, b] = wavPair(60);
   await page.goto('/en/lab');
   await page.getByRole('button', { name: /Analyze your own files/ }).click();
