@@ -98,11 +98,18 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     }
     const off = document.createElement('canvas'); off.width = gw; off.height = gh;
     const octx = off.getContext('2d')!; const img = octx.createImageData(gw, gh);
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = 1; // a smooth field needs no more; sharper pixels cost four times the work on a phone
     canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
     const ctx = canvas.getContext('2d')!;
     const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
     const norm = 1 / (2 / 1.0); // colour scale fixed: ±(two sources at 1 m)
+    // Pressure colours, looked up instead of computed for every point of every frame: pink (+), paper (0), ultraviolet (−).
+    const lut = new Uint8ClampedArray(513 * 3);
+    const paper = dark ? [22, 14, 58] : [250, 248, 255], plus = [255, 61, 139], minus = [91, 46, 255];
+    for (let i = 0; i <= 512; i++) {
+      const v = i / 256 - 1, w = Math.abs(v) ** 0.8, col = v >= 0 ? plus : minus;
+      for (let k = 0; k < 3; k++) lut[i * 3 + k] = paper[k]! + (col[k]! - paper[k]!) * w;
+    }
     const frame = (elapsed: number) => {
       const th = (elapsed / 1400) * 2 * Math.PI;
       const cs = Math.cos(th), sn = Math.sin(th);
@@ -111,11 +118,8 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
         let r: number, g: number, b: number;
         if (mode === 'pressure') {
           const v = Math.max(-1, Math.min(1, (re[n] * cs - im[n] * sn) * norm * 1.6));
-          // diverging: pink (+) / paper (0) / ultraviolet (−)
-          const base = dark ? [22, 14, 58] : [250, 248, 255];
-          const pos = [255, 61, 139], neg = [91, 46, 255];
-          const w = Math.abs(v) ** 0.8, col = v >= 0 ? pos : neg;
-          r = base[0] + (col[0] - base[0]) * w; g = base[1] + (col[1] - base[1]) * w; b = base[2] + (col[2] - base[2]) * w;
+          const at = Math.round((v + 1) * 256) * 3;
+          r = lut[at]!; g = lut[at + 1]!; b = lut[at + 2]!;
         } else {
           const L = 20 * Math.log10(Math.max(1e-6, Math.hypot(re[n], im[n]))); // dB re one source at 1 m
           const u = Math.max(0, Math.min(1, (L + 30) / 36));
@@ -134,7 +138,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
     frame(0);
     if (mode !== 'pressure' || reduced) return;
     let elapsed = 0;
-    return animateWhenVisible(canvas, (delta) => { elapsed += delta; frame(elapsed); });
+    return animateWhenVisible(canvas, (delta) => { elapsed += delta; frame(elapsed); }, 32);
   }, [pos.s1.x, pos.s1.y, pos.s2.x, pos.s2.y, f, opp, mode, paintVersion]);
 
   // Audio: tone at f whose level follows |C| at the listener (fixed mapping, never normalised).

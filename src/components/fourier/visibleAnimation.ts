@@ -17,15 +17,18 @@ export function observeVisibility(elements: Iterable<Element>, update: (visible:
   };
 }
 
-export function animateWhenVisible(element: Element, draw: (elapsedMs: number) => void) {
+/** `minMs` skips frames of slow motion that needs no more than, say, 30 pictures a second. */
+export function animateWhenVisible(element: Element, draw: (elapsedMs: number) => void, minMs = 0) {
   let frame = 0;
   let last = 0;
   let visible = false;
   const tick = (now: number) => {
     frame = 0;
     if (!visible || document.hidden) return;
-    draw(last ? Math.max(0, now - last) : 0);
-    last = now;
+    if (!last || now - last >= minMs) {
+      draw(last ? Math.max(0, now - last) : 0);
+      last = now;
+    }
     frame = requestAnimationFrame(tick);
   };
   const stop = () => {

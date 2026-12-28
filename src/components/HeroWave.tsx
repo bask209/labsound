@@ -45,8 +45,11 @@ export default function HeroWave({ locale }: { locale: Locale }) {
     let raf = 0, phase = 0, last = performance.now(), visible = true;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mx = { wave: 1, samples: 0, spectrum: 0 };
+    let idle = false;
     let cnt = oddRef.current; // eased number of odd harmonics (continuous)
     const draw = (now: number) => {
+      // The idle drift is slow: 30 pictures a second look the same and spare the battery. Changes still get every frame.
+      if (idle && now - last < 30) { raf = requestAnimationFrame(draw); return; }
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       const tg = target.current, k = reduce ? 0 : 1;
       (['wave', 'samples', 'spectrum'] as const).forEach((key) => { mx[key] = ease(mx[key], tg[key], dt, 0.14 * k); });
@@ -65,7 +68,7 @@ export default function HeroWave({ locale }: { locale: Locale }) {
       const waveH = ht * (0.62 - 0.3 * specGrow), mid = waveH / 2 + 6, scale = waveH * 0.36;
       const waveAlpha = Math.max(0.12, 1 - 0.75 * specGrow) * (1 - 0.55 * mx.samples);
       const cycles = w < 640 ? 1.5 : 2.5;
-      const step = 1 / dpr;
+      const step = 1;
       // ghost partials
       g.lineWidth = 1.2;
       ps.forEach((p, i) => {
@@ -78,14 +81,17 @@ export default function HeroWave({ locale }: { locale: Locale }) {
       g.globalAlpha = waveAlpha;
       // the sum
       g.strokeStyle = '#FFFFFF'; g.lineWidth = Math.max(3, w / 320); g.lineJoin = 'round'; g.lineCap = 'round';
-      g.shadowColor = 'rgba(255,255,255,.45)'; g.shadowBlur = 14;
       g.beginPath();
       for (let x = 0; x <= w + step; x += step) {
         const tt = (x / w) * cycles + phase;
         let y = 0; for (const p of ps) y += p.wt * p.amp * Math.sin(2 * Math.PI * p.n * tt);
         g.lineTo(x, mid - y * scale);
       }
-      g.stroke(); g.shadowBlur = 0;
+      // The glow is two wide, faint strokes: a blurred shadow costs far more on phones.
+      const core = g.lineWidth, alpha = g.globalAlpha;
+      g.globalAlpha = alpha * 0.1; g.lineWidth = core + 14; g.stroke();
+      g.globalAlpha = alpha * 0.16; g.lineWidth = core + 7; g.stroke();
+      g.globalAlpha = alpha; g.lineWidth = core; g.stroke();
       // sample points (lollipops) at SPP per period of the fundamental
       if (mx.samples > 0.01) {
         g.globalAlpha = mx.samples;
@@ -124,6 +130,7 @@ export default function HeroWave({ locale }: { locale: Locale }) {
       }
       g.globalAlpha = 1;
       const settling = Math.abs(cnt - oddRef.current) > 1e-3 || (['wave', 'samples', 'spectrum'] as const).some((key) => Math.abs(mx[key] - tg[key]) > 1e-3);
+      idle = !settling;
       raf = visible && (!reduce || settling) ? requestAnimationFrame(draw) : 0;
     };
     const start = () => { if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(draw); } };

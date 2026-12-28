@@ -60,7 +60,12 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
     for (let i = 0; i < len; i++) { const g = Math.min(1, i / fade, (len - 1 - i) / fade); out[i] = 0.5 * src[i] * g; }
     return out;
   };
-  useEffect(() => { if (playing) loop.current?.update(audio(playing)); }, [s.a, s.b]);
+  // While a slider moves, the tone follows at most every 60 ms: rebuilding a second of sound per event would queue up.
+  useEffect(() => {
+    if (!playing) return;
+    const id = setTimeout(() => loop.current?.update(audio(playing)), 60);
+    return () => clearTimeout(id);
+  }, [s.a, s.b]);
   const toggle = async (w: Which) => {
     if (playing === w) { loop.current?.stop(); return; }
     if (loop.current) { loop.current.update(audio(w)); setPlaying(w); return; }
