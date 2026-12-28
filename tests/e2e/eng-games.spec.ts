@@ -78,13 +78,15 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
     .toMatchObject({ game: 'memory', score: 4, total: 5, level: 'easy' });
 });
 
+test.describe('five hours behind UTC', () => {
+test.use({ timezoneId: 'America/Lima' }); // the puzzle follows the visitor's own midnight
 test('Sound of the day lengthens four clues, copies a spoiler-free grid and restores the archive', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.clock.setFixedTime(new Date('2026-12-16T23:45:00Z'));
+  await page.clock.setFixedTime(new Date('2026-12-17T04:45:00Z')); // 23:45 on the 16th for this visitor
   await page.goto('/en/challenges/sound-of-the-day');
   await expect(page.getByText('December 16, 2026', { exact: true })).toBeVisible();
   const clues = [0.5, 1, 2, 4];
-  // On this UTC date the band is Bass. Try all four other bands.
+  // On this date the band is Bass. Try all four other bands.
   const misses = ['Low mids', 'Mids', 'High mids', 'Treble'];
   for (const [index, seconds] of clues.entries()) {
     await expect(page.getByText(`Try ${index + 1} of 4`, { exact: false })).toBeVisible();
@@ -100,8 +102,8 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'daily', score: 0, total: 4, level: '2026-12-16' });
 
-  // Visit the next day in Spanish. The completed UTC puzzle survives in the same local store.
-  await page.clock.setFixedTime(new Date('2026-12-17T00:01:00Z'));
+  // Visit the next day in Spanish. The completed puzzle survives in the same local store.
+  await page.clock.setFixedTime(new Date('2026-12-17T05:01:00Z'));
   await page.goto('/es/retos/sonido-del-dia');
   await expect(page.getByText('17 de diciembre de 2026', { exact: true })).toBeVisible();
   await page.getByText('Archivo de retos', { exact: true }).click();
@@ -115,6 +117,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await expect(page.getByRole('heading', { name: 'Acertaste en el intento 1' })).toBeVisible();
   await expect(page.locator('.daily__grid [data-result="hit"]')).toHaveCount(1);
   await expect(page.locator('.daily__grid [data-result="empty"]')).toHaveCount(3);
+});
 });
 
 test('Spot opens round 1 from the pair prepared on the start screen and replays the largest change', async ({ page }) => {

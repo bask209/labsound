@@ -13,12 +13,19 @@ export type Band = typeof BANDS[number]['id'];
 const CLIPS = ['castanets-transients', 'brushed-cymbals', 'plucked-guitar', 'piano-nocturne'] as const;
 const DAY_MS = 86_400_000;
 
+/** The visitor's own calendar day: a new puzzle at their midnight, the same one for everyone on that date. */
+export function localDate(date = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
+/** Calendar arithmetic on YYYY-MM-DD values, free of daylight-saving jumps. */
 export function utcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
 export function puzzleFor(day: string) {
-  // Hash the UTC calendar date, using a fixed catalogue so locale and device don't affect the puzzle.
+  // Hash the calendar date, using a fixed catalogue so locale and device don't affect the puzzle.
   let seed = 2166136261;
   for (const char of day) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619);
   const index = seed >>> 0;

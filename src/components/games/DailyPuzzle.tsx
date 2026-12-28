@@ -7,7 +7,7 @@ import ShareCard from '../engage/ShareCard';
 import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { playOnce } from '../../lib/state/synth';
-import { archiveDays, BANDS, type Band, clueSamples, DURATIONS, filteredExcerpt, puzzleFor, readTries, resultGrid, saveTries, utcDate } from './daily-puzzle';
+import { archiveDays, BANDS, type Band, clueSamples, DURATIONS, filteredExcerpt, localDate, puzzleFor, readTries, resultGrid, saveTries, utcDate } from './daily-puzzle';
 import { CONNECTION, failureCode } from './failure';
 import { gameTitle } from './game-titles';
 import { nextGame } from './next-game';
@@ -51,7 +51,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const dates = today ? archiveDays(today, runs) : [];
 
   useEffect(() => {
-    const updateDay = () => setToday(utcDate());
+    const updateDay = () => setToday(localDate());
     const updateRuns = () => setRuns(listPractice());
     updateDay();
     document.addEventListener('visibilitychange', updateDay);
@@ -87,7 +87,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
 
   async function play() {
     if (!day || playing) return;
-    // Keep the selected UTC date stable if the visitor starts just before midnight.
+    // Keep the selected date stable if the visitor starts just before midnight.
     setSelected(day);
     stopAll();
     const generation = stopAllGeneration();
