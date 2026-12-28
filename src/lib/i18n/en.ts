@@ -2213,7 +2213,7 @@ const en = {
       louder: 'The louder one',
       quieter: 'The quieter one',
       neither: 'No clear pattern',
-      rounds: 'Two rounds of six pairs, about a minute in all. Skip any pair you cannot judge.',
+      rounds: 'Two rounds of six pairs, about two minutes in all. Skip any pair you cannot judge.',
       excerpt: 'This test loops the first {s} seconds of the recording.',
       summary: 'In round 1 you picked the louder copy {k} of {n} times. It was only {db} dB louder. Round 2 then shows how you chose when both copies were identical.',
     },

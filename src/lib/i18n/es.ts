@@ -2215,7 +2215,7 @@ const es: Dict = {
       louder: 'La más fuerte',
       quieter: 'La más suave',
       neither: 'Sin un patrón claro',
-      rounds: 'Dos rondas de seis pares, cerca de un minuto en total. Salta los pares que no puedas juzgar.',
+      rounds: 'Dos rondas de seis pares, unos dos minutos en total. Salta los pares que no puedas juzgar.',
       excerpt: 'Esta prueba repite los primeros {s} segundos de la grabación.',
       summary: 'En la ronda 1 elegiste la copia más fuerte {k} de {n} veces. Solo sonaba {db} dB más fuerte. En la ronda 2 verás cómo eliges cuando las dos copias son idénticas.',
     },
