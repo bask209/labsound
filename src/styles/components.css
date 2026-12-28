@@ -1546,3 +1546,4 @@ html:not([data-depth='understand']):not([data-depth='investigate']) .room-body .
 .room-key-hint { display: none; position: absolute; z-index: 6; margin: 0; padding: 6px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-lift); pointer-events: none; }
 .room-key-scope:has(.room-key-target:focus-visible) .room-key-hint { display: block; }
 .lc__deck > .lc__keys { top: 100%; inset-inline-start: 0; }
+.daily__full { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0; }

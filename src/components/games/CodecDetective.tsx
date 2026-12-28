@@ -104,9 +104,9 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
 
   return (
     <section class="abx spot cdet" ref={stage}>
-      {state === 'idle' && <p class="small note">{t('cdet.note')}</p>}
       {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
       {state === 'idle' && !failed && <button type="button" class="btn btn--solid" data-step disabled={!clips.length} onClick={start}>{t('cdet.start')}</button>}
+      {state === 'idle' && <p class="small note">{t('cdet.note')}</p>}
       {state === 'preparing' && <p role="status" data-step tabIndex={-1}>{t('cdet.preparing')}</p>}
       {state === 'failed' && <RoundError locale={locale} code={err} onRetry={() => prepare(round)} />}
       {(state === 'case' || state === 'feedback') && current && (

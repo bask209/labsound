@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import HeroWave from '../components/HeroWave';
 import SoundPad from '../components/SoundPad';
 import RoomArt from '../components/RoomArt.astro';
+import DailyChip from '../components/games/DailyChip.astro';
 import QuickCompare from '../components/engage/QuickCompare';
 import ResumeCard, { type ResumeTarget } from '../components/engage/ResumeCard';
 import PassportStrip from '../components/engage/PassportStrip';
@@ -64,7 +65,7 @@ const passportRooms = rooms.map((r) => ({ id: r.id, key: r.key, title: r.title }
     <p>{nv.hub.quickLede}</p>
     <ul>
       {quickGames.map((x) => (
-        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong></a></li>
+        <li data-c={x.color}><a href={pathFor(x.id, locale)}><span aria-hidden="true">{x.glyph}</span><strong>{gameTitles[x.id]}</strong>{x.key === 'daily' && <DailyChip locale={locale} />}</a></li>
       ))}
     </ul>
   </section>

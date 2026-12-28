@@ -1,0 +1,19 @@
+---
+/** Where the daily card says "New today" or "Played today". Filled in by the shell script from this device's storage; the space is reserved. */
+import { dict } from '../../lib/i18n';
+import type { Locale } from '../../contracts';
+interface Props { locale: Locale }
+const g = dict(Astro.props.locale).engGames;
+const total = 4;
+---
+<span class="dchip" data-daily-card data-new={g.dailyChipNew} data-solved={g.dailyChipSolved} data-failed={g.dailyChipFailed}
+  data-open={g.dailyChipOpen.replace('{total}', String(total))} data-days={g.dailyDaysPlayed}>
+  <span class="dchip__state" data-daily-state></span>
+  <span class="dchip__days" data-daily-days></span>
+</span>
+<style>
+  .dchip { display: grid; justify-items: start; align-content: start; gap: 4px; min-height: 3.6em; font-size: var(--step--1); }
+  .dchip__state { padding: .25em .7em; border-radius: 999px; background: rgba(255,255,255,.75); font: 700 1em/1.2 var(--font-text); color: #1A0B47; }
+  .dchip__state:empty { visibility: hidden; }
+  .dchip__days { font-weight: 500; line-height: 1.2; min-height: 1.2em; color: #1A0B47; }
+</style>

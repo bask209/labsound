@@ -40,7 +40,7 @@ test('Frequency hunter ends after five targets and lets players hear both pitche
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
 });
 
-test('Audio memory compares the exact miss and waits for the next melody gesture', async ({ page }) => {
+test('Audio memory ends a round at the first miss and plays the next melody by itself', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     if (localStorage.getItem('labsound.practice')) return;
@@ -55,9 +55,11 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
   for (let n = 1; n <= 5; n++) {
     await expect(page.getByText(`Round ${n} of 5`)).toBeVisible();
     await expect(page.getByText('Your turn: repeat it.')).toBeVisible();
-    for (let i = 0; i < 2 + Math.floor((n - 1) / 2); i++) await page.getByRole('button', { name: n === 1 ? 'Note 2' : 'Note 1', exact: true }).click();
+    // Round 1 ends at its first wrong note; later rounds are tapped in full.
+    for (let i = 0; i < (n === 1 ? 1 : 2 + Math.floor((n - 1) / 2)); i++) await page.getByRole('button', { name: n === 1 ? 'Note 2' : 'Note 1', exact: true }).click();
     if (n === 1) {
-      await expect(page.getByRole('status')).toContainText('The melody played 1; you played 2');
+      await expect(page.getByRole('status').first()).toContainText('The melody played 1; you played 2');
+      await expect(page.getByText('The first note was not right.')).toBeVisible();
       await expect(page.locator('.memory__step--miss')).toHaveText(['1', '2']);
       if (process.env.ENG_GAMES_SHOTS) await page.screenshot({ path: `${process.env.ENG_GAMES_SHOTS}/390-light-memory-miss.png`, fullPage: true });
       const replay = page.getByRole('button', { name: 'Replay your notes' });
@@ -69,7 +71,7 @@ test('Audio memory compares the exact miss and waits for the next melody gesture
     await page.getByRole('button', { name: n === 5 ? 'See result' : 'Next round' }).click();
     if (n < 5) {
       await expect(page.getByRole('button', { name: 'Note 1', exact: true })).toBeDisabled();
-      await page.getByRole('button', { name: 'Listen to the melody' }).click();
+      await expect(page.getByText('Listen to the melody…')).toBeVisible(); // the next melody plays by itself
     }
   }
   await expect(page.locator('.game__finish')).toContainText('4 out of 5');
@@ -98,7 +100,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await expect(page.locator('.daily__finish')).toContainText('Bass');
   await page.getByRole('button', { name: 'Copy result' }).click();
   await expect(page.getByText('Result copied')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\n🟥🟥🟥🟥\nhttps://labsound.org/en/challenges/sound-of-the-day');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Sound of the day · 2026-12-16\nNot solved this time\n🟥🟥🟥🟥\nhttps://labsound.org/en/challenges/sound-of-the-day');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('labsound.practice')!).runs[0]))
     .toMatchObject({ game: 'daily', score: 0, total: 4, level: '2026-12-16' });
 
@@ -114,7 +116,7 @@ test('Sound of the day lengthens four clues, copies a spoiler-free grid and rest
   await page.getByRole('button', { name: 'Volver al reto de hoy' }).click();
   await page.getByRole('button', { name: 'Escuchar 0,5 s' }).click();
   await page.getByRole('button', { name: 'Medios graves', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Acertaste en el intento 1' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Acertaste en 1 de 4 intentos' })).toBeVisible();
   await expect(page.locator('.daily__grid [data-result="hit"]')).toHaveCount(1);
   await expect(page.locator('.daily__grid [data-result="empty"]')).toHaveCount(3);
 });

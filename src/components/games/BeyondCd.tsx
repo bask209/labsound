@@ -76,7 +76,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
 
   return (
     <section class="abx spot bcd" ref={stage}>
-      <p class="small note">{t('bcd.note')}</p>
+      {state === 'idle' && !failed && <p class="small">{t('bcd.chance')}</p>}
       {failed && <RoundError locale={locale} code={failed} start onRetry={load} />}
       {state === 'idle' && !failed && <button type="button" class="btn btn--solid" data-step disabled={!clips.length} onClick={start}>{t('bcd.start')}</button>}
       {state === 'preparing' && <p role="status" data-step tabIndex={-1}>{t('bcd.preparing')}</p>}
@@ -107,6 +107,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
         <p>{t('bcd.explain')}</p>
         <p>{t('bcd.caveat')}</p>
       </PracticeResult>}
+      <p class="small note">{t('bcd.note')}</p>
     </section>
   );
 }
