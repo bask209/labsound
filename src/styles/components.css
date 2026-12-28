@@ -1544,3 +1544,24 @@ html:not([data-depth='understand']):not([data-depth='investigate']) .room-body .
 .room-key-hint { display: none; position: absolute; z-index: 6; margin: 0; padding: 6px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-lift); pointer-events: none; }
 .room-key-scope:has(.room-key-target:focus-visible) .room-key-hint { display: block; }
 .lc__deck > .lc__keys { top: 100%; inset-inline-start: 0; }
+
+/* Wave Room: quiet-spot button, level change beside the stage, hint never covered */
+.if__show { min-height: 50px; }
+.if__note { display: grid; gap: 2px; margin-top: var(--s-2); min-block-size: 4.2em; align-content: start; }
+.if__note p { margin: 0; }
+.if__level { font-weight: 700; font-variant-numeric: tabular-nums; min-block-size: 1.5em; }
+.if__found { font-weight: 650; }
+@media (max-width: 740px) { .if__opening .room-play .predict__hint { block-size: 3.3em; } }
+.wr__silent { margin: 0; min-block-size: 3.2em; font-weight: 650; }
+@media (max-width: 960px) {
+  /* phones: the A+B plot sits right under the Hear buttons */
+  .wr__controls, .wr__plots { display: contents; }
+  .wr__controls > :not(.wr__cluster, .wr__silent, .note--safety) { order: 1; }
+  .wr__cluster { order: 2; }
+  .wr__silent { order: 3; }
+  .wr__zoom { order: 4; }
+  .wr__controls > .note--safety { order: 5; }
+  .wr__plots > :not(.wr__zoom) { order: 6; }
+  .wr__plots > .readouts { order: 7; }
+}
+.ff__drag-hint { margin: var(--s-2) 0 0; font-weight: 650; }

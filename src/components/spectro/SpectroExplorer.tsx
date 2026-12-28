@@ -225,8 +225,10 @@ export default function SpectroExplorer(p: Props) {
     setStep(null);
     setPlaying(false);
     // Mounting the 3D scene on the shared stage clears the 2D map: repaint it now, and again once the layout settles.
+    // A lost graphics context can also wipe 2D canvases a moment later, so repaint again while it settles.
     repaintMap.current?.();
     requestAnimationFrame(() => repaintMap.current?.());
+    for (const ms of [120, 500, 1500]) window.setTimeout(() => repaintMap.current?.(), ms);
   }
 
   /* ---- playhead: extrapolate between engine position reports for smooth 60 fps motion ---- */

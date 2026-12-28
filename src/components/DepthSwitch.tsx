@@ -38,6 +38,8 @@ export default function DepthSwitch({ locale }: { locale: Locale }) {
   const first = useRef<Element | undefined>(undefined);
   const marked = useRef<Element[]>([]);
   const busy = useRef(0);
+  const flash = useRef(0);
+  const [stepped, setStepped] = useState(0);
 
   useEffect(() => { applyDepthToDocument(getDepth()); }, []);
   // A level chosen elsewhere (settings dialog) also gets the "what changed" summary.
@@ -55,7 +57,8 @@ export default function DepthSwitch({ locale }: { locale: Locale }) {
     if (to === from) return;
     const run = ++busy.current;
     const before = visibleBlocks();
-    for (const el of marked.current) el.classList.remove('depth-new');
+    for (const el of marked.current) { el.classList.remove('depth-new'); el.removeAttribute('data-depth-new'); }
+    setStepped(0);
     setDepth(to);
     await frames(3); // islands re-render on the event; CSS-gated blocks flip on <html data-depth>
     if (run !== busy.current) return;
@@ -70,15 +73,22 @@ export default function DepthSwitch({ locale }: { locale: Locale }) {
     marked.current = added;
     first.current = added[0];
     setChange({ from, to, added: added.length, removed: removed.length });
+    // The outline is a short, one-time pulse; the "New in ..." marker stays until the level changes again.
     window.setTimeout(() => {
       if (run !== busy.current) return;
-      for (const el of added) { el.classList.remove('depth-new'); el.removeAttribute('data-depth-new'); }
+      for (const el of added) el.classList.remove('depth-new');
     }, prefersReducedMotion() ? 6000 : 3200);
   }
 
   const show = () => {
-    const el = first.current as HTMLElement | undefined;
-    if (!el?.isConnected) return;
+    const items = marked.current.filter((x) => x.isConnected) as HTMLElement[];
+    if (!items.length) return;
+    const el = items[stepped % items.length];
+    setStepped(stepped + 1);
+    // pulse the item we are stepping to, so the eye finds it
+    el.classList.remove('depth-new'); void el.offsetWidth; el.classList.add('depth-new');
+    window.clearTimeout(flash.current);
+    flash.current = window.setTimeout(() => el.classList.remove('depth-new'), prefersReducedMotion() ? 6000 : 3200);
     el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     if (!el.hasAttribute('tabindex') && !el.matches('a, button, input, select, textarea, summary, details')) el.setAttribute('tabindex', '-1');
     el.focus({ preventScroll: true });
@@ -100,7 +110,7 @@ export default function DepthSwitch({ locale }: { locale: Locale }) {
       <p class="depth-switch__lens">{t(`depthUx.lens.${depth}`)}</p>
       <p class="depth-switch__change" role="status" aria-live="polite">
         {summary && <span>{summary}</span>}
-        {deeper && change.added > 0 && <button type="button" class="btn btn--small" onClick={show}>{t('depthUx.showFirst')}</button>}
+        {deeper && change.added > 0 && <button type="button" class="btn btn--small" onClick={show}>{stepped === 0 ? t('depthUx.showFirst') : t('depthUx.showNext', { n: (stepped % change.added) + 1, total: change.added })}</button>}
       </p>
     </div>
   );

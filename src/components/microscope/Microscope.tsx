@@ -93,7 +93,7 @@ export default function Microscope({ locale }: { locale: Locale }) {
   useEffect(() => {
     const c = main.current; if (!c) return;
     const msT0 = view.t0 * 1000, msT1 = view.t1 * 1000;
-    const fr = setupPlot(c, { min: msT0, max: msT1, label: t('microscope.axisTime'), format: (v) => formatFixed(v, span < 60 ? 3 : 1, locale) }, { min: -1.05, max: 1.05, label: t('microscope.axisAmp') });
+    const fr = setupPlot(c, { min: msT0, max: msT1, label: t('microscope.axisTime'), format: (v) => formatFixed(v, span < 60 ? 3 : 1, locale) }, { min: -1.05, max: 1.05, label: t('microscope.axisAmp') }, { padding: { r: 28 } });
     const ms = Array.from(view.tp, (v) => v * 1000);
     drawSeries(fr, ms, view.analog, fr.colors.ink2, 1.5, [6, 5]);
     if (view.zoh) drawSeries(fr, ms, view.zoh, fr.colors.b, 1.5);

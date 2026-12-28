@@ -124,3 +124,11 @@ body:has(.clip-dock) .stamp-toast { bottom: calc(max(12px, env(safe-area-inset-b
 @media (min-width: 720px) { .stamp-toast { left: auto; justify-content: flex-end; right: max(16px, env(safe-area-inset-right)); width: min(440px, calc(100vw - 32px)); } }
 @keyframes stamp-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .stamp-toast__card { animation: none; } }
+/* Phones: the toast sits compactly under the header, never over the chart or control in use */
+@media (max-width: 719px) {
+  .stamp-toast, body:has(.clip-dock) .stamp-toast { bottom: auto; top: calc(var(--header-h) + 6px); }
+  .stamp-toast__card { padding: 2px 2px 2px var(--s-3); gap: var(--s-2); max-width: none; }
+  .stamp-toast__mark { width: 22px; height: 22px; font-size: .8rem; }
+  .stamp-toast__text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); }
+  .stamp-toast__go { min-height: 44px; }
+}

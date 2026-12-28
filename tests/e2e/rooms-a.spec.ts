@@ -366,3 +366,55 @@ test('Frequency receives its measured tour landmarks in the worker spectrum repl
   await expect(page.locator('html')).toHaveAttribute('data-spectrum-landmarks', 'received', { timeout: 60_000 });
   await expect(page.locator('.sx__map')).toBeVisible();
 });
+
+test('Waves: "Show me a quiet spot" starts the tone, glides to a true quiet point and stamps once', async ({ page }) => {
+  await open(page, 'waves');
+  await page.getByRole('button', { name: 'Show me a quiet spot' }).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.if__found')).toContainText('Quiet spot found', { timeout: 6000 });
+  await expect(page.locator('.if__level')).toContainText(/quieter: -\d+ dB/);
+  await expect(reveal(page)).toContainText(/quieter|silent/);
+  expect(await passport(page, 'waves')).toBeTruthy();
+  const quietLabel = await page.getByRole('button', { name: /^Listener:/ }).getAttribute('aria-label');
+  await page.getByRole('button', { name: /^Listener:/ }).press('Shift+ArrowLeft');
+  await expect(page.locator('.if__found')).toHaveText('');
+  expect(await page.getByRole('button', { name: /^Listener:/ }).getAttribute('aria-label')).not.toBe(quietLabel);
+});
+
+test('Waves: with reduced motion the quiet spot is reached at once, and Stop cancels a glide', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'waves');
+  await page.getByRole('button', { name: 'Show me a quiet spot' }).click();
+  await expect(page.locator('.if__found')).toContainText('Quiet spot found', { timeout: 1500 });
+  await page.reload();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.room-opener astro-island[ssr]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show me a quiet spot' }).click();
+  await expect(action(page)).toHaveAttribute('aria-pressed', 'true');
+  await action(page).click();
+  await page.waitForTimeout(3000);
+  await expect(page.locator('.if__found')).toHaveText('');
+});
+
+test('Waves: the guess hint never moves or sits under the Stop button on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 'waves');
+  const before = (await page.locator('.predict__hint').boundingBox())!;
+  await page.locator('.predict__opt').first().click();
+  const hint = (await page.locator('.predict__hint').boundingBox())!;
+  const act = (await page.locator('.room-play__action').boundingBox())!;
+  expect(hint.y).toBeCloseTo(before.y);
+  expect(hint.y + hint.height).toBeLessThanOrEqual(act.y + 0.5);
+});
+
+test('Depth switch: the added items keep a "New in" marker and Show me steps through them', async ({ page }) => {
+  await open(page, 'waves');
+  await page.locator('.depth-switch').getByRole('button', { name: /Understand/ }).click();
+  const show = page.locator('.depth-switch__change').getByRole('button');
+  await expect(show).toHaveText('Show me');
+  await expect(page.locator('[data-depth-new]').first()).toBeAttached();
+  await page.waitForTimeout(3600);
+  await expect(page.locator('[data-depth-new]').first()).toBeAttached();
+  await show.click();
+  await expect(show).toContainText(/Next new item \(2 of \d+\)/);
+});

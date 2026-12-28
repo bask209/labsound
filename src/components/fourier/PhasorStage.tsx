@@ -6,7 +6,9 @@ import { angleAtPeriods, editFromDrag, phasorChain, sumAt, type Harmonic } from 
 
 export const MAX_AMP = 1.3;
 const SPAN = 2; // periods of the trace drawn to the right of the circles
-const HIT = 18; // px
+const HIT = 18; // px, mouse
+const HIT_TOUCH = 24; // px, finger or pen: the nearest dot within this reach wins
+const DOT = 4; // dot radius (8 px across)
 
 export interface StageLabels {
   aria: string; harmonicTag: string;
@@ -151,7 +153,7 @@ export function PhasorStage(props: Props) {
         ctx.fillStyle = on ? hl : colors.paper;
         ctx.strokeStyle = on ? hl : colors.ink2;
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(px(i + 1), py(i + 1), on ? 6 : 3.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(px(i + 1), py(i + 1), on ? 6 : DOT, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       });
       ctx.fillStyle = colors.room;
       ctx.beginPath(); ctx.arc(px(last), py(last), 5.5, 0, Math.PI * 2); ctx.fill();
@@ -173,11 +175,11 @@ export function PhasorStage(props: Props) {
     draw.current = render;
 
     // Hit testing on the current frame.
-    function hit(x: number, y: number): { n: number; index: number } | undefined {
+    function hit(x: number, y: number, reach = HIT): { n: number; index: number } | undefined {
       const { partials, clock } = live.current;
       const g = current();
       const chain = phasorChain(partials, clock.t);
-      let best: { n: number; index: number } | undefined, bestD = HIT;
+      let best: { n: number; index: number } | undefined, bestD = reach;
       partials.forEach((p, i) => {
         const d = Math.hypot(g.cx + chain[i + 1].x * g.scale - x, g.cy - chain[i + 1].y * g.scale - y);
         if (d <= bestD) { bestD = d; best = { n: p.n, index: i }; }
@@ -199,7 +201,7 @@ export function PhasorStage(props: Props) {
       if (!e.isPrimary || e.button !== 0) return;
       const { x, y } = pos(e);
       const { clock } = live.current;
-      const target = hit(x, y);
+      const target = hit(x, y, e.pointerType === 'mouse' ? HIT : HIT_TOUCH);
       const g = current();
       if (target) {
         frozenScale.current = g.scale;
