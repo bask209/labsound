@@ -3057,3 +3057,19 @@ test.describe('Laptop test follow-ups (Opus)', () => {
     await expect(page.locator('[data-lag-direction]')).toHaveText("y.wav starts 300 samples later than x.wav.");
   });
 });
+
+test('hovering never moves a button out from under the pointer', async ({ page }) => {
+  // A button that lifts on hover trembles without end when the pointer rests on its lower edge.
+  for (const path of ['/en', '/en/challenges/sound-of-the-day', '/en/challenges/abx', '/en/museum/lossy', '/en/lab']) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    for (const button of (await page.locator('main .btn:visible, main [class*="pad"]:is(button):visible, .nav-abx:visible').all()).slice(0, 12)) {
+      await button.scrollIntoViewIfNeeded();
+      const y = await button.evaluate((e) => e.getBoundingClientRect().bottom + scrollY);
+      const box = (await button.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(220);
+      expect(await button.evaluate((e) => e.getBoundingClientRect().bottom + scrollY), `${path} ${await button.textContent()}`).toBeCloseTo(y, 0);
+    }
+  }
+});
