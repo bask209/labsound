@@ -660,8 +660,8 @@ table.data.lab__table td:last-child { text-align: right; width: 34%; }
 [data-room='dsd'] .room-body > .room-section:first-child { background-image: repeating-linear-gradient(90deg, rgba(214,120,255,.16) 0 2px, transparent 2px 5px, rgba(214,120,255,.16) 5px 7px, transparent 7px 16px, rgba(214,120,255,.16) 16px 18px, transparent 18px 22px); }
 [data-room='mastering'] { --stage-bg: #FFE4F2; --stage-fg: #1A0B47; }
 [data-room='mastering'] .room-body > .room-section:first-child { background-image: repeating-linear-gradient(0deg, rgba(255,143,200,.22) 0 3px, transparent 3px 24px), repeating-linear-gradient(90deg, rgba(26,11,71,.06) 0 1px, transparent 1px 64px); }
-:root[data-theme='dark'] [data-room='waves'], :root[data-theme='dark'] [data-room='loudness'], :root[data-theme='dark'] [data-room='perception'], :root[data-theme='dark'] [data-room='mastering'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) [data-room='waves'], :root:not([data-theme='light']) [data-room='loudness'], :root:not([data-theme='light']) [data-room='perception'], :root:not([data-theme='light']) [data-room='mastering'] { --stage-bg: #22114F; --stage-fg: #F4F1FF; } }
+:root[data-theme='dark'][data-room='waves'], :root[data-theme='dark'][data-room='loudness'], :root[data-theme='dark'][data-room='perception'], :root[data-theme='dark'][data-room='mastering'] { --stage-bg: #160933; --stage-fg: #F4F1FF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light'])[data-room='waves'], :root:not([data-theme='light'])[data-room='loudness'], :root:not([data-theme='light'])[data-room='perception'], :root:not([data-theme='light'])[data-room='mastering'] { --stage-bg: #160933; --stage-fg: #F4F1FF; } }
 
 /* ---------- Method cards (Investigate) ---------- */
 .method { margin-top: var(--s-6); background: var(--paper); border-radius: var(--radius-panel); box-shadow: var(--shadow-lift); overflow: hidden; }

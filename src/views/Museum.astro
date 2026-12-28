@@ -41,15 +41,13 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
   {pending && <p class="wrap small museum-note">{d.museum.preparing}</p>}
 </Base>
 <style>
-  .page-head { padding-block: var(--s-8) var(--s-6); }
   .page-head h1 { font-size: var(--step-5); }
-  .museum-actions { margin-top: var(--s-5); }
+  .museum-actions { margin-top: var(--s-5); max-width: none; }
   .museum-passport { padding-bottom: var(--s-5); }
   .museum-rooms { padding-top: var(--s-8); scroll-margin-top: calc(var(--header-h) + 16px); }
   .museum-rooms__title { font-size: var(--step-4); margin-bottom: var(--s-5); }
   /* Phones: the short list of rooms first, then the map. */
   @media (max-width: 560px) {
-    .page-head { padding-block: var(--s-6) var(--s-5); }
     .museum-body { display: flex; flex-direction: column; }
     .museum-rooms { order: -1; padding-top: var(--s-4); }
     .museum-body :global(.atlas-wrap) { margin-block: var(--s-7) 0; }

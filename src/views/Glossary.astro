@@ -25,7 +25,6 @@ const termOf = (id: string) => GLOSSARY.find((g) => g.id === id)?.[locale].term 
   </dl>
 </Base>
 <style>
-  .page-head { padding-block: var(--s-8) var(--s-6); }
   .glossary { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 var(--s-7); margin: 0; }
   .glossary__entry { border-top: 1px solid var(--line); padding: var(--s-5) 0; }
   .glossary__entry:target { box-shadow: inset 4px 0 0 var(--sodium); padding-left: var(--s-4); }

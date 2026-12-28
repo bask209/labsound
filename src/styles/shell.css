@@ -249,3 +249,16 @@ html[data-room] { --room-current: var(--room); }
 @media (max-width: 375px) {
   .site-header__inner:has(.sound-level) .brand span { display: none; }
 }
+
+/* Phones on their side: a lower bar and a one-line room strip leave the height to the exhibit. */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root { --header-h: 52px; }
+  .crumbbar { padding-block: 5px 2px; }
+  .roomnav__dots i.is-here { width: 16px; height: 10px; }
+  .roomnav__door { width: 36px; height: 36px; }
+  .roomnav__where { min-height: 36px; gap: 1px; }
+}
+
+/* Section pages: one heading rhythm for all of them. */
+.page-head { padding-block: var(--s-7) var(--s-5); }
+@media (max-width: 560px) { .page-head { padding-block: var(--s-5) var(--s-4); } }
