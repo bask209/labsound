@@ -35,16 +35,16 @@ const MARGIN = 0.1; // same limits as the drag handles
  * Nearest reachable quiet point to `from`: coarse search over the stage away from the speakers, then a local
  * refinement of the nearest candidates. Returns null when no point reaches QUIET_DB.
  */
-export function findQuietSpot(from: Pt, s1: Pt, s2: Pt, f: number, a: [number, number], ph: [number, number]): { point: Pt; dip: number } | null {
+export function findQuietSpot(from: Pt, s1: Pt, s2: Pt, f: number, a: [number, number], ph: [number, number], width = W): { point: Pt; dip: number } | null {
   const dip = (p: Pt) => dipAt(p, s1, s2, f, a, ph);
   const free = (p: Pt) => Math.hypot(p.x - s1.x, p.y - s1.y) >= KEEP_OUT && Math.hypot(p.x - s2.x, p.y - s2.y) >= KEEP_OUT;
-  const inside = (p: Pt) => p.x >= MARGIN && p.x <= W - MARGIN && p.y >= MARGIN && p.y <= H - MARGIN;
+  const inside = (p: Pt) => p.x >= MARGIN && p.x <= width - MARGIN && p.y >= MARGIN && p.y <= H - MARGIN;
   const here = dip(from);
   if (here <= QUIET_DB && free(from)) return { point: from, dip: here };
   const step = 0.05;
   const cands: { p: Pt; d: number; dist: number }[] = [];
   for (let y = MARGIN; y <= H - MARGIN + 1e-9; y += step) {
-    for (let x = MARGIN; x <= W - MARGIN + 1e-9; x += step) {
+    for (let x = MARGIN; x <= width - MARGIN + 1e-9; x += step) {
       const p = { x, y };
       if (!free(p)) continue;
       const d = dip(p);

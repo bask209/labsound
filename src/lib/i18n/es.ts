@@ -2236,6 +2236,7 @@ const es: Dict = {
       no: 'No, sonaría burdo',
       reveal: 'Sí. Este piano se guarda como {rate} millones de pulsos por segundo, solo encendido o apagado, sin escalones de nivel. Tu navegador los filtró para formar el sonido que oyes.',
       strip: 'Señal de piano de un bit',
+      density: 'Proporción de unos en cada bloque de 1024 bits',
       loading: 'Preparando el piano…',
       retry: 'Volver a cargar',
       checking: 'Listo para reproducir. Comparando DSF y DFF…',

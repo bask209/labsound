@@ -22,6 +22,7 @@ export function useComparisonPlayback<V extends string>(
 ) {
   const [now, setNow] = useState<V | null>(null);
   const [starting, setStarting] = useState(false);
+  const positionSeconds = useRef(0);
   const latest = useRef(prepared);
   latest.current = prepared;
   const repeat = useRef(loop);
@@ -95,6 +96,7 @@ export function useComparisonPlayback<V extends string>(
       state.unsubscribe?.();
       state.unsubscribe = engine.onState((s, event) => {
         if (event?.type === 'error') setError(event.code);
+        positionSeconds.current = s.positionFrames / s.contextRate;
         state.playing = s.status === 'playing' ? side : null;
         setNow(state.playing);
       });
@@ -120,5 +122,5 @@ export function useComparisonPlayback<V extends string>(
   }, [prepared]);
 
   /** `active` covers the moment between a press and its sound: what was pressed must not be replaced under it. */
-  return { now, active: now !== null || starting, hear, stop, reset };
+  return { now, positionSeconds, active: now !== null || starting, hear, stop, reset };
 }

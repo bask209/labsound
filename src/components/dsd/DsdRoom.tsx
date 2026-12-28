@@ -21,6 +21,7 @@ import { stampRoom } from '../../lib/engagement/progress';
 import { failureCode } from '../games/failure';
 import NoiseLandscape from './NoiseLandscape';
 import DensityScope from './DensityScope';
+import { animateWhenVisible } from '../fourier/visibleAnimation';
 
 const SINE_URL = '/audio/dsd/sine-1khz.dsf';
 const PIANO = { dsf: '/audio/dsd/piano-nocturne.dsf', dff: '/audio/dsd/piano-nocturne.dff', seconds: 2, dsfBytes: 1417308 };
@@ -216,6 +217,74 @@ interface Converted { dsd: Float32Array[]; src: Float32Array[]; srcRate: number;
 
 type ListenSide = { audio: DecodedAudio; gain: number };
 
+const PULSE_COLUMNS = 96;
+const DENSITY_WINDOW = 1024;
+
+function PianoBitScope({ info, playing, positionSeconds, locale }: {
+  info?: ParsedDsd; playing: boolean; positionSeconds: { current: number }; locale: Locale;
+}) {
+  const plot = useRef<SVGSVGElement>(null);
+  const high = useRef<SVGPathElement>(null);
+  const low = useRef<SVGPathElement>(null);
+  const density = useRef<SVGPathElement>(null);
+  useEffect(() => {
+    if (!plot.current || !info) return;
+    const desktop = matchMedia('(min-width: 1000px)');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let stop: (() => void) | undefined;
+    let last = -1;
+    const count = PULSE_COLUMNS * DENSITY_WINDOW;
+    const draw = (seconds: number) => {
+      const start = Math.max(0, Math.min(info.sampleCount - count, Math.floor(seconds * info.sampleRate)));
+      if (last === start) return;
+      last = start;
+      const bits = info.bitsAt(0, start, count);
+      let ones = '', zeros = '', trace = '';
+      for (let x = 0; x < PULSE_COLUMNS; x++) {
+        const column = `M${x * 10 + 1} ${bits[x] ? 0 : 35}h8v33h-8Z`;
+        if (bits[x]) ones += column; else zeros += column;
+        let sum = 0;
+        for (let i = 0; i < DENSITY_WINDOW; i++) sum += bits[x * DENSITY_WINDOW + i];
+        trace += `${x === 0 ? 'M' : 'L'}${x * 10 + 5} ${(100 - 100 * sum / DENSITY_WINDOW).toFixed(2)}`;
+      }
+      high.current?.setAttribute('d', ones);
+      low.current?.setAttribute('d', zeros);
+      density.current?.setAttribute('d', trace);
+    };
+    const sync = () => {
+      stop?.();
+      stop = undefined;
+      if (!desktop.matches || !plot.current) return;
+      if (playing && !motion.matches) {
+        stop = animateWhenVisible(plot.current, () => draw(positionSeconds.current), 50);
+      } else {
+        draw(playing ? positionSeconds.current : 0.5);
+      }
+    };
+    sync();
+    desktop.addEventListener('change', sync);
+    motion.addEventListener('change', sync);
+    return () => {
+      stop?.();
+      desktop.removeEventListener('change', sync);
+      motion.removeEventListener('change', sync);
+    };
+  }, [info, playing, positionSeconds]);
+  return <div class="dsd-b-scope">
+    <svg class="dsd-b-pulses" ref={plot} viewBox="0 0 960 68" preserveAspectRatio="none" aria-hidden="true">
+      <path ref={high} /><path ref={low} />
+    </svg>
+    <p class="small">{translate(locale, 'engRoomsB.dsd.density')}</p>
+    <div class="dsd-b-density">
+      <span aria-hidden="true">100%</span><span aria-hidden="true">50%</span><span aria-hidden="true">0%</span>
+      <svg viewBox="0 0 960 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="dsd-b-density-guide" d="M0 0H960 M0 50H960 M0 100H960" vector-effect="non-scaling-stroke" />
+        <path ref={density} class="dsd-b-density-trace" vector-effect="non-scaling-stroke" />
+      </svg>
+    </div>
+  </div>;
+}
+
 export function DsdListen({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const fmt = (v: number, d: number) => formatFixed(v, d, locale);
@@ -230,7 +299,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
   const [err, setErr] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
   const heardSides = useRef({ D: false, P: false });
-  const { now, hear, stop } = useComparisonPlayback('dsd-listen', prepared, setErr);
+  const { now, positionSeconds, hear, stop } = useComparisonPlayback('dsd-listen', prepared, setErr);
 
   useEffect(() => {
     const request = new AbortController();
@@ -318,8 +387,9 @@ export function DsdListen({ locale }: { locale: Locale }) {
             <div class="dsd-b-bits" aria-hidden="true" data-playing={now === 'D'}>
               {bits.map((bit, i) => <span key={i} data-bit={bit} />)}
             </div>
+            <PianoBitScope info={res?.info} playing={now === 'D'} positionSeconds={positionSeconds} locale={locale} />
           </figure>
-          <div class="rooms-b-transport">
+          <div class="rooms-b-transport dsd-b-transport">
             <button type="button" class="btn btn--solid" aria-pressed={now === 'D'} disabled={!prepared}
               onClick={() => (now === 'D' ? stop() : hear('D'))}>{now === 'D' ? t('loudness.warStop') : t('dsd.hearDsd')}</button>
             {revealed && <button type="button" class="btn btn--solid" aria-pressed={now === 'P'}
@@ -334,7 +404,7 @@ export function DsdListen({ locale }: { locale: Locale }) {
           {!prepared && err && <button type="button" class="btn" onClick={() => retry(attempt + 1)}>{t('engRoomsB.dsd.retry')}</button>}
         </div>
       </div>
-      <p>{t('dsd.listenIntro')}</p>
+      <p class="rooms-b-explanation">{t('dsd.listenIntro')}</p>
       {res && revealed && <>
         <dl class="lw__nums dsd__facts">
           <div><dt>{t('dsd.fRate')}</dt><dd>{fmt(res.info.sampleRate / 1e6, 4)} MHz</dd></div>
