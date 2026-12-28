@@ -9,7 +9,7 @@ import type { Locale } from '../../contracts';
 import { translate, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../../lib/i18n';
 import { PROGRESS_EVENT, getProgress, nextUnstampedAfter, stampCount } from '../../lib/engagement/progress';
 
-const SHOW_MS = 6000;
+const SHOW_MS = 4000;
 
 export default function StampToast({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);

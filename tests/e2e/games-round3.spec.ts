@@ -101,7 +101,7 @@ test('Start screens: the Start button is on the first phone screen, before the g
 
 test('Beyond CD says up front that chance is normal', async ({ page }) => {
   await page.goto('/en/challenges/beyond-cd');
-  await expect(page.getByText('Most people score near chance here')).toBeVisible();
+  await expect(page.getByText('Expect a score near chance here')).toBeVisible();
   await page.goto('/es/retos/mas-alla-del-cd');
   await expect(page.getByText('La mayoría de las personas obtiene un resultado cercano al azar')).toBeVisible();
 });

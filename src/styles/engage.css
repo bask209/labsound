@@ -118,9 +118,16 @@ body:has(.clip-dock) .stamp-toast { bottom: calc(max(12px, env(safe-area-inset-b
 .stamp-toast__card { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); max-width: 440px; width: 100%; padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); border-radius: var(--radius-field, 16px); background: var(--ink); color: var(--wall); box-shadow: var(--shadow-lift, 0 12px 32px -12px rgba(0,0,0,.5)); animation: stamp-toast-in .25s var(--ease, ease-out); }
 .stamp-toast__mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mint); color: #1A0B47; font-weight: 800; }
 .stamp-toast__text { display: grid; gap: 2px; min-width: 0; font-size: var(--step--1); }
-.stamp-toast__go { color: var(--lemon); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; }
+.stamp-toast__go { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; }
 .stamp-toast__close { min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: 700 1.4rem/1 var(--font-text); cursor: pointer; }
 .stamp-toast__close:hover { background: rgba(255,255,255,.14); }
 @media (min-width: 720px) { .stamp-toast { left: auto; justify-content: flex-end; right: max(16px, env(safe-area-inset-right)); width: min(440px, calc(100vw - 32px)); } }
 @keyframes stamp-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .stamp-toast__card { animation: none; } }
+/* Phones: the toast sits compactly under the header, never over the chart or control in use */
+@media (max-width: 719px) {
+  .stamp-toast, body:has(.clip-dock) .stamp-toast { bottom: auto; top: calc(var(--header-h) + 6px); }
+  .stamp-toast__card { padding: 8px 4px 4px var(--s-3); gap: var(--s-2); max-width: none; }
+  .stamp-toast__mark { width: 22px; height: 22px; font-size: .8rem; }
+  .stamp-toast__text { gap: 0; }
+}
