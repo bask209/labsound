@@ -1387,8 +1387,9 @@ test.describe('docked player on a phone', () => {
     await page.goto('/es/museo/universo-de-frecuencias');
     await page.locator('.fu').scrollIntoViewIfNeeded(); // the exhibit hydrates when visible
     const play = page.locator('.clip-player__play').first();
-    await play.scrollIntoViewIfNeeded();
     await page.locator('.sx__stage').waitFor(); // the explorer (the precise 2D view now mounts on demand)
+    await page.waitForFunction(() => !document.querySelector('.fu')?.closest('astro-island')?.hasAttribute('ssr')); // before this the button can still be replaced
+    await play.scrollIntoViewIfNeeded();
     await play.click();
     await expect(page.locator('.clip-dock')).toHaveCount(0); // player in view: no dock
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
