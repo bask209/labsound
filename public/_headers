@@ -1,4 +1,6 @@
 /*
+  # Always HTTPS, remembered for 30 days. No includeSubDomains or preload: those are hard to undo.
+  Strict-Transport-Security: max-age=2592000
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY

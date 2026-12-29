@@ -97,6 +97,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {routeId === 'results' && <meta name="robots" content="noindex, follow" />}
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="en" href={altHref('en')} />
     <link rel="alternate" hreflang="es" href={altHref('es')} />

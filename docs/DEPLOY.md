@@ -5,6 +5,8 @@
 ## Automatic (GitHub Actions)
 - `CI` runs on every push and PR: typecheck, i18n parity, unit/reference tests, build + asset audit, Playwright e2e. Artifacts: `dist-<sha>` (30 days), test evidence.
 - `Deploy` runs after `CI` succeeds on `main` (or manually via *Run workflow*): `npm ci && npm run build && npx wrangler deploy`, using repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- Before publishing, `scripts/deploy/keep-previous.mjs` copies the hashed script files of releases from the last 14 days into the new one, so a tab opened before the deployment keeps working. `/releases.json` lists them with their hashes.
+- After publishing, `scripts/deploy/check-live.mjs` waits for the new version to spread, then checks every page, the security headers, every hashed file, the share images and the 404 page. If it fails, the Deploy run is red: look at the list, then roll back if visitors are affected.
 - Repository variable `LABSOUND_SITE_URL=https://labsound.org` sets canonical/hreflang URLs.
 
 ## Manual

@@ -18,6 +18,9 @@ describe('_headers', () => {
     for (const f of ['camera=()', 'geolocation=()', 'microphone=()', 'payment=()']) expect(pp).toContain(f);
     expect(pp).not.toContain('bluetooth');
   });
+  it('keeps visitors on HTTPS without binding other subdomains', () => {
+    expect(Number(h['strict-transport-security'].match(/^max-age=(\d+)$/)?.[1])).toBeGreaterThanOrEqual(2592000);
+  });
   it('sends no referrer to other sites', () => {
     expect(h['referrer-policy']).toMatch(/no-referrer|strict-origin/);
   });

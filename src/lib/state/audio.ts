@@ -28,16 +28,28 @@ export function hasWebAudio(): boolean {
   return typeof window !== 'undefined' && typeof window.AudioContext === 'function';
 }
 
+/**
+ * An iPhone treats Web Audio as background sound and mutes it when the silent switch is on, so a pressed Play
+ * looks broken. Sound here only ever starts from a press, so ask for the category that video and music use.
+ * Only Safari has this API (https://www.w3.org/TR/audio-session/); elsewhere nothing happens.
+ */
+export function claimPlaybackSession(): void {
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) try { session.type = 'playback'; } catch { /* keep the browser's default */ }
+}
+
 /** Must be called from a user gesture the first time. */
 export async function getAudioContext(): Promise<AudioContext> {
   if (!hasWebAudio()) throw new Error('E_NO_AUDIO_CONTEXT');
   if (!ctx || ctx.state === 'closed') {
+    claimPlaybackSession();
     ctx = new AudioContext({ latencyHint: 'playback' });
     ctx.addEventListener('statechange', () => {
       if (ctx && ctx.state !== 'running') notify();
     });
   }
-  if (ctx.state === 'suspended') await ctx.resume();
+  // Safari also has 'interrupted', after a call or a locked screen.
+  if (ctx.state !== 'running') await ctx.resume();
   return ctx;
 }
 
