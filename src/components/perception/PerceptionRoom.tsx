@@ -372,6 +372,24 @@ function PitchPractice({ locale }: { locale: Locale }) {
   );
 }
 
+/** One second of noise around 1 kHz (a 1.25 kHz low-pass minus a 0.8 kHz one), peak 1. Slow to compute, so it is kept. */
+let maskerBand: Float32Array | null = null;
+function masker(): Float32Array {
+  if (maskerBand) return maskerBand;
+  const hi = lowpassNoise(FS, 1000, 1250, 11, 511, false), lo = lowpassNoise(FS, 1000, 800, 11, 511, false);
+  const band = hi.map((v, i) => v - lo[i]);
+  let peak = 0;
+  for (const v of band) peak = Math.max(peak, Math.abs(v));
+  return maskerBand = Float32Array.from(band, (v) => v / (peak || 1));
+}
+/** A one-second loop: the tone 17.5 dB below the masker's peak, the masker, or both. */
+function maskSignal(m: 'tone' | 'both' | 'noise'): Float32Array {
+  const out = new Float32Array(FS);
+  if (m !== 'noise') { const tone = toneSamples(1000, FS, 1000); for (let i = 0; i < FS; i++) out[i] = 0.06 * tone[i]; }
+  if (m !== 'tone') { const band = masker(); for (let i = 0; i < FS; i++) out[i] += 0.45 * band[i]; }
+  return ramp(out, FS, 5);
+}
+
 export default function PerceptionRoom({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth] = useDepth();
@@ -382,18 +400,6 @@ export default function PerceptionRoom({ locale }: { locale: Locale }) {
   const loop = useRef<LoopHandle | null>(null);
   useEffect(() => () => loop.current?.stop(), []);
 
-  const maskSignal = (m: 'tone' | 'both' | 'noise') => {
-    // 1 s loop: tone at −45 dBFS-equivalent relative to noise masker; band-limited noise via 1.25 kHz low-pass minus 0.8 kHz low-pass (≈ band around 1 kHz)
-    const tone = toneSamples(1000, FS, 1000);
-    const hi = lowpassNoise(FS, 1000, 1250, 11, 511, false), lo = lowpassNoise(FS, 1000, 800, 11, 511, false);
-    let bp = 0; for (let i = 0; i < FS; i++) bp = Math.max(bp, Math.abs(hi[i] - lo[i]));
-    const out = new Float32Array(FS);
-    for (let i = 0; i < FS; i++) {
-      const band = (hi[i] - lo[i]) / (bp || 1);
-      out[i] = (m !== 'noise' ? 0.06 * tone[i] : 0) + (m !== 'tone' ? 0.45 * band : 0);
-    }
-    return ramp(out, FS, 5);
-  };
   const toggleMask = async (m: 'tone' | 'both' | 'noise') => {
     if (mask === m) { loop.current?.stop(); return; }
     if (loop.current) { loop.current.update(maskSignal(m)); setMask(m); return; }

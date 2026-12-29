@@ -133,6 +133,8 @@ const en = {
     stereoReadout: 'Frame {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
+    partMissing: 'Part of this page did not load. LabSound may have been updated, or the connection dropped.',
+    reload: 'Reload the page',
     mutedReplay: 'Sound is muted. Unmute and play again.',
     play: 'Play',
     pause: 'Pause',

@@ -95,7 +95,7 @@ it('a lost connection rejects after the prefix, and a retry starts again', async
   const loading = library.loadVariant(piano, flac(piano), undefined, { prefixSeconds: 2, onPrefix });
   await vi.waitFor(() => expect(onPrefix).toHaveBeenCalled(), { timeout: 20_000 });
   requests[0].fail();
-  await expect(loading).rejects.toThrow('connection lost');
+  await expect(loading).rejects.toMatchObject({ code: 'E_CONNECTION' });
   expect(terminated).toBe(1);
   hold = Infinity;
   expect((await library.loadVariant(piano, flac(piano))).frames).toBe(576000);

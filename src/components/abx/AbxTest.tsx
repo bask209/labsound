@@ -5,6 +5,7 @@
  * controls and progress: no waveforms, file names, sizes, codec names or any
  * value derived from the hidden assignment (including aria labels).
  */
+import { CONNECTION, failureCode } from '../games/failure';
 import AnalysisReload from '../lab/AnalysisReload';
 import { retryableLoad } from '../../lib/worker-client/retry';
 import { canRetryDecodeExcerpt } from '../../lib/audio/pcm';
@@ -306,7 +307,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         const recoverable = !excerptNow.current && canRetryDecodeExcerpt(e, retainedBytes());
         if (recoverable) setPicked(i, { name: f.name, audio: null, file: f, overLimit: true });
         setExcerptFits(recoverable);
-        setErr(e?.code ?? 'E_DECODE_FAILED');
+        setErr(failureCode(e));
       } finally {
         if (!replaced()) reading.current[i] = false;
         if (alive.current && !replaced()) { setFileBusy([...reading.current]); alignExcerptStarts(); }
@@ -429,7 +430,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       monoShown.current = await readOutput();
       if (!stale()) setPhase('setup');
     } catch (e: any) {
-      if (!stale()) { setErr(resume && e?.code !== 'E_TOO_LARGE' ? 'resumeMismatch' : e?.code ?? 'E_DECODE_FAILED'); setPhase(resume ? 'resume' : 'configure'); }
+      if (!stale()) { const code = failureCode(e); setErr(resume && code !== 'E_TOO_LARGE' && code !== CONNECTION ? 'resumeMismatch' : code); setPhase(resume ? 'resume' : 'configure'); }
     } finally {
       if (preparation.current === request) { preparation.current = null; setProgress(null); }
     }

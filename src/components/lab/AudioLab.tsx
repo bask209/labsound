@@ -33,7 +33,6 @@ import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import { homeView, type View } from '../spectro/coordinates';
 import ClipPlayer from '../ClipPlayer';
-import AbxTest from '../abx/AbxTest';
 import { compareAligned, prepareStandaloneComparison } from '../abx/abx-files';
 import { identicalPlayback } from '../abx/abx-material';
 import { alignmentScratchBytes } from '../../lib/alignment/recording';
@@ -124,6 +123,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const specCanvas = useRef<HTMLCanvasElement>(null);
   const [analysisReload, setAnalysisReload] = useState(false);
   const clientP = useRef<Promise<AnalysisClient> | null>(null);
+  // The blind test is a large part of this page's code, so it arrives once there is a pair to test.
+  const [AbxTest, setAbxTest] = useState<typeof import('../abx/AbxTest').default | null>(null);
   const loadClient = useMemo(() => {
     let failures = 0;
     const suggestReload = () => setAnalysisReload(true);
@@ -329,6 +330,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     [pair?.[0].audio, pair?.[1].audio, excerpt]);
   const pairSeconds = pair ? Math.min(...pair.map((item) => item.audio!.frames / item.audio!.sampleRate)) : 0;
   const abxOpen = pairKey !== null && abxPair === pairKey;
+  const testable = !!cmp?.measurement?.eligible;
+  // A failed download is reported by the page itself (Base.astro).
+  useEffect(() => { if (testable && !AbxTest) void import('../abx/AbxTest').then((module) => setAbxTest(() => module.default)); }, [testable]);
   const view = viewport && viewport.key === current?.key ? viewport.view : homeView;
   const changeView = (next: View) => { if (current) setViewport({ key: current.key, view: next }); };
   const overviewPair = bench && pair && pair.some((item) => item.key === current?.key) ? pair : null;
@@ -802,7 +806,8 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               {!(bench && abxOpen) && currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
             </div>
           )}
-          {abxOpen && pair && cmp?.measurement?.eligible && (
+          {abxOpen && testable && !AbxTest && <p role="status">{t('common.loading')}</p>}
+          {abxOpen && AbxTest && pair && cmp?.measurement?.eligible && (
             <div class="lab__inline-abx">
               <AbxTest key={`${pairKey}/${excerpt?.startSeconds ?? ''}`} locale={locale}
                 files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]}

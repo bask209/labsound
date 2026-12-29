@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { failureCode } from '../games/failure';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import Predict from '../engage/Predict';
 import { stampRoom } from '../../lib/engagement/progress';
@@ -287,7 +288,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     }).catch((e: any) => {
       if (!request.signal.aborted) {
         if (resume.current) dropPlace();
-        setLoadError(e?.code ?? 'E_DECODE_FAILED'); setLoading(false);
+        setLoadError(failureCode(e)); setLoading(false);
       }
     });
     return () => { request.abort(); analysis.dispose(); };
