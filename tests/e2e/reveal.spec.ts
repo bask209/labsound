@@ -107,3 +107,12 @@ test('the share card wears the game colour and shows the run', async ({ page }) 
   await page.goto('/en/my-results');
   await expect(page.getByText(/^No results yet\. Run a blind/)).toHaveCount(1);
 });
+
+test('Beyond CD converts in a worker, so the page never freezes while it prepares', async ({ page }) => {
+  await page.goto('/es/retos/mas-alla-del-cd');
+  const workers: string[] = [];
+  page.on('worker', (worker) => workers.push(worker.url()));
+  await page.getByRole('button', { name: 'Empezar cinco rondas' }).click();
+  await expect(page.getByRole('button', { name: 'La versión 1 es el CD' })).toBeVisible({ timeout: 45_000 });
+  expect(workers.some((url) => /cd\.worker/.test(url))).toBe(true);
+});

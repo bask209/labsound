@@ -8,26 +8,27 @@ import { useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate, formatFixed } from '../../lib/i18n';
 import { forBeyondCd, loadVariant } from '../../lib/state/library';
-import { resample } from '../../lib/dsp/resample';
-import { quantize } from '../../lib/dsp/quantize';
+import { makeCdPair, type CdPair } from './cdVersion';
 import { recordPractice } from '../../lib/engagement/practice';
 import { failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { drawClip, rnd } from './random';
 import Reveal from './Reveal';
 import { markOf, Pips, RoundError, useClips, usePads, useStep, Verdict, type Mark } from './round';
-import { amplify, raisedPicture, safeBoostDb, subtract, type RevealPicture } from '../../lib/games/reveal';
 
-const ROUNDS = 5, PRE = Math.pow(10, -1 / 20);
+const ROUNDS = 5;
 
-/** Returns [master scaled by −1 dB, CD-spec version at the same rate and length], per channel. */
-export function makeCdVersion(ch: Float32Array, rate: number, seed: number): { ref: Float32Array; cd: Float32Array } {
-  const ref = Float32Array.from(ch, (v) => v * PRE);
-  const at441 = resample(ref, rate, 44100, { quality: 'high' });
-  const q = quantize(Float64Array.from(at441), 16, { dither: 'tpdf', seed });
-  const back = resample(Float32Array.from(q.y), 44100, rate, { quality: 'high' });
-  const cd = new Float32Array(ref.length); cd.set(back.subarray(0, ref.length));
-  return { ref, cd };
+/** Off the main thread, so the page keeps responding on a slow phone; in place only where a worker cannot start. */
+function cdPair(...job: Parameters<typeof makeCdPair>): Promise<CdPair> {
+  return new Promise((resolve, reject) => {
+    const here = () => { try { resolve(makeCdPair(...job)); } catch (error) { reject(error); } };
+    try {
+      const worker = new Worker(new URL('./cd.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<CdPair>) => { worker.terminate(); resolve(data); };
+      worker.onerror = () => { worker.terminate(); here(); };
+      worker.postMessage(job);
+    } catch { here(); }
+  });
 }
 
 export default function BeyondCd({ locale }: { locale: Locale }) {
@@ -44,7 +45,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState('');
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [reveal, setReveal] = useState<{ picture: RevealPicture; raisedDb: number; boost: number } | null>(null);
+  const [reveal, setReveal] = useState<Pick<CdPair, 'picture' | 'raisedDb' | 'boost'> | null>(null);
   const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
@@ -52,22 +53,16 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
     try {
       const clip = drawClip(clips, clipId);
       const a = await loadVariant(clip, clip.variants.find((v) => v.id === 'flac')!);
-      await new Promise((r) => setTimeout(r, 30)); // let the "preparing" state paint before the CPU work
-      const seed = rnd(2 ** 31);
-      const outs = a.float.map((ch, i) => makeCdVersion(ch, a.sampleRate, seed + i));
-      let se = 0, ss = 0;
-      for (const o of outs) for (let i = 0; i < o.ref.length; i++) { const d = o.cd[i] - o.ref[i]; se += d * d; ss += o.ref[i] * o.ref[i]; }
-      setDiffDb(10 * Math.log10(Math.max(se, 1e-30) / Math.max(ss, 1e-30)));
+      const { refs, cds, raised, boost, diffDb: level, picture, raisedDb } = await cdPair(a.float, a.sampleRate, rnd(2 ** 31));
+      setDiffDb(level);
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'beyond-cd', sampleRate: a.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
-      const refs = outs.map((o) => o.ref), difference = subtract(outs.map((o) => o.cd), refs);
-      const boost = safeBoostDb(refs, difference), raised = amplify(difference, boost);
       const c: 1 | 2 = rnd(2) === 0 ? 1 : 2;
       await pads.load([
-        { slot: `S${c}`, audio: mk(outs.map((o) => o.cd)), gainDb: -2 },
+        { slot: `S${c}`, audio: mk(cds), gainDb: -2 },
         { slot: c === 1 ? 'S2' : 'S1', audio: mk(refs), gainDb: -2 },
         { slot: 'D', audio: mk(raised), gainDb: -2 },
       ], 'S1');
-      setReveal({ boost, ...raisedPicture(refs, difference, a.sampleRate) });
+      setReveal({ boost, picture, raisedDb });
       setCdIs(c); setClipId(clip.id); setState('round');
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
