@@ -4,7 +4,7 @@
 
 ## Automatic (GitHub Actions)
 - `CI` runs on every push and PR: typecheck, i18n parity, unit/reference tests, build + asset audit, Playwright e2e. Artifacts: `dist-<sha>` (30 days), test evidence.
-- `Deploy` runs after `CI` succeeds on `main` (or manually via *Run workflow*): `npm ci && npm run build && npx wrangler deploy`, using repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- `Deploy` runs after `CI` succeeds on `main` (or manually via *Run workflow*): it takes the `dist-<sha>` build that CI tested and runs `npx wrangler deploy`, using repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 - Before publishing, `scripts/deploy/keep-previous.mjs` copies the hashed script files of releases from the last 14 days into the new one, so a tab opened before the deployment keeps working. `/releases.json` lists them with their hashes.
 - After publishing, `scripts/deploy/check-live.mjs` waits for the new version to spread, then checks every page, the security headers, every hashed file, the share images and the 404 page. If it fails, the Deploy run is red: look at the list, then roll back if visitors are affected.
 - Repository variable `LABSOUND_SITE_URL=https://labsound.org` sets canonical/hreflang URLs.
@@ -21,7 +21,7 @@ CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler deploy          
 npx wrangler deployments list          # find the previous version id
 npx wrangler rollback <version-id>     # instant rollback to a prior static version
 ```
-Alternatively re-run the `Deploy` workflow on an older commit, or download an older `dist-<sha>` artifact and `wrangler deploy` it.
+Then check the result: `gh run download <CI run> -n dist-<sha> -D dist` for the version you went back to, and `node scripts/deploy/check-live.mjs`. The `Deploy` workflow refuses commits that are not the tip of `main`, so it cannot be used to go back. For a lasting fix, revert the commit on `main`.
 
 ## Custom domain
 labsound.org (registered by the owner, zone active on the owner's Cloudflare account) and www.labsound.org are attached to the Worker as **Workers Custom Domains** (free): declared in `wrangler.jsonc` `routes` and created via the API on 2026-11-30. Cloudflare manages the DNS records and TLS certificates. `LABSOUND_SITE_URL=https://labsound.org` (repository variable) sets canonical/hreflang/sitemap URLs. The workers.dev URL and preview URLs are disabled (`workers_dev: false`, `preview_urls: false`): the site is served only on labsound.org and www.labsound.org.
