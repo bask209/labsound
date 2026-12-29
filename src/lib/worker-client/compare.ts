@@ -75,8 +75,12 @@ async function subtract(
     });
   }
   const samples = frames * ref.length;
-  const residualRmsDb = rmsDb(residualEnergy, samples);
-  return { residual, residualRmsDb, residualRelDb: residualRmsDb - rmsDb(refEnergy, samples) };
+  const residualExactlyZero = residualEnergy === 0;
+  const residualRmsDb = residualExactlyZero ? null : rmsDb(residualEnergy, samples);
+  return {
+    residual, residualExactlyZero, residualRmsDb,
+    residualRelDb: residualRmsDb === null || refEnergy === 0 ? null : residualRmsDb - rmsDb(refEnergy, samples),
+  };
 }
 
 /** Async orchestration of the same kernels and coordinates as labsound.compare@1. */
@@ -159,8 +163,8 @@ export async function compareInChunks(
   const decided = decideGain(loudness, 'ref', { maxTruePeakDbtp: -1 });
   let gain = decided;
   let remeasured: Comparison['remeasured'] = null;
-  let difference: Pick<Comparison, 'residual' | 'residualRmsDb' | 'residualRelDb'> = {
-    residual: null, residualRmsDb: null, residualRelDb: null,
+  let difference: Pick<Comparison, 'residual' | 'residualExactlyZero' | 'residualRmsDb' | 'residualRelDb'> = {
+    residual: null, residualExactlyZero: false, residualRmsDb: null, residualRelDb: null,
   };
   if (decided.status !== 'refused') {
     let rg = await scaled(r, decided.gainsDb.ref ?? 0, checkpoint, 0.6, 0.7);

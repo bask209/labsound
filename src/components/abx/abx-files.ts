@@ -2,8 +2,8 @@ import { LabSoundError, type AlignmentResult, type DecodedAudio } from '../../co
 import type { FileAudio } from '../../lib/audio/decode';
 import type { Comparison } from '../../lib/compare/pipeline';
 import { blindTestBytes } from '../../lib/compare/estimate';
-import { cutAlignedPair, EXCERPT_MARGIN_SECONDS, type Excerpt } from '../../lib/compare/excerpt';
-import { requireBudget } from '../../lib/memory/budget';
+import { cutAlignedPair, EXCERPT_MARGIN_SECONDS, EXCERPT_SECONDS, type Excerpt } from '../../lib/compare/excerpt';
+import { estimateDecodeBytes, requireBudget } from '../../lib/memory/budget';
 import type { AnalysisClient } from '../../lib/worker-client';
 
 export interface PrepareOptions {
@@ -50,6 +50,20 @@ export function admitBlindTest(reference: DecodedAudio, candidate: DecodedAudio,
   const bound = (audio: DecodedAudio) => excerpt
     ? { ...audio, frames: Math.min(audio.frames, Math.ceil((excerpt.seconds + 2 * EXCERPT_MARGIN_SECONDS) * audio.sampleRate)) } : audio;
   requireBudget(workspaceBytes + blindTestBytes(bound(reference), bound(candidate), playbackRate));
+}
+
+/** Admit rereading both files in picker order before offering a recovery that needs to release whole PCM. */
+export function admitRereadExcerpt(inputs: [FileAudio, FileAudio], playbackRate: number, workspaceBytes: number): void {
+  const seconds = EXCERPT_SECONDS + 2 * EXCERPT_MARGIN_SECONDS;
+  const limited = inputs.map(audio => ({ ...audio, frames: Math.min(audio.frames, seconds * audio.sampleRate) }));
+  for (const audio of limited) {
+    const descriptor = audio.descriptor;
+    const ranged = ['wav', 'rf64', 'aiff', 'flac'].includes(descriptor.container);
+    const durationSeconds = ranged ? audio.frames / audio.sampleRate : descriptor.durationSeconds;
+    requireBudget(estimateDecodeBytes({ ...descriptor, durationSeconds, workspaceBytes }));
+    workspaceBytes += audio.frames * audio.channels * Float32Array.BYTES_PER_ELEMENT;
+  }
+  admitBlindTest(limited[0], limited[1], playbackRate, workspaceBytes);
 }
 
 export function retainedAbxPcmBytes(views: ArrayBufferView[]): number {

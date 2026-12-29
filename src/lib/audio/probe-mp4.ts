@@ -260,7 +260,7 @@ export interface AlacProbe {
   packets: Iterable<{ offset: number; length: number }>;
 }
 
-export function probeMp4Audio(bytes: Uint8Array): LossyProbe | AlacProbe {
+export function probeMp4Audio(bytes: Uint8Array, checkMetadata?: (bytes: number) => void): LossyProbe | AlacProbe {
   const mp4 = new Mp4(bytes);
   const { view } = mp4;
   let moov: Box | undefined;
@@ -271,7 +271,9 @@ export function probeMp4Audio(bytes: Uint8Array): LossyProbe | AlacProbe {
       moov = box;
     } else if (box.type === 'mdat' && box.start < box.end) {
       // Account for objects and array slots as well as the input.
-      guardBytes(bytes.byteLength + (media.length + 1) * 64);
+      const metadata = (media.length + 1) * 64;
+      guardBytes(bytes.byteLength + metadata);
+      checkMetadata?.(bytes.byteLength * 2 + metadata);
       media.push(box);
     }
   }

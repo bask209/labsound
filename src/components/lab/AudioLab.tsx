@@ -9,6 +9,8 @@
  * spectrogram; analysis of the selected interval (BS.1770 loudness, average spectrum);
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
+import AnalysisReload from './AnalysisReload';
+import { retryableLoad } from '../../lib/worker-client/retry';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
@@ -32,10 +34,10 @@ import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import { homeView, type View } from '../spectro/coordinates';
 import ClipPlayer from '../ClipPlayer';
 import AbxTest from '../abx/AbxTest';
-import { compareAligned } from '../abx/abx-files';
+import { compareAligned, prepareStandaloneComparison } from '../abx/abx-files';
 import { identicalPlayback } from '../abx/abx-material';
 import { alignmentScratchBytes } from '../../lib/alignment/recording';
-import { sliceAudio, type DecodeRange } from '../../lib/audio/pcm';
+import { canRetryDecodeExcerpt, sliceAudio, type DecodeRange } from '../../lib/audio/pcm';
 import { EXCERPT_SECONDS, excerptWindows, listeningPair, type Excerpt } from '../../lib/compare/excerpt';
 import ExcerptOffer, { excerptLabel } from './ExcerptOffer';
 import WaveformOverview from './WaveformOverview';
@@ -46,11 +48,11 @@ import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import FileFiveCard from './FileFiveCard';
-import { compareVerdict } from './verdict';
+import { compareVerdict, originalSamplesIdentical } from './verdict';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
-type ComparisonReadout = Pick<Comparison, 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'> & { identical: boolean; excerpt: Excerpt | null };
+type ComparisonReadout = Pick<Comparison, 'gain' | 'loudness' | 'residualRelDb' | 'residualExactlyZero' | 'eligible' | 'method'> & { identical: boolean; bitIdentical: boolean; excerpt: Excerpt | null };
 type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | null; measurementError?: string };
 type ComparisonState = { key: string; attemptedBytes: number } & ({ result: PairReadout } | { error: string });
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
@@ -120,12 +122,27 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [display, setDisplay] = useState<{ key: string; preference: typeof displayPreference; start: number; result?: DisplayResult; error?: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
+  const [analysisReload, setAnalysisReload] = useState(false);
   const clientP = useRef<Promise<AnalysisClient> | null>(null);
+  const loadClient = useMemo(() => {
+    let failures = 0;
+    const suggestReload = () => setAnalysisReload(true);
+    return retryableLoad(() => {
+      const pending = import('../../lib/worker-client').then(({ AnalysisClient }) =>
+        new AnalysisClient({ onRepeatedStartupFailure: suggestReload }));
+      clientP.current = pending;
+      return pending;
+    }, () => {
+      clientP.current = null;
+      if (++failures === 2) suggestReload();
+    });
+  }, []);
+
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const files = useRef(new Map<string, AbortController>());
   const downloads = useRef(new Map<string, number>());
 
-  const workspaceBytes = () => retainedLabPcmBytes(liveWorkspace.current.items) +
+  const workspaceBytes = (extra: ArrayBufferView[] = []) => retainedLabPcmBytes(liveWorkspace.current.items, extra) +
     [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + PlaybackEngine.sharedPcmBytes() + DISPLAY_BYTES;
 
   useEffect(() => PlaybackEngine.onSharedPcmRelease(() => setRetentionChange((n) => n + 1)), []);
@@ -141,7 +158,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function runJob<T>(signal: AbortSignal, work: (client: AnalysisClient) => Promise<T>): Promise<T> {
     const job = queue.current.then(async () => {
       checkCancelled(signal);
-      const client = await (clientP.current ??= import('../../lib/worker-client').then((m) => new m.AnalysisClient()));
+      const client = await loadClient();
       checkCancelled(signal);
       try { return await work(client); } finally { await client.idle(); }
     });
@@ -151,7 +168,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
 
   useLayoutEffect(() => () => {
     for (const ac of files.current.values()) ac.abort();
-    void clientP.current?.then((client) => client.dispose());
+    void clientP.current?.then((client) => client.dispose(), () => {});
   }, []);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => { /* examples unavailable offline */ }); }, []);
@@ -194,7 +211,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       else update(key, {
         status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED',
         errorParams: error instanceof LabSoundError ? error.params : undefined,
-        file: errorCode(error) === 'E_TOO_LARGE' ? file : undefined,
+        file: file && canRetryDecodeExcerpt(error, workspaceBytes()) ? file : undefined,
       });
     }).finally(() => files.current.delete(key));
   }
@@ -558,9 +575,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             part = middle;
             return attempt();
           });
-          const { gain, loudness, residualRelDb, eligible, method, ref, cand } = comparison;
+          const { gain, loudness, residualRelDb, residualExactlyZero, eligible, method, ref, cand } = comparison;
           measurement = {
-            gain, loudness, residualRelDb, eligible, method, excerpt: part && used,
+            gain, loudness, residualRelDb, residualExactlyZero, eligible, method, excerpt: part && used,
+            bitIdentical: eligible && originalSamplesIdentical(a, b, comparison, !!part),
             identical: eligible && identicalPlayback(ref, cand, gain.gainsDb.ref ?? 0, gain.gainsDb.cand ?? 0),
           };
         } catch (error) {
@@ -585,10 +603,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       interval: { startSample: s0, endSample: s1, sampleRateHz: sr },
       analysisStatus,
       loudness: loud ?? null, averageSpectrum: spec ? { method: 'power-averaged STFT', window: 'hann (periodic)', fftSize: 4096, hop: 1024, channel: 'mid (L+R)/2', scaling: 'amplitude dBFS (full-scale sine = 0 dBFS)', frames: spec.frames, bins: spec.freqs.length } : null,
-      comparison: cmp ? {
+      comparison: cmp && pair && side >= 0 ? {
+        sourceRole: side === 0 ? 'reference' : 'candidate',
+        referenceId: pair[0].audio!.descriptor.id, candidateId: pair[1].audio!.descriptor.id,
         lagSamples: cmp.match.condition === 'stable' ? Math.round(cmp.match.alignment.fineLag) : null,
         peakCorrelation: cmp.match.alignment.peakCorrelation, status: cmp.match.alignment.status,
         gainsDb: cmp.measurement?.gain.gainsDb ?? null, residualRelDb: cmp.measurement?.residualRelDb ?? null,
+        residualExactlyZero: cmp.measurement?.residualExactlyZero ?? false,
+        sampleIdentity: cmp.measurement?.bitIdentical ? 'original-pcm' : cmp.measurement?.identical ? 'prepared-playback-on-compared-part' : null,
         excerpt: cmp.measurement?.excerpt ?? null,
         method: cmp.measurement?.method ?? cmp.match.method, matching: cmp.match,
       } : null,
@@ -626,7 +648,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const m = cmp.measurement;
     const verdict = compareVerdict(cmp.match, m ? {
       loudnessRefLufs: m.loudness.ref.integratedLufs, loudnessCandLufs: m.loudness.cand.integratedLufs,
-      gainDiffDb: (m.gain.gainsDb.cand ?? 0) - (m.gain.gainsDb.ref ?? 0), residualRelDb: m.residualRelDb, identical: m.identical,
+      residualRelDb: m.residualRelDb, identical: m.identical, bitIdentical: m.bitIdentical,
     } : null, (v, d) => formatFixed(v, d, locale));
     return { text: `${verdict.parts.map(say).join(', ')}.`, notes: [...(m?.excerpt ? [t('lab.excerptPair', { excerpt: excerptLabel(locale, m.excerpt) })] : []), ...verdict.notes.map(say), ...(cmp.measurementError ? [t(labComparisonError(cmp.measurementError))] : [])].join(' ') };
   })();
@@ -652,6 +674,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }, [revealKey]);
   return (
     <div class="lab">
+      {analysisReload && <AnalysisReload locale={locale} />}
       <section class="lab__wf" aria-labelledby="wf-title">
         <h2 id="wf-title" class="lab__wf-title">{t('lab.wfTitle')}</h2>
         <div class="lab__wf-grid">
@@ -782,9 +805,16 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           {abxOpen && pair && cmp?.measurement?.eligible && (
             <div class="lab__inline-abx">
               <AbxTest key={`${pairKey}/${excerpt?.startSeconds ?? ''}`} locale={locale}
-                files={[{ name: label(pair[0]), audio: material![0] }, { name: label(pair[1]), audio: material![1] }]} initialExcerpt={excerpt}
-                preparePair={(a, b, options) => runJob(options.signal!, client =>
-                  compareAligned(client, a, b, cmp.match.alignment, workspaceBytes(), options))} />
+                files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]}
+                initialExcerpt={cmp.measurement.excerpt} parentWorkspaceBytes={workspaceBytes}
+                preparePair={(a, b, options) => runJob(options.signal!, client => {
+                  const measured = cmp.measurement!.excerpt, requested = options.excerpt;
+                  if (measured?.startSeconds === requested?.startSeconds && measured?.seconds === requested?.seconds) {
+                    return compareAligned(client, ...material!, cmp.match.alignment, workspaceBytes(), options);
+                  }
+                  const inputs = requested ? excerptWindows(a, b, requested) : [a, b] as const;
+                  return prepareStandaloneComparison(client, ...inputs, workspaceBytes(), options);
+                })} />
             </div>
           )}
         </div>
@@ -905,7 +935,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                     </div>
                     {cmp.measurement && <>
                       <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.measurement.gain.gainsDb.cand ?? 0) - (cmp.measurement.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.measurement.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.measurement.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
-                      <div><dt>{t('lossy.residualLevel')}</dt><dd>{formatDb(cmp.measurement.residualRelDb, 'dB', locale)}</dd></div>
+                      <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.measurement.residualExactlyZero ? t('lab.residualExactlyZero') : formatDb(cmp.measurement.residualRelDb, 'dB', locale)}</dd></div>
                     </>}
                   </dl>
                   <AlignmentEvidence locale={locale} match={cmp.match} />
@@ -913,7 +943,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 </>
               ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing'
                 : ready[0].referenceEligible === false ? 'lab.referenceUnavailable' : 'lab.compareHint')}</p>}
-              {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
+              {(cmpError === 'E_TOO_LARGE' || cmpError === 'E_INTERNAL') && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
               {(cmpError === 'E_TOO_LARGE' || (cmp?.measurement?.excerpt && !excerpt)) && pair && !excerpt && pairSeconds > EXCERPT_SECONDS && <>
                 <p>{t('lab.excerptCompare')}</p>
                 <ExcerptOffer key={pairKey} locale={locale} totalSeconds={pairSeconds}

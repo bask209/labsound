@@ -440,15 +440,20 @@ export function displayResults(rows: unknown[]) {
   });
 }
 
+const BACKUP_MAX_BYTES = 64 * 2 ** 20;
+const BACKUP_MAX_RECORDS = 100_000;
+
 /** Validate and reconstruct the entire backup before starting a write transaction. */
 function parseBackup(text: string): { results: ValidatedResult[]; profiles: Profile[] } | null {
+  if (text.length > BACKUP_MAX_BYTES) return null;
   let data: unknown;
   try { data = JSON.parse(text); } catch { return null; }
   if (!isRecord(data) || data.format !== 'labsound.results' || data.schema !== RESULTS_SCHEMA ||
       (data.exportedAt !== undefined && !validDate(data.exportedAt)) || !Array.isArray(data.results)) return null;
-  const results = data.results.map(row => readResult(row, true));
   const profiles = data.profiles === undefined ? [] : data.profiles;
-  if (!results.every(row => row !== null) || !Array.isArray(profiles) || !profiles.every(validProfile)) return null;
+  if (!Array.isArray(profiles) || data.results.length + profiles.length > BACKUP_MAX_RECORDS) return null;
+  const results = data.results.map(row => readResult(row, true));
+  if (!results.every(row => row !== null) || !profiles.every(validProfile)) return null;
   return {
     results,
     profiles: profiles.map(({ id, name, kind, notes, createdAt }) => ({ id, name, kind, notes, createdAt })),
@@ -458,7 +463,8 @@ function parseBackup(text: string): { results: ValidatedResult[]; profiles: Prof
 export function parseImport(text: string) { return parseBackup(text)?.results ?? null; }
 export function parseImportProfiles(text: string) { return parseBackup(text)?.profiles ?? null; }
 
-export async function readBackup(file: Pick<File, 'text'>) {
+export async function readBackup(file: Pick<File, 'size' | 'text'>) {
+  if (file.size > BACKUP_MAX_BYTES) return null;
   try { return parseBackup(await file.text()); } catch { return null; }
 }
 

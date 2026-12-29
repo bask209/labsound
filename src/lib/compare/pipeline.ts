@@ -32,6 +32,7 @@ export interface Comparison {
   gain: GainDecision;
   remeasured: { ref: LoudnessReport; cand: LoudnessReport } | null;
   residual: Float32Array[] | null; // after gain
+  residualExactlyZero: boolean;
   residualRmsDb: number | null;    // re full scale
   residualRelDb: number | null;    // residual RMS relative to gained reference RMS
   processing: ProcessingRecord[];
@@ -86,6 +87,7 @@ export function compare(refA: DecodedAudio, candA: DecodedAudio): Comparison {
   const decided = decideGain({ ref: lr, cand: lc }, 'ref', { maxTruePeakDbtp: -1 });
   let gain = decided;
   let remeasured: Comparison['remeasured'] = null, residual: Float32Array[] | null = null, residualRmsDb: number | null = null, residualRelDb: number | null = null;
+  let residualExactlyZero = false;
   if (decided.status !== 'refused') {
     let rg = scaled(r, decided.gainsDb.ref ?? 0), cg = scaled(c, decided.gainsDb.cand ?? 0);
     const first = { ref: measureLoudness(rg, sr, refOptions), cand: measureLoudness(cg, sr, candOptions) };
@@ -99,14 +101,18 @@ export function compare(refA: DecodedAudio, candA: DecodedAudio): Comparison {
     processing.push({ kind: 'gain', params: { refDb: gr, candDb: gc, commonDb: gain.commonAttenuationDb, residualLu: gain.residualMismatchLu }, method: 'labsound.bs1770-5@1', appliedTo: 'both', mode: 'scientific' });
     if (eligible && gain.status !== 'refused') {
       residual = rg.map((x, ch) => { const o = new Float32Array(frames); const y = cg[ch]; for (let i = 0; i < frames; i++) o[i] = x[i] - y[i]; return o; });
-      residualRmsDb = db(rms(residual));
-      residualRelDb = residualRmsDb - db(rms(rg));
+      const difference = rms(residual), reference = rms(rg);
+      residualExactlyZero = difference === 0;
+      if (!residualExactlyZero) {
+        residualRmsDb = db(difference);
+        if (reference > 0) residualRelDb = residualRmsDb - db(reference);
+      }
     }
   }
   return {
     method: PIPELINE_METHOD, sampleRate: sr, channels: refA.channels, alignment, eligible, integerLag: k,
     subSampleRemainder: alignment.fineLag - k, overlap: { refStart, candStart, frames }, ref: r, cand: c,
-    loudness: { ref: lr, cand: lc }, gain, remeasured, residual, residualRmsDb, residualRelDb, processing,
+    loudness: { ref: lr, cand: lc }, gain, remeasured, residual, residualExactlyZero, residualRmsDb, residualRelDb, processing,
   };
 }
 
