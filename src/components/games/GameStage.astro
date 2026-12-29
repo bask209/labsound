@@ -104,7 +104,7 @@ const more = [...GAMES.slice(index + 1), ...GAMES.slice(0, index)].slice(0, 4);
     .gstage-more__time { grid-column: auto; }
   }
   /* Phones on their side: the introduction becomes a narrow strip, and disappears once a round is on. */
-  @media (max-height: 480px) and (orientation: landscape) {
+  @media (max-height: 480px) and (orientation: landscape) and (min-width: 35em) {
     .gstage { grid-template-columns: minmax(0, 3fr) minmax(0, 8fr); min-block-size: 0; padding: 12px; gap: 16px; }
     .gstage__head { grid-template-rows: auto auto; align-content: start; gap: var(--s-2); }
     .gstage__head h1 { font-size: 1.45rem; }

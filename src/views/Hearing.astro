@@ -1,5 +1,6 @@
 ---
 import type { Locale, RouteId } from '../contracts';
+import NoSound from '../components/NoSound.astro';
 import Base from '../layouts/Base.astro';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
@@ -16,7 +17,7 @@ const cards = [
   <ul class="wrap hub">
     {cards.map((c) => <li data-room={c.room}><a href={c.href}><strong>{c.t}</strong><span>{c.b}</span></a></li>)}
   </ul>
-  <div class="wrap"><p class="note note--safety">{d.safety.long}</p></div>
+  <div class="wrap"><p class="note note--safety">{d.safety.long}</p><NoSound locale={locale} /></div>
 </Base>
 <style>
   .hub { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s-4); margin-bottom: var(--s-6); }

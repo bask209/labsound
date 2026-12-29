@@ -740,6 +740,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .memory__pad[data-c='3'] { background: #FF7A1A; } .memory__pad[data-c='4'] { background: #38A8FF; } .memory__pad[data-c='5'] { background: #C9B6FF; }
 .memory__pad:disabled { cursor: default; filter: saturate(.55); }
 .memory__pad.is-lit { filter: brightness(1.18) saturate(1.2); transform: scale(1.06); box-shadow: 0 0 0 6px var(--ink); }
+@media (forced-colors: active) { .memory__pad { border: 2px solid ButtonText; } .memory__pad.is-lit { outline: 6px solid Highlight; outline-offset: 3px; } }
 /* Two quiet disclosures at the end of My Results: equipment, and backup or deletion. */
 .fold > summary { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }

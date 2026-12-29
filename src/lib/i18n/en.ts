@@ -1801,6 +1801,7 @@ const en = {
     again: 'Play again',
     score: 'Score: {k} of {n}',
     casual: 'Casual game with instant feedback; not a formal test.',
+    noSound: 'No sound right now, or hard of hearing? These rooms draw every sound you change:',
     safety: 'Tones play at a fixed, low level. Keep your volume comfortable.',
     codecChance: 'Some of these are hard to tell from the master, so scores near guessing are normal.',
   },
