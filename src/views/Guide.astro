@@ -4,6 +4,10 @@ import Base from '../layouts/Base.astro';
 import { dict, pathFor, formatFixed } from '../lib/i18n';
 import { GUIDES } from '../content/guides';
 import { MEASURED_PAIRS } from '../content/measured-pairs';
+import QuickCompare from '../components/engage/QuickCompare';
+import VolumeIllusion from '../components/games/VolumeIllusion';
+import BeyondCd from '../components/games/BeyondCd';
+import CodecDetective from '../components/games/CodecDetective';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale);
@@ -23,8 +27,8 @@ const crumbs = [{ href: pathFor('guides', locale), label: d.guide.title }, { lab
 <Base locale={locale} routeId={routeId} title={`${g.title} | LabSound`} description={g.description} crumbs={crumbs}>
   <script slot="head" type="application/ld+json" set:html={ld} />
   <article class="wrap guide">
-    <header><h1>{g.title}</h1><p class="lede">{g.lede}</p></header>
-    {g.sections.map((s, i) => (
+    <header><h1>{g.title.replace(/(\d)-(?=\p{L})/gu, '$1\u2060-\u2060')}</h1><p class="lede">{g.lede}</p></header>
+    {g.sections.map((s, i) => (<>
       <section>
         <h2>{s.h}</h2>
         {s.p.map((x) => <p>{x}</p>)}
@@ -41,16 +45,43 @@ const crumbs = [{ href: pathFor('guides', locale), label: d.guide.title }, { lab
           </figure>
         )}
       </section>
-    ))}
+      {g.demo?.after === i && (
+        <aside class="guide__demo" data-demo={g.demo.kind} aria-labelledby={g.demo.kind === 'compare' ? undefined : 'guide-demo'} aria-label={g.demo.kind === 'compare' ? g.demo.h : undefined}>
+          {g.demo.kind === 'compare' ? <QuickCompare client:visible locale={locale} /> : <>
+            <h2 id="guide-demo">{g.demo.h}</h2>
+            <p>{g.demo.p}</p>
+            {g.demo.kind === 'volume' && <VolumeIllusion client:visible locale={locale} />}
+            {g.demo.kind === 'cd' && <BeyondCd client:visible locale={locale} />}
+            {g.demo.kind === 'detective' && <CodecDetective client:visible locale={locale} />}
+          </>}
+        </aside>
+      )}
+    </>))}
+    {g.sources && (
+      <section class="guide__sources">
+        <h2>{d.guide.sources}</h2>
+        <ul>{g.sources.map((s) => <li><a href={s.url} rel="noopener">{s.label}</a></li>)}</ul>
+      </section>
+    )}
     <div class="cluster guide__ctas">{g.ctas.map((c, i) => <a class={`btn ${i === 0 ? 'btn--solid' : ''}`} href={pathFor(c.route as RouteId, locale)}>{c.label}</a>)}</div>
   </article>
 </Base>
 <style>
-  .guide { padding-block: var(--s-8); max-width: 980px; }
+  .guide { padding-block: clamp(24px, 5vw, 64px); max-width: 860px; }
   .guide header { margin-bottom: var(--s-6); }
-  .guide h1 { font-size: var(--step-4); }
-  .guide section { border-top: 1px solid var(--line); padding-block: var(--s-5); }
-  .guide h2 { font-size: var(--step-2); }
+  .guide h1 { font-size: clamp(1.9rem, 5vw, 3.2rem); text-wrap: balance; }
+  .guide > section { border-top: 1px solid var(--line); padding-block: var(--s-5); }
+  .guide > section > h2 { font-size: var(--step-2); }
+  .guide > section > p { font-size: clamp(1.0625rem, 1rem + .25vw, 1.1875rem); line-height: 1.65; max-width: 68ch; }
+  .guide__demo { margin-block: var(--s-3) var(--s-6); }
+  .guide__demo:not([data-demo='compare']) { padding: clamp(14px, 2.6vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; }
+  .guide__demo[data-demo='volume'] { background: var(--pink); }
+  .guide__demo[data-demo='cd'] { background: var(--mint); }
+  .guide__demo[data-demo='detective'] { background: var(--lilac); }
+  .guide__demo > h2 { font-size: var(--step-2); margin: 0; }
+  .guide__demo > p { margin: var(--s-2) 0 var(--s-3); max-width: 60ch; font-weight: 500; }
+  .guide__demo :global(:is(.game, .abx)) { max-width: none; box-shadow: none; color: var(--ink); padding: clamp(16px, 2.6vw, 28px); }
+  .guide__sources ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s-2); }
   .guide__table { margin: var(--s-4) 0 0; background: var(--paper); border-radius: var(--radius-panel); padding: var(--s-4); box-shadow: var(--shadow-lift); }
   .guide__table figcaption { font-weight: 700; margin-bottom: var(--s-2); }
   .guide__table th[scope='row'] { text-align: left; }

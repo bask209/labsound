@@ -110,6 +110,7 @@ export default function ProvenancePanel({ locale, audio, analyze, onResult }: Pr
         </div>
       )}
       <p class="small">{t('lab.provPrivacy')}</p>
+      <p class="small"><a href={pathFor('guide.fakeflac', locale)}>{t('guide.fakeLink')}</a></p>
       <p class="small"><a href={pathFor('science.provenanceV2', locale)}>{t('science.provenanceCard')}</a></p>
     </section>
   );

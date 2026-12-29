@@ -11,7 +11,7 @@ export type Picture =
   /** Lanes of low/high pairs per column, -1..1. `span` is the part of the sound a lane shows, 0..1. */
   | { kind: 'wave'; cols: number; lanes: Float32Array[]; span: [number, number] };
 
-interface View { lo: number; hi: number; log: boolean; fft: number; range: number; own?: true }
+export interface View { lo: number; hi: number; log: boolean; fft: number; range: number; own?: true }
 const VIEWS: Partial<Record<TrickId, View>> = {
   clicks: { lo: 90, hi: 4000, log: true, fft: 2048, range: 40 },
   hole: { lo: 350, hi: 2900, log: true, fft: 2048, range: 26 },
@@ -24,21 +24,22 @@ const VIEWS: Partial<Record<TrickId, View>> = {
 };
 const COLS = 600, ROWS = 240;
 
-function spectrum(x: Float32Array, { lo, hi, log, fft }: View): Float32Array {
-  const out = new Float32Array(COLS * ROWS), re = new Float64Array(fft), im = new Float64Array(fft);
+/** Level in dB per cell, row 0 at the top (highest frequency). */
+export function spectrum(x: Float32Array, { lo, hi, log, fft }: Omit<View, 'range'>, rate = FS, cols = COLS, rows = ROWS): Float32Array {
+  const out = new Float32Array(cols * rows), re = new Float64Array(fft), im = new Float64Array(fft);
   const plan = fftPlan(fft), power = new Float64Array(fft / 2 + 1), hann = Float64Array.from(re, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / fft));
-  const edges = Float64Array.from({ length: ROWS + 1 }, (_, r) => { const f = 1 - r / ROWS; return (log ? lo * (hi / lo) ** f : lo + f * (hi - lo)) * fft / FS; });
-  for (let c = 0; c < COLS; c++) {
-    const start = Math.round((c + 0.5) / COLS * x.length - fft / 2);
+  const edges = Float64Array.from({ length: rows + 1 }, (_, r) => { const f = 1 - r / rows; return (log ? lo * (hi / lo) ** f : lo + f * (hi - lo)) * fft / rate; });
+  for (let c = 0; c < cols; c++) {
+    const start = Math.round((c + 0.5) / cols * x.length - fft / 2);
     im.fill(0);
     for (let i = 0; i < fft; i++) re[plan.reverse[i]] = (x[start + i] ?? 0) * hann[i];
     fftRadix2(re, im, plan, false);
     for (let k = 0; k < power.length; k++) power[k] = re[k] * re[k] + im[k] * im[k];
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < rows; r++) {
       const at = (edges[r] + edges[r + 1]) / 2, k = Math.floor(at);
       let p = power[k] + (at - k) * (power[k + 1] - power[k]);
       for (let j = Math.ceil(edges[r + 1]); j <= edges[r]; j++) p = Math.max(p, power[j]);
-      out[r * COLS + c] = 10 * Math.log10(p + 1e-12);
+      out[r * cols + c] = 10 * Math.log10(p + 1e-12);
     }
   }
   return out;

@@ -188,7 +188,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
           <textarea rows={3} readOnly value={share()} ref={(element) => { element?.focus(); element?.select(); }} />
         </label>}
         <p class="small note" data-daily-tomorrow>{t('dailyTomorrow')}</p>
-        <ShareCard locale={locale} data={{ game: t('dailyTitle'), kind: 'practice', score: finalScore ?? 0, total: DURATIONS.length, at: saved?.at ?? doneAt.current, line: resultLine }} />
+        <ShareCard locale={locale} data={{ game: t('dailyTitle'), kind: 'practice', key: 'daily', score: finalScore ?? 0, total: DURATIONS.length, at: saved?.at ?? doneAt.current, line: resultLine }} />
       </div> : <div class="daily__bands" role="group" aria-label={t('dailyQuestion')}>
         {BANDS.map(({ id }, i) => <button type="button" key={id} class="btn daily__band" data-band={id} data-missed={choices.includes(id) ? '' : undefined}
           disabled={!!playing || lastHeard !== attempt || choices.includes(id)} onClick={() => guess(id)}>

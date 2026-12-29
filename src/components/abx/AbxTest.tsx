@@ -245,7 +245,9 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     return () => root.removeAttribute('data-abx-trial');
   }, [phase]);
   // Each trial is a new heading element, so focusing it announces the new number even if the old one had focus.
-  useEffect(() => { heading.current?.focus(); }, [phase, trialIndex]);
+  // Not on arrival: that would move a short screen past the title before anyone has touched the page.
+  const arrived = useRef(false);
+  useEffect(() => { if (arrived.current) heading.current?.focus(); arrived.current = true; }, [phase, trialIndex]);
 
   const clip = clips.find((c) => c.id === clipId);
 

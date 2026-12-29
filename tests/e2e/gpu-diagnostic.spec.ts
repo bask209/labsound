@@ -38,6 +38,7 @@ for (const copy of locales) {
     });
 
     await page.goto(copy.quality);
+    await page.waitForLoadState('networkidle'); // WebKit reports a download cancelled by leaving the page as a page error
     await page.getByRole('link', { name: copy.title }).click();
     await expect(page).toHaveURL(new RegExp(`${copy.diagnostic}/?$`));
     await expect(page.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();

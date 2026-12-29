@@ -6,7 +6,9 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
-import { translate } from '../../lib/i18n';
+import { pathFor, translate } from '../../lib/i18n';
+import { GAMES } from '../../lib/games-meta';
+import type { Mark } from '../games/round';
 
 export interface CardData {
   /** Display name of the game or test (already translated). */
@@ -18,10 +20,55 @@ export interface CardData {
   at: string;
   /** A finished sentence shown in place of the score, for results that are not "n out of total" (the daily puzzle). */
   line?: string;
+  /** Which game this is, for its colour and its link. */
+  key?: string;
+  /** The run, round by round. */
+  marks?: Mark[];
 }
 
-const SIZE = 1080;
-const FONT = '"Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+const SIZE = 1080, PAD = 76;
+const INK = '#1A0B47', PAPER = '#FFFFFF';
+const DISPLAY = '"Unbounded Variable", "Unbounded", system-ui, sans-serif', TEXT = '"Onest Variable", "Onest", system-ui, sans-serif';
+/** The colour each game has on its own page. A blind test wears the lemon of the ABX button. */
+const COLOURS: Record<string, string> = { lilac: '#C9B6FF', pink: '#FF3D8B', sky: '#38A8FF', mint: '#14E0B0', tangerine: '#FF7A1A' };
+/** Beyond this many rounds, separate spots get too small to read: a bar shows the share instead. */
+const MAX_SPOTS = 10;
+
+function lines(g: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const out: string[] = [];
+  let current = '';
+  for (const word of text.split(' ')) {
+    const attempt = current ? `${current} ${word}` : word;
+    if (current && g.measureText(attempt).width > maxWidth) { out.push(current); current = word; } else current = attempt;
+  }
+  return [...out, current];
+}
+/** Draws text from its top edge, as large as fits in `rows` lines. Returns the bottom edge. */
+function block(g: CanvasRenderingContext2D, text: string, y: number, size: number, rows: number): number {
+  const width = SIZE - PAD * 2;
+  let wrapped: string[] = [];
+  for (; size > 40; size -= 4) {
+    g.font = `800 ${size}px ${DISPLAY}`;
+    wrapped = lines(g, text, width);
+    if (wrapped.length <= rows && wrapped.every((line) => g.measureText(line).width <= width)) break;
+  }
+  wrapped.forEach((line, i) => g.fillText(line, PAD, y + size * (0.82 + i * 1.04), width));
+  return y + size * wrapped.length * 1.04;
+}
+
+function mark(g: CanvasRenderingContext2D, x: number, y: number, r: number, state: Mark | 'open', back: string) {
+  g.lineWidth = 7; g.strokeStyle = INK; g.fillStyle = INK;
+  g.beginPath(); g.arc(x, y, r - 3.5, 0, Math.PI * 2);
+  if (state === 'hit') g.fill(); else g.stroke();
+  const s = r * 0.4;
+  g.lineWidth = Math.max(7, r * 0.2); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = state === 'hit' ? back : INK;
+  g.beginPath();
+  if (state === 'hit') { g.moveTo(x - s, y + s * 0.1); g.lineTo(x - s * 0.25, y + s * 0.8); g.lineTo(x + s * 1.05, y - s * 0.75); }
+  if (state === 'miss') { g.moveTo(x - s, y - s); g.lineTo(x + s, y + s); g.moveTo(x + s, y - s); g.lineTo(x - s, y + s); }
+  if (state === 'half') { g.moveTo(x - s, y); g.lineTo(x + s, y); }
+  g.stroke();
+}
 
 /** Draw the card into a canvas. Pure drawing, no DOM reads beyond the canvas itself. */
 export function drawCard(canvas: HTMLCanvasElement, data: CardData, locale: Locale): boolean {
@@ -29,68 +76,51 @@ export function drawCard(canvas: HTMLCanvasElement, data: CardData, locale: Loca
   const g = canvas.getContext('2d');
   if (!g) return false;
   canvas.width = SIZE; canvas.height = SIZE;
-  // Ultraviolet night background with a soft glow, then a ring that fills with the score.
-  const bg = g.createLinearGradient(0, 0, SIZE, SIZE);
-  bg.addColorStop(0, '#1A0F4A'); bg.addColorStop(1, '#0B0624');
-  g.fillStyle = bg; g.fillRect(0, 0, SIZE, SIZE);
-  const glow = g.createRadialGradient(SIZE / 2, 520, 40, SIZE / 2, 520, 520);
-  glow.addColorStop(0, 'rgba(120, 90, 255, .45)'); glow.addColorStop(1, 'rgba(120, 90, 255, 0)');
-  g.fillStyle = glow; g.fillRect(0, 0, SIZE, SIZE);
-  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const back = COLOURS[GAMES.find((game) => game.key === data.key)?.color ?? ''] ?? '#FFE14D';
+  g.fillStyle = back; g.fillRect(0, 0, SIZE, SIZE);
+  g.textBaseline = 'alphabetic';
 
-  g.fillStyle = '#CFC6F5'; g.font = `600 40px ${FONT}`;
-  g.fillText((data.kind === 'blind' ? t('blind') : t('practice')).toUpperCase(), SIZE / 2, 150);
-  g.fillStyle = '#FFFFFF'; g.font = `700 68px ${FONT}`;
-  fitText(g, data.game, SIZE / 2, 240, SIZE - 160);
+  // The LabSound mark: pink over ultraviolet, split by a wave.
+  g.save();
+  g.translate(PAD, PAD - 8); g.scale(2.1, 2.1);
+  g.fillStyle = PAPER; g.beginPath(); g.arc(16, 16, 16, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(16, 16, 15, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#FF3D8B'; g.fillRect(0, 0, 32, 32);
+  g.fillStyle = '#5B2EFF'; g.fill(new Path2D('M0 0H32V16C28 16 26 8.5 22 8.5S16 23.5 10 23.5 4 16 0 16Z'));
+  g.restore();
+  g.fillStyle = INK;
+  g.font = `800 42px ${DISPLAY}`; g.fillText(t('mark'), PAD + 86, PAD + 41);
+  g.textAlign = 'right';
+  g.font = `650 36px ${TEXT}`; g.fillText(t(data.kind === 'blind' ? 'blind' : 'practice'), SIZE - PAD, PAD + 38);
+  g.textAlign = 'left';
 
-  const cx = SIZE / 2, cy = 560, r = 230, lw = 36;
-  g.lineWidth = lw; g.lineCap = 'round';
-  g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-  const frac = data.total > 0 ? Math.max(0, Math.min(1, data.score / data.total)) : 0;
-  if (frac > 0 && !data.line) {
-    g.strokeStyle = '#4BE3B5'; g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); g.stroke();
+  let y = block(g, data.game, 214, 96, 2) + 50;
+  if (data.line) y = block(g, data.line, y, 84, 3) + 40;
+  else {
+    g.font = `800 270px ${DISPLAY}`;
+    const score = String(data.score), wide = g.measureText(score).width;
+    g.fillText(score, PAD - 10, y + 205);
+    g.font = `800 62px ${DISPLAY}`;
+    g.fillText(t('outOf', { total: data.total }), PAD + wide + 22, y + 205, SIZE - PAD * 2 - wide - 22);
+    y += 262;
   }
-  if (data.line) {
-    wrapText(g, data.line, cx, cy, 2 * r - 90, 76);
-  } else {
-    g.fillStyle = '#FFFFFF'; g.font = `800 190px ${FONT}`;
-    g.fillText(String(data.score), cx, cy + 50);
-    g.fillStyle = '#CFC6F5'; g.font = `600 44px ${FONT}`;
-    g.fillText(t('outOf', { total: data.total }), cx, cy + 120);
+
+  const marks = data.marks;
+  if (marks && marks.length <= MAX_SPOTS) {
+    const r = Math.min(52, (SIZE - PAD * 2) / marks.length / 2 - 8);
+    marks.forEach((state, i) => mark(g, PAD + r + i * (r * 2 + 16), y + r, r, state, back));
+  } else if (!data.line) {
+    // Round-ended strokes rather than roundRect, which older Safari versions do not have.
+    const share = data.total > 0 ? Math.max(0, Math.min(1, data.score / data.total)) : 0, from = PAD + 30, to = SIZE - PAD - 30;
+    const bar = (end: number, thick: number, colour: string) => { g.lineCap = 'round'; g.lineWidth = thick; g.strokeStyle = colour; g.beginPath(); g.moveTo(from, y + 30); g.lineTo(end, y + 30); g.stroke(); };
+    bar(to, 60, INK); bar(to, 48, back);
+    if (share > 0) bar(from + (to - from) * share, 60, INK);
   }
 
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(data.at));
-  g.fillStyle = '#CFC6F5'; g.font = `500 40px ${FONT}`;
-  g.fillText(date, SIZE / 2, 910);
-  g.fillStyle = '#FFFFFF'; g.font = `800 52px ${FONT}`;
-  g.fillText(t('mark'), SIZE / 2, 990);
-  g.fillStyle = '#ABA0DA'; g.font = `500 30px ${FONT}`;
-  g.fillText(t('site'), SIZE / 2, 1035);
+  g.fillStyle = INK; g.font = `800 40px ${DISPLAY}`; g.fillText(t('site'), PAD, SIZE - PAD);
+  g.textAlign = 'right'; g.font = `600 36px ${TEXT}`; g.fillText(date, SIZE - PAD, SIZE - PAD);
   return true;
-}
-
-/** The sentence in white, centred on (x, y), broken into lines that fit the width. */
-function wrapText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
-  g.fillStyle = '#FFFFFF'; g.font = `700 60px ${FONT}`;
-  const lines: string[] = [];
-  let current = '';
-  for (const word of text.split(' ')) {
-    const attempt = current ? `${current} ${word}` : word;
-    if (current && g.measureText(attempt).width > maxWidth) { lines.push(current); current = word; } else current = attempt;
-  }
-  lines.push(current);
-  const top = y - ((lines.length - 1) * lineHeight) / 2 + 20;
-  lines.forEach((line, i) => g.fillText(line, x, top + i * lineHeight, maxWidth));
-}
-
-function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number) {
-  let size = 68;
-  while (size > 30) {
-    g.font = `700 ${size}px ${FONT}`;
-    if (g.measureText(text).width <= maxWidth) break;
-    size -= 4;
-  }
-  g.fillText(text, x, y, maxWidth);
 }
 
 const toBlob = (canvas: HTMLCanvasElement) => new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
@@ -113,6 +143,9 @@ export default function ShareCard({ locale, data, label }: { locale: Locale; dat
     if (!open || !canvas.current) return;
     const ok = drawCard(canvas.current, data, locale);
     setFailed(!ok);
+    // The page's own fonts are normally ready by now; if not, draw once more when they are.
+    void Promise.all([document.fonts.load(`800 96px ${DISPLAY}`), document.fonts.load(`600 36px ${TEXT}`)])
+      .then(() => { if (canvas.current) drawCard(canvas.current, data, locale); }).catch(() => {});
     if (ok) void toBlob(canvas.current).then((b) => setCanShare(!!b && canShareFiles(new File([b], fileName, { type: 'image/png' }))));
     first.current?.focus();
   }, [open, data.game, data.kind, data.score, data.total, data.at, data.line, locale]);
@@ -130,7 +163,7 @@ export default function ShareCard({ locale, data, label }: { locale: Locale; dat
     if (!canvas.current) return;
     const blob = await toBlob(canvas.current);
     if (!blob) { setFailed(true); return; }
-    try { await navigator.share({ files: [new File([blob], fileName, { type: 'image/png' })], text: t('shareText') }); }
+    try { await navigator.share({ files: [new File([blob], fileName, { type: 'image/png' })], text: t('shareText'), url: new URL(pathFor(GAMES.find((game) => game.key === data.key)?.id ?? 'challenge.abx', locale), location.origin).href }); }
     catch { /* cancelled by the visitor or not allowed: nothing to do */ }
   };
   const close = () => { setOpen(false); queueMicrotask(() => opener.current?.focus()); };

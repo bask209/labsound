@@ -20,4 +20,9 @@ const crumbs = [{ href: pathFor('challenges', locale), label: d.challenges.title
 <style>
   .abx-head { padding-block: var(--s-7) var(--s-5); }
   .abx-head h1 { font-size: var(--step-4); }
+  @media (max-height: 480px) and (orientation: landscape) {
+    .abx-head { padding-block: var(--s-3) var(--s-2); }
+    .abx-head h1 { font-size: clamp(1.6rem, 9vh, 2.4rem); }
+    .abx-head .lede { font-size: var(--step-0); margin-block: var(--s-2) 0; }
+  }
 </style>

@@ -15,7 +15,7 @@ import { CUTS, dealKinds, dealSuspects, fits, FULL_RANGE, NEARLY_FULL, SUSPECTS,
 import { CONNECTION, failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { drawClip, rnd, shuffle } from './random';
-import { RoundError, useClips, useStep, Verdict } from './round';
+import { markOf, Pips, RoundError, useClips, useStep, Verdict, type Mark } from './round';
 
 const LABEL: Record<string, string> = { 'mp3-128': 'MP3 128 kbps', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'vorbis-q3': 'Vorbis q3' };
 const ROUNDS = 5;
@@ -38,6 +38,7 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
   const [current, setCurrent] = useState<Case | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(0);
+  const [marks, setMarks] = useState<Mark[]>([]);
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState('');
   const kinds = useRef<boolean[]>([]);
@@ -69,8 +70,8 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
     }
     setErr(problem); setState('failed');
   }
-  const start = () => { kinds.current = dealKinds(); lineup.current = shuffle(SUSPECTS); setRound(0); setScore(0); void prepare(0); };
-  const pick = (o: string) => { if (state !== 'case') return; setPicked(o); if (o === current?.answer) setScore((s) => s + 1); setState('feedback'); };
+  const start = () => { kinds.current = dealKinds(); lineup.current = shuffle(SUSPECTS); setRound(0); setScore(0); setMarks([]); void prepare(0); };
+  const pick = (o: string) => { if (state !== 'case') return; setPicked(o); setMarks([...marks, markOf(o === current?.answer)]); if (o === current?.answer) setScore((s) => s + 1); setState('feedback'); };
   const next = () => {
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(round + 1); }
     else {
@@ -112,6 +113,7 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
       {(state === 'case' || state === 'feedback') && current && (
         <>
           <h2 class="game__round" data-step={state === 'case' ? 'round' : undefined} tabIndex={-1}>{t('cdet.case', { n: round + 1, total: ROUNDS })} · {t(`samples.${current.clip}`)}</h2>
+          <Pips locale={locale} marks={marks} total={ROUNDS} />
           <figure class="cdet__fig">
             <canvas ref={cv} class="ff__plot" role="img" aria-label={t('cdet.chartLabel', { e: kHz(current.mystery.edge), m: kHz(current.master.edge) })} />
             <figcaption class="small">
@@ -137,7 +139,7 @@ export default function CodecDetective({ locale }: { locale: Locale }) {
           {state === 'case' && <p class="small note">{t('cdet.ranges')}</p>}
         </>
       )}
-      {state === 'done' && result && <PracticeResult locale={locale} game="detective" score={score} total={ROUNDS} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="detective" score={score} total={ROUNDS} result={result} marks={marks}
         meaning={t('engGames.meaningDetective')} room={{ id: 'exhibit.lossy', label: t('cdet.toRoom') }} onAgain={start}>
         <p>{t('cdet.explain')}</p>
       </PracticeResult>}

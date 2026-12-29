@@ -10,7 +10,7 @@ const PAIRS: [string, string][] = [
   ['/en/audio-quality', '/es/calidad-de-audio'], ['/en/open-science', '/es/ciencia-abierta'], ['/en/glossary', '/es/glosario'],
   ['/en/privacy', '/es/privacidad'], ['/en/museum/fourier', '/es/museo/fourier'],
   ['/en/museum/frequency-universe', '/es/museo/universo-de-frecuencias'], ['/en/museum/lossy', '/es/museo/con-perdida'],
-  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/sound-of-the-day', '/es/retos/sonido-del-dia'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
+  ['/en/challenges/abx', '/es/retos/abx'], ['/en/guides', '/es/guias'], ['/en/guides/flac-vs-mp3', '/es/guias/flac-vs-mp3'], ['/en/guides/hi-res-vs-cd', '/es/guias/alta-resolucion-vs-cd'], ['/en/guides/what-is-lufs', '/es/guias/que-son-los-lufs'], ['/en/guides/fake-flac', '/es/guias/flac-falso'], ['/en/guides/blind-abx-test', '/es/guias/prueba-abx-a-ciegas'], ['/en/guides/what-is-a-spectrogram', '/es/guias/que-es-un-espectrograma'], ['/en/challenges/guess-the-codec', '/es/retos/adivina-el-codec'], ['/en/challenges/frequency-hunter', '/es/retos/cazador-de-frecuencias'], ['/en/challenges/audio-memory', '/es/retos/memoria-auditiva'], ['/en/challenges/volume-illusion', '/es/retos/ilusion-de-volumen'], ['/en/challenges/stereo-detective', '/es/retos/detective-estereo'], ['/en/challenges/beyond-cd', '/es/retos/mas-alla-del-cd'], ['/en/challenges/codec-detective', '/es/retos/detective-de-codecs'], ['/en/challenges/sound-of-the-day', '/es/retos/sonido-del-dia'], ['/en/challenges/spot-the-compressed', '/es/retos/encuentra-la-comprimida'], ['/en/museum/waves', '/es/museo/ondas'], ['/en/museum/digital-microscope', '/es/museo/microscopio-digital'], ['/en/museum/stereo', '/es/museo/estereo'], ['/en/museum/lossless', '/es/museo/sin-perdida'], ['/en/museum/perception', '/es/museo/percepcion'], ['/en/your-hearing', '/es/tu-audicion'], ['/en/museum/hardware', '/es/museo/equipos'], ['/en/museum/loudness-illusion', '/es/museo/ilusion-de-sonoridad'], ['/en/my-results', '/es/mis-resultados'],
 ];
 
 /**
@@ -957,6 +957,8 @@ test('connected journey: Lossy room pair opens preloaded in the Audio Lab (no UR
   await page.goto('/en/museum/lossy');
   await page.locator('.lc').scrollIntoViewIfNeeded();
   await page.locator('.lc select').nth(1).selectOption('opus-64');
+  // The link hands over the pair being heard, which stays the previous one until the new format has loaded.
+  await expect(page.locator('.lc [data-abx-preset]')).toHaveAttribute('data-abx-preset', /\|opus-64$/, { timeout: 30_000 });
   await page.getByRole('link', { name: 'Analyze this pair in the Audio Lab' }).click();
   await expect(page).toHaveURL(/\/en\/lab$/);
   await expect(page.locator('#ex-b')).toHaveValue('opus-64');
@@ -1387,8 +1389,9 @@ test.describe('docked player on a phone', () => {
     await page.goto('/es/museo/universo-de-frecuencias');
     await page.locator('.fu').scrollIntoViewIfNeeded(); // the exhibit hydrates when visible
     const play = page.locator('.clip-player__play').first();
-    await play.scrollIntoViewIfNeeded();
     await page.locator('.sx__stage').waitFor(); // the explorer (the precise 2D view now mounts on demand)
+    await page.waitForFunction(() => !document.querySelector('.fu')?.closest('astro-island')?.hasAttribute('ssr')); // before this the button can still be replaced
+    await play.scrollIntoViewIfNeeded();
     await play.click();
     await expect(page.locator('.clip-dock')).toHaveCount(0); // player in view: no dock
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

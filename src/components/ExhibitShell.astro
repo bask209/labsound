@@ -15,6 +15,7 @@ import '../styles/math.css';
 import { dict, pathFor, EXHIBIT_ORDER, LIVE_ROUTES, ROOM_KEY } from '../lib/i18n';
 import { roomPlace } from '../lib/atlas';
 import type { ExhibitId } from '../lib/i18n/routes';
+import { GUIDES } from '../content/guides';
 
 interface Ref { label: string; href?: string }
 interface Props {
@@ -44,6 +45,12 @@ const related = p.related.filter((id) => id !== place?.prev && id !== place?.nex
   const key = ROOM_KEY[id] as keyof typeof d.museum.rooms;
   return { id, key, live: LIVE_ROUTES.has(id as RouteId), ...d.museum.rooms[key] };
 });
+// The practical guide that answers the question people bring to this room.
+const GUIDE: Partial<Record<ExhibitId, keyof typeof GUIDES>> = {
+  'exhibit.frequency': 'guide.spectrogram', 'exhibit.microscope': 'guide.hires', 'exhibit.dsd': 'guide.hires', 'exhibit.lossless': 'guide.fakeflac',
+  'exhibit.lossy': 'guide.flacmp3', 'exhibit.loudness': 'guide.lufs', 'exhibit.mastering': 'guide.lufs', 'exhibit.perception': 'guide.abx',
+};
+const guide = GUIDE[p.routeId];
 ---
 <Base locale={p.locale} routeId={p.routeId} title={p.metaTitle} description={p.metaDescription} room={p.room} crumbs={crumbs}>
   <script slot="head" type="application/ld+json" set:html={ld} />
@@ -86,6 +93,7 @@ const related = p.related.filter((id) => id !== place?.prev && id !== place?.nex
         <li data-room={r.key}>{r.live ? <a href={pathFor(r.id, p.locale)}><strong>{r.title}</strong><span>{r.question}</span></a>
           : <div><strong>{r.title}</strong><span>{r.question}</span><em>{d.nav.soon}</em></div>}</li>
       ))}
+      {guide && <li class="room-related__guide"><a href={pathFor(guide, p.locale)}><strong>{GUIDES[guide][p.locale].title}</strong><span>{d.guide.read}</span></a></li>}
     </ul>
   </nav>
   <script>import '../scripts/glossary-terms'; import '../scripts/depth-doc';</script>

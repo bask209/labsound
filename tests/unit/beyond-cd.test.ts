@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { makeCdVersion } from '../../src/components/games/BeyondCd';
+import { makeCdVersion } from '../../src/components/games/cdVersion';
 
 const tone = (f: number, a = 0.5, n = 48000) => Float32Array.from({ length: n }, (_, i) => a * Math.sin((2 * Math.PI * f * i) / 48000));
 const relDb = (ref: Float32Array, cd: Float32Array, from = 2000, to = ref.length - 2000) => {

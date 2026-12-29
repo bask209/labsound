@@ -6,6 +6,7 @@ import { pathFor, translate } from '../../lib/i18n';
 import ShareCard from '../engage/ShareCard';
 import { gameTitle } from './game-titles';
 import { nextGame } from './next-game';
+import { Pips, type Mark } from './round';
 import type { recordPractice } from '../../lib/engagement/practice';
 
 export type PracticeResultData = ReturnType<typeof recordPractice>;
@@ -21,10 +22,12 @@ interface Props {
   meaning?: string;
   room?: { id: RouteId; label: string };
   onAgain: () => void;
+  /** The run, round by round. */
+  marks?: Mark[];
   children?: ComponentChildren;
 }
 
-export default function PracticeResult({ locale, game, score, total, result, meaning, room, onAgain, children }: Props) {
+export default function PracticeResult({ locale, game, score, total, result, meaning, room, onAgain, marks, children }: Props) {
   const t = (key: string, values?: Record<string, string | number>) => translate(locale, `engGames.${key}`, values);
   const [at] = useState(() => new Date().toISOString());
   const [next] = useState(() => nextGame(game));
@@ -32,6 +35,7 @@ export default function PracticeResult({ locale, game, score, total, result, mea
   return (
     <div class="game__finish" data-step-view="">
       <h2 data-step="" tabIndex={-1}>{t('result', { score, total })}</h2>
+      {marks && <Pips locale={locale} marks={marks} total={marks.length} />}
       {result.saved && <p class={result.newBest ? 'game__best' : 'small note'}>
         {t(result.newBest ? 'personalBest' : 'saved')}
       </p>}
@@ -43,7 +47,7 @@ export default function PracticeResult({ locale, game, score, total, result, mea
         <a class="btn" data-next-game href={pathFor(next.id, locale)}>{t('nextGame', { game: gameTitle(locale, next.key) })}</a>
       </div>
       {room && <a class="game__room" href={pathFor(room.id, locale)}>{room.label}</a>}
-      <ShareCard locale={locale} data={{ game: gameTitle(locale, game), kind: 'practice', score, total, at }} />
+      <ShareCard locale={locale} data={{ game: gameTitle(locale, game), kind: 'practice', key: game, marks, score, total, at }} />
     </div>
   );
 }

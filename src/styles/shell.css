@@ -260,3 +260,8 @@ html[data-room] { --room-current: var(--room); }
 /* Section pages: one heading rhythm for all of them. */
 .page-head { padding-block: var(--s-7) var(--s-5); }
 @media (max-width: 560px) { .page-head { padding-block: var(--s-5) var(--s-4); } }
+@media (max-height: 480px) and (orientation: landscape) {
+  .page-head { padding-block: var(--s-3) var(--s-2); }
+  .page-head h1 { font-size: clamp(1.6rem, 9vh, 2.4rem); }
+  .page-head .lede { font-size: var(--step-0); margin-block: var(--s-2) 0; }
+}

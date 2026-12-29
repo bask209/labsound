@@ -163,6 +163,7 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .room-related { padding-top: var(--s-7); }
 .room-related ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s-3); }
 .room-related li > * { display: grid; gap: 4px; padding: var(--s-5); border-radius: var(--radius-panel); text-decoration: none; height: 100%; background: var(--room); color: var(--room-fg); }
+.room-related .room-related__guide > a { background: var(--lemon); color: #1A0B47; }
 .room-related li > div { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .room-related span { font-size: var(--step--1); opacity: .9; }
 .room-related strong { font: 700 var(--step-1)/1.15 var(--font-display); letter-spacing: -.03em; }
@@ -1250,6 +1251,19 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .game__finish { display: grid; gap: var(--s-3); justify-items: start; }
 .game__finish h2 { font: 800 var(--step-2)/1.12 var(--font-display); margin: 0; }
 .game__best { border-radius: var(--radius-panel); background: var(--mint); color: #1A0B47; padding: .4rem .75rem; font-weight: 750; }
+.game__pips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.game__pips > [data-mark] { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px solid var(--line-strong); color: #1A0B47; font: 800 .8rem/1 var(--font-text); }
+.game__pips > [data-mark='hit'] { background: var(--mint); border-color: var(--mint); }
+.game__pips > [data-mark='half'] { background: var(--lemon); border-color: var(--lemon); }
+.game__pips > [data-mark='miss'] { background: var(--coral); border-color: var(--coral); }
+.game__finish .game__pips > [data-mark] { width: 2.1rem; height: 2.1rem; font-size: 1.05rem; }
+.reveal { margin: 0; width: min(100%, 34rem); display: grid; gap: var(--s-2); }
+.reveal canvas { display: block; width: 100%; height: auto; border-radius: var(--radius-panel); }
+.reveal[data-kind='spectrum'] canvas { aspect-ratio: 16 / 5; }
+.reveal[data-stacked] canvas { aspect-ratio: 16 / 8; }
+.reveal[data-kind='scope'] { width: min(100%, 25rem); }
+.reveal[data-kind='scope'] canvas { border-radius: 0; }
+.reveal__names { display: grid; grid-template-columns: 1fr 1fr; gap: 2%; text-align: center; }
 .spot.game { max-width: 780px; padding: clamp(14px, 3vw, 28px); gap: var(--s-3); }
 .spot__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); width: min(100%, 34rem); }
 .spot__side { display: grid; gap: var(--s-2); }
