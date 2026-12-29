@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 // PW_PORT lets parallel worktrees test their own dist without reusing another checkout's server.
 const port = Number(process.env.PW_PORT ?? 47831);
-const siteFixtures = /(?:site|phase3-audio|spatial|a11y|lab-workspace|encode|gpu-diagnostic|loading|tricks|teachers|late-arrivals|reveal)\.spec\.ts$/;
+const siteFixtures = /(?:site|phase3-audio|spatial|a11y|lab-workspace|encode|gpu-diagnostic|loading|tricks|teachers|soundcheck|late-arrivals|reveal)\.spec\.ts$/;
 const headed3d = process.env.PW_HEADED_3D === '1';
 export default defineConfig({
   testDir: 'tests/e2e',

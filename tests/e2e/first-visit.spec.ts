@@ -52,3 +52,11 @@ test('the blind test: letter shortcuts can be turned off, and stay off', async (
   await page.keyboard.press('a');
   await expect(padA).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('Audio Quality: the map of file sizes fills its column', async ({ page }) => {
+  await page.goto('/en/audio-quality');
+  const table = page.locator('.fm__table'), map = page.locator('.fm__map');
+  await table.scrollIntoViewIfNeeded();
+  await expect(map).toBeAttached();
+  expect((await map.boundingBox())!.width).toBeGreaterThan(600);
+});

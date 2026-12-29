@@ -66,7 +66,8 @@
 .fz__size-num { position: absolute; left: 8px; top: 50%; translate: 0 -50%; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap;
   background: color-mix(in srgb, var(--paper) 82%, transparent); padding: 1px 6px; border-radius: 6px; }
 .fm__table tr[data-on] th, .fm__table tr[data-on] td { background: color-mix(in srgb, var(--lemon) 35%, var(--paper)); }
-.fm__map { margin-bottom: var(--s-5); }
+/* A size container has no width of its own, so it must stretch in the start-aligned grid around it. */
+.fm__map { justify-self: stretch; margin-bottom: var(--s-5); }
 .fz__explain { background: var(--wall); border-radius: 14px; padding: var(--s-3); min-height: 4.5em; }
 @media (max-width: 560px) {
   .fz--lens { padding: var(--s-3); }

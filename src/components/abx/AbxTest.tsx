@@ -1117,7 +1117,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         ))}
       </fieldset>
       {monoRoute && <p class="note note--safety small" role="note">{t('abx.monoRoute')}</p>}
-      <p class="small note">{t('abx.checkNote')}</p>
+      <p class="small note">{t('abx.checkNote')} <a href={pathFor('soundCheck', locale)}>{t('common.testSetup')}</a></p>
       {err && <p class="error" role="alert">{errorText(err)}</p>}
       <div class="cluster abx-setup__go">
         <button type="button" class="btn" onClick={volumeTest} aria-pressed={playing} disabled={beginning}>{playing ? t('common.pause') : t('abx.volumeTest')}</button>

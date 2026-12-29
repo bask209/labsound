@@ -61,6 +61,7 @@ const en = {
     abxLabel: 'Take the blind ABX test',
     abxDesc: 'Can you really hear the difference? Find out blind.',
     more: 'More',
+    soundCheck: 'Headphone and speaker test',
     home: 'Home',
     guides: 'Guides',
     teachers: 'For teachers',
@@ -137,6 +138,7 @@ const en = {
     stereoReadout: 'Frame {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
+    testSetup: 'Test your headphones or speakers',
     partMissing: 'Part of this page did not load. LabSound may have been updated, or the connection dropped.',
     reload: 'Reload the page',
     mutedReplay: 'Sound is muted. Unmute and play again.',

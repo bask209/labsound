@@ -62,6 +62,7 @@ const es: Dict = {
     abxLabel: 'Haz la prueba ABX a ciegas',
     abxDesc: '¿De verdad oyes la diferencia? Descúbrelo a ciegas.',
     more: 'Más',
+    soundCheck: 'Prueba de audífonos y parlantes',
     home: 'Inicio',
     guides: 'Guías',
     teachers: 'Para docentes',
@@ -138,6 +139,7 @@ const es: Dict = {
     stereoReadout: 'Trama {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
+    testSetup: 'Prueba tus audífonos o parlantes',
     partMissing: 'Una parte de esta página no se cargó. Puede que LabSound se haya actualizado o que se perdiera la conexión.',
     reload: 'Recargar la página',
     mutedReplay: 'El sonido está silenciado. Actívalo y vuelve a reproducirlo.',

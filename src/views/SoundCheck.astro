@@ -1,0 +1,17 @@
+---
+import type { Locale } from '../contracts';
+import Base from '../layouts/Base.astro';
+import SoundCheck from '../components/soundcheck/SoundCheck';
+import { CHECK_TEXT } from '../content/soundcheck';
+import '../styles/soundcheck.css';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = CHECK_TEXT[locale];
+---
+<Base locale={locale} routeId="soundCheck" title={t.metaTitle} description={t.description} room="challenges">
+  <SoundCheck client:load locale={locale} />
+  <section class="wrap sc-help" aria-labelledby="sc-help">
+    <h2 id="sc-help">{t.help.title}</h2>
+    <div>{t.help.items.map(({ h, p }) => <article><h3>{h}</h3><p>{p}</p></article>)}</div>
+  </section>
+</Base>

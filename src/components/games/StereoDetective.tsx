@@ -6,7 +6,7 @@
  */
 import { useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
-import { formatNumber, translate } from '../../lib/i18n';
+import { formatNumber, pathFor, translate } from '../../lib/i18n';
 import { loadVariant, forStereoScoring } from '../../lib/state/library';
 import { recordPractice } from '../../lib/engagement/practice';
 import { failureCode } from './failure';
@@ -131,7 +131,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
         room={{ id: 'exhibit.stereo', label: t('sdet.toRoom') }} onAgain={start}>
         <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
       </PracticeResult>}
-      <p class="small note">{t('sdet.note')}</p>
+      <p class="small note">{t('sdet.note')} <a href={pathFor('soundCheck', locale)}>{t('common.testSetup')}</a></p>
     </section>
   );
 }
