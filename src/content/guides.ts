@@ -163,7 +163,7 @@ export const GUIDES: Record<'guide.flacmp3' | 'guide.hires' | 'guide.lufs' | 'gu
         { h: 'Reading the result', p: ['The p-value is the probability of scoring at least as well by pure guessing: with 20 trials, 15 correct gives p ≈ 0.021 and 14 correct gives p ≈ 0.058. It is not the probability that you were guessing. A non-significant result does not prove the versions sound identical, and repeating tests until one “passes” inflates false positives.'] },
         { h: 'A null test keeps everyone honest', p: ['LabSound can run a test where A and B are bit-identical. If you score clearly above chance there, something other than the audio is leaking the answer. Expect about 50 %.'] },
       ],
-      ctas: [{ route: 'challenge.abx', label: 'Start a blind ABX test' }, { route: 'results', label: 'Review your results' }],
+      ctas: [{ route: 'challenge.abx', label: 'Start a blind ABX test' }, { route: 'soundCheck', label: 'Check your headphones first' }, { route: 'results', label: 'Review your results' }],
     },
     es: {
       slug: 'prueba-abx-a-ciegas', title: 'Cómo funciona una prueba de escucha ABX a ciegas',
@@ -175,7 +175,7 @@ export const GUIDES: Record<'guide.flacmp3' | 'guide.hires' | 'guide.lufs' | 'gu
         { h: 'Cómo leer el resultado', p: ['El valor p es la probabilidad de obtener al menos ese puntaje adivinando: con 20 ensayos, 15 aciertos dan p ≈ 0,021 y 14 aciertos dan p ≈ 0,058. No es la probabilidad de que hayas adivinado. Un resultado no significativo no prueba que las versiones suenen idénticas, y repetir pruebas hasta que una «salga bien» aumenta los falsos positivos.'] },
         { h: 'Una prueba nula mantiene la honestidad', p: ['LabSound puede hacer una prueba en la que A y B son idénticas bit a bit. Si ahí aciertas claramente por encima del azar, algo distinto del audio está revelando la respuesta. Lo esperable es alrededor del 50 %.'] },
       ],
-      ctas: [{ route: 'challenge.abx', label: 'Empezar una prueba ABX a ciegas' }, { route: 'results', label: 'Revisar tus resultados' }],
+      ctas: [{ route: 'challenge.abx', label: 'Empezar una prueba ABX a ciegas' }, { route: 'soundCheck', label: 'Prueba antes tus audífonos' }, { route: 'results', label: 'Revisar tus resultados' }],
     },
   },
   'guide.spectrogram': {

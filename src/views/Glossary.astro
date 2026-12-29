@@ -1,7 +1,7 @@
 ---
 import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
-import { dict } from '../lib/i18n';
+import { dict, pathFor } from '../lib/i18n';
 import { GLOSSARY } from '../content/glossary';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
@@ -18,6 +18,7 @@ const termOf = (id: string) => GLOSSARY.find((g) => g.id === id)?.[locale].term 
         <dt>{g[locale].term}</dt>
         <dd>
           <p>{g[locale].def}</p>
+          {g.hear && <p class="small"><a href={pathFor(g.hear.route, locale)}>{g.hear[locale]}</a></p>}
           {g.see && <p class="small">{d.glossaryPage.see}: {g.see.map((s, i) => <>{i > 0 && ', '}<a href={`#${s}`}>{termOf(s)}</a></>)}</p>}
         </dd>
       </div>

@@ -4,6 +4,7 @@ import Base from '../layouts/Base.astro';
 import TrickDoor from '../components/tricks/TrickDoor.astro';
 import QuickCompare from '../components/engage/QuickCompare';
 import DailyChip from '../components/games/DailyChip.astro';
+import { CHECK_TEXT } from '../content/soundcheck';
 import { GAMES } from '../lib/games-meta';
 import { gameTitle } from '../components/games/game-titles';
 import { dict, pathFor } from '../lib/i18n';
@@ -64,6 +65,9 @@ const bestTpl = nv.hub.best;
 
     <div class="formal-wrap">
       <p class="formal-kicker">{nv.hub.formalKicker}</p>
+      <a class="hearing-link check-link" href={pathFor('soundCheck', locale)} data-check-door>
+        <strong>{CHECK_TEXT[locale].door.title}</strong><span>{CHECK_TEXT[locale].door.body}</span>
+      </a>
       <a class="formal" href={pathFor('challenge.abx', locale)}>
         <span class="formal__glyph" aria-hidden="true"><b>A</b><b>B</b><b>X</b></span>
         <span class="formal__body"><h2>{d.challenges.abxTitle}</h2><p>{d.challenges.abxBody}</p><span class="btn btn--ink">{d.challenges.start}</span></span>
@@ -86,6 +90,7 @@ const bestTpl = nv.hub.best;
   .formal-wrap { margin-top: var(--s-8); }
   .formal-kicker { margin: 0 0 var(--s-3); font-weight: 700; color: var(--ink-2); }
   .hearing-link { display: grid; grid-template-columns: minmax(0, 14ch) 1fr; gap: var(--s-2) var(--s-5); align-items: center; margin-top: clamp(10px, 1.4vw, 18px); padding: clamp(18px, 2vw, 26px) clamp(24px, 4vw, 48px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; }
+  .check-link { grid-template-columns: minmax(0, 20ch) 1fr; margin: 0 0 clamp(10px, 1.4vw, 18px); background: var(--sky); color: #1A0B47; }
   .hearing-link strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; }
   .hearing-link span { font-weight: 500; }
   .formal .btn--ink { --btn-bg: #1A0B47; --btn-fg: #fff; --btn-bd: #1A0B47; }
@@ -132,7 +137,7 @@ const bestTpl = nv.hub.best;
     .games__body, .games__learn, .games__go { display: none; }
     .games__best { min-block-size: 2.9em; }
     .games__short { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
-    .hearing-link { grid-template-columns: 1fr; }
+    .hearing-link, .check-link { grid-template-columns: 1fr; }
     .formal { grid-template-columns: 1fr; gap: var(--s-4); }
   }
 </style>

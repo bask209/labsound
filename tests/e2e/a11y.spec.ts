@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { wavPair } from './audio-harness/wav-pair';
 
 const ROUTES = ['/en', '/es', '/en/museum', '/es/museo/fourier', '/en/museum/waves', '/en/museum/digital-microscope', '/es/museo/microscopio-digital', '/en/museum/stereo', '/es/museo/estereo', '/en/museum/lossless', '/es/museo/sin-perdida', '/es/museo/percepcion', '/es/museo/equipos', '/es/museo/ilusion-de-sonoridad', '/es/museo/universo-de-frecuencias',
-  '/en/museum/lossy', '/en/museum/dsd', '/es/museo/dsd', '/en/museum/mastering', '/es/museo/masterizacion', '/es/retos/abx', '/en/lab', '/es/calidad-de-audio', '/es/retos', '/en/challenges/ear-tricks', '/en/challenges/guess-the-codec', '/es/retos/memoria-auditiva', '/en/challenges/frequency-hunter', '/es/laboratorio', '/en/my-results', '/es/glosario', '/en/open-science', '/en/guides', '/en/guides/hi-res-vs-cd', '/es/guias/que-son-los-lufs', '/en/guides/fake-flac', '/es/guias/flac-vs-mp3', '/'];
+  '/en/museum/lossy', '/en/museum/dsd', '/es/museo/dsd', '/en/museum/mastering', '/es/museo/masterizacion', '/es/retos/abx', '/en/lab', '/es/calidad-de-audio', '/es/retos', '/en/challenges/ear-tricks', '/en/headphone-speaker-test', '/es/prueba-audifonos-altavoces', '/en/your-hearing', '/en/challenges/guess-the-codec', '/es/retos/memoria-auditiva', '/en/challenges/frequency-hunter', '/es/laboratorio', '/en/my-results', '/es/glosario', '/en/open-science', '/en/guides', '/en/guides/hi-res-vs-cd', '/es/guias/que-son-los-lufs', '/en/guides/fake-flac', '/es/guias/flac-vs-mp3', '/'];
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const route of ROUTES) {
