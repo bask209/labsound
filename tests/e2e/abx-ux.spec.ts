@@ -370,3 +370,84 @@ test('audio in a second tab pauses the current ABX trial without changing it', a
   await a.click();
   await expect(a).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('a failed ABX replacement disables preparation until a new file decodes', async ({ page }) => {
+  const [a, b] = wavPair();
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  const prepare = page.getByRole('button', { name: 'Load and check' });
+  const file = (name: string, buffer: Buffer) => ({ name, mimeType: 'audio/wav', buffer });
+  await page.getByLabel('File for A').setInputFiles(file('a.wav', a));
+  const pickB = page.getByLabel('File for B');
+  await pickB.setInputFiles(file('old-b.wav', b));
+  await expect(prepare).toBeEnabled();
+  await pickB.setInputFiles(file('broken.wav', Buffer.from('broken')));
+  await expect(page.getByText('This file type is unsupported.', { exact: false })).toBeVisible();
+  await expect(prepare).toBeDisabled();
+  await expect(page.locator('.abx__fname')).not.toContainText('old-b.wav');
+  await pickB.setInputFiles(file('new-b.wav', b));
+  await expect(prepare).toBeEnabled();
+});
+
+test('a null-test cutoff flags investigation in setup', async ({ page }) => {
+  await page.goto('/en/challenges/abx');
+  await page.selectOption('#abx-var', 'flac');
+  await expect(page.locator('.abx-trials__hint')).toHaveText('A and B are the same here. With 16 trials, 12 or more right would be a sign to check the setup.');
+  await page.selectOption('#abx-var', 'mp3-128');
+  await expect(page.locator('.abx-trials__hint')).toContainText('good evidence that you hear a difference');
+});
+
+test('cancelling a resume while acquiring ownership keeps the saved trial', async ({ page }) => {
+  const id = await startFileRun(page);
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Pause and leave' }).click();
+  const resume = page.getByRole('button', { name: 'Continue the test' });
+  await expect(resume).toBeEnabled();
+  await page.evaluate((id) => {
+    const request = navigator.locks.request.bind(navigator.locks);
+    const original = navigator.locks.request;
+    navigator.locks.request = ((name, options, callback) => {
+      if (name !== `labsound-abx-run:${id}`) return request(name, options, callback);
+      navigator.locks.request = original;
+      return request(name, options, async lock => {
+        await new Promise<void>(resolve => Object.assign(window, { releaseResume: resolve }));
+        return callback(lock);
+      });
+    }) as typeof navigator.locks.request;
+  }, id);
+  await resume.click();
+  await expect.poll(() => page.evaluate(() => 'releaseResume' in window)).toBe(true);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.evaluate(() => (window as unknown as { releaseResume: () => void }).releaseResume());
+  await expect.poll(() => page.evaluate(async (id) =>
+    (await navigator.locks.query()).held?.some(lock => lock.name === `labsound-abx-run:${id}`) ?? false, id)).toBe(false);
+  await expect(resume).toBeEnabled();
+  expect(await runRecord(page, id)).toMatchObject({ state: 'active' });
+  await resume.click();
+  await expect(page.getByRole('heading', { name: 'Trial 2 of 10' })).toBeVisible();
+});
+
+test('ABX retries worker startup and offers a manual reload after two failures', async ({ page }) => {
+  const [a, b] = wavPair();
+  await page.addInitScript(() => {
+    const Original = window.Worker;
+    let failures = 0;
+    window.Worker = class extends Original {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes('analysis.worker') && failures++ < 2) throw new Error('Worker startup failed');
+        super(url, options);
+      }
+    };
+  });
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  const reload = page.getByRole('button', { name: 'Reload', exact: true });
+  await page.getByLabel('File for A').setInputFiles({ name: 'a.wav', mimeType: 'audio/wav', buffer: a });
+  await expect(page.locator('.abx__fname')).toContainText('a.wav');
+  await expect(reload).toHaveCount(0);
+  await page.getByLabel('File for B').setInputFiles({ name: 'b.wav', mimeType: 'audio/wav', buffer: b });
+  await expect(reload).toBeVisible();
+  await expect(page.getByText('This page may be from an older version. If you reload, you’ll need to open your files again.')).toBeVisible();
+  await page.getByRole('button', { name: 'Load and check' }).click();
+  await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 30_000 });
+});

@@ -8,6 +8,7 @@ import { probeMp4Audio } from './probe-mp4';
 import { sniffContainer } from './sniff';
 import { decodeWavPack } from './wavpack';
 import { parseWav } from './wav';
+import { EXCERPT_MARGIN_SECONDS, EXCERPT_SECONDS } from '../compare/excerpt';
 import { requireBudget } from '../memory/budget';
 import { checkCancelled } from '../worker-client/checkpoint';
 import { MAIN_THREAD_AUDIO_REASON } from '../worker-client/protocol';
@@ -169,14 +170,31 @@ async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (b
   guardBytes(bytes.byteLength);
   checkBytes?.(bytes.byteLength * 2);
   const container = sniffContainer(bytes);
-  const mp4 = container === 'mp4' ? probeMp4Audio(bytes) : undefined;
+  const mp4 = container === 'mp4' ? probeMp4Audio(bytes, checkBytes) : undefined;
   const checkpoint = () => { if (signal) checkCancelled(signal); };
   let native: NativeAudio | undefined;
-  const checkPcm = (samples: number, bits: number, floating: boolean) =>
-    checkBytes?.(bytes.byteLength * 2 + samples * (floating ? 4 : 8 + Math.ceil(bits / 8) * 2));
-  if (container === 'wav' || container === 'rf64') native = parseWav(bytes, checkPcm, range);
+  const checkDecodeBytes = (estimate: number, excerptBytes?: number) => {
+    try { checkBytes?.(estimate); }
+    catch (error) {
+      if (!range && excerptBytes !== undefined && excerptBytes < estimate &&
+          error instanceof LabSoundError && error.code === 'E_TOO_LARGE') {
+        checkBytes?.(excerptBytes);
+        throw new LabSoundError(error.code, { ...error.params, excerptBytes });
+      }
+      throw error;
+    }
+  };
+  const excerptSeconds = EXCERPT_SECONDS + 2 * EXCERPT_MARGIN_SECONDS;
+  const checkPcm = (samples: number, bits: number, floating: boolean, geometry?: { frames: number; rate: number; channels: number }) => {
+    const perSample = floating ? 4 : 8 + Math.ceil(bits / 8) * 2;
+    const estimate = (n: number) => bytes.byteLength * 2 + n * perSample;
+    const excerptSamples = geometry && Math.min(geometry.frames, excerptSeconds * geometry.rate) * geometry.channels;
+    checkDecodeBytes(estimate(samples), excerptSamples === undefined ? undefined : estimate(excerptSamples));
+  };
+  if (container === 'wav' || container === 'rf64') native = parseWav(bytes, checkPcm, range, checkBytes);
   else if (container === 'aiff') native = parseAiff(bytes, checkPcm, range);
-  else if (container === 'flac') native = decodeFlac(bytes, { range, checkBytes: checkBytes && ((estimate: number) => checkBytes(estimate + bytes.byteLength)) });
+  else if (container === 'flac') native = decodeFlac(bytes, { range, checkBytes: checkBytes && ((estimate: number, excerptBytes?: number) =>
+    checkDecodeBytes(estimate + bytes.byteLength, excerptBytes === undefined ? undefined : excerptBytes + bytes.byteLength)) });
   else if (mp4?.codec === 'alac') native = decodeAlac(bytes, mp4, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'wv') native = decodeWavPack(bytes, (samples, bits) => checkPcm(samples, bits, false), checkpoint);
   else if (container === 'unknown') throw new LabSoundError('E_UNSUPPORTED_FORMAT');
@@ -188,7 +206,8 @@ async function decode(bytes: Uint8Array, ctx?: BaseAudioContext, checkBytes?: (b
   const probe = (mp4?.codec === 'aac' ? mp4 : undefined) ?? probeLossy(bytes, container);
   const decodedFrames = Math.max(probe.rawFrames, probe.maxDecodedFrames ?? 0) + 8192;
   const keptFrames = range ? Math.min(decodedFrames, Math.ceil(range.seconds * probe.sampleRate)) : decodedFrames;
-  checkBytes?.(bytes.byteLength * 2 + (decodedFrames + keptFrames) * probe.channels * 4);
+  const lossyBytes = (kept: number) => bytes.byteLength * 2 + (decodedFrames + kept) * probe.channels * 4;
+  checkDecodeBytes(lossyBytes(keptFrames), lossyBytes(Math.min(decodedFrames, excerptSeconds * probe.sampleRate)));
   const sha = await sha256(bytes);
   if (signal) checkCancelled(signal);
   const { codec, sampleRate, channels, encoderDelay, encoderPadding, trimNoteKey } = probe;

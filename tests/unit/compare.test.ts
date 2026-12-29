@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compare } from '../../src/lib/compare/pipeline';
+import { compareInChunks } from '../../src/lib/worker-client/compare';
+import { compare, comparisonReport } from '../../src/lib/compare/pipeline';
 import { mulberry32 } from '../../src/lib/dsp/quantize';
 import type { DecodedAudio } from '../../src/contracts';
 
@@ -38,6 +39,15 @@ describe('comparison pipeline (expected values from construction)', () => {
     expect(c.residualRelDb!).toBeLessThan(-100);
     expect(c.remeasured!.ref.truePeakDbtp).toBeLessThanOrEqual(-1 + 0.01);
     expect(c.remeasured!.cand.truePeakDbtp).toBeLessThanOrEqual(-1 + 0.01);
+  });
+
+  it('keeps exact zero separate from finite and unavailable residuals', async () => {
+    const input = audio([noise(48000, 42)]);
+    for (const result of [compare(input, input), await compareInChunks(input, input, async () => {})]) {
+      expect(comparisonReport(result, {})).toMatchObject({
+        residualExactlyZero: true, residualRmsDb: null, residualRelDb: null,
+      });
+    }
   });
 
   it('refuses residuals for unrelated signals', () => {

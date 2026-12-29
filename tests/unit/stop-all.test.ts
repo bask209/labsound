@@ -32,7 +32,7 @@ async function load() {
   const gate = new Promise<void>((r) => { releaseContext = r; });
   // The constructor is synchronous; delay resume() so starts stay pending like a cold AudioContext.
   class SlowContext extends FakeContext { state = 'suspended'; async resume() { await gate; this.state = 'running'; } }
-  vi.stubGlobal('window', { AudioContext: SlowContext, addEventListener() {} });
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { AudioContext: SlowContext }));
   vi.stubGlobal('document', { addEventListener() {} });
   vi.stubGlobal('AudioContext', SlowContext);
   const audio = await import('../../src/lib/state/audio');
@@ -100,6 +100,48 @@ describe('Stop All (H8)', () => {
     const pending = synth.playOnce('stim', new Float32Array(16), 48000, -20);
     audio.stopAll();
     expect(await pending).toBe('stopped');
+  });
+
+  it('rejects a muted presentation even after unmuting, then credits a clean replay', async () => {
+    const { audio, synth } = await load();
+    const play = () => synth.playOnce('trial', new Float32Array(16), 48000, -20);
+    audio.setVolumePreference(audio.MUTED_VOLUME_DB);
+    const initiallyMuted = play();
+    audio.setVolumePreference(-18);
+    releaseContext();
+    await vi.waitFor(() => expect(sources).toHaveLength(1));
+    sources[0].onended?.();
+    expect(await initiallyMuted).toBe('muted');
+
+    const mutedMidway = play();
+    await vi.waitFor(() => expect(sources).toHaveLength(2));
+    audio.setVolumePreference(audio.MUTED_VOLUME_DB);
+    audio.setVolumePreference(-18);
+    sources[1].onended?.();
+    expect(await mutedMidway).toBe('muted');
+
+    const clean = play();
+    await vi.waitFor(() => expect(sources).toHaveLength(3));
+    sources[2].onended?.();
+    expect(await clean).toBe('completed');
+  });
+
+  it('keeps the previous volume when reloading while muted', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    const { audio } = await load();
+    audio.setVolumePreference(-32);
+    audio.setVolumePreference(audio.MUTED_VOLUME_DB);
+    expect(store.get('labsound.volumeDb')).toBe(String(audio.MUTED_VOLUME_DB));
+
+    const reloaded = (await load()).audio;
+    expect(reloaded.volumePreference()).toEqual({ db: -32, muted: true });
+    reloaded.setVolumePreference(reloaded.volumePreference().db);
+    expect(reloaded.volumePreference()).toEqual({ db: -32, muted: false });
+    expect(store.get('labsound.volumeDb')).toBe('-32');
   });
 
   it('synthesized sounds follow a lowered starting-volume preference, never boosted above calibration (N3)', async () => {

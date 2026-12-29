@@ -24,6 +24,7 @@ export type LoudnessOptions = AnalysisOptions & LoudnessConfig;
 
 export interface AnalysisClientOptions {
   workerFactory?: () => Worker;
+  onRepeatedStartupFailure?: () => void;
 }
 
 class WorkerUnavailable extends Error {}
@@ -106,7 +107,7 @@ function transferableTask(task: AnalysisTask): { task: AnalysisTask; buffers: Tr
 export class AnalysisClient {
   #worker?: Worker;
   #workerStarted = false;
-  #workerUnavailable = false;
+  #startupFailures = 0;
   #nextId = 1;
   #queue: Promise<unknown> = Promise.resolve();
   #lifetime = new AbortController();
@@ -198,14 +199,14 @@ export class AnalysisClient {
 
   /** Start the worker before its first task, so its code downloads while the recording does. */
   warm(): void {
-    if (this.#worker || this.#workerUnavailable || this.#lifetime.signal.aborted) return;
+    if (this.#worker || this.#lifetime.signal.aborted) return;
     try {
       const worker = this.#getWorker();
       // A task that is already waiting has its own listener; one that comes later must not wait for a dead worker.
       worker.addEventListener('error', (event) => {
         if (this.#worker !== worker || this.#workerStarted) return;
         event.preventDefault();
-        this.#workerUnavailable = true;
+        this.#recordStartupFailure();
         this.#terminate();
       }, { once: true });
     } catch { /* the first task falls back */ }
@@ -222,13 +223,17 @@ export class AnalysisClient {
     this.#workerStarted = false;
   }
 
+  #recordStartupFailure() {
+    if (++this.#startupFailures === 2) this.options.onRepeatedStartupFailure?.();
+  }
+
   #getWorker(): Worker {
     if (!this.#worker) {
       try {
         this.#worker = this.options.workerFactory?.()
           ?? new Worker(new URL('../../workers/analysis.worker.ts', import.meta.url), { type: 'module' });
       } catch {
-        this.#workerUnavailable = true;
+        this.#recordStartupFailure();
         throw new WorkerUnavailable();
       }
     }
@@ -271,18 +276,16 @@ export class AnalysisClient {
   }
 
   async #run(task: AnalysisTask, signal: AbortSignal, progress: (fraction: number) => void): Promise<AnalysisResult> {
-    if (!this.#workerUnavailable) {
-      try {
-        const result = await this.#runWorker(task, signal, progress);
-        checkCancelled(signal);
-        return result;
-      } catch (error) {
-        checkCancelled(signal);
-        if (error instanceof RangeError) throw new LabSoundError('E_TOO_LARGE');
-        const needsWebAudio = task.op === 'decode' && error instanceof LabSoundError &&
-          error.code === 'E_UNSUPPORTED_CODEC' && error.params.reason === MAIN_THREAD_AUDIO_REASON;
-        if (!(error instanceof WorkerUnavailable) && !needsWebAudio) throw error;
-      }
+    try {
+      const result = await this.#runWorker(task, signal, progress);
+      checkCancelled(signal);
+      return result;
+    } catch (error) {
+      checkCancelled(signal);
+      if (error instanceof RangeError) throw new LabSoundError('E_TOO_LARGE');
+      const needsWebAudio = task.op === 'decode' && error instanceof LabSoundError &&
+        error.code === 'E_UNSUPPORTED_CODEC' && error.params.reason === MAIN_THREAD_AUDIO_REASON;
+      if (!(error instanceof WorkerUnavailable) && !needsWebAudio) throw error;
     }
     if (task.op === 'displayStft' || task.op === 'displayStatus' || task.op === 'gpuDiagnostic') {
       throw new LabSoundError('E_INTERNAL', { reason: 'worker-unavailable' });
@@ -330,6 +333,7 @@ export class AnalysisClient {
       const receive = ({ data }: MessageEvent<AnalysisReply>) => {
         if (data?.v !== ANALYSIS_VERSION || data.id !== id) return;
         this.#workerStarted = true;
+        this.#startupFailures = 0;
         if (data.type === 'progress') {
           try {
             progress(data.fraction);
@@ -347,7 +351,7 @@ export class AnalysisClient {
       const workerError = (event: ErrorEvent) => {
         event.preventDefault();
         const started = this.#workerStarted;
-        if (!started) this.#workerUnavailable = true;
+        if (!started) this.#recordStartupFailure();
         failWorker(started ? new LabSoundError('E_INTERNAL') : new WorkerUnavailable());
       };
       const messageError = () => failWorker(new LabSoundError('E_INTERNAL', { reason: 'worker-message' }));
@@ -371,7 +375,10 @@ export class AnalysisClient {
       try {
         worker.postMessage(request, transfer.buffers);
       } catch {
-        failWorker(new LabSoundError('E_INTERNAL', { reason: 'worker-post' }));
+        if (!this.#workerStarted) {
+          this.#recordStartupFailure();
+          failWorker(new WorkerUnavailable());
+        } else failWorker(new LabSoundError('E_INTERNAL', { reason: 'worker-post' }));
       }
     });
   }

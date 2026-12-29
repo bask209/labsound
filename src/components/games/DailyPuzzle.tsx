@@ -4,7 +4,7 @@ import type { Locale } from '../../contracts';
 import { formatNumber, pathFor, translate } from '../../lib/i18n';
 import { bestFor, listPractice, PRACTICE_EVENT, recordPractice } from '../../lib/engagement/practice';
 import ShareCard from '../engage/ShareCard';
-import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
+import { getAudioContext, mutedPresentation, stopAll, stopAllGeneration } from '../../lib/state/audio';
 import { loadManifest, loadVariant } from '../../lib/state/library';
 import { playOnce } from '../../lib/state/synth';
 import { archiveDays, BANDS, type Band, clueSamples, DURATIONS, filteredExcerpt, fullExcerpt, localDate, puzzleFor, readTries, resultGrid, saveTries, utcDate } from './daily-puzzle';
@@ -29,6 +29,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
   const [lastHeard, setLastHeard] = useState(-1);
   const [score, setScore] = useState<number | null>(null);
   const [playing, setPlaying] = useState<'clue' | 'full' | null>(null);
+  const [muted, setMuted] = useState(false);
   const [error, setError] = useState('');
   const [moves, setMoves] = useState(0);
   const [copied, setCopied] = useState<'yes' | 'manual' | null>(null);
@@ -80,6 +81,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
     setChoices(value === today ? readTries(value) : []);
     setScore(null);
     setLastHeard(-1);
+    setMuted(false);
     setPlaying(null);
     setError('');
     setCopied(null);
@@ -93,6 +95,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
     stopAll();
     const generation = stopAllGeneration();
     const id = ++playback.current;
+    const wasMuted = mutedPresentation();
     setPlaying(kind);
     setError('');
     try {
@@ -111,7 +114,14 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
       }
       const samples = clueSamples(kind === 'full' ? prepared.full : prepared.samples, prepared.sampleRate, reveal ? DURATIONS.length - 1 : attempt);
       const heard = await playOnce('daily-puzzle', samples, prepared.sampleRate, -26);
-      if (kind === 'clue' && playback.current === id && heard === 'completed') setLastHeard(attempt);
+      if (playback.current !== id) return;
+      if (wasMuted() || heard === 'muted') {
+        if (kind === 'clue') setLastHeard(-1);
+        setMuted(true);
+      } else if (heard === 'completed') {
+        if (kind === 'clue') setLastHeard(attempt);
+        setMuted(false);
+      }
     } catch (cause) {
       if (playback.current === id) setError(failureCode(cause) === CONNECTION ? 'dailyLost' : 'dailyError');
     } finally {
@@ -161,6 +171,7 @@ export default function DailyPuzzle({ locale }: { locale: Locale }) {
         {playing === 'clue' ? t('dailyPlaying') : t(reveal ? 'dailyClueAgain' : 'dailyPlay', { seconds: formatNumber(playDuration, locale) })}
       </button>
       {error && <p role="alert">{t(error)}</p>}
+      {muted && <p role="status">{translate(locale, 'common.mutedReplay')}</p>}
       {reveal ? <div class="game__finish daily__finish" data-step-view="">
         <h2 data-step="" tabIndex={-1}>{resultLine}</h2>
         <p>{t('dailyAnswer', { band: bandLabel(puzzle.band.id), hz: formatNumber(puzzle.band.hz, locale) })}</p>

@@ -26,8 +26,8 @@ const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
-// Rooms, games and guides have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
-const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : undefined;
+// Rooms, games, guides, the page for teachers and the speaker check have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
+const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : routeId === 'teachers' ? routeId : routeId === 'soundCheck' ? 'sound-check' : undefined;
 const ogImage = new URL(ogCard ? `/og/${locale}/${ogCard}.png` : `/og/${locale}.png`, site).href;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
@@ -43,7 +43,7 @@ const navItems: { id: Section; label: string; desc: string }[] = [
 ];
 const sectionOf = (r: SiteRouteId): Section | null =>
   r === 'museum' || r.startsWith('exhibit.') ? 'museum'
-  : r === 'challenges' || r === 'hearing' || r.startsWith('challenge.') ? 'challenges'
+  : r === 'challenges' || r === 'hearing' || r === 'soundCheck' || r.startsWith('challenge.') ? 'challenges'
   : r === 'lab' || r === 'quality' || r === 'quality.gpuDiagnostic' ? 'lab'
   : r === 'results' ? 'results' : null;
 const here = sectionOf(routeId);
@@ -52,8 +52,10 @@ const current = (id: Section) => (id === routeId ? 'page' : id === here ? 'true'
 const moreItems: { id: SiteRouteId; label: string }[] = [
   { id: 'home', label: w.home },
   { id: 'hearing', label: d.nav.hearing },
+  { id: 'soundCheck', label: w.soundCheck },
   { id: 'quality', label: d.nav.quality },
   { id: 'guides', label: w.guides },
+  { id: 'teachers', label: w.teachers },
   { id: 'science', label: d.nav.science },
   { id: 'glossary', label: d.nav.glossary },
 ];
@@ -97,6 +99,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {routeId === 'results' && <meta name="robots" content="noindex, follow" />}
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="en" href={altHref('en')} />
     <link rel="alternate" hreflang="es" href={altHref('es')} />
@@ -120,6 +123,16 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <slot name="head" />
     <script is:inline>
       try { var t = localStorage.getItem('labsound.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+      // An interactive part that cannot load (the site was updated, or the connection dropped) would leave dead buttons: say so.
+      function partMissing(e) {
+        var error = e.detail ? e.detail.error : e.reason;
+        if (!error || !/dynamically imported module|importing a module script|unable to preload/i.test(error.message)) return;
+        var show = function () { var note = document.getElementById('part-missing'); if (note) { note.setAttribute('role', 'alert'); note.hidden = false; } };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+      }
+      window.addEventListener('unhandledrejection', partMissing);
+      document.addEventListener('astro:hydration-error', partMissing);
+      document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#part-missing button')) location.reload(); });
       function clearEarlyCompare() {
         document.querySelectorAll('astro-island[data-early]').forEach(function (island) {
           delete island.dataset.early;
@@ -321,9 +334,11 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
           <li><a href={pathFor('lab', locale)}>{d.nav.lab}</a></li>
           <li><a href={pathFor('results', locale)}>{d.nav.results}</a></li>
           <li><a href={pathFor('hearing', locale)}>{d.nav.hearing}</a></li>
+          <li><a href={pathFor('soundCheck', locale)}>{w.soundCheck}</a></li>
           <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
           <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>
+          <li><a href={pathFor('teachers', locale)}>{w.teachers}</a></li>
           <li><a href="/third-party-licenses.txt">{d.footer.thirdParty}</a></li>
           <li><a href={pathFor('sampleCredits', locale)}>{d.sampleCredits.title}</a></li>
           <li><a href={pathFor('glossary', locale)}>{d.nav.glossary}</a></li>
@@ -334,6 +349,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <script>
       import '../scripts/shell';
     </script>
+    <div id="part-missing" class="manifest-error" hidden><p>{d.common.partMissing}{(routeId === 'lab' || routeId === 'challenge.abx') && ` ${d.common.reopenFiles}`}</p><button type="button" class="btn btn--small">{d.common.reload}</button></div>
     <StampToast client:load locale={locale} />
   </body>
 </html>

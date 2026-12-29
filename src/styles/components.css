@@ -740,6 +740,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .memory__pad[data-c='3'] { background: #FF7A1A; } .memory__pad[data-c='4'] { background: #38A8FF; } .memory__pad[data-c='5'] { background: #C9B6FF; }
 .memory__pad:disabled { cursor: default; filter: saturate(.55); }
 .memory__pad.is-lit { filter: brightness(1.18) saturate(1.2); transform: scale(1.06); box-shadow: 0 0 0 6px var(--ink); }
+@media (forced-colors: active) { .memory__pad { border: 2px solid ButtonText; } .memory__pad.is-lit { outline: 6px solid Highlight; outline-offset: 3px; } }
 /* Two quiet disclosures at the end of My Results: equipment, and backup or deletion. */
 .fold > summary { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -1722,3 +1723,11 @@ html:not([data-depth='understand']):not([data-depth='investigate']) .room-body .
 .lab__verdict { margin: 0; max-width: none; min-height: 4.6rem; padding: var(--s-3) var(--s-4); border-radius: var(--radius-panel); background: var(--lemon); color: #1A0B47; font: 700 var(--step-1)/1.25 var(--font-display); letter-spacing: -.02em; }
 .lab__verdict small { display: block; margin-top: 4px; font: 500 var(--step--1)/1.4 var(--font-text); letter-spacing: 0; color: inherit; }
 .five, .five > * { min-width: 0; }
+
+/* Shortcut hints mean nothing on a touch screen, or once they are turned off. */
+.abx-keys p { margin: 0; }
+.abx--nokeys .abx-key { display: none; }
+@media (hover: none) and (pointer: coarse) { .abx-keys, .abx--trial .abx-key { display: none; } }
+.lab__ex, .lab__drop { scroll-margin-top: calc(var(--header-h) + var(--s-3)); }
+.lab__ex:focus, .lab__drop:focus { outline: none; }
+.linklike { min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }

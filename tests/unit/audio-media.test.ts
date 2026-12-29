@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { LabSoundError } from '../../src/contracts';
 import { parseAiff } from '../../src/lib/audio/aiff';
-import { decodeFile } from '../../src/lib/audio/decode';
+import { decodeFile, decodeFileWithinBudget } from '../../src/lib/audio/decode';
 import { decodeFlac } from '../../src/lib/audio/flac';
 import { probeLossy } from '../../src/lib/audio/probe';
 import { sniffContainer } from '../../src/lib/audio/sniff';
@@ -336,4 +336,21 @@ describe('lossy stream probes and native-rate Web Audio fallback', () => {
     expect(sniffContainer(Uint8Array.of(26, 69, 223, 163))).toBe('webm');
     await expect(decodeFile(Buffer.from('wvpk'))).rejects.toMatchObject({ code: 'E_TRUNCATED' });
   });
+});
+
+it('applies the caller budget before allocating an RF64 table or MP4 media index', async () => {
+  const signal = new AbortController().signal;
+  const wav = fixture('metadata.wav', 48000, 1, 1, ['-c:a', 'pcm_s16le', '-rf64', 'always']);
+  const at = 48;
+  const rf64 = Buffer.concat([wav.subarray(0, at), Buffer.alloc(12), wav.subarray(at)]);
+  rf64.writeUInt32LE(40, 16);
+  rf64.writeBigUInt64LE(BigInt(rf64.length - 8), 20);
+  rf64.writeUInt32LE(1, 44);
+  rf64.write('JUNK', at);
+  const mp4 = Buffer.from([0, 0, 0, 9, 109, 100, 97, 116, 0, 0, 0, 0, 8, 102, 116, 121, 112]);
+  for (const input of [rf64, mp4]) {
+    await expect(decodeFileWithinBudget(input, 256 * 2 ** 20 - input.length * 2, signal)).rejects.toMatchObject({
+      code: 'E_TOO_LARGE', params: { size: 256 * 2 ** 20 + (input === rf64 ? 128 : 64) },
+    });
+  }
 });

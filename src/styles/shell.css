@@ -1,3 +1,4 @@
+/* Width breakpoints are in em, so a visitor with larger default text gets the menu before the header runs out of room. */
 /* Site chrome: header, navigation, breadcrumbs, footer. */
 .site-header {
   /* Opaque: page text scrolling under a translucent bar collided with the nav labels (Sol 3D review). */
@@ -45,8 +46,8 @@
    (the Spanish nav is longer; at 1200 px the full name pushed the header 2 px past the viewport). */
 .lang { gap: 6px; padding: 0 12px; }
 .lang__name { display: none; }
-@media (min-width: 1280px) { .lang__name { display: inline; } .lang__code { display: none; } .lang { padding: 0 14px; } }
-@media (max-width: 420px) { .lang__globe { display: none; } .lang { padding: 0; } }
+@media (min-width: 80em) { .lang__name { display: inline; } .lang__code { display: none; } .lang { padding: 0 14px; } }
+@media (max-width: 26.25em) { .lang__globe { display: none; } .lang { padding: 0; } }
 .menu-toggle { display: none; gap: 8px; padding: 0 14px; }
 .menu-toggle__bars { width: 18px; height: 12px; position: relative; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
 .menu-toggle__bars::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid currentColor; }
@@ -55,7 +56,7 @@
 .stop-all:not([data-playing]) { visibility: hidden; }
 
 /* Collapse to the menu below 1200 px: the Spanish labels need ~1,170 px in one row. */
-@media (max-width: 1199px) {
+@media (max-width: 74.9375em) {
   .menu-toggle { display: inline-flex; }
   .primary-nav {
     position: fixed; inset: var(--header-h) 0 auto 0; height: calc(100dvh - var(--header-h)); overflow: auto; overscroll-behavior: contain;
@@ -88,14 +89,14 @@
 }
 /* Phones and narrow tablets: the ABX door moves to the top of the menu, where it is the first, biggest card
    (between 560 and 720 px the header row overflowed with the door, the language switch and the menu button). */
-@media (max-width: 720px) { .nav-abx { display: none; } .utility { margin-left: auto; } }
-@media (max-width: 560px) {
+@media (max-width: 45em) { .nav-abx { display: none; } .utility { margin-left: auto; } }
+@media (max-width: 35em) {
   .utility { margin-left: auto; }
   /* Visually hidden, still the button's accessible name (A5 §3d). */
   .menu-toggle__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .site-header .brand { font-size: 1rem; }
 }
-@media (max-width: 360px) { .site-header .brand span { display: none; } }
+@media (max-width: 22.5em) { .site-header .brand span { display: none; } }
 body.menu-open { overflow: hidden; }
 
 .crumbbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); padding-top: var(--s-3); }
@@ -116,7 +117,7 @@ body.menu-open { overflow: hidden; }
 .roomnav__dots i { width: 10px; height: 10px; border-radius: 3px; background: var(--room); opacity: .35; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
 .roomnav__dots i.is-past { opacity: .75; }
 .roomnav__dots i.is-here { width: 22px; height: 14px; opacity: 1; box-shadow: 0 0 0 2px var(--wall), 0 0 0 4px var(--ink); }
-@media (max-width: 560px) {
+@media (max-width: 35em) {
   .crumbbar { flex-wrap: nowrap; padding-top: 4px; }
   /* Phones: one way back instead of a truncated trail; the page title is directly below. */
   .crumbs ol { white-space: nowrap; }
@@ -127,7 +128,7 @@ body.menu-open { overflow: hidden; }
   .roomnav__dots i { width: 6px; } .roomnav__dots i.is-here { width: 14px; }
   .roomnav { gap: 2px; }
 }
-@media (max-width: 359px) { .roomnav__dots { gap: 2px; } .roomnav__dots i { width: 4px; } .roomnav__where { padding: 0 4px; } }
+@media (max-width: 22.4375em) { .roomnav__dots { gap: 2px; } .roomnav__dots i { width: 4px; } .roomnav__where { padding: 0 4px; } }
 
 /* End-of-room door to the next room (or, after the last room, to the ABX test). */
 .nextroom { margin-top: var(--s-8); display: grid; gap: var(--s-3); }
@@ -144,7 +145,7 @@ body.menu-open { overflow: hidden; }
 .nextroom__door--abx .nextroom__go { background: #1A0B47; color: var(--lemon); }
 .nextroom__links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; font-size: var(--step--1); }
 .nextroom__links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
-@media (max-width: 560px) {
+@media (max-width: 35em) {
   /* Long room names ("Estudio de masterización") must wrap inside the door; the arrow moves under the text. */
   .nextroom__door { padding-right: clamp(22px, 3vw, 40px); }
   .nextroom__door strong { font-size: var(--step-3); }
@@ -234,17 +235,17 @@ html[data-room] { --room-current: var(--room); }
 .sound-level__heading output { font-size: .875rem; font-variant-numeric: tabular-nums; }
 .sound-level__panel input { display: block; width: 100%; margin: 4px 0 8px; min-height: 44px; accent-color: var(--ink); }
 .sound-level__mute { padding-inline: 16px; }
-@media (min-width: 1200px) and (max-width: 1339px) {
+@media (min-width: 75em) and (max-width: 83.6875em) {
   .utility:has(.sound-level) .lang__name { display: none; }
   .utility:has(.sound-level) .lang__code { display: inline; }
   .site-header__inner:has(.sound-level) .nav-main a { padding-inline: 11px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 26.25em) {
   .site-header__inner:has(.sound-level) { gap: 6px; }
   .site-header__inner:has(.sound-level) .brand { gap: 6px; font-size: .78rem; }
   .utility:has(.sound-level) { gap: 4px; }
 }
-@media (max-width: 375px) {
+@media (max-width: 23.4375em) {
   .site-header__inner:has(.sound-level) .brand span { display: none; }
 }
 
@@ -259,7 +260,7 @@ html[data-room] { --room-current: var(--room); }
 
 /* Section pages: one heading rhythm for all of them. */
 .page-head { padding-block: var(--s-7) var(--s-5); }
-@media (max-width: 560px) { .page-head { padding-block: var(--s-5) var(--s-4); } }
+@media (max-width: 35em) { .page-head { padding-block: var(--s-5) var(--s-4); } }
 @media (max-height: 480px) and (orientation: landscape) {
   .page-head { padding-block: var(--s-3) var(--s-2); }
   .page-head h1 { font-size: clamp(1.6rem, 9vh, 2.4rem); }

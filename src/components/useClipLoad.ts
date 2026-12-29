@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { failureCode } from './games/failure';
 import { loadVariant, type Clip, type FileAudio, type LoadOptions, type PcmPrefix, type Variant } from '../lib/state/library';
 
 type Loader<A> = (clip: Clip, v: Variant, signal: AbortSignal, options: LoadOptions) => Promise<A>;
@@ -35,7 +36,7 @@ export function useClipLoad<A = FileAudio>(clip: Clip | undefined, prefixSeconds
         const step = Math.floor(received / total * 25);
         if (step !== steps) { steps = step; patch({ progress: step / 25 }); }
       },
-    }).then((full) => patch({ full, error: null }), (error) => patch({ error: error?.code ?? 'E_DECODE_FAILED' }));
+    }).then((full) => patch({ full, error: null }), (error) => patch({ error: failureCode(error) }));
     return () => request.abort();
   }, [clip, attempt]);
   const { prefix, full, progress, error } = state.clip === clip ? state : empty;

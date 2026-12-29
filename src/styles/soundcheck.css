@@ -1,0 +1,182 @@
+/* Speaker and headphone check: one saturated field per step, white for whatever makes the sound. */
+html:has(.sc) { scroll-padding-top: var(--header-h); }
+.sc {
+  --bg: var(--uv); --on: #fff; --night: #1A0B47;
+  min-height: calc(100svh - var(--header-h)); display: grid; grid-template-rows: auto auto minmax(200px, 1fr) auto; background: var(--bg); color: var(--on); overflow: hidden;
+  padding: clamp(12px, 2vh, 24px) max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))) clamp(16px, 3vh, 32px);
+}
+.sc[data-screen='sides'] { --bg: var(--sky); } .sc[data-screen='polarity'] { --bg: var(--lemon); } .sc[data-screen='bass'] { --bg: var(--tangerine); } .sc[data-screen='treble'] { --bg: var(--mint); } .sc[data-screen='delay'] { --bg: var(--pink); }
+.sc:not([data-screen='start'], [data-screen='end']) { --on: var(--night); }
+.sc[data-screen='end'] { --bg: var(--night); }
+.sc :focus-visible { outline-color: var(--on); }
+.sc :where(:focus-visible:not([tabindex='-1'])) { box-shadow: none !important; }
+.sc :is(h2, h3):focus { outline: none; }
+.sc p { max-width: none; }
+
+.sc__top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); }
+.sc__top h1, .sc__count { margin: 0; font: 700 1rem/1.2 var(--font-display); letter-spacing: -.02em; }
+.sc__count { white-space: nowrap; }
+.sc__changed { margin: 10px 0 0; padding: 8px 16px; border-radius: 16px; background: #fff; color: var(--night); font-weight: 600; }
+
+/* Start: what are you listening with? The answer starts the check. */
+.sc[data-screen='start'] { grid-template-rows: auto 1fr; }
+.sc[data-screen='start'] .sc__top { justify-content: center; text-align: center; padding-top: clamp(8px, 4vh, 48px); }
+.sc[data-screen='start'] h1 { max-width: 14ch; font-size: clamp(2rem, min(6.4vw, 9vh), 5.4rem); font-weight: 800; line-height: .98; letter-spacing: -.05em; }
+.sc__start { display: grid; justify-items: center; align-content: space-evenly; gap: clamp(14px, 2.6vh, 28px); padding-top: clamp(12px, 2vh, 20px); text-align: center; }
+.sc__start .lede { margin: 0; max-width: 46ch; color: inherit; font-weight: 500; }
+.sc__start h2 { margin: 0; font-size: clamp(1.2rem, 2.4vw, 1.9rem); }
+.sc__choice { display: grid; justify-items: center; gap: clamp(16px, 3vh, 32px); width: 100%; }
+.sc__setups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 4vw, 56px); width: min(100%, 820px); }
+.sc__setups button { display: grid; justify-items: center; align-content: start; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: 750 clamp(.94rem, 2.4vw, 1.25rem)/1.15 var(--font-text); cursor: pointer; }
+.sc__setups span { width: min(100%, 210px, 30vh); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--night); }
+.sc__setups button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.sc__setups button:hover svg { transform: scale(1.06); }
+.sc__setups button:focus-visible { outline: none; } .sc__setups button:focus-visible span { outline: 4px solid #fff; outline-offset: 5px; }
+.sc__setups svg { width: 56%; fill: currentColor; transition: transform .18s var(--ease); }
+.sc__setups .line { fill: none; stroke: currentColor; stroke-width: 5; } .sc__setups .hole, .sc__setups .cut { fill: #fff; }
+.sc__volume { margin: 0; font-weight: 600; }
+
+.sc__ask { padding-top: clamp(10px, 2.4vh, 30px); text-align: center; }
+.sc__ask h2 { margin: 0 auto; max-width: 18ch; font-size: clamp(1.75rem, min(5vw, 7.4vh), 4.2rem); font-weight: 800; line-height: 1; letter-spacing: -.05em; overflow-wrap: normal; }
+.sc__ask p { margin: 12px auto 0; max-width: 46ch; font-size: 1.0625rem; line-height: 1.4; font-weight: 550; }
+.sc:has(.sc__truth) .sc__ask h2 { max-width: none; font-size: clamp(1.1rem, min(2.4vw, 4vh), 1.7rem); letter-spacing: -.03em; }
+.sc__stage { display: grid; align-content: center; justify-items: center; min-width: 0; padding-block: clamp(12px, 2.5vh, 28px); }
+.sc__foot { display: grid; justify-items: center; align-content: start; text-align: center; min-width: 0; }
+
+.sc__disc { flex: none; width: clamp(150px, min(46vw, 30vh), 280px); aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--night); cursor: pointer; }
+.sc__disc svg { width: 40%; fill: currentColor; transition: transform .18s var(--ease); } .sc__disc:hover svg { transform: scale(1.08); }
+.sc__disc:active { background: #F1ECFF; } .sc__disc:focus-visible { outline-offset: 8px; border-radius: 50%; }
+.sc__one { position: relative; }
+.sc__between { --beat: 0; position: relative; display: grid; place-items: center; width: min(100%, 760px); }
+.sc__between > * { grid-area: 1 / 1; } .sc__between .sc__disc { width: clamp(124px, min(38vw, 26vh), 230px); box-shadow: 0 0 0 calc(var(--beat) * 60px) color-mix(in srgb, #fff 34%, transparent); }
+.sc__two { display: grid; grid-template-columns: repeat(2, auto); gap: clamp(20px, 8vw, 110px); }
+.sc__two > div { display: grid; justify-items: center; gap: 12px; font-weight: 750; font-size: 1.125rem; }
+.sc__two .sc__disc { width: clamp(124px, min(38vw, 28vh), 250px); }
+.sc__two .sc__disc[data-on] { outline: 8px solid color-mix(in srgb, #fff 55%, transparent); }
+.sc__two [data-heard] .sc__disc:not([data-on]) { background: color-mix(in srgb, #fff 62%, var(--bg)); }
+
+.sc__hint { margin: 0 auto 10px; font-weight: 650; text-wrap: balance; }
+.sc__answers { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.sc__answers button { min-height: 60px; min-width: min(240px, calc(50% - 5px)); padding: 8px 20px; border: 3px solid; border-radius: 20px; background: none; color: inherit; font: 750 1.125rem/1.15 var(--font-text); cursor: pointer; }
+.sc__answers button:not([aria-disabled='true'], [data-minor]):hover { background: var(--on); color: var(--bg); }
+.sc__answers button[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
+.sc__answers > div { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 22px; }
+.sc__answers button[data-minor] { min-width: 0; min-height: 44px; padding: 0 4px; border: 0; font-size: 1rem; text-decoration: underline; text-underline-offset: .22em; }
+
+/* What the sides turned out to do. */
+.sc__figure { width: min(100%, 760px); margin: 0; }
+.sc__head { width: 100%; max-height: 40vh; }
+.sc__head .driver { fill: #fff; } .sc__head [data-off] .driver { fill: none; stroke: currentColor; stroke-width: 3; stroke-dasharray: 8 8; }
+.sc__head .wave { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; }
+.sc__head .skull, .sc__head .nose, .sc__head .ear { fill: currentColor; }
+.sc__head text { fill: var(--night); font: 800 34px var(--font-display); text-anchor: middle; dominant-baseline: central; } .sc__head [data-long] { font-size: 21px; }
+
+.sc__truth { width: 100%; max-width: 860px; animation: sc-in .3s both; }
+@keyframes sc-in { from { opacity: 0; } }
+.sc__truth h3 { margin: 0 auto 8px; font-size: clamp(1.45rem, 3vw, 2.3rem); font-weight: 800; line-height: 1.05; letter-spacing: -.04em; }
+.sc__truth p { margin: 0 auto 8px; max-width: 66ch; font-size: 1.0625rem; line-height: 1.42; font-weight: 500; }
+.sc p.sc__fine { font-size: .9375rem; }
+.sc__go { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 22px; margin-top: 12px; }
+.sc__next { min-height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 28px; border: 0; border-radius: 999px; background: var(--on); color: var(--bg); font: 750 1.125rem/1.15 var(--font-text); text-decoration: none; cursor: pointer; }
+.sc__next svg { width: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sc__next:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--on) 28%, transparent); }
+.sc__link { min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: 650 1rem var(--font-text); text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
+
+/* Both sounds as left, right and sum. */
+.sc__stage:has(.sc__waves) { align-content: stretch; }
+.sc__waves { min-height: 230px; max-height: 420px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; align-self: center; height: 100%; margin: 0 calc(-1 * max(var(--gutter), (100vw - 1440px) / 2 + var(--gutter))); width: 100vw; background: var(--bg); }
+.sc__waves > div { display: grid; grid-template-rows: auto 1fr; gap: 6px; padding: 12px clamp(12px, 3vw, 40px); background: var(--night); color: #fff; }
+.sc__waves strong { font: 700 clamp(.875rem, 1.5vw, 1.0625rem)/1.2 var(--font-text); }
+.sc__waves [data-chosen] strong { color: var(--lemon); }
+.sc__lanes { position: relative; min-height: 190px; }
+.sc__lanes svg { position: absolute; inset: 0; width: 100%; height: 100%; } .sc__lanes path { fill: none; stroke: #BEACFF; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .sc__lanes .sum { stroke: var(--lemon); stroke-width: 3.5; }
+.sc__lanes span { position: absolute; left: 0; top: 0; padding: 2px 6px; border-radius: 6px; background: rgb(26 11 71 / .8); font: 650 .8125rem/1.2 var(--font-text); } .sc__lanes span:nth-of-type(2) { top: 29%; } .sc__lanes span:nth-of-type(3) { top: 56%; }
+
+/* A column per tone: the wave runs down it, all columns on the same time scale. */
+.sc__stage:has(.sc__tones) { align-content: stretch; }
+.sc__tones { align-self: center; width: min(100%, 860px); height: 100%; max-height: 380px; margin: 0; display: grid; grid-template-rows: minmax(150px, 1fr) auto; gap: 6px; }
+.sc__columns { display: flex; justify-content: center; gap: clamp(4px, 1vw, 12px); }
+.sc__columns button { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; padding: 8px 2px; border: 0; border-radius: 16px; background: color-mix(in srgb, #fff 30%, var(--bg)); color: var(--night); cursor: pointer; }
+.sc__columns button[aria-disabled='true'] { cursor: default; }
+.sc__columns svg { width: 100%; height: 0; min-height: 100%; } .sc__columns path { fill: none; stroke: currentColor; stroke-width: 3.5; vector-effect: non-scaling-stroke; } .sc__columns[data-kind='treble'] path { stroke-width: 2.5; }
+.sc__columns b { font: 750 clamp(.875rem, 1.6vw, 1.125rem)/1 var(--font-text); }
+.sc__columns button[data-now], .sc__columns button[data-lit], .sc__columns button:not([aria-disabled='true']):hover { background: #fff; }
+.sc__columns[data-open] button:not([data-lit]) svg { opacity: .45; }
+.sc__columns [aria-pressed='true'] { box-shadow: inset 0 0 0 4px var(--night); }
+.sc__columns button:focus-visible { outline-offset: 2px; border-radius: 16px; }
+.sc__tones figcaption { display: flex; justify-content: space-between; gap: 12px; font-size: .9375rem; font-weight: 550; } .sc__tones figcaption span { font-weight: 750; }
+.sc__bar { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 76px; text-align: left; } .sc__bar .sc__disc { width: 72px; } .sc__bar .sc__hint { margin: 0; max-width: 34ch; }
+
+/* The flash: the circle is dark while it waits and white at the moment of the click. */
+.sc__flash { --ring: 0; }
+.sc__flash[data-on] .sc__disc { background: var(--night); color: #fff; } .sc__flash[data-on][data-flash] .sc__disc { background: #fff; color: var(--night); }
+.sc__flash::before { content: ''; position: absolute; inset: calc(var(--ring) * -72px - 4px); border: 4px solid var(--night); border-radius: 50%; opacity: 0; pointer-events: none; }
+.sc__flash[data-on]::before { opacity: 1; } .sc__flash[data-flash]::before { border-color: #fff; border-width: 12px; inset: -14px; }
+.sc[data-screen='delay'] .sc__stage { padding-block: 76px 60px; } .sc[data-screen='delay']:has(.sc__truth) .sc__stage { padding-block: 60px 30px; } .sc:has(.sc__truth) .sc__flash .sc__disc { width: clamp(110px, 20vh, 170px); }
+.sc:has(.sc__truth) .sc__flash::before { inset: calc(var(--ring) * -46px - 4px); }
+.sc__move { display: grid; justify-items: center; gap: 2px; margin: 4px auto 12px; max-width: 560px; padding: 12px 18px; border-radius: 20px; background: #fff; color: var(--night); }
+.sc__move label { font-weight: 750; } .sc__move input { accent-color: var(--night); min-height: 44px; } .sc__move output { font: 750 1.25rem/1 var(--font-display); letter-spacing: -.03em; } .sc .sc__move p { margin: 6px 0 0; font-size: .9375rem; }
+.sc .sc__move :focus-visible { outline-color: var(--night); }
+
+/* End: the portrait of this setup, then what it is good for. */
+.sc[data-screen='end'] { grid-template-rows: auto 1fr; }
+.sc__end { display: grid; justify-items: center; gap: clamp(14px, 2.4vh, 26px); padding-top: clamp(12px, 3vh, 36px); text-align: center; }
+.sc__end h2 { margin: 0; font-size: clamp(1.9rem, 5vw, 4rem); font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+.sc__portrait { width: min(100%, 640px); margin: 0; display: grid; gap: 18px; color: #BEACFF; }
+.sc__portrait .sc__head { max-height: 24vh; } .sc__portrait .skull, .sc__portrait .nose, .sc__portrait .ear { fill: var(--lilac); }
+.sc__range { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)) 6px repeat(8, minmax(0, 1fr)); gap: 3px; padding-bottom: 24px; } .sc__range span { position: relative; } .sc__range span:nth-child(9) { grid-column: 10; }
+.sc__range i { display: block; height: 30px; border-radius: 6px; background: #3B2587; } .sc__range [data-on] i { background: var(--lemon); }
+.sc__range b { position: absolute; top: 36px; left: 0; color: #fff; font: 650 .875rem/1.2 var(--font-text); white-space: nowrap; } .sc__range span:nth-child(8n) b { left: auto; right: 0; }
+.sc__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: clamp(1.0625rem, 2vw, 1.3rem); line-height: 1.35; font-weight: 600; text-wrap: balance; }
+@media (min-width: 1000px) {
+  .sc__end { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); justify-content: center; column-gap: clamp(32px, 5vw, 80px); max-width: 1100px; margin-inline: auto; }
+  .sc__end > :not(.sc__portrait, .sc__lines) { grid-column: 1 / -1; }
+  .sc__lines { justify-self: start; align-content: center; gap: 14px; font-size: 1.375rem; text-align: left; }
+}
+.sc__uses { width: min(100%, 1100px); padding: clamp(18px, 2.6vw, 32px); border-radius: var(--radius-tile); background: #fff; color: var(--night); text-align: left; }
+.sc__uses h3 { margin: 0 0 14px; font-size: clamp(1.15rem, 2vw, 1.5rem); font-weight: 750; }
+.sc__uses ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px clamp(20px, 3vw, 40px); }
+.sc__uses a { display: inline-flex; align-items: center; min-height: 32px; font: 750 1.0625rem/1.2 var(--font-text); } .sc__uses p { margin: 2px 0 0; line-height: 1.4; } .sc .sc__uses :focus-visible { outline-color: var(--night); }
+.sc[data-screen='end'] .sc__next { background: var(--lemon); color: var(--night); }
+.sc__end .sc__fine { margin: 0; max-width: 60ch; }
+
+.sc-help { padding-block: clamp(32px, 6vw, 80px) 0; }
+.sc-help > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px var(--s-7); }
+.sc-help h2 { margin-bottom: var(--s-4); } .sc-help h3 { margin: var(--s-3) 0 var(--s-2); } .sc-help p { color: var(--ink-2); }
+
+@media (max-width: 640px) {
+  .sc__truth p { font-size: 1rem; line-height: 1.38; }
+  .sc__truth .sc__next { width: 100%; }
+  .sc__answers button:not([data-minor]) { flex: 1 1 0; padding-inline: 10px; }
+  .sc__columns button { border-radius: 12px; }
+}
+@media (max-height: 640px) and (max-width: 640px) {
+  .sc:not([data-screen='start'], [data-screen='end']) { grid-template-rows: auto auto minmax(150px, 1fr) auto; }
+  .sc__ask h2 { font-size: 1.5rem; } .sc__ask p { margin-top: 8px; font-size: 1rem; line-height: 1.3; }
+  .sc__tones { grid-template-rows: minmax(110px, 1fr) auto; } .sc__stage { padding-block: 10px; } .sc__answers button:not([data-minor]) { min-height: 52px; }
+  .sc[data-screen='start'] .sc__top { padding-top: 0; } .sc[data-screen='start'] h1 { font-size: 1.6rem; } .sc__start { padding-top: 8px; gap: 10px; } .sc__start .lede, .sc__volume { font-size: 1rem; line-height: 1.35; }
+  .sc__choice { gap: 12px; } .sc__tones figcaption { font-size: .875rem; } .sc__setups span { width: 84px; }
+}
+/* A phone on its side: the picture on the left, the words on the right. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .sc:not([data-screen='start'], [data-screen='end']) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 28px; }
+  .sc__top, .sc__changed { grid-column: 1 / -1; }
+  .sc__stage { grid-column: 1; grid-row: 3 / 5; } .sc__ask { grid-column: 2; grid-row: 3; } .sc__foot { grid-column: 2; grid-row: 4; }
+  .sc__ask h2 { font-size: 1.5rem; } .sc__ask p { margin-top: 6px; font-size: 1rem; }
+  .sc__answers button:not([data-minor]) { min-height: 48px; font-size: 1rem; min-width: 0; flex: 1 1 0; }
+  .sc:has(.sc__truth) .sc__ask { display: none; } .sc:has(.sc__truth) .sc__foot { grid-row: 3 / 5; padding-top: 10px; }
+  .sc__stage { align-self: start; min-height: calc(100svh - var(--header-h) - 70px); }
+  .sc__truth h3 { font-size: 1.35rem; } .sc__truth p { font-size: .9375rem; line-height: 1.34; } .sc__next { min-height: 48px; }
+  .sc__disc { width: min(170px, 42vh); } .sc__two { gap: 20px; } .sc__two .sc__disc { width: min(140px, 36vh); }
+  .sc[data-screen='start'] .sc__top { padding-top: 0; } .sc[data-screen='start'] h1 { font-size: 1.7rem; max-width: none; } .sc__setups span { width: 88px; } .sc__start { gap: 8px; padding-top: 6px; } .sc__start .lede { font-size: 1rem; line-height: 1.35; max-width: none; } .sc__choice { gap: 10px; } .sc__setups button { gap: 6px; }
+  .sc__waves { width: auto; margin-right: 0; }
+  .sc[data-screen='delay'] .sc__stage { padding-block: 60px 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc__truth { animation: none; }
+  .sc__flash::before { display: none; }
+}
+@media (forced-colors: active) {
+  .sc__columns button[data-now], .sc__columns button[data-lit] { outline: 3px solid Highlight; outline-offset: -3px; }
+  .sc__flash[data-flash] .sc__disc { background: Highlight; }
+}

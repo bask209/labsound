@@ -16,7 +16,8 @@ const evid = ['measured', 'reported', 'inferred', 'user-confirmed', 'unavailable
   <header class="wrap page-head"><h1>{d.quality.title}</h1><p class="lede">{d.quality.lede}</p></header>
   <section class="wrap qc-section">
     <QualityCenter client:load locale={locale} />
-    <a class="btn" href={pathFor('quality.gpuDiagnostic', locale)}>{d.gpu.diagnostic.title}</a>
+    <p class="cluster"><a class="btn" href={pathFor('soundCheck', locale)}>{d.wayfind.soundCheck}</a>
+    <a class="btn" href={pathFor('quality.gpuDiagnostic', locale)}>{d.gpu.diagnostic.title}</a></p>
   </section>
   <section class="wrap qc-section" aria-labelledby="fm-title">
     <h2 id="fm-title">{d.quality.formatsTitle}</h2>

@@ -7,7 +7,7 @@ const wav = (name: string, buffer: Buffer) => ({ name, mimeType: 'audio/wav', bu
 
 /** The browser reports little memory, so a one-minute pair is already too long to test whole. */
 const smallMemory = (page: Page, gib: number) =>
-  page.addInitScript((value) => Object.defineProperty(navigator, 'deviceMemory', { value }), gib);
+  page.addInitScript((value) => Object.defineProperty(navigator, 'deviceMemory', { value, configurable: true }), gib);
 
 async function pickOwnFiles(page: Page, a: Buffer, b: Buffer) {
   await page.goto('/en/challenges/abx');
@@ -426,9 +426,14 @@ test('Lab cancels a pending Play when the other unmatched file is opened', async
   expect(await commands()).not.toContain('play');
 });
 
-test('ABX still offers an excerpt after an oversized A is followed by a valid B', async ({ page }) => {
+test('ABX offers an excerpt when only the decoded PCM exceeds the budget', async ({ page }) => {
   await smallMemory(page, 0.5);
-  const [a] = wavPair(180);
+  // The decoder checks the limit in its worker, which has its own navigator.
+  await page.route(/worker[^/]*\.js$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });${await response.text()}` });
+  });
+  const [a] = wavPair(45);
   const [, b] = wavPair(31);
   await page.goto('/en/challenges/abx');
   await page.getByRole('button', { name: 'Your own two files' }).click();
@@ -518,8 +523,23 @@ test('Lab: a pair too long to compare whole is compared on 30 seconds from the m
   await page.locator('.lab input[type=file]').first().setInputFiles([wav('mine-a.wav', a), wav('mine-b.wav', b)]);
   const verdict = page.getByTestId('pair-verdict');
   await expect(verdict).toContainText('30 s excerpt from 0:15', { timeout: 90_000 });
-  await expect(verdict).toContainText(/audio|Bit-identical/i);
-  await expect(verdict).not.toContainText(/memory/i);
+  await expect(verdict).toContainText(/audio/i);
+  await expect(verdict).not.toContainText(/memory|Bit-identical/i);
+  await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click();
+  const abx = page.locator('.lab__inline-abx');
+  await expect(abx).toContainText('Test material: 30 s excerpt from 0:15');
+  await abx.getByRole('button', { name: 'Use the whole files' }).click();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'deviceMemory', { value: 4 });
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.op === 'compare') Object.assign(window, { comparedFrames: message.payload.ref.frames });
+      Reflect.apply(post, this, [message, ...args]);
+    };
+  });
+  await abx.getByRole('button', { name: 'Load and check' }).click();
+  await expect(abx.locator('.abx__checks')).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => (window as unknown as { comparedFrames: number }).comparedFrames)).toBe(60 * 48000);
 });
 
 test('Lab: a second file that finishes loading does not take the visitor away from the tab they opened', async ({ page }) => {
@@ -558,4 +578,51 @@ test('Audio Lab opens a file chosen before its island hydrates', async ({ page }
   const decoded = page.locator('.lab__list li').filter({ hasText: 'early-lab.wav' });
   await expect(decoded).toContainText('PCM');
   await expect(page.locator('.lab__wf-grid .wf--files')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('ABX does not offer an excerpt if the encoded input alone exceeds the device budget', async ({ page }) => {
+  await smallMemory(page, 0.05);
+  const [a] = wavPair(20);
+  await page.goto('/en/challenges/abx');
+  await page.getByRole('button', { name: 'Your own two files' }).click();
+  await page.getByLabel('File for A').setInputFiles(wav('too-large.wav', a));
+  await expect(page.locator('.abx [role=alert]')).toContainText('audio memory budget');
+  await expect(page.getByLabel('Start of the excerpt')).toHaveCount(0);
+});
+
+test('Lab exports an exact zero and omits comparison data for an unrelated file', async ({ page }) => {
+  const [a, b] = wavPair();
+  await openLab(page, [wav('reference.wav', a), wav('copy.wav', a), wav('other.wav', b)]);
+  const pickA = page.locator('#lab-pick-a'), pickB = page.locator('#lab-pick-b');
+  await page.getByRole('tab', { name: 'Compare', exact: true }).click();
+  await pickA.selectOption({ label: 'reference.wav' });
+  await pickB.selectOption({ label: 'copy.wav' });
+  await expect(page.getByTestId('pair-verdict')).toContainText('Bit-identical', { timeout: 30_000 });
+  await expect(page.getByText('Exactly zero', { exact: true })).toBeVisible();
+
+  async function exported() {
+    await page.getByRole('tab', { name: 'Loudness', exact: true }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),
+    ]);
+    return JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  }
+  await page.locator('.lab__pick').filter({ hasText: 'copy.wav' }).click();
+  expect((await exported()).comparison).toMatchObject({
+    sourceRole: 'candidate', sampleIdentity: 'original-pcm', residualRelDb: null, residualExactlyZero: true,
+  });
+  await page.locator('.lab__pick').filter({ hasText: 'other.wav' }).click();
+  expect((await exported()).comparison).toBeNull();
+});
+
+test('inline ABX applies filename privacy without resetting settings', async ({ page }) => {
+  const [a, b] = wavPair();
+  await openLab(page, [wav('private-a.wav', a), wav('private-b.wav', b)]);
+  await page.getByRole('button', { name: 'Blind-test these two files (ABX)' }).click({ timeout: 30_000 });
+  const abx = page.locator('.lab__inline-abx');
+  await abx.locator('#abx-n').selectOption('10');
+  await expect(abx).toContainText('private-a.wav');
+  await page.getByRole('checkbox', { name: 'Show file names' }).uncheck();
+  await expect(abx).not.toContainText(/private-[ab]\.wav/);
+  await expect(abx.locator('#abx-n')).toHaveValue('10');
 });

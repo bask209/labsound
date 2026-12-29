@@ -166,6 +166,8 @@ export function GuessChart({ t, locale, n, k }: { t: T; locale: Locale; n: numbe
   const x = (i: number) => padL + i * bw;
   const capId = `abx-chart-cap-${n}-${k}`;
   const ticks = [...new Set([0, Math.round(n / 2), n, crit <= n ? crit : -1, k])].filter((v) => v >= 0).sort((a, b) => a - b);
+  // The label clears every bar it hangs over, not only its own.
+  const under = Math.max(...pmf.filter((_, i) => Math.abs(i - k) * bw < 30 + bw / 2));
   return (
     <figure class="abx-chart" ref={fig}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={capId} preserveAspectRatio="xMidYMid meet">
@@ -182,7 +184,7 @@ export function GuessChart({ t, locale, n, k }: { t: T; locale: Locale; n: numbe
         })}
         <line class="abx-chart__axis" x1={padL} x2={W - padR} y1={base + 0.5} y2={base + 0.5} />
         {ticks.map((i) => <text class={`abx-chart__tick${i === k ? ' is-you' : ''}`} x={x(i) + bw / 2} y={base + 20} text-anchor="middle">{i}</text>)}
-        <text class="abx-chart__you" x={Math.min(W - 36, Math.max(36, x(k) + bw / 2))} y={base - (max ? (pmf[k] / max) * (base - top) : 0) - 8} text-anchor="middle">{t('abx.chartYou', { k })}</text>
+        <text class="abx-chart__you" x={Math.min(W - 36, Math.max(36, x(k) + bw / 2))} y={base - (max ? (under / max) * (base - top) : 0) - 8} text-anchor="middle">{t('abx.chartYou', { k })}</text>
       </svg>
       <figcaption id={capId} class="small">{t('abx.chartCaption', { n, k })}</figcaption>
     </figure>

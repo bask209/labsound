@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { formatNumber, translate } from '../../lib/i18n';
 import { loadVariant, type Clip, forListening } from '../../lib/state/library';
+import { onVolumePreference, volumePreference } from '../../lib/state/audio';
 import { getEngine, claim, currentOwner, playbackIntent } from '../../lib/state/session';
 import { AnalysisClient } from '../../lib/worker-client';
 import type { Comparison } from '../../lib/compare/pipeline';
@@ -59,6 +60,9 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   const [difference, setDifference] = useState(false);
   const [activePad, setActivePad] = useState<Side | null>(null);
   const [playing, setPlaying] = useState<Side | null>(null);
+  /** Versions that last played while the sound was muted: they must be heard before an answer counts. */
+  const [unheard, setUnheard] = useState<Side[]>([]);
+  const sounding = useRef<Side | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<PracticeResultData | null>(null);
@@ -81,6 +85,9 @@ export default function SpotGame({ locale }: { locale: Locale }) {
       if (currentOwner() === 'spot') void engine.current?.stopRamped();
     };
   }, []);
+
+  const markUnheard = (side: Side) => setUnheard((sides) => sides.includes(side) ? sides : [...sides, side]);
+  useEffect(() => onVolumePreference(() => { if (sounding.current && volumePreference().muted) markUnheard(sounding.current); }), []);
 
   function warmUp() {
     const abort = new AbortController();
@@ -146,7 +153,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
       unsubscribe.current?.();
       unsubscribe.current = transport.onState((s) => {
         const active = s.status === 'playing' && currentOwner() === 'spot' ? s.activeSlot : null;
-        setPlaying(active === 'S2' ? 2 : active === 'S1' ? 1 : null);
+        setPlaying(sounding.current = active === 'S2' ? 2 : active === 'S1' ? 1 : null);
         setDifference(active === 'D');
       });
       lastClip.current = next.clipId;
@@ -154,6 +161,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
       setPair(next);
       setRound(index);
       setPicked(null);
+      setUnheard([]);
       const count = set === 'quick' ? ROUNDS : ROUNDS * LADDER.length;
       pending.current = index + 1 < count ? prepare(index + 1, set, signal, next.clipId) : null;
     } catch (error) {
@@ -181,6 +189,8 @@ export default function SpotGame({ locale }: { locale: Locale }) {
     const transport = engine.current;
     if (!transport || busy || currentOwner() !== 'spot') return;
     setActivePad(side);
+    if (volumePreference().muted) markUnheard(side);
+    else setUnheard((sides) => sides.filter((s) => s !== side));
     transport.switchTo(slot(side));
     try { await transport.play(playbackIntent('spot')); } finally { setActivePad(null); }
   }
@@ -205,7 +215,7 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   }
 
   function pick(side: Side) {
-    if (!pair || picked || busy) return;
+    if (!pair || picked || busy || unheard.length) return;
     if (currentOwner() === 'spot') void engine.current?.stopRamped();
     setPicked(side);
     setMarks([...marks, markOf(side === pair.compressed)]);
@@ -237,13 +247,14 @@ export default function SpotGame({ locale }: { locale: Locale }) {
           {mode === 'ladder' && <> · {translate(locale, 'spot.level', { n: Math.floor(round / ROUNDS) + 1, total: LADDER.length })}</>}
         </h2>
         <Pips locale={locale} marks={marks.slice(round - round % ROUNDS)} total={ROUNDS} />
+        {!picked && unheard.length > 0 && <p role="status">{translate(locale, 'common.mutedReplay')}</p>}
         <div class="spot__pair">
           {SIDES.map((side) => <div key={side} class="spot__side">
             <button type="button" class="abx__pad spot__pad" aria-pressed={(activePad ?? playing) === side} disabled={busy} onClick={() => play(side)}>
               <b aria-hidden="true">{side}</b><span>{t('spotPlay', { n: side })}</span>
             </button>
             <button type="button" class={`btn ${picked === null ? '' : side === pair.compressed ? 'spot__answer--right' : side === picked ? 'spot__answer--wrong' : ''}`}
-              aria-disabled={picked !== null || busy} onClick={() => pick(side)}>
+              aria-disabled={picked !== null || busy || unheard.length > 0} onClick={() => pick(side)}>
               {picked !== null && (side === pair.compressed || side === picked) && <span aria-hidden="true">{side === pair.compressed ? '✓' : '✗'}</span>}{t('spotPick', { n: side })}
             </button>
           </div>)}

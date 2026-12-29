@@ -217,3 +217,11 @@ describe('results database availability', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 });
+
+it('rejects oversized backups before reading and caps the combined record count', async () => {
+  const text = vi.fn(async () => exportPayload([], []));
+  expect(await readBackup({ size: 64 * 2 ** 20 + 1, text })).toBeNull();
+  expect(text).not.toHaveBeenCalled();
+  const results = Array.from({ length: 100_000 }, () => good);
+  expect(parseImport(exportPayload(results, [backupProfile]))).toBeNull();
+});

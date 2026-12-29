@@ -168,3 +168,42 @@ test('Perception: the masking marker is named once', async ({ page }) => {
   const probe = page.locator('.mm__probe');
   await expect(probe).toHaveAttribute('aria-label', /^Tono: \d/);
 });
+
+test('Lossy: a bitrate switch keeps the playback position on a 96 kHz context', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('labsound.state.lossy', JSON.stringify({ clip: 'piano-nocturne', variant: 'mp3-128' }));
+    const Audio = window.AudioContext;
+    window.AudioContext = class extends Audio {
+      constructor(options?: AudioContextOptions) { super({ ...options, sampleRate: 96000 }); }
+    };
+    const Worklet = window.AudioWorkletNode;
+    window.AudioWorkletNode = class extends Worklet {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        if (name !== 'labsound-transport') return;
+        this.port.addEventListener('message', ({ data }) => {
+          if (data.type === 'state' && data.status === 'playing') {
+            document.documentElement.dataset.testPosition = String(data.positionFrames / context.sampleRate);
+          }
+        });
+        const send = this.port.postMessage.bind(this.port);
+        this.port.postMessage = ((message, options) => {
+          if (message.type === 'seek') {
+            document.documentElement.dataset.testSeek = String(message.frame / context.sampleRate);
+          }
+          Reflect.apply(send, this.port, [message, options]);
+        }) as MessagePort['postMessage'];
+      }
+    };
+  });
+  await page.goto('/en/museum/lossy');
+  await expect(page.locator('#lc-clip')).toHaveValue('piano-nocturne');
+  await expect(page.getByTestId('lossy-full')).toBeAttached({ timeout: 60_000 });
+  await page.locator('.lc__play').click();
+  const html = page.locator('html');
+  await expect.poll(async () => Number(await html.getAttribute('data-test-position')), { timeout: 20_000 }).toBeGreaterThan(7);
+  await page.locator('#lc-var').selectOption('mp3-320');
+  await expect(page.locator('.lc')).toHaveAttribute('data-audible', 'mp3-320', { timeout: 45_000 });
+  await expect.poll(async () => Number(await html.getAttribute('data-test-seek'))).toBeGreaterThan(7);
+});

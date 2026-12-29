@@ -1,3 +1,4 @@
+import { admit } from '../memory/budget';
 import { LabSoundError, type DecodedAudio, type SourceDescriptor } from '../../contracts';
 
 /** Part of a file to keep. The descriptor still describes the whole file. */
@@ -144,4 +145,10 @@ export function readPcm(
     }
   }
   return nativeAudio(bytes, container, rate, bits, float, int);
+}
+
+/** The estimate is only attached when retaining fewer decoded samples can resolve the failure. */
+export function canRetryDecodeExcerpt(error: unknown, workspaceBytes: number): boolean {
+  return error instanceof LabSoundError && error.code === 'E_TOO_LARGE' &&
+    typeof error.params.excerptBytes === 'number' && admit(workspaceBytes + error.params.excerptBytes).status === 'ok';
 }

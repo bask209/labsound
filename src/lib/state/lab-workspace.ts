@@ -33,8 +33,8 @@ export function labAnalysisStatus(value: unknown, error?: string): LabAnalysisSt
   return value === null ? 'unavailable' : 'complete';
 }
 
-export function retainedLabPcmBytes(items: LabItem[]): number {
-  const buffers = new Set<ArrayBufferLike>();
+export function retainedLabPcmBytes(items: LabItem[], extra: ArrayBufferView[] = []): number {
+  const buffers = new Set(extra.map(channel => channel.buffer));
   for (const { audio } of items) {
     if (!audio) continue;
     for (const channel of [...audio.float, ...(audio.int ?? [])]) buffers.add(channel.buffer);

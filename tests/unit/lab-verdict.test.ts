@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { decodeFile } from '../../src/lib/audio/decode';
+import { compare } from '../../src/lib/compare/pipeline';
+import { wavPair } from '../e2e/audio-harness/wav-pair';
 import { describe, expect, it } from 'vitest';
-import { channelsVerdict, compareVerdict, hasFlatTops, loudnessVerdict, peakVerdict, rangeVerdict, storageVerdict } from '../../src/components/lab/verdict';
+import { channelsVerdict, compareVerdict, originalSamplesIdentical, hasFlatTops, loudnessVerdict, peakVerdict, rangeVerdict, storageVerdict } from '../../src/components/lab/verdict';
 
 const fmt = (v: number, d: number) => v.toFixed(d);
 const align = (fineLag = 0, polarityInverted = false) => ({ fineLag, sampleRate: 48000, polarityInverted });
-const m = (over = {}) => ({ loudnessRefLufs: -15, loudnessCandLufs: -15, gainDiffDb: 0, residualRelDb: -80, identical: false, ...over });
+const m = (over = {}) => ({ loudnessRefLufs: -15, loudnessCandLufs: -15, residualRelDb: -80, identical: false, bitIdentical: false, ...over });
 
 describe('lab verdicts', () => {
   it('loudness against the streaming reference', () => {
@@ -46,14 +50,15 @@ describe('lab verdicts', () => {
   });
   it('compare: bit-identical, same but quieter, different', () => {
     const stable = { condition: 'stable' as const, candidates: [], alignment: align() };
-    expect(compareVerdict(stable, m({ identical: true }), fmt).parts).toEqual([{ key: 'pairBitIdentical' }]);
+    expect(compareVerdict(stable, m({ identical: true, bitIdentical: true }), fmt).parts).toEqual([{ key: 'pairBitIdentical' }]);
+    expect(compareVerdict(stable, m({ identical: true }), fmt).parts).toEqual([{ key: 'pairPlaybackIdentical' }]);
     const quiet = compareVerdict(stable, m({ loudnessCandLufs: -21 }), fmt);
     expect(quiet.parts).toEqual([{ key: 'pairSame' }, { key: 'pairQuieter', params: { db: '6.0' } }]);
     expect(quiet.notes).toEqual([{ key: 'pairRelative' }]);
     expect(compareVerdict(stable, m({ residualRelDb: -30 }), fmt).parts[0].key).toBe('pairNear');
     expect(compareVerdict(stable, m({ residualRelDb: -3 }), fmt).parts[0].key).toBe('pairDifferent');
     const late = compareVerdict({ ...stable, alignment: align(12000) }, m({ identical: true }), fmt);
-    expect(late.parts).toEqual([{ key: 'pairSame' }, { key: 'pairLater', params: { s: '0.250' } }]);
+    expect(late.parts).toEqual([{ key: 'pairPlaybackIdentical' }, { key: 'pairLater', params: { s: '0.250' } }]);
   });
   it('compare: ambiguous with a leading candidate is a low-confidence best guess', () => {
     const base = { condition: 'ambiguous' as const, alignment: align() };
@@ -67,4 +72,47 @@ describe('lab verdicts', () => {
     const c = (condition: 'edited' | 'drift' | 'insufficient') => compareVerdict({ condition, candidates: [], alignment: align() }, null, fmt).parts[0].key;
     expect([c('edited'), c('drift'), c('insufficient')]).toEqual(['pairEdited', 'pairDrift', 'pairNoMatch']);
   });
+});
+
+it('checks original PCM even when different 32-bit samples have the same Float32 value', async () => {
+  const [pcm16] = wavPair();
+  const pcm32 = Buffer.alloc(44 + (pcm16.length - 44) * 2);
+  pcm16.copy(pcm32, 0, 0, 44);
+  pcm32.writeUInt32LE(pcm32.length - 8, 4);
+  pcm32.writeUInt32LE(48000 * 8, 28);
+  pcm32.writeUInt16LE(8, 32);
+  pcm32.writeUInt16LE(32, 34);
+  pcm32.writeUInt32LE(pcm32.length - 44, 40);
+  for (let i = 44; i < pcm16.length; i += 2) pcm32.writeInt32LE(pcm16.readInt16LE(i) * 65536, 44 + 2 * (i - 44));
+  const reference = await decodeFile(pcm32);
+  let at = 44;
+  while (Math.abs(pcm32.readInt32LE(at)) < 2 ** 25) at += 4;
+  pcm32.writeInt32LE(pcm32.readInt32LE(at) + 1, at);
+  const candidate = await decodeFile(pcm32);
+  expect(reference.float).toEqual(candidate.float);
+  const comparison = compare(reference, candidate);
+  expect(originalSamplesIdentical(reference, candidate, comparison, false)).toBe(false);
+  expect(originalSamplesIdentical(reference, reference, comparison, false)).toBe(true);
+  expect(originalSamplesIdentical(reference, reference, comparison, true)).toBe(false);
+  expect(originalSamplesIdentical(reference, reference, { ...comparison, overlap: { ...comparison.overlap, frames: reference.frames - 1 } }, false)).toBe(false);
+});
+
+it('a WAV and the FLAC of the same samples are bit-identical, and a changed FLAC is not', async () => {
+  const read = (name: string) => decodeFile(readFileSync(`public/audio/${name}`));
+  const flac = await read('piano-nocturne/master.flac');
+  expect(flac.descriptor.bitsPerSample).toBe(24);
+  const frame = flac.channels * 3, bytes = Buffer.alloc(44 + flac.frames * frame);
+  bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(flac.channels, 22); bytes.writeUInt32LE(flac.sampleRate, 24); bytes.writeUInt32LE(flac.sampleRate * frame, 28);
+  bytes.writeUInt16LE(frame, 32); bytes.writeUInt16LE(24, 34); bytes.write('data', 36); bytes.writeUInt32LE(bytes.length - 44, 40);
+  for (let i = 0, at = 44; i < flac.frames; i++) for (let c = 0; c < flac.channels; c++, at += 3) bytes.writeIntLE(flac.int![c][i], at, 3);
+  const wav = await decodeFile(bytes);
+  expect(originalSamplesIdentical(wav, flac, compare(wav, flac), false)).toBe(true);
+  // Loud files are lowered together for headroom; they are still the same samples.
+  const pair = compare(wav, flac);
+  expect(originalSamplesIdentical(wav, flac, { ...pair, gain: { ...pair.gain, gainsDb: { ref: -5.6, cand: -5.6 } } }, false)).toBe(true);
+  const at = 44 + 1000 * frame;
+  bytes.writeIntLE(bytes.readIntLE(at, 3) + 1, at, 3);
+  const changed = await decodeFile(bytes);
+  expect(originalSamplesIdentical(changed, flac, compare(changed, flac), false)).toBe(false);
 });

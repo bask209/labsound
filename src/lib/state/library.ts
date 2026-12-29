@@ -118,15 +118,55 @@ function progress(job: Job, received: number, total: number) {
   for (const { onProgress } of [...job.subscribers]) onProgress?.(received, Math.max(received, total));
 }
 
-async function fetchFile(url: string, signal: AbortSignal): Promise<Response> {
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`fetch ${res.status}`);
-  return res;
+/** A download that delivers nothing for this long has lost its connection, even if the browser keeps waiting. */
+const STALL_MS = 20_000;
+
+/** When bytes last arrived for any download: on a slow line one file can starve another without the connection being lost. */
+let lastBytes = 0;
+
+/** Fetch a file in chunks. Anything that goes wrong on the way is a connection problem, never a decoding one. */
+async function download(url: string, signal: AbortSignal, onChunk: (bytes: Uint8Array) => void): Promise<void> {
+  const request = new AbortController();
+  const cancel = () => request.abort(signal.reason);
+  signal.addEventListener('abort', cancel, { once: true });
+  if (signal.aborted) cancel();
+  const arrives = async <T>(part: Promise<T>): Promise<T> => {
+    const began = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const watch = (wait: number) => {
+      timer = setTimeout(() => {
+        const quiet = performance.now() - Math.max(began, lastBytes);
+        if (quiet >= STALL_MS) request.abort(); else watch(STALL_MS - quiet);
+      }, wait);
+    };
+    watch(STALL_MS);
+    try { const arrived = await part; lastBytes = performance.now(); return arrived; }
+    catch { throw signal.aborted ? signal.reason : Object.assign(new Error('download'), { code: 'E_CONNECTION' }); }
+    finally { clearTimeout(timer!); }
+  };
+  try {
+    const res = await arrives(fetch(url, { signal: request.signal }).then((r) => { if (!r.ok) throw new Error(`fetch ${r.status}`); return r; }));
+    const reader = res.body?.getReader();
+    if (!reader) { onChunk(new Uint8Array(await arrives(res.arrayBuffer()))); return; }
+    for (;;) {
+      const { done, value } = await arrives(reader.read());
+      if (done) return;
+      onChunk(value);
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    request.abort();
+  }
 }
 
 async function decodeHere(job: Job, url: string, detail: boolean): Promise<FileAudio> {
-  const bytes = new Uint8Array(await (await fetchFile(url, job.abort.signal)).arrayBuffer());
-  progress(job, bytes.length, bytes.length);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  await download(url, job.abort.signal, (chunk) => { chunks.push(chunk); size += chunk.length; });
+  const bytes = new Uint8Array(size);
+  size = 0;
+  for (const chunk of chunks) { bytes.set(chunk, size); size += chunk.length; }
+  progress(job, size, size);
   const { decodeFile, decodeLibraryFlac } = await import('../audio/decode');
   job.abort.signal.throwIfAborted();
   return bytes[0] === 0x66 /* fLaC */ ? decodeLibraryFlac(bytes, detail) : decodeFile(bytes);
@@ -140,7 +180,7 @@ async function decodeInWorker(job: Job, url: string, byteLength: number, detail:
   } catch { return null; }
   const { signal } = job.abort;
   const send = (message: ToFlacWorker, buffers: Transferable[] = []) => worker.postMessage(message, buffers);
-  const download = new AbortController();
+  const transfer = new AbortController();
   try {
     return await new Promise<FileAudio | null>((resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
@@ -160,27 +200,19 @@ async function decodeInWorker(job: Job, url: string, byteLength: number, detail:
       job.want = (seconds) => send({ type: 'want', seconds });
       for (const { prefixSeconds } of job.subscribers) if (prefixSeconds) job.want(prefixSeconds);
       (async () => {
-        const res = await fetchFile(url, download.signal);
         let received = 0;
-        const chunk = (value: Uint8Array) => {
+        await download(url, transfer.signal, (value) => {
           received += value.length;
           const bytes = value.length === value.buffer.byteLength ? value : value.slice();
           send({ type: 'chunk', bytes }, [bytes.buffer as ArrayBuffer]);
           progress(job, received, byteLength);
-        };
-        const reader = res.body?.getReader();
-        if (!reader) chunk(new Uint8Array(await res.arrayBuffer()));
-        else for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunk(value);
-        }
+        });
         send({ type: 'end' });
       })().catch(reject);
     });
   } finally {
     job.want = undefined;
-    download.abort();
+    transfer.abort();
     worker.terminate();
   }
 }

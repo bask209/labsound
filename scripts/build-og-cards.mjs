@@ -1,4 +1,4 @@
-// One Open Graph image (1200×630) per room, per game and per guide, in both languages, taken from the built site so
+// One Open Graph image (1200×630) per room, per game, per guide and for the speaker check, and one for the page for teachers, in both languages, taken from the built site so
 // titles, colours and artwork always match. Usage: npm run build && node scripts/serve.mjs 4711 &
 // then: node scripts/build-og-cards.mjs http://localhost:4711
 import { chromium } from '@playwright/test';
@@ -9,10 +9,14 @@ const disp = b64('node_modules/@fontsource-variable/unbounded/files/unbounded-la
 const text = b64('node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2');
 const HUB = { en: ['/en/museum', '/en/challenges', '/en/guides'], es: ['/es/museo', '/es/retos', '/es/guias'] };
 const GLYPH = { 'guide-flacmp3': 'MP3?', 'guide-hires': '24/96', 'guide-lufs': '−14', 'guide-fakeflac': 'FLAC?', 'guide-abx': 'A B X', 'guide-spectrogram': 'Hz' };
+const TEACH = { en: ['/en/for-teachers', '30–35 min'], es: ['/es/para-docentes', '30–35 min'] };
 const PLAY = { en: 'Free, in your browser', es: 'Gratis, en tu navegador' };
 const ONLY = process.argv[3]; // one image, for example game-tricks
 // Ear Tricks shows its opened disc: two halves and the sound between them.
 const DISC = '<svg viewBox="0 0 200 200"><path d="M12 78a88 74 0 0 1 176 0ZM12 122a88 74 0 0 0 176 0Z" fill="#fff"/><path d="M-14 76H214V124H-14Z" fill="#1A0B47"/><path d="M-14 110H214" stroke="#BEACFF" stroke-width="4"/><path d="M-14 92H26M38 92H78M90 92H130M142 92H182M194 92H214" stroke="#FFE14D" stroke-width="7"/></svg>';
+// The speaker check: someone between two speakers, seen from above.
+const CHECK = { en: ['/en/headphone-speaker-test', 'L', 'R'], es: ['/es/prueba-audifonos-altavoces', 'I', 'D'] };
+const between = (left, right) => `<svg viewBox="0 0 400 220"><g fill="#fff"><path d="M30 20A90 90 0 0 1 30 200ZM370 20A90 90 0 0 0 370 200Z"/><path d="M186 66L200 46L214 66Z"/><circle cx="200" cy="112" r="50"/></g><g fill="none" stroke="#FFE14D" stroke-width="7" stroke-linecap="round"><path d="M132 90a34 34 0 0 0 0 44M268 90a34 34 0 0 1 0 44"/></g><g fill="#1A0B47" style="font:800 44px D" text-anchor="middle"><text x="70" y="126">${left}</text><text x="330" y="126">${right}</text></g></svg>`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const browser = await chromium.launch();
@@ -37,6 +41,9 @@ for (const l of ['en', 'es']) {
     });
     games.push({ ...g, art: g.tricks ? DISC : undefined, fg: '#1A0B47' });
   }
+  const [check, left, right] = CHECK[l];
+  await read.goto(base + check);
+  games.push({ file: 'sound-check', title: (await read.locator('main h1').textContent()).trim(), line: (await read.locator('.sc .lede').textContent()).trim(), art: between(left, right), bg: '#5B2EFF', fg: '#fff' });
   await read.goto(base + HUB[l][2]);
   const cards = await read.$$eval('.guides a', (as) => as.map((a) => ({ href: a.getAttribute('href'), bg: getComputedStyle(a).backgroundColor })));
   const guides = [];
@@ -45,6 +52,8 @@ for (const l of ['en', 'es']) {
     const file = await read.evaluate(() => document.querySelector('meta[property="og:image"]').content.match(/([^/]+)\.png$/)[1]);
     guides.push({ file, bg, fg: '#1A0B47', glyph: GLYPH[file], title: (await read.locator('main h1').textContent()).trim(), line: '', guide: true });
   }
+  await read.goto(base + TEACH[l][0]);
+  guides.push({ file: 'teachers', bg: '#FFE14D', fg: '#1A0B47', glyph: TEACH[l][1], title: (await read.locator('main h1').textContent()).trim(), line: '', guide: true });
   for (const c of [...rooms, ...games, ...guides].filter((x) => !ONLY || x.file.startsWith(ONLY))) {
     const long = c.title.length > 16;
     await out.setContent(`<!doctype html><html lang="${l}"><style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLabVersion, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, labPair, labVersionLabel, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
+import { addLabVersion, labAnalysisStatus, labComparisonError, labComparisonPair, labItemLabel, labPair, labVersionLabel, retainedLabPcmBytes, type LabItem, type LabWorkspace } from '../../src/lib/state/lab-workspace';
 
 const original: LabItem = { key: 'original', name: 'original.wav', status: 'ready' };
 const other: LabItem = { key: 'other', name: 'other.wav', status: 'ready' };
@@ -92,4 +92,13 @@ describe('analysis export status', () => {
   ])('reports measurement %s with error %s as %s', (value, error, status) => {
     expect(labAnalysisStatus(value, error)).toBe(status);
   });
+});
+
+it('includes ABX buffers with the parent workspace, counting shared backing arrays once', () => {
+  const shared = new Float32Array(20), other = new Float32Array(10), prepared = new Float32Array(15);
+  const withPcm = (item: LabItem, channel: Float32Array) => ({
+    ...item, audio: { float: [channel] } as NonNullable<LabItem['audio']>,
+  });
+  expect(retainedLabPcmBytes([withPcm(original, shared), withPcm(version, other)], [shared.subarray(1), prepared]))
+    .toBe(shared.byteLength + other.byteLength + prepared.byteLength);
 });

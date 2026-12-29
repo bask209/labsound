@@ -1,12 +1,16 @@
 ---
 import type { Locale, RouteId } from '../contracts';
+import NoSound from '../components/NoSound.astro';
 import Base from '../layouts/Base.astro';
+import { CHECK_TEXT } from '../content/soundcheck';
 import { dict, pathFor } from '../lib/i18n';
 interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), h = d.hearingHub;
+const door = CHECK_TEXT[locale].door;
 const cards = [
-  { href: pathFor('exhibit.perception', locale), t: h.experiments, b: h.experimentsBody, room: 'perception' },
+  { href: pathFor('soundCheck', locale), t: door.title, b: door.body, room: 'lossless' },
+  { href: `${pathFor('exhibit.perception', locale)}#experiments`, t: h.experiments, b: h.experimentsBody, room: 'perception' },
   { href: pathFor('challenge.abx', locale), t: h.abx, b: h.abxBody, room: 'lossy' },
   { href: pathFor('results', locale), t: h.results, b: h.resultsBody, room: 'stereo' },
 ];
@@ -16,10 +20,10 @@ const cards = [
   <ul class="wrap hub">
     {cards.map((c) => <li data-room={c.room}><a href={c.href}><strong>{c.t}</strong><span>{c.b}</span></a></li>)}
   </ul>
-  <div class="wrap"><p class="note note--safety">{d.safety.long}</p></div>
+  <div class="wrap"><p class="note note--safety">{d.safety.long}</p><NoSound locale={locale} /></div>
 </Base>
 <style>
-  .hub { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--s-4); margin-bottom: var(--s-6); }
-  .hub a { display: grid; gap: var(--s-3); padding: var(--s-6) var(--s-5); min-height: 200px; background: var(--room); color: var(--room-fg); text-decoration: none; align-content: space-between; border-radius: var(--radius-tile); }
+  .hub { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: var(--s-4); margin-bottom: var(--s-6); }
+  .hub a { display: grid; gap: var(--s-3); padding: var(--s-6) var(--s-5); min-height: 200px; height: 100%; background: var(--room); color: var(--room-fg); text-decoration: none; align-content: space-between; border-radius: var(--radius-tile); }
   .hub strong { font: 700 var(--step-2)/1.1 var(--font-display); }
 </style>

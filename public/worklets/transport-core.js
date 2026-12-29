@@ -10,6 +10,7 @@ export class TransportCore {
     this.loop = null;
     this.loopRamp = 0;
     this.volume = 10 ** (-18 / 20);
+    this.volumeRamp = 1;
     this.running = false;
     this.envelope = 0;
     this.target = 0;
@@ -88,6 +89,8 @@ export class TransportCore {
         break;
       case 'volume':
         this.volume = message.gain;
+        if (message.ramp) this.volumeRamp = 0;
+        else if (this.volume === 0) this.volumeRamp = 1;
         break;
     }
   }
@@ -160,7 +163,7 @@ export class TransportCore {
         b *= w;
       }
       const frame = this.position;
-      if (this.envelope > 0) this.rendered[this.active] = (this.rendered[this.active] ?? 0) + 1;
+      if (this.envelope > 0 && this.volume > 0 && this.volumeRamp > 0) this.rendered[this.active] = (this.rendered[this.active] ?? 0) + 1;
       const fadingIntoEnd = !this.loop && !fade && this.pendingSeek !== null;
       if ((!fadingIntoEnd && b !== 0 && frame >= active.frames) || (from && a !== 0 && frame >= from.frames)) {
         underrun = true;
@@ -168,8 +171,9 @@ export class TransportCore {
       const boundaryGain = this.loopRamp
         ? Math.min(1, (frame - this.loop.start) / this.loopRamp, (this.loop.end - 1 - frame) / this.loopRamp)
         : 1;
-      const volume = this.volume * this.envelope * boundaryGain;
+      const volume = this.volume * this.volumeRamp * this.envelope * boundaryGain;
       for (let c = 0; c < channels.length; c++) {
+        if (volume === 0) { channels[c][i] = 0; continue; }
         const mixed = b * (active.channels[c]?.[frame] ?? 0) + (from ? a * (from.channels[c]?.[frame] ?? 0) : 0);
         const value = Math.fround(volume * mixed);
         channels[c][i] = Number.isFinite(value) && Math.abs(value) >= 2 ** -126 ? value : 0;
@@ -185,6 +189,7 @@ export class TransportCore {
         }
       }
       const step = 1 / (this.rampFrames - 1);
+      this.volumeRamp = Math.min(1, this.volumeRamp + step);
       if (this.envelope < this.target) this.envelope = Math.min(this.target, this.envelope + step);
       else if (this.envelope > this.target) this.envelope = Math.max(this.target, this.envelope - step);
       if (this.target === 0 && this.envelope < 1e-12) {

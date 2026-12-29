@@ -1,5 +1,7 @@
 /** Plain-language readings of measurements the Lab already makes. Pure: no claims beyond the numbers. */
 import type { Codec, Container } from '../../contracts';
+import type { FileAudio } from '../../lib/audio/decode';
+import type { Comparison } from '../../lib/compare/pipeline';
 import type { RecordingAlignment } from '../../lib/alignment/recording';
 
 export type Fmt = (value: number, digits: number) => string;
@@ -63,9 +65,23 @@ export function channelsVerdict(channels: number, width: number | null): Verdict
 
 export interface PairMeasure {
   loudnessRefLufs: number | null; loudnessCandLufs: number | null;
-  /** Gain applied to the second file relative to the first to match levels. */
-  gainDiffDb: number;
-  residualRelDb: number | null; identical: boolean;
+  residualRelDb: number | null; identical: boolean; bitIdentical: boolean;
+}
+/**
+ * The PCM hash covers the integer samples at their own bit depth, whatever file holds them, so a WAV and the FLAC
+ * made from it are bit-identical. A channel layout that only one file states is no difference.
+ * The gain used for playback says nothing about the files: loud ones are lowered together to leave headroom.
+ */
+export function originalSamplesIdentical(ref: FileAudio, cand: FileAudio, comparison: Comparison, excerpt: boolean): boolean {
+  const a = ref.descriptor, b = cand.descriptor;
+  const { overlap, alignment } = comparison;
+  return !excerpt && !ref.excerpt && !cand.excerpt && !a.delayRemoved && !b.delayRemoved &&
+    a.bitsPerSample === b.bitsPerSample && (ref.channelMask ?? cand.channelMask) === (cand.channelMask ?? ref.channelMask) && ref.sampleRate === cand.sampleRate &&
+    ref.sampleRate === a.sampleRate && cand.sampleRate === b.sampleRate &&
+    ref.channels === cand.channels && ref.frames === cand.frames && ref.frames === a.frames && cand.frames === b.frames &&
+    overlap.refStart === 0 && overlap.candStart === 0 && overlap.frames === ref.frames &&
+    !alignment.polarityInverted &&
+    !!a.pcmSha256 && a.pcmSha256 === b.pcmSha256;
 }
 export interface PairVerdict { parts: Verdict[]; notes: Verdict[] }
 type MatchLike = Pick<RecordingAlignment, 'condition' | 'candidates'> & {
@@ -82,8 +98,8 @@ export function compareVerdict(match: MatchLike, measure: PairMeasure | null, fm
     if (!measure) return { parts: [{ key: 'pairAligned' }, ...lag], notes: lag.length ? [relative] : [] };
     const { loudnessRefLufs: ref, loudnessCandLufs: cand, residualRelDb: r } = measure;
     const level = ref !== null && cand !== null ? cand - ref : 0;
-    if (measure.identical && !lag.length && Math.abs(measure.gainDiffDb) < 1e-6 && !match.alignment.polarityInverted) return { parts: [{ key: 'pairBitIdentical' }], notes: [] };
-    const head = measure.identical || (r !== null && r <= -50) ? 'pairSame' : r !== null && r <= -12 ? 'pairNear' : 'pairDifferent';
+    if (measure.bitIdentical) return { parts: [{ key: 'pairBitIdentical' }], notes: [] };
+    const head = measure.identical ? 'pairPlaybackIdentical' : r !== null && r <= -50 ? 'pairSame' : r !== null && r <= -12 ? 'pairNear' : 'pairDifferent';
     const levelPart = Math.abs(level) < 0.05 ? [] : [{ key: level < 0 ? 'pairQuieter' : 'pairLouder', params: { db: fmt(Math.abs(level), 1) } }];
     return { notes: levelPart.length || lag.length ? [relative] : [], parts: [
       { key: head },

@@ -1,0 +1,251 @@
+---
+/** Three lessons for a class. On paper each one becomes a teacher sheet (this same text) or a student sheet (.sheet). */
+import type { Locale, RouteId } from '../contracts';
+import Base from '../layouts/Base.astro';
+import RoomArt from '../components/RoomArt.astro';
+import Named from '../components/Named.astro';
+import LessonFigure from '../components/LessonFigure.astro';
+import { dict, pathFor, ROOM_KEY } from '../lib/i18n';
+import { TEACHERS, LESSON_ROUTE, type Lesson } from '../content/teachers';
+interface Props { locale: Locale; routeId: RouteId }
+const { locale, routeId } = Astro.props;
+const d = dict(locale), T = TEACHERS[locale];
+const site = Astro.site!;
+const url = new URL(pathFor(routeId, locale), site).href;
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]));
+const roomName = (l: Lesson) => d.museum.rooms[ROOM_KEY[LESSON_ROUTE[l.id]] as keyof typeof d.museum.rooms].title;
+const roomPath = (l: Lesson) => pathFor(LESSON_ROUTE[l.id], locale);
+const figure = { amplitude: d.microscope.axisAmp, harmonic: d.fourier.axisHarm, decimal: locale === 'es' ? ',' : '.' };
+const same = { inLanguage: locale, isAccessibleForFree: true, license: 'https://www.apache.org/licenses/LICENSE-2.0', publisher: { '@type': 'Organization', name: 'LabSound' } };
+const ld = JSON.stringify([
+  { '@context': 'https://schema.org', '@type': 'LearningResource', name: T.title, description: T.description, url, ...same,
+    audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' },
+    hasPart: T.lessons.map((l) => ({ '@type': 'LearningResource', name: l.title, description: l.aim, url: `${url}#${l.id}`, learningResourceType: 'lesson plan',
+      typicalAgeRange: l.ages.match(/\d+/g)!.join('-'), timeRequired: `PT${l.minutes}M`, ...same })) },
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: d.guide.title, item: new URL(pathFor('guides', locale), site).href },
+    { '@type': 'ListItem', position: 2, name: d.wayfind.teachers, item: url } ] },
+]);
+const crumbs = [{ href: pathFor('guides', locale), label: d.guide.title }, { label: d.wayfind.teachers }];
+---
+<Base locale={locale} routeId={routeId} title={T.metaTitle} description={T.description} crumbs={crumbs}>
+  <script slot="head" type="application/ld+json" set:html={ld} />
+  <header class="wrap page-head tch-head"><h1>{T.title}</h1><p class="lede">{T.lede}</p></header>
+  <nav class="wrap tch-pick" aria-label={T.pick}>
+    <ul>
+      {T.lessons.map((l) => (
+        <li data-room={l.id}><a href={`#${l.id}`}>
+          <RoomArt room={l.id} class="tch-pick__art" />
+          <span class="tch-pick__meta">{fill(T.minutes, { n: l.minutes })}</span>
+          <strong>{l.title}</strong>
+          <span>{l.subject}</span>
+        </a></li>
+      ))}
+    </ul>
+  </nav>
+  <section class="wrap tch-facts" aria-labelledby="facts-title">
+    <h2 id="facts-title">{T.factsTitle}</h2>
+    <ul>{T.facts.map((f) => <li><h3>{f.h}</h3><p>{f.p}{f.privacy && <>{' '}<a href={pathFor('privacy', locale)}>{d.nav.privacy}</a></>}</p></li>)}</ul>
+  </section>
+  {T.lessons.map((l) => (
+    <article class="wrap lesson" id={l.id} data-room={l.id} aria-labelledby={`${l.id}-title`}>
+      <header class="lesson__head">
+        <div class="lesson__intro">
+          <p class="lesson__meta"><span class="lesson__kind">{T.teacherSheet}</span><span>{l.subject}</span><span>{fill(d.wayfind.teachersAges, { ages: l.ages })}</span><span>{fill(T.minutes, { n: l.minutes })}</span></p>
+          <h2 id={`${l.id}-title`}>{l.title}</h2>
+          <p class="lesson__aim"><b>{T.aim}:</b> {l.aim}</p>
+          <p class="lesson__url">{site.host}{roomPath(l)}</p>
+          <div class="cluster lesson__go">
+            <a class="btn btn--white" href={roomPath(l)}>{fill(T.open, { room: roomName(l) })}</a>
+            <button type="button" class="btn btn--on-wall" data-print="student" aria-describedby={`${l.id}-title`}>{T.printStudent}</button>
+            <button type="button" class="btn btn--on-wall" data-print="teacher" aria-describedby={`${l.id}-title`}>{T.printTeacher}</button>
+          </div>
+        </div>
+        <RoomArt room={l.id} class="lesson__art" />
+      </header>
+      <div class="lesson__body">
+        <section class="lesson__need"><h3>{T.need}</h3><ul>{l.need.map((x) => <li>{x}</li>)}</ul></section>
+        <div class="lesson__main">
+          <section>
+            <h3>{T.steps}</h3>
+            <ol class="steps">
+              {l.steps.map((s) => <li><span class="steps__min">{fill(T.min, { n: s.min })}</span><div><h4>{s.h}</h4>{s.p.map((x) => <p><Named text={x} locale={locale} /></p>)}</div></li>)}
+            </ol>
+          </section>
+          <section class="answers">
+            <h3>{T.onSheet}</h3>
+            <details>
+              <summary><span>{T.table}: {l.table.caption}</span></summary>
+              <table><thead><tr>{l.table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+                <tbody>{l.table.rows.map((r) => <tr>{r.map((c, i) => i ? <td>{c.replace('?', '')}</td> : <th scope="row">{c}</th>)}</tr>)}</tbody></table>
+            </details>
+            <details>
+              <summary><span>{l.picture.task}</span></summary>
+              <div class="answers__picture"><p>{l.picture.answer}</p><LessonFigure id={l.id} label={l.picture.alt} {...figure} solved /></div>
+            </details>
+            {l.questions.map((q) => <details><summary><span>{q.q}</span></summary><p>{q.a}</p></details>)}
+          </section>
+        </div>
+        <div class="lesson__notes">
+          <section><h3>{T.belief}</h3><p><q>{l.belief.wrong}</q></p><p>{l.belief.right}</p></section>
+          <section><h3>{T.leaves}</h3><ul>{l.leaves.map((x) => <li>{x}</li>)}</ul></section>
+          <section><h3>{T.supports}</h3><ul>{l.supports.map((s) => <li><a href={s.url} rel="noopener">{s.name}</a>. {s.text}</li>)}</ul><p class="small lesson__limit">{T.supportsNote}</p></section>
+        </div>
+      </div>
+      {/* Only on paper: the same questions, with room to write and no answers. */}
+      <section class="sheet" aria-labelledby={`${l.id}-sheet`}>
+        <p class="sheet__who"><span>{T.name}</span><span>{T.date}</span></p>
+        <h2 id={`${l.id}-sheet`}>{l.title}</h2>
+        <p class="sheet__url"><b>{T.inRoom}:</b> {site.host}{roomPath(l)}</p>
+        <ol>
+          {l.tasks.map((x, i) => (
+            <li>
+              <p><Named text={x} locale={locale} /></p>
+              {i === l.tasks.length - 1
+                ? <><p class="sheet__caption">{l.table.caption}</p>
+                  <table><thead><tr>{l.table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+                    <tbody>{l.table.rows.map((r) => <tr>{r.map((c) => <td>{c.startsWith('?') ? ' ' : c}</td>)}</tr>)}</tbody></table></>
+                : <><i class="rule" /><i class="rule" /></>}
+            </li>
+          ))}
+          <li><p>{l.picture.task}</p><LessonFigure id={l.id} label={l.picture.task} {...figure} />{l.id !== 'fourier' && <i class="rule" />}</li>
+          {l.questions.map((q) => <li><p>{q.q}</p>{Array.from({ length: q.lines }, () => <i class="rule" />)}</li>)}
+        </ol>
+      </section>
+    </article>
+  ))}
+</Base>
+<script>
+  import '../scripts/teachers';
+</script>
+<style>
+  .tch-head { padding-bottom: var(--s-5); }
+  .tch-head h1 { font-size: var(--step-4); max-width: 18ch; }
+  .tch-pick ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); }
+  .tch-pick a { display: grid; align-content: end; gap: var(--s-2); height: 100%; padding: clamp(18px, 2vw, 28px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); text-decoration: none; }
+  .tch-pick strong { font: 750 var(--step-2)/1.1 var(--font-display); letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere; }
+  .tch-pick a:hover strong { text-decoration: underline; text-decoration-thickness: 3px; }
+  .tch-pick span { font-weight: 600; }
+  .tch-pick .tch-pick__meta { justify-self: start; padding: .3em .9em; border-radius: 999px; background: var(--room-fg); color: var(--room); font-weight: 700; font-size: var(--step--1); }
+  .tch-pick :global(.tch-pick__art) { width: 100%; height: clamp(90px, 13vw, 190px); margin-bottom: var(--s-3); }
+  .tch-facts { margin-top: var(--s-8); }
+  .tch-facts h2, .lesson__head h2 { font-size: var(--step-3); }
+  .tch-facts ul { list-style: none; padding: 0; margin: var(--s-5) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5) var(--s-7); }
+  .tch-facts li { border-top: 3px solid var(--ink); padding-top: var(--s-3); }
+  .tch-facts h3 { margin-bottom: .3em; }
+  .tch-facts p { margin: 0; }
+
+  .lesson { margin-top: var(--s-9); scroll-margin-top: calc(var(--header-h) + 12px); }
+  .lesson__head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--s-6); align-items: center; padding: clamp(22px, 3.4vw, 48px); border-radius: var(--radius-tile); background: var(--room); color: var(--room-fg); }
+  .lesson__head h2 { margin: var(--s-3) 0; max-width: 20ch; }
+  .lesson__head :global(.lesson__art) { width: 100%; height: auto; max-height: 260px; }
+  .lesson__meta { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-weight: 700; }
+  .lesson__aim { margin: 0; font-size: var(--step-1); line-height: 1.4; font-weight: 500; }
+  .lesson__go { margin-top: var(--s-5); }
+  .lesson__kind, .lesson__url, .sheet { display: none; }
+  .lesson__body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); grid-template-rows: auto 1fr; gap: var(--s-5) clamp(28px, 5vw, 80px); margin-top: var(--s-6); }
+  .lesson__main { grid-row: 1 / span 2; display: grid; gap: var(--s-7); align-content: start; }
+  .lesson__notes { display: grid; gap: var(--s-6); align-content: start; }
+  .lesson__body h3 { margin-bottom: var(--s-3); }
+  .lesson__body ul { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s-2); }
+  .lesson__body p { margin: 0 0 .7em; }
+  .lesson__body .lesson__limit { margin-top: var(--s-3); }
+  .lesson__notes q { font-weight: 650; }
+  .lesson__notes q:lang(es) { quotes: '«' '»'; }
+  .steps { list-style: none; margin: 0; padding: 0; }
+  .steps li { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: var(--s-4); padding-block: var(--s-4); border-top: 2px solid var(--line); }
+  .steps__min { font: 750 var(--step-1)/1.2 var(--font-display); letter-spacing: -.03em; }
+  .steps h4 { font: 700 var(--step-1)/1.25 var(--font-text); letter-spacing: 0; margin: 0 0 .3em; }
+  .steps p:last-child { margin: 0; }
+  .answers details { border-top: 2px solid var(--line); }
+  .answers summary { display: flex; gap: var(--s-4); align-items: baseline; justify-content: space-between; min-height: 48px; padding-block: var(--s-3); font-weight: 650; cursor: pointer; list-style: none; }
+  .answers summary::-webkit-details-marker { display: none; }
+  .answers summary::after { content: '+'; font: 700 1.4rem/1 var(--font-display); }
+  .answers details[open] summary::after { content: '−'; }
+  .answers details > :not(summary) { margin-bottom: var(--s-4); }
+  .lesson table { border-collapse: collapse; width: 100%; max-width: 480px; }
+  .lesson :is(th, td) { text-align: left; padding: .5em .6em .5em 0; border-bottom: 1px solid var(--line-strong); font-weight: 420; }
+  .lesson thead th { font-weight: 700; }
+  @media (max-width: 860px) {
+    .tch-pick ul, .tch-facts ul, .lesson__head, .lesson__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .tch-pick a { grid-template-columns: minmax(0, 1fr) 30%; column-gap: var(--s-4); }
+    .tch-pick a > :not(:global(.tch-pick__art)) { grid-column: 1; }
+    .tch-pick :global(.tch-pick__art) { grid-area: 1 / 2 / span 3; height: 100%; max-height: 110px; margin: 0; align-self: center; }
+    .lesson__head :global(.lesson__art) { display: none; }
+    .lesson__main { grid-row: auto; }
+    .lesson { margin-top: var(--s-8); }
+  }
+  @media (max-width: 480px) {
+    .steps li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .lesson__go .btn { width: 100%; }
+  }
+  @media (scripting: none) { [data-print] { display: none; } }
+  @media (forced-colors: active) { .lesson__head, .tch-pick a { border: 2px solid; } }
+</style>
+<style is:global>
+  /* Paper: black on white, one sheet per lesson. Every rule is tied to this page, because all pages share one stylesheet. */
+  @media print {
+    @page { margin: 14mm; }
+    html:has(body[data-route='teachers']) { color-scheme: light; }
+    body[data-route='teachers'] {
+      --wall: #fff; --wall-2: #fff; --paper: #fff; --ink: #000; --ink-2: #000; --line: #999; --line-strong: #555; --lfig-mark: #000;
+      background: #fff; color: #000; font-size: 10pt; line-height: 1.36;
+      > :not(main) { display: none !important; }
+    }
+    /* The id makes these stronger than the screen styles above. */
+    body[data-route='teachers'] #main {
+      > :not(.lesson), .lesson__go, .lesson__art, .sheet { display: none; }
+      .lesson { max-width: none; margin: 0; padding: 0; --room: #fff; --room-fg: #000; }
+      .lesson ~ .lesson { break-before: page; }
+      h2 { font-size: 18pt; margin: 0 0 5pt; max-width: none; }
+      h3 { font-size: 11.5pt; margin: 0 0 3pt; break-after: avoid; }
+      h4 { font-size: 10pt; margin: 0; }
+      p, li { orphans: 3; widows: 3; max-width: none; }
+      .small { font-size: 9pt; }
+      .lesson__head { display: block; padding: 0 0 7pt; border-radius: 0; border-bottom: 2pt solid #000; background: none; color: #000; }
+      .lesson__meta { font-size: 10pt; gap: 0 14pt; margin-bottom: 4pt; }
+      .lesson__kind { display: inline; }
+      .lesson__url { display: block; margin: 3pt 0 0; font-weight: 700; }
+      .lesson__aim { font-size: 10.5pt; }
+      .lesson__body, .lesson__main, .lesson__notes { display: block; margin: 0; }
+      .lesson__body section { margin-top: 9pt; }
+      .steps li { grid-template-columns: 46pt minmax(0, 1fr); gap: 8pt; padding-block: 4pt; border-top: .5pt solid #999; break-inside: avoid; }
+      .steps__min { font-size: 10pt; line-height: 1.36; }
+      .lesson__body p { margin-bottom: 2pt; }
+      .lesson__body ul { gap: 2pt; }
+      .lesson__notes section { break-inside: avoid; }
+      .lesson__notes a { text-decoration: none; font-weight: 700; }
+      .lesson__notes a::after { content: ' (' attr(href) ')'; font-weight: 420; font-size: 8pt; overflow-wrap: anywhere; }
+      .answers details { border-top: .5pt solid #999; break-inside: avoid; padding-block: 3pt; }
+      .answers details::details-content { content-visibility: visible; display: block; }
+      .answers details > :not(summary) { margin: 1pt 0 0; }
+      .answers summary { display: block; min-height: 0; padding: 0; }
+      .answers summary::after { content: none; }
+      .answers__picture { display: grid; grid-template-columns: minmax(0, 1fr) 150pt; gap: 12pt; align-items: start; }
+      table { max-width: 330pt; }
+      :is(th, td) { padding: 1.5pt 7pt; border: .5pt solid #555; }
+    }
+    /* One of the two buttons was pressed: only that sheet. */
+    html[data-sheet] body[data-route='teachers'] #main {
+      .lesson:not([data-printing]) { display: none; }
+      .lesson[data-printing] { break-before: auto; }
+    }
+    html[data-sheet='student'] body[data-route='teachers'] #main .lesson[data-printing] {
+      font-size: 11pt;
+      > :not(.sheet) { display: none; }
+      .sheet { display: block; }
+      .sheet__who { display: grid; grid-template-columns: 3fr 1fr; gap: 16pt; margin: 0 0 14pt; }
+      .sheet__who span { border-bottom: .75pt solid #000; padding-bottom: 1pt; }
+      .sheet__url { margin: 0 0 2pt; }
+      ol { margin: 0; padding: 0 0 0 18pt; }
+      li { break-inside: avoid; padding-top: 9pt; }
+      li::marker { font-weight: 700; }
+      li p { margin: 0 0 3pt; }
+      .sheet__caption { font-weight: 650; margin-top: 5pt; }
+      table { width: 100%; max-width: none; table-layout: fixed; }
+      td { height: 22pt; }
+      .lfig { max-width: 340pt; margin: 5pt auto; }
+      .rule { display: block; height: 25pt; border-bottom: .75pt solid #777; }
+    }
+  }
+</style>

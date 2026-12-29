@@ -1,5 +1,5 @@
 // Site shell behaviour: theme, mobile menu, global stop, language switch state hand-off.
-import { onActiveChange, stopAll, activeCount, DEFAULT_VOLUME_DB, MUTED_VOLUME_DB } from '../lib/state/audio';
+import { onActiveChange, stopAll, activeCount, MUTED_VOLUME_DB, onVolumePreference, setVolumePreference, volumePreference } from '../lib/state/audio';
 import { hintsEnabled, setHintsEnabled, debugEnabled, setDebugEnabled } from '../lib/engagement/prefs';
 
 const root = document.documentElement;
@@ -60,7 +60,7 @@ document.addEventListener('keydown', (e) => {
   else if (!nav.contains(at)) go(first);
 });
 // Growing the window past the menu breakpoint (shell.css, 1080 px) shows the inline nav: never leave the page scroll-locked.
-matchMedia('(min-width: 1200px)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
+matchMedia('(min-width: 75em)').addEventListener('change', (e) => { if (e.matches) setMenu(false); });
 
 /* Global stop */
 const stopBtn = document.querySelector<HTMLButtonElement>('[data-stop-all]');
@@ -86,17 +86,11 @@ const soundRange = soundPanel?.querySelector<HTMLInputElement>('input');
 const soundReadout = soundPanel?.querySelector<HTMLOutputElement>('[data-sound-readout]');
 const mute = soundPanel?.querySelector<HTMLButtonElement>('[data-sound-mute]');
 
-let volume = DEFAULT_VOLUME_DB;
-try {
-  const stored = Number(localStorage.getItem('labsound.volumeDb') ?? DEFAULT_VOLUME_DB);
-  if (Number.isFinite(stored)) volume = stored;
-} catch { /* storage unavailable */ }
-let unmutedVolume = volume === MUTED_VOLUME_DB ? DEFAULT_VOLUME_DB : volume;
 const volumeLabel = (db: number) => `${db < 0 ? '−' : ''}${Math.abs(db)} dB`;
 
 function syncSoundLevel() {
-  const isMuted = volume === MUTED_VOLUME_DB;
-  const label = isMuted ? (mute?.dataset.mutedCopy ?? '') : volumeLabel(volume);
+  const { db, muted: isMuted } = volumePreference();
+  const label = isMuted ? (mute?.dataset.mutedCopy ?? '') : volumeLabel(db);
   soundLevel?.toggleAttribute('data-muted', isMuted);
   mute?.toggleAttribute('data-muted', isMuted);
   // The button names the action it will do: "Mute" while sound is on, "Unmute" while muted.
@@ -106,33 +100,21 @@ function syncSoundLevel() {
     soundToggle.setAttribute('aria-label', name); soundToggle.title = name;
   }
   if (soundRange) {
-    soundRange.value = String(unmutedVolume);
+    soundRange.value = String(db);
     soundRange.setAttribute('aria-valuetext', label);
   }
   if (soundReadout) soundReadout.value = label;
 }
 
-function changeVolume(db: number) {
-  if (db === volume) return;
-  try { localStorage.setItem('labsound.volumeDb', String(db)); } catch { /* storage unavailable */ }
-  window.dispatchEvent(new CustomEvent('labsound:volume', { detail: db }));
-}
-
-window.addEventListener('labsound:volume', (event) => {
-  const db = (event as CustomEvent<number>).detail;
-  if (!Number.isFinite(db)) return;
-  volume = db;
-  if (volume !== MUTED_VOLUME_DB) unmutedVolume = volume;
+onVolumePreference(() => {
   syncSoundLevel();
   if (dlg?.open) syncSettings();
 });
-// Changed in another tab: the header and every sound here follow it. A blind test in progress keeps the level it started at.
-window.addEventListener('storage', (event) => {
-  if (event.key !== 'labsound.volumeDb' || document.documentElement.hasAttribute('data-abx-trial')) return;
-  window.dispatchEvent(new CustomEvent('labsound:volume', { detail: event.newValue === null ? DEFAULT_VOLUME_DB : Number(event.newValue) }));
+soundRange?.addEventListener('input', () => setVolumePreference(soundRange.valueAsNumber));
+mute?.addEventListener('click', () => {
+  const { db, muted } = volumePreference();
+  setVolumePreference(muted ? db : MUTED_VOLUME_DB);
 });
-soundRange?.addEventListener('input', () => changeVolume(soundRange.valueAsNumber));
-mute?.addEventListener('click', () => changeVolume(volume === MUTED_VOLUME_DB ? unmutedVolume : MUTED_VOLUME_DB));
 soundPanel?.addEventListener('beforetoggle', (event) => {
   if ((event as ToggleEvent).newState === 'open') setMenu(false);
 });
@@ -158,8 +140,9 @@ function syncSettings() {
   let depth = 'explore'; try { depth = localStorage.getItem('labsound.depth') || 'explore'; } catch { /* ignore */ }
   dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-depth] button').forEach((b) => b.setAttribute('aria-pressed', String(b.value === depth)));
   const r = dlg?.querySelector<HTMLInputElement>('[data-settings-vol]'), o = dlg?.querySelector('[data-settings-vol-out]');
-  if (r) r.value = String(unmutedVolume);
-  if (o) o.textContent = volume === MUTED_VOLUME_DB ? (mute?.dataset.mutedCopy ?? '') : volumeLabel(volume);
+  const { db, muted } = volumePreference();
+  if (r) r.value = String(db);
+  if (o) o.textContent = muted ? (mute?.dataset.mutedCopy ?? '') : volumeLabel(db);
   // ux/engage: adaptive hints on/off and the "show what the page senses" panel
   const hints = hintsEnabled() ? 'on' : 'off';
   dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-engage] button').forEach((b) => b.setAttribute('aria-pressed', String(b.value === hints)));
@@ -176,7 +159,7 @@ dlg?.querySelectorAll<HTMLButtonElement>('[data-settings-depth] button').forEach
   window.dispatchEvent(new CustomEvent('labsound:depth', { detail: b.value })); syncSettings();
 }));
 dlg?.querySelector<HTMLInputElement>('[data-settings-vol]')?.addEventListener('input', (e) => {
-  changeVolume((e.target as HTMLInputElement).valueAsNumber);
+  setVolumePreference((e.target as HTMLInputElement).valueAsNumber);
 });
 dlg?.querySelectorAll('[data-lang-switch-alt]').forEach((a) => a.addEventListener('click', () => window.dispatchEvent(new CustomEvent('labsound:persist'))));
 

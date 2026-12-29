@@ -1,4 +1,6 @@
 /*
+  # Always HTTPS, remembered for 30 days. No includeSubDomains or preload: those are hard to undo.
+  Strict-Transport-Security: max-age=2592000
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
@@ -22,9 +24,10 @@
   Content-Type: text/plain; charset=x-user-defined
 /audio/dsd/sine-1khz.dff
   Content-Type: text/plain; charset=x-user-defined
+# Fixed names: a new release must never run with the audio code of the previous one.
 /worklets/*
   Content-Security-Policy: connect-src 'self'
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=0, must-revalidate
 /audio/manifest.json
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate

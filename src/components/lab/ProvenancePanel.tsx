@@ -71,7 +71,7 @@ export default function ProvenancePanel({ locale, audio, analyze, onResult }: Pr
   const eligible = provenanceEligible(audio);
   return (
     <section class="panel prov" aria-labelledby="prov-title">
-      <h3 id="prov-title">{t('lab.provTitle')}</h3>
+      <h3 id="prov-title" tabIndex={-1}>{t('lab.provTitle')}</h3>
       <p>{t('lab.provIntro')}</p>
       {error && <p role="alert">{t('lab.provError')}</p>}
       {!eligible ? <p class="small note">{t('lab.provIneligible')}</p> : (

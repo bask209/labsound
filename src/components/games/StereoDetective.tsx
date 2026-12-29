@@ -6,7 +6,7 @@
  */
 import { useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
-import { formatNumber, translate } from '../../lib/i18n';
+import { formatNumber, pathFor, translate } from '../../lib/i18n';
 import { loadVariant, forStereoScoring } from '../../lib/state/library';
 import { recordPractice } from '../../lib/engagement/practice';
 import { failureCode } from './failure';
@@ -73,8 +73,8 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
   const start = () => { setRound(0); setMarks([]); setScore({ found: 0, named: 0 }); void prepare(); };
-  const pick = (v: 1 | 2) => { if (state !== 'find') return; const ok = v === altered; setFound(ok); setScore((s) => ({ ...s, found: s.found + (ok ? 1 : 0) })); setState('name'); };
-  const name = (m: Mod) => { if (state !== 'name') return; pads.stop(); setNamed(m); setMarks([...marks, found && m === mod ? 'hit' : found || m === mod ? 'half' : 'miss']); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
+  const pick = (v: 1 | 2) => { if (state !== 'find' || !pads.canAnswer()) return; const ok = v === altered; setFound(ok); setScore((s) => ({ ...s, found: s.found + (ok ? 1 : 0) })); setState('name'); };
+  const name = (m: Mod) => { if (state !== 'name' || !pads.canAnswer()) return; pads.stop(); setNamed(m); setMarks([...marks, found && m === mod ? 'hit' : found || m === mod ? 'half' : 'miss']); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
   const next = () => {
     pads.stop();
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
@@ -96,17 +96,18 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
           <h2 class="game__round" data-step={state === 'find' ? 'round' : undefined} tabIndex={-1}>{t('spot.round', { n: round + 1, total: ROUNDS })}</h2>
           <Pips locale={locale} marks={marks} total={ROUNDS} />
           {state !== 'feedback' && <p class="game__prompt" data-step={state === 'name' ? '' : undefined} tabIndex={-1}>{t(state === 'find' ? 'sdet.find' : 'sdet.name')}</p>}
+          {pads.muted && <p role="status">{t('common.mutedReplay')}</p>}
           <div class="spot__pair">
             {([1, 2] as const).map((v) => (
               <div key={v} class="spot__side">
                 <button type="button" class="abx__pad spot__pad" aria-pressed={pads.playing === `S${v}`} onClick={() => pads.play(`S${v}`)}><b aria-hidden="true">{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
-                {state === 'find' && <button type="button" class="btn btn--solid" onClick={() => pick(v)}>{t('sdet.altered', { n: v })}</button>}
+                {state === 'find' && <button type="button" class="btn btn--solid" disabled={pads.muted} onClick={() => pick(v)}>{t('sdet.altered', { n: v })}</button>}
               </div>
             ))}
           </div>
           {state === 'name' && (
             <div class="cluster" role="group" aria-label={t('sdet.name')}>
-              {MODS.map((m) => <button key={m} type="button" class="btn" onClick={() => name(m)}>{t(`sdet.mod_${m}`)}</button>)}
+              {MODS.map((m) => <button key={m} type="button" class="btn" disabled={pads.muted} onClick={() => name(m)}>{t(`sdet.mod_${m}`)}</button>)}
             </div>
           )}
           {state === 'feedback' && (
@@ -130,7 +131,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
         room={{ id: 'exhibit.stereo', label: t('sdet.toRoom') }} onAgain={start}>
         <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>
       </PracticeResult>}
-      <p class="small note">{t('sdet.note')}</p>
+      <p class="small note">{t('sdet.note')} <a href={pathFor('soundCheck', locale)}>{t('common.testSetup')}</a></p>
     </section>
   );
 }

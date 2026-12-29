@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DecodedAudio, PlaybackState } from '../../src/contracts';
+import { TransportCore } from '../../public/worklets/transport-core.js';
 import { PlaybackEngine, type PlaybackEvent } from '../../src/lib/playback/engine';
 
 class Context extends EventTarget {
@@ -287,6 +288,41 @@ describe('output peak protection (Astra 6.3 audit N2)', () => {
     expect((engine as any).state.protectionDb).toBe(0);
     await engine.dispose();
   });
+});
+
+it('shares mute with the lazy engine without storage, silences hot PCM and ramps back to the saved level', async () => {
+  setupNavigator();
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { AudioContext: Context }));
+  vi.stubGlobal('localStorage', {
+    getItem: () => { throw new Error('Storage blocked'); },
+    setItem: () => { throw new Error('Storage blocked'); },
+  });
+  const { setVolumePreference, MUTED_VOLUME_DB } = await import('../../src/lib/state/audio');
+  const { getEngine, MUTED_PLAYBACK_DB } = await import('../../src/lib/state/session');
+  setVolumePreference(-30);
+  setVolumePreference(MUTED_VOLUME_DB);
+  const engine = await getEngine();
+  expect(engine.volumeDb).toBe(MUTED_PLAYBACK_DB);
+  const channel = new Float32Array(1200).fill(1_000_000);
+  await engine.load('A', { ...source(), frames: channel.length, float: [channel, channel] }, 6);
+  await engine.play();
+  const { commands } = Worklet.latest!;
+  expect(commands.find(({ type }) => type === 'volume')?.gain).toBe(0);
+  const core = new TransportCore(48000);
+  commands.splice(0).forEach((command) => core.command(command));
+  const output = new Float32Array(300);
+  core.render([output], 0);
+  expect(output.every((sample) => sample === 0)).toBe(true);
+  expect(core.rendered).toEqual({});
+
+  setVolumePreference(-30);
+  expect(engine.volumeDb).toBe(-30);
+  commands.forEach((command) => core.command(command));
+  core.render([output], 300);
+  expect(output[0]).toBe(0);
+  expect(output[120]).toBeCloseTo(0.5, 2);
+  expect(output.at(-1)).toBeCloseTo(1);
+  await engine.dispose();
 });
 
 it('waits for the ramp acknowledgement before replacing a game slot', async () => {

@@ -18,7 +18,9 @@ export function stereoWidth(float: Float32Array[]): number | null {
   return Math.min(1, Math.sqrt(s / Math.max(m, 1e-20)));
 }
 
-export default function FileFiveCard({ locale, loud, loudError, spec, specError, float, descriptor, sampleRate }: {
+export default function FileFiveCard({ locale, loud, loudError, spec, specError, float, descriptor, sampleRate, origin }: {
+  /** What is known about earlier lossy encoding of a lossless file. */
+  origin?: { text: string; onOpen?: () => void };
   locale: Locale; descriptor: { codec: Codec; container: Container }; sampleRate: number; loud: LoudnessReport | null | undefined; loudError?: string; spec: AveragedSpectrum | null | undefined; specError?: string; float: Float32Array[];
 }) {
   const t = (k: string) => translate(locale, `engResults.five.${k}`);
@@ -63,7 +65,9 @@ export default function FileFiveCard({ locale, loud, loudError, spec, specError,
       </div>
       <div class="five__verdict" data-testid="file-verdict">
         <h3 class="five__vh">{translate(locale, 'engResults.five.verdict.title')}</h3>
-        <ul>{verdicts.map(([k, text]) => <li><b>{translate(locale, `engResults.five.verdict.${k}`)}</b><span>{text}</span></li>)}</ul>
+        <ul>{verdicts.map(([k, text]) => <li><b>{translate(locale, `engResults.five.verdict.${k}`)}</b><span>{text}</span></li>)}
+          {origin && <li><b>{translate(locale, 'engResults.five.verdict.origin')}</b><span>{origin.text}{origin.onOpen && <> <button type="button" class="linklike" onClick={origin.onOpen}>{translate(locale, 'lab.originCheck')}</button></>}</span></li>}
+        </ul>
       </div>
       <ul class="five__list">
         {items.map((i) => <li><span class="five__name">{i.name}</span><span class="five__num">{i.num}</span><span class="five__txt">{i.text}</span></li>)}

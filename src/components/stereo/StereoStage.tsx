@@ -236,7 +236,7 @@ export default function StereoStage({ locale }: { locale: Locale }) {
           <span class="st__needle" ref={(el) => { if (el) el.style.left = `${cPos}%`; }} />
           <span>−1</span><span>0</span><span>+1</span>
         </div>
-        <dl class="readouts" data-depth-min="understand" aria-live="polite">
+        <dl class="readouts" data-depth-min="understand">
           <div><dt>{t('stereo.correlation')}</dt><dd>{c === null ? whole?.partial ? '…' : '—' : formatFixed(c, 2, locale)}</dd>{c === null && whole && !whole.partial && <dd>{t('stereo.correlationUndefined')}</dd>}</div>
           <div><dt>{t('stereo.mono')}</dt><dd>{whole?.partial ? '…' : whole?.mono == null ? '—' : whole.mono === -Infinity ? '−∞ dB' : `${formatFixed(whole.mono, 1, locale)} dB`}</dd><dd>{t('stereo.monoNote')}</dd></div>
         </dl>

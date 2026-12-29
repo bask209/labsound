@@ -54,6 +54,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
   const [, setVersion] = useState(0);
   const redraw = () => setVersion((v) => v + 1);
   const [stage, setStage] = useState<Stage>('sound1');
+  const [muted, setMuted] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [streak, setStreak] = useState(0);
   const target = useRef<0 | 1>(0);
@@ -118,6 +119,8 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     clearTimers();
     // Only a pair that played to the end counts as heard. Stopped (e.g. by the site-wide Stop button): pause, no auto-play.
     if (outcome === 'completed') heard.current = true;
+    if (outcome === 'muted') heard.current = false;
+    if (outcome !== 'stopped') setMuted(outcome === 'muted');
     setStage(outcome === 'completed' ? 'answer' : 'paused');
   };
 
@@ -125,6 +128,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     run.current++; clearTimers();
     sc.current = createStaircase(cfg);
     heard.current = false;
+    setMuted(false);
     keyOwner = kind;
     setResult(null); setUnsaved(null); setFeedback(null); setStreak(0);
     target.current = coin();
@@ -242,7 +246,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
         </div>
         <p class="pc__fb" role="status" aria-live="polite">{feedback
           ? `${feedback.correct ? t('perception.right') : t(feedback.target === 0 ? 'perception.wasFirst' : 'perception.wasSecond')}${feedback.step ? ` ${t(STEP_KEY[feedback.step])}` : ''}`
-          : stage === 'paused' ? t('perception.paused') : ' '}</p>
+          : stage === 'paused' ? t(muted ? 'common.mutedReplay' : 'perception.paused') : ' '}</p>
         <p class="small pc__keys">{t('perception.keysHint')}</p>
       </div>
     );
@@ -296,6 +300,7 @@ function PitchPractice({ locale }: { locale: Locale }) {
   const [higher, setHigher] = useState<0 | 1>(() => coin());
   const [choice, setChoice] = useState<0 | 1 | null>(null);
   const [err, setErr] = useState(false);
+  const [muted, setMuted] = useState(false);
   const playing = useRef(false);
   const mounted = useRef(true);
   const timer = useRef(0);
@@ -316,7 +321,10 @@ function PitchPractice({ locale }: { locale: Locale }) {
     timer.current = window.setTimeout(() => setStep(2), 460);
     try {
       const result = await playOnce('perception-practice', sequence(FS, tones, 200), FS, TONE_DB);
-      if (mounted.current && result === 'completed') setHeard(true);
+      if (mounted.current && result !== 'stopped') {
+        setHeard(result === 'completed');
+        setMuted(result === 'muted');
+      }
     } catch {
       if (mounted.current) setErr(true);
     } finally {
@@ -326,7 +334,7 @@ function PitchPractice({ locale }: { locale: Locale }) {
     }
   }
 
-  const answer = (i: 0 | 1) => { if (heard && !answered) setChoice(i); };
+  const answer = (i: 0 | 1) => { if (heard && !answered && !playing.current) setChoice(i); };
   const verdict = answered ? (choice === higher ? 'right' : 'wrong') : undefined;
   const hzOf = (i: 0 | 1) => formatNumber(i === higher ? 1250 : 1000, locale);
   const opts: [0 | 1, string][] = [[0, 'engRoomsB.perception.first'], [1, 'engRoomsB.perception.second']];
@@ -337,13 +345,13 @@ function PitchPractice({ locale }: { locale: Locale }) {
         <p class="predict__q">{t('engRoomsB.perception.question')}</p>
         <div class="predict__opts" role="group" aria-label={t('engRoomsB.perception.question')}>
           {opts.map(([i, key]) => (
-            <button type="button" class="predict__opt" aria-pressed={choice === i} aria-disabled={!heard || answered}
+            <button type="button" class="predict__opt" aria-pressed={choice === i} aria-disabled={!heard || answered || step !== 0}
               data-correct={answered && higher === i ? '' : undefined} onClick={() => answer(i)}>{t(key)}</button>
           ))}
         </div>
         <p class="predict__hint small" aria-live="polite">
           {answered ? t(verdict === 'right' ? 'engCore.predict.right' : 'engCore.predict.wrong')
-            : heard ? t('engRoomsB.perception.answerNow') : t('engRoomsB.perception.listenFirst')}
+            : muted ? t('common.mutedReplay') : heard ? t('engRoomsB.perception.answerNow') : t('engRoomsB.perception.listenFirst')}
         </p>
         {answered && <div class="predict__reveal">{t('engRoomsB.perception.reveal', { first: hzOf(0), second: hzOf(1) })}</div>}
       </div>
@@ -364,6 +372,26 @@ function PitchPractice({ locale }: { locale: Locale }) {
   );
 }
 
+/** One second of noise around 1 kHz (a 1.25 kHz low-pass minus a 0.8 kHz one), peak 1. Slow to compute, so it is kept. */
+let maskerBand: Float32Array | null = null;
+function masker(): Float32Array {
+  if (maskerBand) return maskerBand;
+  const hi = lowpassNoise(FS, 1100, 1250, 11, 511, false), lo = lowpassNoise(FS, 1100, 800, 11, 511, false);
+  const long = hi.map((v, i) => v - lo[i]), band = long.slice(0, FS), overlap = long.length - FS;
+  // What follows the last sample fades out under the start, so the loop has no seam.
+  for (let i = 0; i < overlap; i++) { const x = (i / overlap) * Math.PI / 2; band[i] = long[i] * Math.sin(x) + long[FS + i] * Math.cos(x); }
+  let peak = 0;
+  for (const v of band) peak = Math.max(peak, Math.abs(v));
+  return maskerBand = Float32Array.from(band, (v) => v / (peak || 1));
+}
+/** A one-second loop: the tone 17.5 dB below the masker's peak, the masker, or both. */
+function maskSignal(m: 'tone' | 'both' | 'noise'): Float32Array {
+  const out = new Float32Array(FS);
+  if (m !== 'noise') { const tone = toneSamples(1000, FS, 1000); for (let i = 0; i < FS; i++) out[i] = 0.06 * tone[i]; }
+  if (m !== 'tone') { const band = masker(); for (let i = 0; i < FS; i++) out[i] += 0.45 * band[i]; }
+  return out;
+}
+
 export default function PerceptionRoom({ locale }: { locale: Locale }) {
   const t = (k: string, p?: Record<string, string | number>) => translate(locale, k, p);
   const [depth] = useDepth();
@@ -374,18 +402,6 @@ export default function PerceptionRoom({ locale }: { locale: Locale }) {
   const loop = useRef<LoopHandle | null>(null);
   useEffect(() => () => loop.current?.stop(), []);
 
-  const maskSignal = (m: 'tone' | 'both' | 'noise') => {
-    // 1 s loop: tone at −45 dBFS-equivalent relative to noise masker; band-limited noise via 1.25 kHz low-pass minus 0.8 kHz low-pass (≈ band around 1 kHz)
-    const tone = toneSamples(1000, FS, 1000);
-    const hi = lowpassNoise(FS, 1000, 1250, 11, 511, false), lo = lowpassNoise(FS, 1000, 800, 11, 511, false);
-    let bp = 0; for (let i = 0; i < FS; i++) bp = Math.max(bp, Math.abs(hi[i] - lo[i]));
-    const out = new Float32Array(FS);
-    for (let i = 0; i < FS; i++) {
-      const band = (hi[i] - lo[i]) / (bp || 1);
-      out[i] = (m !== 'noise' ? 0.06 * tone[i] : 0) + (m !== 'tone' ? 0.45 * band : 0);
-    }
-    return ramp(out, FS, 5);
-  };
   const toggleMask = async (m: 'tone' | 'both' | 'noise') => {
     if (mask === m) { loop.current?.stop(); return; }
     if (loop.current) { loop.current.update(maskSignal(m)); setMask(m); return; }
@@ -398,7 +414,7 @@ export default function PerceptionRoom({ locale }: { locale: Locale }) {
   return (
     <div class="pc">
       <div hidden={running.pitch || running.gap}><PitchPractice locale={locale} /></div>
-      <p class="note note--safety pc__safety">{t('perception.safety')}</p>
+      <p id="experiments" class="note note--safety pc__safety">{t('perception.safety')}</p>
       <label class="field pc__equip"><span class="label">{t('perception.equipment')}</span>
         <input type="text" maxLength={200} value={equipment} placeholder={t('perception.equipmentPlaceholder')} onInput={(e) => setEquipment((e.target as HTMLInputElement).value)} /></label>
       <div class="pc__grid">

@@ -9,6 +9,8 @@
  * spectrogram; analysis of the selected interval (BS.1770 loudness, average spectrum);
  * JSON/CSV export with method metadata. Nothing leaves the device.
  */
+import AnalysisReload from './AnalysisReload';
+import { retryableLoad } from '../../lib/worker-client/retry';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import ClipOptions, { ClipCredit } from '../ClipOptions';
 import SampleCaveat from '../SampleCaveat';
@@ -31,26 +33,25 @@ import { setupPlot, drawSeries, formatHz } from '../../lib/viz/plot2d';
 import SpectroView, { DEFAULT_SPECTRO } from '../spectro/SpectroView';
 import { homeView, type View } from '../spectro/coordinates';
 import ClipPlayer from '../ClipPlayer';
-import AbxTest from '../abx/AbxTest';
-import { compareAligned } from '../abx/abx-files';
+import { compareAligned, prepareStandaloneComparison } from '../abx/abx-files';
 import { identicalPlayback } from '../abx/abx-material';
 import { alignmentScratchBytes } from '../../lib/alignment/recording';
-import { sliceAudio, type DecodeRange } from '../../lib/audio/pcm';
+import { canRetryDecodeExcerpt, sliceAudio, type DecodeRange } from '../../lib/audio/pcm';
 import { EXCERPT_SECONDS, excerptWindows, listeningPair, type Excerpt } from '../../lib/compare/excerpt';
 import ExcerptOffer, { excerptLabel } from './ExcerptOffer';
 import WaveformOverview from './WaveformOverview';
 import AlignmentEvidence from './AlignmentEvidence';
 import { NativeSplitter } from './NativeSplitter';
-import ProvenancePanel from './ProvenancePanel';
+import ProvenancePanel, { provenanceEligible } from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
 import { PlaybackEngine } from '../../lib/playback/engine';
 import FileFiveCard from './FileFiveCard';
-import { compareVerdict } from './verdict';
+import { compareVerdict, originalSamplesIdentical } from './verdict';
 
 const VERSION_LABEL: Record<string, string> = { flac: 'FLAC (lossless)', 'mp3-128': 'MP3 128 kbps', 'mp3-v2': 'MP3 VBR V2', 'mp3-320': 'MP3 320 kbps', 'aac-128': 'AAC 128 kbps', 'opus-64': 'Opus 64 kbps', 'opus-128': 'Opus 128 kbps', 'vorbis-q3': 'Vorbis q3' };
 type Workflow = 'examples' | 'files' | 'make';
-type ComparisonReadout = Pick<Comparison, 'gain' | 'loudness' | 'residualRelDb' | 'eligible' | 'method'> & { identical: boolean; excerpt: Excerpt | null };
+type ComparisonReadout = Pick<Comparison, 'gain' | 'loudness' | 'residualRelDb' | 'residualExactlyZero' | 'eligible' | 'method'> & { identical: boolean; bitIdentical: boolean; excerpt: Excerpt | null };
 type PairReadout = { match: RecordingMatch; measurement: ComparisonReadout | null; measurementError?: string };
 type ComparisonState = { key: string; attemptedBytes: number } & ({ result: PairReadout } | { error: string });
 type IntervalResult = { key: string; spec: AveragedSpectrum | null; loud: LoudnessReport | null; specError?: string; loudError?: string };
@@ -120,12 +121,29 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   const [display, setDisplay] = useState<{ key: string; preference: typeof displayPreference; start: number; result?: DisplayResult; error?: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
+  const [analysisReload, setAnalysisReload] = useState(false);
   const clientP = useRef<Promise<AnalysisClient> | null>(null);
+  // The blind test is a large part of this page's code, so it arrives once there is a pair to test.
+  const [AbxTest, setAbxTest] = useState<typeof import('../abx/AbxTest').default | null>(null);
+  const loadClient = useMemo(() => {
+    let failures = 0;
+    const suggestReload = () => setAnalysisReload(true);
+    return retryableLoad(() => {
+      const pending = import('../../lib/worker-client').then(({ AnalysisClient }) =>
+        new AnalysisClient({ onRepeatedStartupFailure: suggestReload }));
+      clientP.current = pending;
+      return pending;
+    }, () => {
+      clientP.current = null;
+      if (++failures === 2) suggestReload();
+    });
+  }, []);
+
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const files = useRef(new Map<string, AbortController>());
   const downloads = useRef(new Map<string, number>());
 
-  const workspaceBytes = () => retainedLabPcmBytes(liveWorkspace.current.items) +
+  const workspaceBytes = (extra: ArrayBufferView[] = []) => retainedLabPcmBytes(liveWorkspace.current.items, extra) +
     [...downloads.current.values()].reduce((sum, bytes) => sum + bytes, 0) + PlaybackEngine.sharedPcmBytes() + DISPLAY_BYTES;
 
   useEffect(() => PlaybackEngine.onSharedPcmRelease(() => setRetentionChange((n) => n + 1)), []);
@@ -141,7 +159,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   function runJob<T>(signal: AbortSignal, work: (client: AnalysisClient) => Promise<T>): Promise<T> {
     const job = queue.current.then(async () => {
       checkCancelled(signal);
-      const client = await (clientP.current ??= import('../../lib/worker-client').then((m) => new m.AnalysisClient()));
+      const client = await loadClient();
       checkCancelled(signal);
       try { return await work(client); } finally { await client.idle(); }
     });
@@ -151,7 +169,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
 
   useLayoutEffect(() => () => {
     for (const ac of files.current.values()) ac.abort();
-    void clientP.current?.then((client) => client.dispose());
+    void clientP.current?.then((client) => client.dispose(), () => {});
   }, []);
 
   useEffect(() => { loadManifest().then((m) => setClips(m.clips)).catch(() => { /* examples unavailable offline */ }); }, []);
@@ -194,7 +212,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       else update(key, {
         status: 'error', error: error instanceof LabSoundError ? error.code : 'E_DECODE_FAILED',
         errorParams: error instanceof LabSoundError ? error.params : undefined,
-        file: errorCode(error) === 'E_TOO_LARGE' ? file : undefined,
+        file: file && canRetryDecodeExcerpt(error, workspaceBytes()) ? file : undefined,
       });
     }).finally(() => files.current.delete(key));
   }
@@ -312,6 +330,20 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     [pair?.[0].audio, pair?.[1].audio, excerpt]);
   const pairSeconds = pair ? Math.min(...pair.map((item) => item.audio!.frames / item.audio!.sampleRate)) : 0;
   const abxOpen = pairKey !== null && abxPair === pairKey;
+  const pane = useRef<HTMLDivElement>(null);
+  /** On a phone the chosen panel opens below the fold: bring it into view, or the press seems to do nothing. */
+  const [opened, setOpened] = useState(0);
+  const openWorkflow = (next: typeof workflow) => { setWorkflow(next); if (next === 'make') setEncoderOpen(true); setOpened((n) => n + 1); };
+  useEffect(() => {
+    // The pane itself has no box on a narrow screen.
+    const panel = pane.current?.querySelector<HTMLElement>('.lab__ex, .lab__drop');
+    if (!opened || !panel || panel.getBoundingClientRect().top < window.innerHeight / 2) return;
+    panel.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    panel.focus({ preventScroll: true });
+  }, [opened]);
+  const testable = !!cmp?.measurement?.eligible;
+  // A failed download is reported by the page itself (Base.astro).
+  useEffect(() => { if (testable && !AbxTest) void import('../abx/AbxTest').then((module) => setAbxTest(() => module.default)); }, [testable]);
   const view = viewport && viewport.key === current?.key ? viewport.view : homeView;
   const changeView = (next: View) => { if (current) setViewport({ key: current.key, view: next }); };
   const overviewPair = bench && pair && pair.some((item) => item.key === current?.key) ? pair : null;
@@ -558,9 +590,10 @@ export default function AudioLab({ locale }: { locale: Locale }) {
             part = middle;
             return attempt();
           });
-          const { gain, loudness, residualRelDb, eligible, method, ref, cand } = comparison;
+          const { gain, loudness, residualRelDb, residualExactlyZero, eligible, method, ref, cand } = comparison;
           measurement = {
-            gain, loudness, residualRelDb, eligible, method, excerpt: part && used,
+            gain, loudness, residualRelDb, residualExactlyZero, eligible, method, excerpt: part && used,
+            bitIdentical: eligible && originalSamplesIdentical(a, b, comparison, !!part),
             identical: eligible && identicalPlayback(ref, cand, gain.gainsDb.ref ?? 0, gain.gainsDb.cand ?? 0),
           };
         } catch (error) {
@@ -585,10 +618,14 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       interval: { startSample: s0, endSample: s1, sampleRateHz: sr },
       analysisStatus,
       loudness: loud ?? null, averageSpectrum: spec ? { method: 'power-averaged STFT', window: 'hann (periodic)', fftSize: 4096, hop: 1024, channel: 'mid (L+R)/2', scaling: 'amplitude dBFS (full-scale sine = 0 dBFS)', frames: spec.frames, bins: spec.freqs.length } : null,
-      comparison: cmp ? {
+      comparison: cmp && pair && side >= 0 ? {
+        sourceRole: side === 0 ? 'reference' : 'candidate',
+        referenceId: pair[0].audio!.descriptor.id, candidateId: pair[1].audio!.descriptor.id,
         lagSamples: cmp.match.condition === 'stable' ? Math.round(cmp.match.alignment.fineLag) : null,
         peakCorrelation: cmp.match.alignment.peakCorrelation, status: cmp.match.alignment.status,
         gainsDb: cmp.measurement?.gain.gainsDb ?? null, residualRelDb: cmp.measurement?.residualRelDb ?? null,
+        residualExactlyZero: cmp.measurement?.residualExactlyZero ?? false,
+        sampleIdentity: cmp.measurement?.bitIdentical ? 'original-pcm' : cmp.measurement?.identical ? 'prepared-playback-on-compared-part' : null,
         excerpt: cmp.measurement?.excerpt ?? null,
         method: cmp.measurement?.method ?? cmp.match.method, matching: cmp.match,
       } : null,
@@ -626,14 +663,27 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     const m = cmp.measurement;
     const verdict = compareVerdict(cmp.match, m ? {
       loudnessRefLufs: m.loudness.ref.integratedLufs, loudnessCandLufs: m.loudness.cand.integratedLufs,
-      gainDiffDb: (m.gain.gainsDb.cand ?? 0) - (m.gain.gainsDb.ref ?? 0), residualRelDb: m.residualRelDb, identical: m.identical,
+      residualRelDb: m.residualRelDb, identical: m.identical, bitIdentical: m.bitIdentical,
     } : null, (v, d) => formatFixed(v, d, locale));
     return { text: `${verdict.parts.map(say).join(', ')}.`, notes: [...(m?.excerpt ? [t('lab.excerptPair', { excerpt: excerptLabel(locale, m.excerpt) })] : []), ...verdict.notes.map(say), ...(cmp.measurementError ? [t(labComparisonError(cmp.measurementError))] : [])].join(' ') };
   })();
   const pairCard = pairHeadline && current?.audio
     ? <p class="lab__verdict" role="status" data-testid="pair-verdict">{pairHeadline.text}<small>{pairHeadline.notes}</small></p> : null;
+  /** Whether a lossless file may have been lossy before: the answer if it was checked, else the way to check it, else why not. */
+  const originResult = current && provenance?.key === current.key ? provenance.result : null;
+  const lossless = !!current?.audio && ['flac', 'alac', 'pcm_int', 'pcm_float'].includes(current.audio.descriptor.codec);
+  const origin = !lossless ? undefined : {
+    text: originResult ? t(`lab.provStatus_${originResult.status}`) : provenanceEligible(current!.audio!) ? t('lab.originUnchecked') : t('lab.originCannot'),
+    onOpen: originResult || !provenanceEligible(current!.audio!) ? undefined : () => {
+      tabChosen.current = true; setInspectorTab('provenance');
+      requestAnimationFrame(() => {
+        const title = document.getElementById('prov-title');
+        title?.scrollIntoView({ block: 'start' }); title?.focus({ preventScroll: true });
+      });
+    },
+  };
   const fiveCard = current?.status === 'ready' && current.audio && !selection
-    ? <FileFiveCard locale={locale} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} descriptor={current.audio.descriptor} sampleRate={current.audio.sampleRate} /> : null;
+    ? <FileFiveCard locale={locale} origin={origin} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} descriptor={current.audio.descriptor} sampleRate={current.audio.sampleRate} /> : null;
   const revealKey = fiveCard ? current?.key : null;
   useEffect(() => {
     const pending = reveal.current;
@@ -652,16 +702,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   }, [revealKey]);
   return (
     <div class="lab">
+      {analysisReload && <AnalysisReload locale={locale} />}
       <section class="lab__wf" aria-labelledby="wf-title">
         <h2 id="wf-title" class="lab__wf-title">{t('lab.wfTitle')}</h2>
         <div class="lab__wf-grid">
-          <button type="button" class="wf wf--examples" aria-pressed={workflow === 'examples'} onClick={() => setWorkflow('examples')}>
+          <button type="button" class="wf wf--examples" aria-pressed={workflow === 'examples'} onClick={() => openWorkflow('examples')}>
             <strong>{t('lab.wfExamples')}</strong><span>{t('lab.wfExamplesBody')}</span>
           </button>
-          <button type="button" class="wf wf--files" aria-pressed={workflow === 'files'} onClick={() => setWorkflow('files')}>
+          <button type="button" class="wf wf--files" aria-pressed={workflow === 'files'} onClick={() => openWorkflow('files')}>
             <strong>{t('lab.wfFiles')}</strong><span>{t('lab.wfFilesBody')}</span>
           </button>
-          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => { setWorkflow('make'); setEncoderOpen(true); }}>
+          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => openWorkflow('make')}>
             <strong>{t('lab.wfMake')}</strong><span>{t('lab.wfMakeBody')}</span>
           </button>
         </div>
@@ -669,9 +720,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       </section>
 
       <div class="lab__bench" data-ready={ready.length > 0 ? '' : undefined}>
-        <div id="lab-files-pane" class="lab__files-pane">
+        <div id="lab-files-pane" class="lab__files-pane" ref={pane}>
           {workflow === 'examples' && (
-            <section class="panel lab__ex">
+            <section class="panel lab__ex" tabIndex={-1} aria-label={t('lab.wfExamples')}>
               <div class="field"><label for="ex-clip">{t('samples.choose')}</label>
                 <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}><ClipOptions clips={clips} locale={locale} /></select></div>
               <SampleCaveat clip={example} locale={locale} />
@@ -686,7 +737,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           )}
 
           {(bench || workflow !== 'examples') && (
-            <div class={`lab__drop${drag ? ' is-drag' : ''}`}
+            <div class={`lab__drop${drag ? ' is-drag' : ''}`} tabIndex={-1} role="group" aria-label={t(workflow === 'make' ? 'lab.wfMake' : 'lab.wfFiles')}
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
               <label class="btn btn--solid lab__open" for="lab-file-input">{t('lab.open')}</label>
@@ -779,12 +830,20 @@ export default function AudioLab({ locale }: { locale: Locale }) {
               {!(bench && abxOpen) && currentDisplay?.error && <p class="error" role="alert">{t(currentDisplay.error === 'E_TOO_LARGE' ? 'lab.memoryLimit' : 'lab.analysisFailed')}</p>}
             </div>
           )}
-          {abxOpen && pair && cmp?.measurement?.eligible && (
+          {abxOpen && testable && !AbxTest && <p role="status">{t('common.loading')}</p>}
+          {abxOpen && AbxTest && pair && cmp?.measurement?.eligible && (
             <div class="lab__inline-abx">
               <AbxTest key={`${pairKey}/${excerpt?.startSeconds ?? ''}`} locale={locale}
-                files={[{ name: label(pair[0]), audio: material![0] }, { name: label(pair[1]), audio: material![1] }]} initialExcerpt={excerpt}
-                preparePair={(a, b, options) => runJob(options.signal!, client =>
-                  compareAligned(client, a, b, cmp.match.alignment, workspaceBytes(), options))} />
+                files={[{ name: label(pair[0]), audio: pair[0].audio! }, { name: label(pair[1]), audio: pair[1].audio! }]}
+                initialExcerpt={cmp.measurement.excerpt} parentWorkspaceBytes={workspaceBytes}
+                preparePair={(a, b, options) => runJob(options.signal!, client => {
+                  const measured = cmp.measurement!.excerpt, requested = options.excerpt;
+                  if (measured?.startSeconds === requested?.startSeconds && measured?.seconds === requested?.seconds) {
+                    return compareAligned(client, ...material!, cmp.match.alignment, workspaceBytes(), options);
+                  }
+                  const inputs = requested ? excerptWindows(a, b, requested) : [a, b] as const;
+                  return prepareStandaloneComparison(client, ...inputs, workspaceBytes(), options);
+                })} />
             </div>
           )}
         </div>
@@ -905,7 +964,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                     </div>
                     {cmp.measurement && <>
                       <div><dt>{t('lossy.levels')}</dt><dd>{formatDb((cmp.measurement.gain.gainsDb.cand ?? 0) - (cmp.measurement.gain.gainsDb.ref ?? 0), 'dB', locale, 2)}</dd><dd class="small">{formatDb(cmp.measurement.loudness.ref.integratedLufs, 'LUFS', locale)} / {formatDb(cmp.measurement.loudness.cand.integratedLufs, 'LUFS', locale)}</dd></div>
-                      <div><dt>{t('lossy.residualLevel')}</dt><dd>{formatDb(cmp.measurement.residualRelDb, 'dB', locale)}</dd></div>
+                      <div><dt>{t('lossy.residualLevel')}</dt><dd>{cmp.measurement.residualExactlyZero ? t('lab.residualExactlyZero') : formatDb(cmp.measurement.residualRelDb, 'dB', locale)}</dd></div>
                     </>}
                   </dl>
                   <AlignmentEvidence locale={locale} match={cmp.match} />
@@ -913,7 +972,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
                 </>
               ) : <p aria-live="polite">{t(cmpError ? labComparisonError(cmpError) : pair ? 'lab.comparing'
                 : ready[0].referenceEligible === false ? 'lab.referenceUnavailable' : 'lab.compareHint')}</p>}
-              {cmpError === 'E_TOO_LARGE' && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
+              {(cmpError === 'E_TOO_LARGE' || cmpError === 'E_INTERNAL') && <button type="button" class="btn btn--small" onClick={retryComparison}>{t('lab.compareRetry')}</button>}
               {(cmpError === 'E_TOO_LARGE' || (cmp?.measurement?.excerpt && !excerpt)) && pair && !excerpt && pairSeconds > EXCERPT_SECONDS && <>
                 <p>{t('lab.excerptCompare')}</p>
                 <ExcerptOffer key={pairKey} locale={locale} totalSeconds={pairSeconds}

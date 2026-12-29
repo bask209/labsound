@@ -19,7 +19,7 @@ export interface TrickText {
 }
 interface DeckText {
   title: string; lede: string; description: string;
-  count: string; play: string; stop: string; again: string; playFirst: string; listening: string; unsure: string;
+  count: string; play: string; stop: string; again: string; playFirst: string; listening: string; choose: string; unsure: string;
   fooled: string; notFooled: string; either: string;
   high: string; low: string; leftEar: string; rightEar: string; tone: string; together: string;
   next: string; room: string; share: string; shared: string; resume: string;
@@ -43,7 +43,7 @@ export const TRICK_ROOM: Record<TrickId, SiteRouteId> = {
 const en: DeckText = {
   title: 'Ear Tricks', lede: 'Twelve short sounds that fool your ears. Press play, trust yourself, then see what really happened.',
   description: 'Twelve sound illusions to play in your browser: a pitch that climbs forever, a tone that is not there, a face hidden in a whistle. Hear it, answer, then see the proof.',
-  count: '{n} of {total}', play: 'Play', stop: 'Stop', again: 'Hear it again', playFirst: 'Press play, then answer.', listening: 'Listen…', unsure: 'Not sure',
+  count: '{n} of {total}', play: 'Play', stop: 'Stop', again: 'Hear it again', playFirst: 'Press play, then answer.', listening: 'Listen…', choose: 'Now choose your answer.', unsure: 'Not sure',
   fooled: 'The trick worked on you.', notFooled: 'It did not fool you.', either: 'You said: {answer}.',
   high: 'high', low: 'low', leftEar: 'left ear', rightEar: 'right ear', tone: '{hz} Hz', together: 'together',
   next: 'Next trick', room: 'Go deeper: {room}', share: 'Try it on a friend', shared: 'Link copied', resume: 'Continue where you left off',
@@ -112,7 +112,7 @@ const en: DeckText = {
 const es: DeckText = {
   title: 'Trampas para el oído', lede: 'Doce sonidos cortos que engañan al oído. Escucha, confía en ti y mira qué pasó de verdad.',
   description: 'Doce ilusiones sonoras para probar en tu navegador: un tono que sube sin fin, una nota que no está, una cara escondida en un silbido. Escucha, responde y mira la prueba.',
-  count: '{n} de {total}', play: 'Reproducir', stop: 'Detener', again: 'Oírlo otra vez', playFirst: 'Primero escucha, luego responde.', listening: 'Escucha…', unsure: 'No lo sé',
+  count: '{n} de {total}', play: 'Reproducir', stop: 'Detener', again: 'Oírlo otra vez', playFirst: 'Primero escucha, luego responde.', listening: 'Escucha…', choose: 'Ahora elige tu respuesta.', unsure: 'No lo sé',
   fooled: 'La trampa funcionó contigo.', notFooled: 'No te engañó.', either: 'Dijiste: {answer}.',
   high: 'agudo', low: 'grave', leftEar: 'oído izquierdo', rightEar: 'oído derecho', tone: '{hz} Hz', together: 'juntos',
   next: 'Siguiente trampa', room: 'Para saber más: {room}', share: 'Pruébalo con alguien', shared: 'Enlace copiado', resume: 'Sigue donde lo dejaste',
