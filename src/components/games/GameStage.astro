@@ -82,7 +82,11 @@ const more = [...GAMES.slice(index + 1), ...GAMES.slice(0, index)].slice(0, 4);
     .gstage__head .lede { max-width: none; font-size: var(--step-0); line-height: 1.35; }
     .gstage__head h1 { font-size: clamp(1.5rem, 6.4vw, 2.4rem); }
     .gstage__glyph, .gstage__art { display: none; }
-    .gstage__play { align-content: start; }
+    .gstage__play { align-content: stretch; }
+    .gstage__play :global(:is(.game, .abx)) { align-content: center; }
+    .gstage__play :global(:is(.game, .abx):has(.game__pips)) { align-content: start; }
+    /* Once a round is on, the introduction has done its work: the space goes to the sounds and the answer. */
+    .gstage:has(:global(.game__pips)) .lede, .gstage:has(:global(.game__pips)) .gstage__art { display: none; }
   }
   @media (min-width: 375px) and (max-width: 760px) and (min-height: 730px) {
     .gstage__head { grid-template-columns: minmax(0, 1fr) auto; }

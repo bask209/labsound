@@ -14,7 +14,9 @@ import { recordPractice } from '../../lib/engagement/practice';
 import { failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { drawClip, rnd } from './random';
-import { RoundError, useClips, usePads, useStep, Verdict } from './round';
+import Reveal from './Reveal';
+import { markOf, Pips, RoundError, useClips, usePads, useStep, Verdict, type Mark } from './round';
+import { amplify, differencePicture, safeBoostDb, subtract, type RevealPicture } from '../../lib/games/reveal';
 
 const ROUNDS = 5, PRE = Math.pow(10, -1 / 20);
 
@@ -41,6 +43,8 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
   const [clipId, setClipId] = useState('');
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState('');
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [reveal, setReveal] = useState<{ picture: RevealPicture; boost: number } | null>(null);
   const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
@@ -55,16 +59,20 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
       for (const o of outs) for (let i = 0; i < o.ref.length; i++) { const d = o.cd[i] - o.ref[i]; se += d * d; ss += o.ref[i] * o.ref[i]; }
       setDiffDb(10 * Math.log10(Math.max(se, 1e-30) / Math.max(ss, 1e-30)));
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'beyond-cd', sampleRate: a.sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
+      const refs = outs.map((o) => o.ref), difference = subtract(outs.map((o) => o.cd), refs);
+      const boost = safeBoostDb(refs, difference), raised = amplify(difference, boost);
       const c: 1 | 2 = rnd(2) === 0 ? 1 : 2;
       await pads.load([
         { slot: `S${c}`, audio: mk(outs.map((o) => o.cd)), gainDb: -2 },
-        { slot: c === 1 ? 'S2' : 'S1', audio: mk(outs.map((o) => o.ref)), gainDb: -2 },
+        { slot: c === 1 ? 'S2' : 'S1', audio: mk(refs), gainDb: -2 },
+        { slot: 'D', audio: mk(raised), gainDb: -2 },
       ], 'S1');
+      setReveal({ boost, picture: differencePicture(refs, raised, a.sampleRate, 24000) });
       setCdIs(c); setClipId(clip.id); setState('round');
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
-  const start = () => { setRound(0); setScore(0); void prepare(); };
-  const pick = (v: 1 | 2) => { if (state !== 'round') return; pads.stop(); setPicked(v); if (v === cdIs) setScore((s) => s + 1); setState('feedback'); };
+  const start = () => { setRound(0); setScore(0); setMarks([]); void prepare(); };
+  const pick = (v: 1 | 2) => { if (state !== 'round') return; pads.stop(); setPicked(v); setMarks([...marks, markOf(v === cdIs)]); if (v === cdIs) setScore((s) => s + 1); setState('feedback'); };
   const next = () => {
     pads.stop();
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
@@ -84,7 +92,8 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
       {(state === 'round' || state === 'feedback') && (
         <>
           <h2 class="game__round" data-step={state === 'round' ? 'round' : undefined} tabIndex={-1}>{t('spot.round', { n: round + 1, total: ROUNDS })} · {t(`samples.${clipId}`)}</h2>
-          <p class="game__prompt">{t('bcd.question')}</p>
+          <Pips locale={locale} marks={marks} total={ROUNDS} />
+          {state === 'round' && <p class="game__prompt">{t('bcd.question')}</p>}
           <div class="spot__pair">
             {([1, 2] as const).map((v) => (
               <div key={v} class="spot__side">
@@ -96,13 +105,17 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
           {state === 'feedback' && (
             <div class="spot__fb" data-step-view="">
               <Verdict ok={picked === cdIs} data-step>{t(picked === cdIs ? 'bcd.right' : 'bcd.wrong', { n: cdIs })}</Verdict>
-              {diffDb !== null && <p>{t('bcd.diff', { db: formatFixed(diffDb, 1, locale) })}</p>}
-              <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
+              {reveal && <Reveal picture={reveal.picture} label={t('bcd.mapLabel', { db: reveal.boost })}>{t('bcd.map', { db: reveal.boost })}</Reveal>}
+              <div class="cluster">
+                <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
+                {reveal && <button type="button" class="btn" aria-pressed={pads.playing === 'D'} onClick={() => pads.play('D', true)}>{t('bcd.hear', { db: reveal.boost })}</button>}
+              </div>
+              {diffDb !== null && <p class="small">{t('bcd.diff', { db: formatFixed(diffDb, 1, locale) })}</p>}
             </div>
           )}
         </>
       )}
-      {state === 'done' && result && <PracticeResult locale={locale} game="beyondcd" score={score} total={ROUNDS} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="beyondcd" score={score} total={ROUNDS} result={result} marks={marks}
         room={{ id: 'exhibit.microscope', label: t('bcd.toRoom') }} onAgain={start}>
         <p>{t('bcd.explain')}</p>
         <p>{t('bcd.caveat')}</p>

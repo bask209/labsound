@@ -12,7 +12,9 @@ import { recordPractice } from '../../lib/engagement/practice';
 import { failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { drawClip, rnd } from './random';
-import { RoundError, useClips, usePads, useStep, Verdict } from './round';
+import Reveal from './Reveal';
+import { Pips, RoundError, useClips, usePads, useStep, Verdict, type Mark } from './round';
+import { scopePicture, type RevealPicture } from '../../lib/games/reveal';
 
 const MODS = ['swap', 'mono', 'polarity', 'narrow'] as const;
 type Mod = (typeof MODS)[number];
@@ -45,6 +47,8 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
   const [score, setScore] = useState({ found: 0, named: 0 });
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState('');
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [picture, setPicture] = useState<RevealPicture | null>(null);
   const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
@@ -64,12 +68,13 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
         { slot: `S${alt}`, audio: mk([l, r]), gainDb: gMod },
         { slot: alt === 1 ? 'S2' : 'S1', audio: mk(a.float), gainDb: gOrig },
       ], 'S1');
+      setPicture(alt === 1 ? scopePicture([[l, r], a.float], [gMod, gOrig]) : scopePicture([a.float, [l, r]], [gOrig, gMod]));
       setClipId(clip.id); setMod(m); setAltered(alt); setState('find');
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
-  const start = () => { setRound(0); setScore({ found: 0, named: 0 }); void prepare(); };
+  const start = () => { setRound(0); setMarks([]); setScore({ found: 0, named: 0 }); void prepare(); };
   const pick = (v: 1 | 2) => { if (state !== 'find') return; const ok = v === altered; setFound(ok); setScore((s) => ({ ...s, found: s.found + (ok ? 1 : 0) })); setState('name'); };
-  const name = (m: Mod) => { if (state !== 'name') return; pads.stop(); setNamed(m); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
+  const name = (m: Mod) => { if (state !== 'name') return; pads.stop(); setNamed(m); setMarks([...marks, found && m === mod ? 'hit' : found || m === mod ? 'half' : 'miss']); setScore((s) => ({ ...s, named: s.named + (m === mod ? 1 : 0) })); setState('feedback'); };
   const next = () => {
     pads.stop();
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
@@ -89,6 +94,7 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
       {(state === 'find' || state === 'name' || state === 'feedback') && (
         <>
           <h2 class="game__round" data-step={state === 'find' ? 'round' : undefined} tabIndex={-1}>{t('spot.round', { n: round + 1, total: ROUNDS })}</h2>
+          <Pips locale={locale} marks={marks} total={ROUNDS} />
           {state !== 'feedback' && <p class="game__prompt" data-step={state === 'name' ? '' : undefined} tabIndex={-1}>{t(state === 'find' ? 'sdet.find' : 'sdet.name')}</p>}
           <div class="spot__pair">
             {([1, 2] as const).map((v) => (
@@ -109,13 +115,17 @@ export default function StereoDetective({ locale }: { locale: Locale }) {
                 <Verdict ok={!!found} label={t('sdet.whichVersion')}>{t(found ? 'sdet.foundYes' : 'sdet.foundNo', { n: altered })}</Verdict>
                 <Verdict ok={named === mod} label={t('sdet.whichChange')}>{t(named === mod ? 'sdet.namedYes' : 'sdet.namedNo', { mod: t(`sdet.mod_${mod}`) })}</Verdict>
               </div>
+              {picture && <Reveal picture={picture} marked={altered === 1 ? 0 : 1} label={t('sdet.mapLabel', { n: altered, see: t(`sdet.map_${mod}`) })}>
+                <strong class="reveal__names"><span>{t('sdet.version', { n: 1 })}</span><span>{t('sdet.version', { n: 2 })}</span></strong>
+                {t(`sdet.map_${mod}`)} {t('sdet.mapHow')}
+              </Reveal>}
               <p>{t(`sdet.why_${mod}`)}</p>
               <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
             </div>
           )}
         </>
       )}
-      {state === 'done' && result && <PracticeResult locale={locale} game="stereo" score={score.found + score.named} total={ROUNDS * 2} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="stereo" score={score.found + score.named} total={ROUNDS * 2} result={result} marks={marks}
         meaning={t('engGames.meaningChance', { n: formatNumber(ROUNDS / 2 + ROUNDS / MODS.length, locale), total: ROUNDS * 2 })}
         room={{ id: 'exhibit.stereo', label: t('sdet.toRoom') }} onAgain={start}>
         <p>{t('sdet.final', { f: score.found, n2: score.named, n: ROUNDS })}</p>

@@ -12,7 +12,9 @@ import { recordPractice } from '../../lib/engagement/practice';
 import { failureCode } from './failure';
 import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { drawClip, rnd } from './random';
-import { RoundError, useClips, usePads, useStep, Verdict } from './round';
+import Reveal from './Reveal';
+import { markOf, Pips, RoundError, useClips, usePads, useStep, Verdict, type Mark } from './round';
+import { levelsPicture, type RevealPicture } from '../../lib/games/reveal';
 
 const ROUNDS = 5, DELTA = 1.0;
 type Answer = 1 | 2 | 0;
@@ -32,6 +34,8 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [clipId, setClipId] = useState('');
   const [err, setErr] = useState('');
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [picture, setPicture] = useState<RevealPicture | null>(null);
   const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
@@ -49,10 +53,11 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
         { slot: 'S1', audio: mk(), gainDb: L === 1 ? loudGain : quietGain },
         { slot: 'S2', audio: mk(), gainDb: L === 2 ? loudGain : quietGain },
       ], 'S1');
+      setPicture(levelsPicture(a.float, DELTA));
       setLouder(L); setClipId(clip.id); setState('round');
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
-  const start = () => { setRound(0); setScore(0); setPreferences([]); setLoudWins(0); void prepare(); };
+  const start = () => { setRound(0); setScore(0); setMarks([]); setPreferences([]); setLoudWins(0); void prepare(); };
   function prefer(answer: Answer) {
     if (state !== 'round') return;
     setPreferences([...preferences, answer]);
@@ -63,6 +68,7 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
     if (state !== 'identify') return;
     pads.stop();
     setPicked(answer);
+    setMarks([...marks, markOf(answer === louder)]);
     setScore(score + Number(answer === louder));
     setState('feedback');
   }
@@ -84,6 +90,7 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
       {state === 'failed' && <RoundError locale={locale} code={err} onRetry={prepare} />}
       {(state === 'round' || state === 'identify' || state === 'feedback') && <>
         <h2 class="game__round" data-step={state === 'round' ? 'round' : undefined} tabIndex={-1}>{t('engGames.round', { n: round + 1, total: ROUNDS })} · {t(`samples.${clipId}`)}</h2>
+        <Pips locale={locale} marks={marks} total={ROUNDS} />
         {state !== 'feedback' && <p class="game__prompt" data-step={state === 'identify' ? '' : undefined} tabIndex={-1}>{t(state === 'round' ? 'engGames.volumePrefer' : 'engGames.volumeIdentify')}</p>}
         <div class="spot__pair">
           {([1, 2] as const).map((v) => <div key={v} class="spot__side">
@@ -96,11 +103,11 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
         {state === 'round' && <button type="button" class="btn" onClick={() => prefer(0)}>{t('volume.same')}</button>}
         {state === 'feedback' && <div class="spot__fb" data-step-view="">
           <Verdict ok={picked === louder} role="status" data-step>{t(picked === louder ? 'engGames.volumeRight' : 'engGames.volumeMiss', { n: louder })}</Verdict>
-          <p class="small">{t('volume.reveal')}</p>
+          {picture ? <Reveal picture={picture} label={t('volume.mapLabel')}>{t('volume.reveal')} {t('volume.map')}</Reveal> : <p class="small">{t('volume.reveal')}</p>}
           <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
         </div>}
       </>}
-      {state === 'done' && result && <PracticeResult locale={locale} game="volume" score={score} total={ROUNDS} result={result}
+      {state === 'done' && result && <PracticeResult locale={locale} game="volume" score={score} total={ROUNDS} result={result} marks={marks}
         meaning={t('engGames.meaningChance', { n: formatNumber(ROUNDS / 2, locale), total: ROUNDS })}
         room={{ id: 'exhibit.loudness', label: t('volume.toRoom') }} onAgain={start}>
         <p>{chosen ? t('volume.result', { k: loudWins, n: chosen }) : t('engGames.volumeAllSame')}</p>

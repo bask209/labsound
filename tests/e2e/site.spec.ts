@@ -2744,7 +2744,7 @@ test.describe('A14 science blockers (Opus)', () => {
     const loudness = es ? 'ilusion-de-sonoridad' : 'loudness-illusion';
     const start = es ? 'Empezar' : 'Start';
     const better = (version: number) => es ? `La versión ${version} suena mejor` : `Version ${version} sounds better`;
-    const play = (version: number) => es ? `Reproducir versión ${version}` : `Play version ${version}`;
+    const play = (version: number) => es ? `Oír versión ${version}` : `Play version ${version}`;
     const skip = es ? 'Saltar este par' : 'Skip this pair';
     const scored = es ? /Probabilidad de elegir la más fuerte/ : /Chance of choosing the louder one/;
 

@@ -66,6 +66,19 @@ export function useClips(wanted: (clip: Clip) => boolean) {
   return { clips, failed, load };
 }
 
+export type Mark = 'hit' | 'half' | 'miss';
+export const markOf = (ok: boolean): Mark => ok ? 'hit' : 'miss';
+
+/** The run so far, one spot per round. Colour is never the only sign: each played spot also carries a symbol. */
+export function Pips({ locale, marks, total }: { locale: Locale; marks: Mark[]; total: number }) {
+  return <div class="game__pips">
+    {Array.from({ length: total }, (_, i) => <span key={i} data-mark={marks[i] ?? 'open'} aria-hidden="true">
+      {marks[i] === 'hit' ? '✓' : marks[i] === 'half' ? '½' : marks[i] === 'miss' ? '✗' : ''}
+    </span>)}
+    {marks.length > 0 && <span class="visually-hidden">{translate(locale, 'engGames.soFar', { n: marks.filter((m) => m === 'hit').length, total: marks.length })}</span>}
+  </div>;
+}
+
 /** Two or more versions on the shared engine, and which one is sounding now. */
 export function usePads(owner: string) {
   const engine = useRef<Awaited<ReturnType<typeof getEngine>> | null>(null);
@@ -89,12 +102,14 @@ export function usePads(owner: string) {
     unsubscribe.current?.();
     unsubscribe.current = transport.onState((state) => setPlaying(state.status === 'playing' && mine() ? state.activeSlot : null));
   }
-  async function play(slot: string) {
+  /** `restart` plays from the beginning: used for sounds heard on their own, not switched between. */
+  async function play(slot: string, restart = false) {
     const transport = engine.current;
     if (!transport || !mine()) return;
     setAsked(slot);
     const valid = playbackIntent(owner);
     transport.switchTo(slot);
+    if (restart) transport.seek(0);
     try { await transport.play(valid); } finally { setAsked(null); }
   }
   return { load, play, stop, playing: asked ?? playing };
