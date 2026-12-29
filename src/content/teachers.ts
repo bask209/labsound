@@ -87,7 +87,7 @@ const en: TeachersText = {
         { q: 'It is almost silent at the quiet spot. Has the energy of the sound disappeared?', a: 'No. Other places are louder than they would be with one speaker. The waves spread the energy differently, as the bright and dark bands show.', lines: 3 },
       ],
       belief: { wrong: 'Two sounds together are always louder than one.', right: 'It depends on whether they arrive in step. Equal sounds can add up, partly cancel or cancel completely.' },
-      leaves: ['The room is open air with two perfect point sources. In a classroom, sound bounces off walls, so quiet spots are blurred and harder to find.', 'The picture is in slow motion.', 'The beat tones repeat one second of sound, so you may notice a faint tick each second.'],
+      leaves: ['The room is open air with two perfect point sources. In a classroom, sound bounces off walls, so quiet spots are blurred and harder to find.', 'The picture is in slow motion.'],
       supports: [
         { name: 'NGSS HS-PS4-1', text: 'Uses mathematics to relate the frequency, wavelength and speed of waves.', url: NGSS_HS },
         { name: 'NGSS core idea PS4.A, listed with HS-PS4-3', text: 'Waves can add or cancel as they cross, depending on their relative phase.', url: NGSS_HS },
@@ -207,7 +207,7 @@ const es: TeachersText = {
         { q: 'En el punto silencioso no se oye casi nada. ¿Desapareció la energía del sonido?', a: 'No. En otros lugares suena más fuerte que con un solo parlante. Las ondas reparten la energía de otra manera, como muestran las franjas claras y oscuras.', lines: 3 },
       ],
       belief: { wrong: 'Dos sonidos juntos siempre suenan más fuerte que uno.', right: 'Depende de si llegan al mismo paso. Dos sonidos iguales pueden sumarse, cancelarse en parte o cancelarse por completo.' },
-      leaves: ['La sala imita el aire libre, con dos fuentes perfectas. En un salón el sonido rebota en las paredes, y los puntos silenciosos son menos claros y más difíciles de encontrar.', 'La imagen va en cámara lenta.', 'Los tonos de los batimientos repiten un segundo de sonido, así que quizá notes un chasquido muy leve cada segundo.'],
+      leaves: ['La sala imita el aire libre, con dos fuentes perfectas. En un salón el sonido rebota en las paredes, y los puntos silenciosos son menos claros y más difíciles de encontrar.', 'La imagen va en cámara lenta.'],
       supports: [
         { name: 'España, Bachillerato, Física, bloque C (Real Decreto 243/2022)', text: 'Fenómenos ondulatorios, y ondas sonoras y sus cualidades.', url: BACH },
         { name: 'España, 4.º de ESO, Física y Química, bloque C (Real Decreto 217/2022)', text: 'La luz y el sonido como ondas que transfieren energía.', url: ESO },
