@@ -169,7 +169,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                       <span class="ears__what"><strong>{gameRoute(g.game) ? <a href={pathFor(gameRoute(g.game)!, locale)}>{gameName(g.game)}</a> : gameName(g.game)}</strong>
                         <span class="small">{t('engResults.ears.practiceSets', { count: g.sets })} · {t('engResults.ears.practiceLast', { date: day(g.last) })}</span></span>
                       <span class="ears__score">{g.game === 'daily' && g.best.total === DURATIONS.length ? dailyBestLine(locale, g.best.score) : t('engResults.ears.practiceBest', { score: g.best.score, total: g.best.total })}</span>
-                      <ShareCard locale={locale} data={{ game: gameName(g.game), kind: 'practice', score: g.best.score, total: g.best.total, at: g.best.at, ...(g.game === 'daily' && g.best.total === DURATIONS.length && { line: dailyLine(locale, g.best.score) }) }} />
+                      <ShareCard locale={locale} data={{ game: gameName(g.game), kind: 'practice', key: g.game, score: g.best.score, total: g.best.total, at: g.best.at, ...(g.game === 'daily' && g.best.total === DURATIONS.length && { line: dailyLine(locale, g.best.score) }) }} />
                     </li>
                   ))}
                 </ul>
@@ -226,7 +226,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
       </section>
 
       {loading || readFailed || reload ? null : rows!.length === 0 ? (
-        everythingEmpty ? null : <div class="results__empty"><p>{t('results.empty')}</p><a class="btn btn--solid" href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></div>
+        null // "Your ears" already says so and offers the test.
       ) : (
         <>
           <h2 class="results__h">{t('engResults.history.title')}</h2>

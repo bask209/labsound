@@ -47,7 +47,7 @@ export default function PracticeResult({ locale, game, score, total, result, mea
         <a class="btn" data-next-game href={pathFor(next.id, locale)}>{t('nextGame', { game: gameTitle(locale, next.key) })}</a>
       </div>
       {room && <a class="game__room" href={pathFor(room.id, locale)}>{room.label}</a>}
-      <ShareCard locale={locale} data={{ game: gameTitle(locale, game), kind: 'practice', score, total, at }} />
+      <ShareCard locale={locale} data={{ game: gameTitle(locale, game), kind: 'practice', key: game, marks, score, total, at }} />
     </div>
   );
 }

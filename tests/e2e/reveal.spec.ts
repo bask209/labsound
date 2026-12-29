@@ -72,3 +72,38 @@ test('guides: no sideways scrolling on small phones, sources and links present',
   await page.goto('/en/museum/loudness-illusion');
   await expect(page.getByRole('link', { name: /What is LUFS/ })).toHaveAttribute('href', '/en/guides/what-is-lufs');
 });
+
+test('a phone on its side: pages start at their title and a memory round fits the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/en/challenges/abx');
+  await page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 1 });
+  for (const path of ['/en/lab', '/es/tu-audicion', '/en/challenges']) {
+    await page.goto(path);
+    expect((await page.locator('.page-head').boundingBox())!.height, path).toBeLessThan(200);
+  }
+  await page.goto('/es/retos/memoria-auditiva');
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  const pads = page.locator('.memory__pad');
+  await expect(pads.first()).toBeEnabled({ timeout: 15_000 });
+  for (let i = 0; i < 6; i++) await expect(pads.nth(i)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+});
+
+test('the share card wears the game colour and shows the run', async ({ page }) => {
+  await page.goto('/en/challenges/spot-the-compressed');
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Pick version 1' }).click({ timeout: 45_000 });
+    await page.getByRole('button', { name: i < 2 ? 'Next round' : 'See result' }).click();
+  }
+  await expect(page.locator('.game__finish .game__pips [data-mark]')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Make a card' }).click();
+  const corner = await page.locator('.sharecard__canvas').evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(4, 4, 1, 1).data.slice(0, 3)]);
+  expect(corner).toEqual([255, 61, 139]);
+  // With only games played, My Results says once that there is no blind test yet.
+  await page.goto('/en/my-results');
+  await expect(page.getByText(/^No results yet\. Run a blind/)).toHaveCount(1);
+});

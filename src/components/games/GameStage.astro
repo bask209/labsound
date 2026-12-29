@@ -103,4 +103,20 @@ const more = [...GAMES.slice(index + 1), ...GAMES.slice(0, index)].slice(0, 4);
     .gstage-more__glyph { grid-row: auto; }
     .gstage-more__time { grid-column: auto; }
   }
+  /* Phones on their side: the introduction becomes a narrow strip, and disappears once a round is on. */
+  @media (max-height: 480px) and (orientation: landscape) {
+    .gstage { grid-template-columns: minmax(0, 3fr) minmax(0, 8fr); min-block-size: 0; padding: 12px; gap: 16px; }
+    .gstage__head { grid-template-rows: auto auto; align-content: start; gap: var(--s-2); }
+    .gstage__head h1 { font-size: 1.45rem; }
+    .gstage__head .lede { font-size: 1rem; line-height: 1.35; }
+    .gstage__art { display: none; }
+    .gstage__play { align-content: start; }
+    .gstage:has(:global(.game__pips)) .lede { display: none; }
+    .gstage__play :global(:is(.game, .abx)) { position: relative; padding-block: 12px; gap: var(--s-2); }
+    .gstage__play :global(:is(.game, .abx) > .game__pips) { position: absolute; top: 12px; right: 24px; }
+    .gstage__play :global(.game__pads .abx__pad) { min-height: 72px; height: 72px; aspect-ratio: auto; }
+    .gstage__play :global(.game__pads .abx__pad b) { font-size: 1.7rem; line-height: 1; }
+    .gstage__play :global(.memory__pads) { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: none; width: 100%; }
+    .gstage__play :global(.memory__pad) { aspect-ratio: auto; height: 84px; }
+  }
 </style>
