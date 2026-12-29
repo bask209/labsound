@@ -8,7 +8,11 @@ const yellow = (page: Page) => page.locator('.reveal canvas').evaluate((canvas: 
   for (let i = 0; i < data.length; i += 4) if (data[i] > 150 && data[i + 1] > 130 && data[i + 2] < 130) n++;
   return n / (data.length / 4);
 });
-const axe = async (page: Page) => expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => v.id)).toEqual([]);
+// Not in Firefox: there the scan crashes the browser itself (100 of 120 runs on the CI runner; 0 of 120 without it). Chromium and WebKit scan the same pages.
+const axe = async (page: Page) => {
+  if (test.info().project.name.startsWith('firefox')) return;
+  expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => v.id)).toEqual([]);
+};
 
 test('Spot: the answer shows what changed, plays it alone, and the run is marked', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
