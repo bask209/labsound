@@ -349,7 +349,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <script>
       import '../scripts/shell';
     </script>
-    <div id="part-missing" class="manifest-error" hidden><p>{d.common.partMissing}</p><button type="button" class="btn btn--small">{d.common.reload}</button></div>
+    <div id="part-missing" class="manifest-error" hidden><p>{d.common.partMissing}{(routeId === 'lab' || routeId === 'challenge.abx') && ` ${d.common.reopenFiles}`}</p><button type="button" class="btn btn--small">{d.common.reload}</button></div>
     <StampToast client:load locale={locale} />
   </body>
 </html>

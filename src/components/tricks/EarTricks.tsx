@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Locale } from '../../contracts';
 import { FOOLED, TRICK_ROOM, TRICK_TEXT } from '../../content/tricks';
+import { translate } from '../../lib/i18n';
 import { pathFor } from '../../lib/i18n/routes';
 import type { Picture } from '../../lib/tricks/pictures';
 import { playSound, type Playing } from '../../lib/tricks/play';
@@ -112,14 +113,15 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
       const frame = () => {
         if (playing.current !== now) return;
         const at = now.time() / length;
-        if (part === 'trick' && at >= ENOUGH[id]) setHeard(true);
+        if (now.muted()) setError(translate(locale, 'common.mutedReplay'));
+        else if (part === 'trick' && at >= ENOUGH[id]) setHeard(true);
         if (head.current) head.current.style.left = `${100 * place(at)}%`;
         if (disc.current && !still) disc.current.style.setProperty('--beat', now.level().toFixed(3));
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
       const end = await now.done;
-      if (end === 'completed' && part === 'trick') setHeard(true);
+      if (end === 'completed' && part === 'trick' && !now.muted()) setHeard(true);
       if (playing.current === now) { playing.current = null; setBusy(null); disc.current?.style.removeProperty('--beat'); }
     } catch (cause) {
       if (turn.current !== mine) return;

@@ -33,10 +33,13 @@ export function judgeSides(sentLeft: Place, sentRight: Place): Sides {
 export const canTellPolarity = (sides?: Sides) => sides !== 'leftSilent' && sides !== 'rightSilent' && sides !== 'silent';
 
 export type PairAnswer = 'normal' | 'opposite' | 'one' | 'unsure';
-/** Picking the wrong one of two happens by chance half the time: only twice in a row counts. Null: ask once more. */
-export function judgePolarity(answers: readonly PairAnswer[]): Polarity | null {
+/**
+ * Picking the wrong one of two happens by chance half the time: only twice in a row counts. Null: ask once more.
+ * A sound that vanished was erased by adding both sides only if the sides step also found them mixed into one.
+ */
+export function judgePolarity(answers: readonly PairAnswer[], sides?: Sides): Polarity | null {
   const last = answers[answers.length - 1];
-  if (last === 'one') return 'vanishes';
+  if (last === 'one') return sides === 'mono' || sides === 'onePlace' ? 'vanishes' : 'unsure';
   if (last === 'unsure') return 'unsure';
   if (answers.length === 1) return last === 'normal' ? 'fine' : null;
   return last === 'opposite' ? 'reversed' : 'unsure';

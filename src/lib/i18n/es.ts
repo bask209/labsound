@@ -141,6 +141,7 @@ const es: Dict = {
   common: {
     testSetup: 'Prueba tus audífonos o parlantes',
     partMissing: 'Una parte de esta página no se cargó. Puede que LabSound se haya actualizado o que se perdiera la conexión.',
+    reopenFiles: 'Si recargas, tendrás que abrir tus archivos de nuevo.',
     reload: 'Recargar la página',
     mutedReplay: 'El sonido está silenciado. Actívalo y vuelve a reproducirlo.',
     play: 'Reproducir',

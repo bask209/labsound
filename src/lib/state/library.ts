@@ -121,6 +121,9 @@ function progress(job: Job, received: number, total: number) {
 /** A download that delivers nothing for this long has lost its connection, even if the browser keeps waiting. */
 const STALL_MS = 20_000;
 
+/** When bytes last arrived for any download: on a slow line one file can starve another without the connection being lost. */
+let lastBytes = 0;
+
 /** Fetch a file in chunks. Anything that goes wrong on the way is a connection problem, never a decoding one. */
 async function download(url: string, signal: AbortSignal, onChunk: (bytes: Uint8Array) => void): Promise<void> {
   const request = new AbortController();
@@ -128,10 +131,18 @@ async function download(url: string, signal: AbortSignal, onChunk: (bytes: Uint8
   signal.addEventListener('abort', cancel, { once: true });
   if (signal.aborted) cancel();
   const arrives = async <T>(part: Promise<T>): Promise<T> => {
-    const timer = setTimeout(() => request.abort(), STALL_MS);
-    try { return await part; }
+    const began = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const watch = (wait: number) => {
+      timer = setTimeout(() => {
+        const quiet = performance.now() - Math.max(began, lastBytes);
+        if (quiet >= STALL_MS) request.abort(); else watch(STALL_MS - quiet);
+      }, wait);
+    };
+    watch(STALL_MS);
+    try { const arrived = await part; lastBytes = performance.now(); return arrived; }
     catch { throw signal.aborted ? signal.reason : Object.assign(new Error('download'), { code: 'E_CONNECTION' }); }
-    finally { clearTimeout(timer); }
+    finally { clearTimeout(timer!); }
   };
   try {
     const res = await arrives(fetch(url, { signal: request.signal }).then((r) => { if (!r.ok) throw new Error(`fetch ${r.status}`); return r; }));

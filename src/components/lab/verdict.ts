@@ -70,16 +70,17 @@ export interface PairMeasure {
 /**
  * The PCM hash covers the integer samples at their own bit depth, whatever file holds them, so a WAV and the FLAC
  * made from it are bit-identical. A channel layout that only one file states is no difference.
+ * The gain used for playback says nothing about the files: loud ones are lowered together to leave headroom.
  */
 export function originalSamplesIdentical(ref: FileAudio, cand: FileAudio, comparison: Comparison, excerpt: boolean): boolean {
   const a = ref.descriptor, b = cand.descriptor;
-  const { overlap, gain, alignment } = comparison;
+  const { overlap, alignment } = comparison;
   return !excerpt && !ref.excerpt && !cand.excerpt && !a.delayRemoved && !b.delayRemoved &&
     a.bitsPerSample === b.bitsPerSample && (ref.channelMask ?? cand.channelMask) === (cand.channelMask ?? ref.channelMask) && ref.sampleRate === cand.sampleRate &&
     ref.sampleRate === a.sampleRate && cand.sampleRate === b.sampleRate &&
     ref.channels === cand.channels && ref.frames === cand.frames && ref.frames === a.frames && cand.frames === b.frames &&
     overlap.refStart === 0 && overlap.candStart === 0 && overlap.frames === ref.frames &&
-    !alignment.polarityInverted && gain.gainsDb.ref === 0 && gain.gainsDb.cand === 0 &&
+    !alignment.polarityInverted &&
     !!a.pcmSha256 && a.pcmSha256 === b.pcmSha256;
 }
 export interface PairVerdict { parts: Verdict[]; notes: Verdict[] }

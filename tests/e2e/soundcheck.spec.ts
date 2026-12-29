@@ -126,18 +126,28 @@ test('one silent side in call mode: the pair is left out, impossible tones too, 
   await expect(page.locator('.sc__next')).toHaveText('¿Ya lo corregiste? Prueba otra vez');
 });
 
-test('no sound at all: no further steps, and a muted LabSound says so', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('labsound.volumeDb', '-60'));
+test('no sound at all: no further steps', async ({ page }) => {
   await open(page, EN, 'device');
-  await page.locator('[data-play="side"]').click();
-  await expect(page.locator('.sc__hint')).toContainText('LabSound is muted');
-  await expect(answer(page, 'none')).toHaveAttribute('aria-disabled', 'false', { timeout: 10_000 });
-  await answer(page, 'none').click();
+  await say(page, 'side', 'none');
   await say(page, 'side', 'none');
   await expect(truth(page)).toHaveText('No sound arrived at all.');
   await expect(page.locator('[data-next]')).toHaveCount(0);
   await page.locator('[data-repeat]').click();
   await expect(truth(page)).toHaveCount(0);
+});
+
+test('a sound played while LabSound is muted gives no finding, until it plays again', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('labsound.volumeDb', '-60'));
+  await open(page, EN, 'device');
+  const disc = page.locator('[data-play="side"]');
+  await disc.click();
+  await expect(page.locator('.sc__hint')).toContainText('LabSound is muted');
+  await expect(disc).toHaveAttribute('aria-label', 'Play', { timeout: 10_000 });
+  await expect(page.locator('.sc__hint')).toContainText('then play again');
+  await expect(answer(page, 'none')).toHaveAttribute('aria-disabled', 'true');
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('labsound:volume', { detail: -18 })));
+  await disc.click();
+  await expect(answer(page, 'none')).toHaveAttribute('aria-disabled', 'false', { timeout: 10_000 });
 });
 
 test('the header Stop and Escape end the sound, and a cut sound does not count as heard', async ({ page }) => {

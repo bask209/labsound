@@ -10,7 +10,7 @@ import { CHECK_TEXT, type CheckText } from '../../content/soundcheck';
 import { pathFor } from '../../lib/i18n/routes';
 import { bassUse, canTellPolarity, judgePolarity, judgeSides, nextFor, stereoUse, type Findings, type Late, type PairAnswer, type Place, type Setup } from '../../lib/soundcheck/result';
 import { BASS, carried, CLICKS, clicks, oneSide, pair, series, STEP, TREBLE, type Stereo } from '../../lib/soundcheck/sounds';
-import { getAudioContext, MUTED_VOLUME_DB, peekAudioContext, registerSound, stopAll, stopAllGeneration, unregisterSound } from '../../lib/state/audio';
+import { getAudioContext, peekAudioContext, registerSound, stopAll, stopAllGeneration, unregisterSound, volumePreference } from '../../lib/state/audio';
 import { onRouteChange } from '../../lib/state/route';
 import { playSound, type Playing } from '../../lib/tricks/play';
 import { Column, Head, SetupIcon, Waves } from './pictures';
@@ -20,7 +20,6 @@ type Screen = 'start' | StepId | 'end';
 const SETUPS: Setup[] = ['headphones', 'speakers', 'device'];
 const put = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key]));
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const isMuted = () => { try { return Number(localStorage.getItem('labsound.volumeDb') ?? 0) === MUTED_VOLUME_DB; } catch { return false; } };
 const toneName = (t: CheckText, hz: number) => hz < 1000 ? put(t.tones.hz, { n: hz }) : put(t.tones.khz, { n: hz / 1000 });
 
 interface Watch { frame?(seconds: number, now: Playing): void; ended?(completed: boolean): void }
@@ -28,6 +27,8 @@ interface Watch { frame?(seconds: number, now: Playing): void; ended?(completed:
 function useSound() {
   const [on, setOn] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The last sound was muted, all of it or in part: it has to play again before an answer counts. */
+  const [muted, setMuted] = useState(false);
   const playing = useRef<Playing | null>(null), turn = useRef(0), waiting = useRef<(() => void) | null>(null);
   const settle = () => { if (waiting.current) unregisterSound('sound-check', waiting.current); waiting.current = null; };
   const stop = () => { settle(); turn.current++; playing.current?.stop(); playing.current = null; setOn(null); };
@@ -37,7 +38,7 @@ function useSound() {
     stop();
     stopAll();
     const mine = turn.current, generation = stopAllGeneration();
-    setOn(id); setFailed(false);
+    setOn(id); setFailed(false); setMuted(false);
     registerSound('sound-check', waiting.current = stop, { pending: true });
     try {
       const { sampleRate } = await getAudioContext();
@@ -48,18 +49,18 @@ function useSound() {
       settle();
       if (!now) { setOn(null); return; }
       playing.current = now;
-      const frame = () => { if (playing.current === now) { watch.frame?.(now.time(), now); requestAnimationFrame(frame); } };
+      const frame = () => { if (playing.current === now) { if (now.muted()) setMuted(true); watch.frame?.(now.time(), now); requestAnimationFrame(frame); } };
       requestAnimationFrame(frame);
       const end = await now.done;
       // Stopped from outside: the same as our own Stop, but it must not close a sound that started since.
       if (playing.current === now) { playing.current = null; setOn(null); }
-      if (turn.current === mine) watch.ended?.(end === 'completed');
+      if (turn.current === mine) { if (now.muted()) setMuted(true); watch.ended?.(end === 'completed' && !now.muted()); }
     } catch {
       if (turn.current !== mine) return;
       settle(); setOn(null); setFailed(true);
     }
   }
-  return { on, failed, stop, toggle };
+  return { on, failed, muted, stop, toggle };
 }
 type Sound = ReturnType<typeof useSound>;
 
@@ -100,7 +101,7 @@ function Disc({ t, sound, id, press, label }: { t: CheckText; sound: Sound; id: 
 }
 /** Says what to do now. When LabSound itself is muted, that comes first: an unheard sound would be a wrong finding. */
 function Hint({ t, sound, ready, children }: { t: CheckText; sound: Sound; ready: boolean; children?: string }) {
-  return <p class="sc__hint" role="status">{sound.failed ? t.error : sound.on && isMuted() ? t.muted : children ?? (ready ? ' ' : sound.on ? t.listening : t.playFirst)}</p>;
+  return <p class="sc__hint" role="status">{sound.failed ? t.error : sound.muted ? t.muted : children ?? (ready ? ' ' : sound.on ? t.listening : t.playFirst)}</p>;
 }
 function Answers({ ready, options, small = [], pick }: { ready: boolean; options: [string, string][]; small?: [string, string][]; pick(value: string): void }) {
   const button = ([value, label]: [string, string], minor: boolean) => <button type="button" key={value} data-answer={value} data-minor={minor ? '' : undefined} aria-disabled={!ready} onClick={() => { if (ready) pick(value); }}>{label}</button>;
@@ -142,7 +143,7 @@ function PolarityStep(p: StepProps) {
   const pick = (value: string) => {
     sound.stop();
     const n = value === '1' ? 1 : value === '2' ? 2 : undefined;
-    const all = [...answers, n ? (isOut(n) ? 'opposite' : 'normal') : value as PairAnswer], judged = judgePolarity(all);
+    const all = [...answers, n ? (isOut(n) ? 'opposite' : 'normal') : value as PairAnswer], judged = judgePolarity(all, found.sides);
     setAnswers(all);
     if (judged) { setChosen(n); p.note({ polarity: judged }); return; }
     setHeard([]); setFirst(draw());
@@ -196,7 +197,7 @@ function DelayStep(p: StepProps) {
   const [reported, setReported] = useState(0);
   const flash = useRef<HTMLDivElement>(null), moved = useRef(0), ready = count >= 3;
   const play = () => {
-    let offset = Infinity;
+    let offset = Infinity, last = -1;
     const still = calm();
     void sound.toggle('delay', clicks, {
       frame: (_, now) => {
@@ -211,7 +212,7 @@ function DelayStep(p: StepProps) {
         stage.toggleAttribute('data-flash', lit);
         // A ring closes on the circle, so the eye knows when to expect the flash.
         if (!still && k < CLICKS.count - 1) stage.style.setProperty('--ring', String(Math.max(0, (period - at) / period)));
-        if (k + 1 > 0) setCount((n) => Math.max(n, k + 1));
+        if (k > last) { last = k; if (!volumePreference().muted) setCount((n) => n + 1); }
       },
       ended: () => { flash.current?.removeAttribute('data-flash'); flash.current?.style.removeProperty('--ring'); },
     });

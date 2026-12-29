@@ -100,7 +100,9 @@ describe('speaker check: what the answers mean', () => {
     expect(judgePolarity(['opposite'])).toBeNull();
     expect(judgePolarity(['opposite', 'opposite'])).toBe('reversed');
     expect(judgePolarity(['opposite', 'normal'])).toBe('unsure');
-    expect(judgePolarity(['one'])).toBe('vanishes');
+    expect(judgePolarity(['one'], 'mono')).toBe('vanishes');
+    // Both sides worked a moment ago, so the device does not add them up.
+    expect(judgePolarity(['one'], 'fine')).toBe('unsure');
     expect(judgePolarity(['unsure'])).toBe('unsure');
   });
   it('repair first, then the best use of this setup', () => {

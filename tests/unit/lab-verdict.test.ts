@@ -108,6 +108,9 @@ it('a WAV and the FLAC of the same samples are bit-identical, and a changed FLAC
   for (let i = 0, at = 44; i < flac.frames; i++) for (let c = 0; c < flac.channels; c++, at += 3) bytes.writeIntLE(flac.int![c][i], at, 3);
   const wav = await decodeFile(bytes);
   expect(originalSamplesIdentical(wav, flac, compare(wav, flac), false)).toBe(true);
+  // Loud files are lowered together for headroom; they are still the same samples.
+  const pair = compare(wav, flac);
+  expect(originalSamplesIdentical(wav, flac, { ...pair, gain: { ...pair.gain, gainsDb: { ref: -5.6, cand: -5.6 } } }, false)).toBe(true);
   const at = 44 + 1000 * frame;
   bytes.writeIntLE(bytes.readIntLE(at, 3) + 1, at, 3);
   const changed = await decodeFile(bytes);

@@ -140,6 +140,7 @@ const en = {
   common: {
     testSetup: 'Test your headphones or speakers',
     partMissing: 'Part of this page did not load. LabSound may have been updated, or the connection dropped.',
+    reopenFiles: 'If you reload, you’ll need to open your files again.',
     reload: 'Reload the page',
     mutedReplay: 'Sound is muted. Unmute and play again.',
     play: 'Play',

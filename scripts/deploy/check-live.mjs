@@ -10,6 +10,11 @@ const read = (file) => readFileSync(join(dist, file), 'utf8');
 const get = (path, options) => fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(20_000), ...options });
 const scripts = (html) => [...new Set([...html.matchAll(/\/_assets\/[\w.-]+/g)].map(([path]) => path))].sort().join('\n');
 
+// After a rollback the older release brings its own header rules.
+const strict = /^\s*strict-transport-security:/im.test(read('_headers'));
+const HEADERS = [['cross-origin-opener-policy', /^same-origin$/], ['cross-origin-embedder-policy', /^require-corp$/], ['x-content-type-options', /^nosniff$/],
+  ...(strict ? [['strict-transport-security', /max-age=\d{6,}/]] : [])];
+
 async function problems() {
   const found = [];
   const check = async (what, test) => { try { const wrong = await test(); if (wrong) found.push(`${what}: ${wrong}`); } catch (error) { found.push(`${what}: ${error.name}`); } };
@@ -21,7 +26,7 @@ async function problems() {
     const answer = await get(path);
     if (answer.status !== 200) return `status ${answer.status}`;
     if (scripts(await answer.text()) !== scripts(read(`${path}.html`))) return 'still another release';
-    for (const [name, value] of [['cross-origin-opener-policy', /^same-origin$/], ['cross-origin-embedder-policy', /^require-corp$/], ['x-content-type-options', /^nosniff$/], ['strict-transport-security', /max-age=\d{6,}/]])
+    for (const [name, value] of HEADERS)
       if (!value.test(answer.headers.get(name) ?? '')) return `header ${name} is ${answer.headers.get(name)}`;
   });
   const status = async (path) => { const answer = await get(path, { method: 'HEAD' }); return answer.status === 200 ? '' : `status ${answer.status}`; };

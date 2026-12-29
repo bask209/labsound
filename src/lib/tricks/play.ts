@@ -1,5 +1,5 @@
 /** Plays one prepared stereo sound, says where it is and how strong it is right now. Registered with Stop All. */
-import { dbToGain, getAudioContext, registerSound, stopAllGeneration, synthOutput, unregisterSound } from '../state/audio';
+import { dbToGain, getAudioContext, mutedPresentation, registerSound, stopAllGeneration, synthOutput, unregisterSound } from '../state/audio';
 import { FS } from './sounds';
 
 /** The sounds are made at −20 dB (loudest 0.4 s); this keeps them as quiet as the other synthesized sounds. */
@@ -9,6 +9,8 @@ export interface Playing {
   start: number;
   /** Seconds since the start, as heard. */
   time(): number;
+  /** Whether LabSound was muted during any part of it: then it was not heard, and no answer may follow from it. */
+  muted(): boolean;
   /** Strength of the sound now, 0..1. */
   level(): number;
   stop(): void;
@@ -29,6 +31,7 @@ export async function playSound(id: string, left: Float32Array, right: Float32Ar
   source.connect(gain).connect(synthOutput(context));
   source.connect(meter);
   const start = context.currentTime + 0.01, window = new Float32Array(meter.fftSize), latency = context.outputLatency || context.baseLatency || 0;
+  const muted = mutedPresentation();
   let interrupted = false;
   const stop = () => {
     if (interrupted) return;
@@ -45,7 +48,7 @@ export async function playSound(id: string, left: Float32Array, right: Float32Ar
   registerSound(id, stop);
   source.start(start);
   return {
-    start, stop, done,
+    start, stop, done, muted,
     time: () => Math.min(buffer.duration, Math.max(0, context.currentTime - start - latency)),
     level: () => {
       meter.getFloatTimeDomainData(window);

@@ -46,7 +46,7 @@ const en: CheckText = {
   count: '{n} of {total}', play: 'Play', stop: 'Stop', again: 'Hear it again', next: 'Next', repeat: 'Repeat this step', toEnd: 'See what it means',
   playFirst: 'Press play, then answer.', listening: 'Listen…', error: 'The sound could not start. Press play to try again.',
   changed: 'A device was plugged in or removed. If your sound moved to it, start again.', restart: 'Start again',
-  muted: 'LabSound is muted. Turn its sound on with the speaker button at the top.',
+  muted: 'LabSound is muted. Unmute it with the speaker button at the top, then play again.',
   left: 'Left', right: 'Right', leftLetter: 'L', rightLetter: 'R',
   sides: {
     ask: 'Where does the sound come from?', more: 'Now one more.', middle: 'Both, or the middle', none: 'I heard nothing',
@@ -152,7 +152,7 @@ const es: CheckText = {
   count: '{n} de {total}', play: 'Reproducir', stop: 'Detener', again: 'Oírlo otra vez', next: 'Siguiente', repeat: 'Repetir este paso', toEnd: 'Ver qué significa',
   playFirst: 'Presiona reproducir y luego responde.', listening: 'Escucha…', error: 'El sonido no pudo empezar. Presiona reproducir para intentarlo otra vez.',
   changed: 'Se conectó o se quitó un dispositivo. Si el sonido pasó a ese equipo, empieza de nuevo.', restart: 'Empezar de nuevo',
-  muted: 'LabSound está en silencio. Activa el sonido con el botón del parlante, arriba.',
+  muted: 'LabSound está en silencio. Actívalo con el botón del parlante, arriba, y vuelve a reproducir.',
   left: 'Izquierda', right: 'Derecha', leftLetter: 'I', rightLetter: 'D',
   sides: {
     ask: '¿De dónde viene el sonido?', more: 'Ahora, uno más.', middle: 'De ambos o del centro', none: 'No oí nada',

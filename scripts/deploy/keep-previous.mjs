@@ -15,10 +15,15 @@ const MAX_KEPT = 4000, MAX_FILE = 25 * 1024 * 1024;
 const NAME = /^[\w.-]+\.(?:js|css|wasm|woff2|json|svg|png)$/;
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-/** Which files of the live release list to carry over: known names, valid hashes, still in date, not in this build. */
+/**
+ * Which files of the live release list to carry over: known names, valid hashes, still in date, not in this build.
+ * The newest day in the list marks the release that is live until now, however long ago it was published: used today.
+ */
 export function toKeep(live, current, now) {
   const oldest = new Date(now.getTime() - KEEP_DAYS * 86_400_000).toISOString().slice(0, 10);
-  return Object.entries(live?.files ?? {})
+  const today = now.toISOString().slice(0, 10), entries = Object.entries(live?.files ?? {});
+  const newest = entries.reduce((day, [, file]) => (/^\d{4}-\d\d-\d\d$/.test(file?.lastUsed) && file.lastUsed > day ? file.lastUsed : day), '');
+  return entries.map(([name, file]) => [name, file?.lastUsed === newest ? { ...file, lastUsed: today } : file])
     .filter(([name, file]) => NAME.test(name) && !name.includes('..') && !current.has(name)
       && /^[0-9a-f]{64}$/.test(file?.sha256) && /^\d{4}-\d\d-\d\d$/.test(file?.lastUsed) && file.lastUsed >= oldest)
     .sort(([, a], [, b]) => b.lastUsed.localeCompare(a.lastUsed)).slice(0, MAX_KEPT);

@@ -20,10 +20,14 @@ const list = () => JSON.parse(readFileSync(join(dist, 'releases.json'), 'utf8'))
 
 describe('files of earlier releases', () => {
   it('are kept with the day they were last current, so they expire', async () => {
-    await keepPrevious({ dist, now, log: () => {}, get: site({ 'Room.old.js': { sha256: sha('old'), lastUsed: '2026-12-20' }, 'Room.older.js': { sha256: sha('older'), lastUsed: '2026-12-01' } }, { 'Room.old.js': 'old', 'Room.older.js': 'older' }) });
+    await keepPrevious({ dist, now, log: () => {}, get: site({ 'Room.live.js': { sha256: sha('live'), lastUsed: '2026-12-22' }, 'Room.old.js': { sha256: sha('old'), lastUsed: '2026-12-20' }, 'Room.older.js': { sha256: sha('older'), lastUsed: '2026-12-01' } }, { 'Room.live.js': 'live', 'Room.old.js': 'old', 'Room.older.js': 'older' }) });
     expect(readFileSync(join(dist, '_assets/Room.old.js'), 'utf8')).toBe('old');
     expect(existsSync(join(dist, '_assets/Room.older.js'))).toBe(false);
-    expect(list()).toEqual({ 'Room.new.js': { sha256: sha('new'), lastUsed: '2026-12-29' }, 'Room.old.js': { sha256: sha('old'), lastUsed: '2026-12-20' } });
+    expect(list()).toEqual({ 'Room.new.js': { sha256: sha('new'), lastUsed: '2026-12-29' }, 'Room.live.js': { sha256: sha('live'), lastUsed: '2026-12-29' }, 'Room.old.js': { sha256: sha('old'), lastUsed: '2026-12-20' } });
+  });
+  it('of the release that is live until now are kept, however long ago it was published', async () => {
+    await keepPrevious({ dist, now, log: () => {}, get: site({ 'Room.live.js': { sha256: sha('live'), lastUsed: '2026-10-01' }, 'Room.old.js': { sha256: sha('old'), lastUsed: '2026-09-30' } }, { 'Room.live.js': 'live', 'Room.old.js': 'old' }) });
+    expect(Object.keys(list())).toEqual(['Room.new.js', 'Room.live.js']);
   });
   it('are left out when missing, altered or oddly named, and never replace the new build', async () => {
     const entry = (text: string) => ({ sha256: sha(text), lastUsed: '2026-12-28' });
