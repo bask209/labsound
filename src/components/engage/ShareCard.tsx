@@ -110,9 +110,11 @@ export function drawCard(canvas: HTMLCanvasElement, data: CardData, locale: Loca
     const r = Math.min(52, (SIZE - PAD * 2) / marks.length / 2 - 8);
     marks.forEach((state, i) => mark(g, PAD + r + i * (r * 2 + 16), y + r, r, state, back));
   } else if (!data.line) {
-    const width = SIZE - PAD * 2, share = data.total > 0 ? Math.max(0, Math.min(1, data.score / data.total)) : 0;
-    g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.roundRect(PAD + 3, y + 3, width - 6, 54, 27); g.stroke();
-    if (share > 0) { g.fillStyle = INK; g.beginPath(); g.roundRect(PAD, y, Math.max(60, width * share), 60, 30); g.fill(); }
+    // Round-ended strokes rather than roundRect, which older Safari versions do not have.
+    const share = data.total > 0 ? Math.max(0, Math.min(1, data.score / data.total)) : 0, from = PAD + 30, to = SIZE - PAD - 30;
+    const bar = (end: number, thick: number, colour: string) => { g.lineCap = 'round'; g.lineWidth = thick; g.strokeStyle = colour; g.beginPath(); g.moveTo(from, y + 30); g.lineTo(end, y + 30); g.stroke(); };
+    bar(to, 60, INK); bar(to, 48, back);
+    if (share > 0) bar(from + (to - from) * share, 60, INK);
   }
 
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(data.at));

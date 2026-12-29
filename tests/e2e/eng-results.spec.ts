@@ -38,6 +38,7 @@ test('My Results leads with Your ears: passport, practice, share card, no overfl
   await expect(page.locator('.ears__list li').filter({ hasText: '8 of 10 right' })).toContainText('Guessing would score about 5 of 10');
   await page.locator('.ears__list li').filter({ hasText: '8 of 10 right' }).getByRole('button', { name: 'Make a card' }).click();
   await expect(page.locator('.sharecard__canvas')).toBeVisible();
+  if (SHOTS) await page.locator('.sharecard__canvas').screenshot({ path: `${SHOTS}/card-blind.png` });
   await page.locator('.sharecard__box').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('3 of 12 rooms stamped')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Practice' })).toBeVisible();
