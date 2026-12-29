@@ -1,4 +1,4 @@
-// One Open Graph image (1200×630) per room, per game and per guide, in both languages, taken from the built site so
+// One Open Graph image (1200×630) per room, per game and per guide, and one for the page for teachers, in both languages, taken from the built site so
 // titles, colours and artwork always match. Usage: npm run build && node scripts/serve.mjs 4711 &
 // then: node scripts/build-og-cards.mjs http://localhost:4711
 import { chromium } from '@playwright/test';
@@ -9,6 +9,7 @@ const disp = b64('node_modules/@fontsource-variable/unbounded/files/unbounded-la
 const text = b64('node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2');
 const HUB = { en: ['/en/museum', '/en/challenges', '/en/guides'], es: ['/es/museo', '/es/retos', '/es/guias'] };
 const GLYPH = { 'guide-flacmp3': 'MP3?', 'guide-hires': '24/96', 'guide-lufs': '−14', 'guide-fakeflac': 'FLAC?', 'guide-abx': 'A B X', 'guide-spectrogram': 'Hz' };
+const TEACH = { en: ['/en/for-teachers', '30–35 min'], es: ['/es/para-docentes', '30–35 min'] };
 const PLAY = { en: 'Free, in your browser', es: 'Gratis, en tu navegador' };
 const ONLY = process.argv[3]; // one image, for example game-tricks
 // Ear Tricks shows its opened disc: two halves and the sound between them.
@@ -45,6 +46,8 @@ for (const l of ['en', 'es']) {
     const file = await read.evaluate(() => document.querySelector('meta[property="og:image"]').content.match(/([^/]+)\.png$/)[1]);
     guides.push({ file, bg, fg: '#1A0B47', glyph: GLYPH[file], title: (await read.locator('main h1').textContent()).trim(), line: '', guide: true });
   }
+  await read.goto(base + TEACH[l][0]);
+  guides.push({ file: 'teachers', bg: '#FFE14D', fg: '#1A0B47', glyph: TEACH[l][1], title: (await read.locator('main h1').textContent()).trim(), line: '', guide: true });
   for (const c of [...rooms, ...games, ...guides].filter((x) => !ONLY || x.file.startsWith(ONLY))) {
     const long = c.title.length > 16;
     await out.setContent(`<!doctype html><html lang="${l}"><style>

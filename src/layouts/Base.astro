@@ -26,8 +26,8 @@ const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
-// Rooms, games and guides have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
-const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : undefined;
+// Rooms, games, guides and the page for teachers have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
+const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : routeId === 'teachers' ? routeId : undefined;
 const ogImage = new URL(ogCard ? `/og/${locale}/${ogCard}.png` : `/og/${locale}.png`, site).href;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
@@ -54,6 +54,7 @@ const moreItems: { id: SiteRouteId; label: string }[] = [
   { id: 'hearing', label: d.nav.hearing },
   { id: 'quality', label: d.nav.quality },
   { id: 'guides', label: w.guides },
+  { id: 'teachers', label: w.teachers },
   { id: 'science', label: d.nav.science },
   { id: 'glossary', label: d.nav.glossary },
 ];
@@ -325,6 +326,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
           <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
           <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>
+          <li><a href={pathFor('teachers', locale)}>{w.teachers}</a></li>
           <li><a href="/third-party-licenses.txt">{d.footer.thirdParty}</a></li>
           <li><a href={pathFor('sampleCredits', locale)}>{d.sampleCredits.title}</a></li>
           <li><a href={pathFor('glossary', locale)}>{d.nav.glossary}</a></li>

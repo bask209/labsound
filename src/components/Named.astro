@@ -1,0 +1,9 @@
+---
+/** Text with the names of buttons and controls in it (see src/content/teachers.ts). */
+import type { Locale } from '../contracts';
+import { translate } from '../lib/i18n';
+import { parts } from '../content/teachers';
+interface Props { text: string; locale: Locale }
+const { text, locale } = Astro.props;
+---
+{parts(text, (key) => translate(locale, key)).map((p) => typeof p === 'string' ? <Fragment set:text={p} /> : <b>{p.ui}</b>)}

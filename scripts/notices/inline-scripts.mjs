@@ -34,9 +34,10 @@ function* htmlScripts(html) {
 }
 
 function jsonLdKind(route) {
-  // Home.astro, Guide.astro and ExhibitShell.astro produce dynamic JSON-LD.
+  // Home.astro, Guide.astro, Teachers.astro and ExhibitShell.astro produce dynamic JSON-LD.
   if (/^\/(?:en|es)$/.test(route)) return 'WebSite';
   if (/^\/(?:en\/guides|es\/guias)\/[^/]+$/.test(route)) return 'Article';
+  if (/^\/(?:en\/for-teachers|es\/para-docentes)$/.test(route)) return 'LearningResource';
   if (/^\/(?:en\/museum|es\/museo)\/[^/]+$/.test(route)) return 'LearningResource';
 }
 

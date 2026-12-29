@@ -23,6 +23,7 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
       <a class="btn" href="#rooms">{w.museumPick}</a>
       <a class="btn btn--lemon" href={pathFor('challenge.abx', locale)}>{d.wayfind.abxLabel}</a>
     </p>
+    <p class="museum-teachers">{w.teachersAsk} <a href={pathFor('teachers', locale)}>{w.teachersGo}</a></p>
   </header>
   <div class="wrap museum-passport">
     <PassportStrip client:load locale={locale} rooms={passportRooms} gamesHref={pathFor('challenges', locale)} />
@@ -43,6 +44,8 @@ const passportRooms = EXHIBIT_ORDER.filter((id) => LIVE_ROUTES.has(id)).map((id)
 <style>
   .page-head h1 { font-size: var(--step-5); }
   .museum-actions { margin-top: var(--s-5); max-width: none; }
+  .museum-teachers { margin: var(--s-4) 0 0; }
+  .museum-teachers a { font-weight: 650; }
   .museum-passport { padding-bottom: var(--s-5); }
   .museum-rooms { padding-top: var(--s-8); scroll-margin-top: calc(var(--header-h) + 16px); }
   .museum-rooms__title { font-size: var(--step-4); margin-bottom: var(--s-5); }
