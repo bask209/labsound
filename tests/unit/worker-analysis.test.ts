@@ -1,3 +1,4 @@
+import { retryableLoad } from '../../src/lib/worker-client/retry';
 import { findLandmarks } from '../../src/components/spectro/findLandmarks';
 import '@vitest/web-worker';
 import { execFileSync } from 'node:child_process';
@@ -265,4 +266,28 @@ describe('AnalysisClient', { timeout: 8_000 }, () => {
     });
     expect(await fallback.loudness(ref.float, rate)).toEqual(await client.loudness(ref.float, rate));
   });
+});
+
+it('retries lazy loads and worker creation after failures', async () => {
+  const load = vi.fn().mockRejectedValueOnce(new Error('missing chunk')).mockResolvedValue('loaded');
+  const failedImport = vi.fn();
+  const retry = retryableLoad(load, failedImport);
+  await expect(retry()).rejects.toThrow('missing chunk');
+  await expect(retry()).resolves.toBe('loaded');
+  await expect(retry()).resolves.toBe('loaded');
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(failedImport).toHaveBeenCalledOnce();
+
+  const factory = vi.fn().mockImplementationOnce(() => { throw new Error('worker startup'); })
+    .mockImplementationOnce(() => { throw new Error('worker startup'); }).mockImplementation(makeWorker);
+  const onRepeatedStartupFailure = vi.fn();
+  const client = new AnalysisClient({ workerFactory: factory, onRepeatedStartupFailure });
+  clients.push(client);
+  const signal = new Float32Array(64);
+  await client.averageSpectrum(signal, 48000);
+  expect(onRepeatedStartupFailure).not.toHaveBeenCalled();
+  await client.averageSpectrum(signal, 48000);
+  expect(onRepeatedStartupFailure).toHaveBeenCalledOnce();
+  await client.averageSpectrum(signal, 48000);
+  expect(factory).toHaveBeenCalledTimes(3);
 });

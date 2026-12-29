@@ -15,7 +15,7 @@ function extendedRate(view: DataView<ArrayBufferLike>, pos: number): number {
   return rate;
 }
 
-export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: number, floating: boolean) => void, range?: DecodeRange): NativeAudio {
+export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: number, floating: boolean, geometry: { frames: number; rate: number; channels: number }) => void, range?: DecodeRange): NativeAudio {
   guardBytes(bytes.byteLength);
   if (bytes.length < 12) throw new LabSoundError('E_TRUNCATED');
   const aifc = tag(bytes, 8, 'AIFC');
@@ -54,10 +54,10 @@ export function parseAiff(bytes: Uint8Array, checkPcm?: (samples: number, bits: 
   if (!sound && frames) throw new LabSoundError('E_CORRUPT_HEADER');
   const storageBits = Math.ceil(bits / 8) * 8;
   const start = sound?.start ?? end;
-  guardBytes(bytes.length + frames * channels * (floating ? 4 : 8));
   boundedEnd(start, frames * channels * storageBits / 8, sound?.end ?? end);
   const cut = rangeFrames(range, frames, rate);
-  checkPcm?.(cut.frames * channels, bits, floating);
+  guardBytes(bytes.length + cut.frames * channels * (floating ? 4 : 8));
+  checkPcm?.(cut.frames * channels, bits, floating, { frames, rate, channels });
   return markExcerpt(readPcm(bytes, 'aiff', start + cut.start * channels * storageBits / 8, cut.frames, {
     channels, rate, bits, storageBits, floating, littleEndian, unsigned8: false,
   }), cut.start, frames);

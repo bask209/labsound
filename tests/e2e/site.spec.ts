@@ -744,7 +744,7 @@ test('games: guess the codec gives feedback; frequency hunter scores in cents; m
 test('ABX null option is offered and explained', async ({ page }) => {
   await page.goto('/en/challenges/abx');
   await page.selectOption('#abx-var', 'flac');
-  await expect(page.locator('.abx')).toContainText('A and B are bit-identical');
+  await expect(page.locator('.abx')).toContainText('A and B use identical prepared playback samples');
 });
 
 test('My Results: create an equipment setup, make it active, ABX shows it', async ({ page }) => {

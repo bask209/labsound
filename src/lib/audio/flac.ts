@@ -1,5 +1,6 @@
 import { LabSoundError } from '../../contracts';
 import { Md5 } from './md5';
+import { EXCERPT_MARGIN_SECONDS, EXCERPT_SECONDS } from '../compare/excerpt';
 import { allocateChannels, boundedEnd, guardBytes, markExcerpt, nativeAudio, rangeFrames, tag, viewOf, type DecodeRange, type NativeAudio } from './pcm';
 
 function corrupt(): never {
@@ -254,7 +255,7 @@ function readHeader(reader: BitReader, stream: StreamInfo) {
 interface FlacDecodeOptions {
   stats?: boolean;
   range?: DecodeRange;
-  checkBytes?: (bytes: number) => void;
+  checkBytes?: (bytes: number, excerptBytes?: number) => void;
   /** Stop once this many frames are decoded. Each FLAC frame's CRC is still checked, but not the whole-file MD5. */
   maxFrames?: number;
 }
@@ -285,7 +286,11 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
   // Every frame is still decoded and checked against the MD5; only the requested part is kept.
   const cut = rangeFrames(opts?.range, stream.frames, rate);
   const ranged = opts?.range && stream.frames && cut.frames < stream.frames ? { start: cut.start, end: cut.start + cut.frames } : null;
-  checkBytes(bytes.length + scratchBytes + cut.frames * channels * bytesPerSample);
+  const chunkOverhead = 128 + channels * 128 + (opts?.stats ? 128 + channels * 64 : 0);
+  const excerptFrames = (EXCERPT_SECONDS + 2 * EXCERPT_MARGIN_SECONDS) * rate;
+  const excerptBytes = stream.frames > excerptFrames ? bytes.length + scratchBytes +
+    excerptFrames * channels * bytesPerSample + (Math.ceil(excerptFrames / minBlock) + 3) * chunkOverhead : undefined;
+  checkBytes(bytes.length + scratchBytes + cut.frames * channels * bytesPerSample, excerptBytes);
   const expectedMd5 = bytes.subarray(26, 42);
   const target = Math.min(opts?.maxFrames ?? Infinity, stream.frames || Infinity);
   const partial = target !== Infinity && target !== stream.frames;
@@ -320,7 +325,7 @@ export function decodeFlac(bytes: Uint8Array, opts?: FlacDecodeOptions): NativeA
         (frameCount > 0 && (previousSize < minBlock || (!variable && previousSize !== maxBlock))) ||
         (stream.frames && frames > stream.frames - total)) corrupt();
     checkBytes(bytes.length + scratchBytes + (ranged ? Math.min(cut.frames, kept + frames) : total + frames) * channels * bytesPerSample +
-      (chunks.length + 1) * (128 + channels * 128 + (stats ? 128 + channels * 64 : 0)));
+      (chunks.length + 1) * chunkOverhead, excerptBytes);
     const subframes: FlacSubframeStats[] | undefined = stats ? [] : undefined;
     for (let c = 0; c < channels; c++) {
       const side = (assignment === 9 && c === 0) || ((assignment === 8 || assignment === 10) && c === 1);
