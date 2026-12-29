@@ -447,7 +447,7 @@ test('ABX retries worker startup and offers a manual reload after two failures',
   await expect(reload).toHaveCount(0);
   await page.getByLabel('File for B').setInputFiles({ name: 'b.wav', mimeType: 'audio/wav', buffer: b });
   await expect(reload).toBeVisible();
-  await expect(page.getByText('If you reload, you’ll need to open your files again.', { exact: false })).toBeVisible();
+  await expect(page.getByText('This page may be from an older version. If you reload, you’ll need to open your files again.')).toBeVisible();
   await page.getByRole('button', { name: 'Load and check' }).click();
   await expect(page.locator('.abx__checks')).toBeVisible({ timeout: 30_000 });
 });
