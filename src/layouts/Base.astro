@@ -26,8 +26,8 @@ const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
-// Rooms, games and guides have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
-const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : undefined;
+// Rooms, games, guides and the speaker check have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
+const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : routeId === 'soundCheck' ? 'sound-check' : undefined;
 const ogImage = new URL(ogCard ? `/og/${locale}/${ogCard}.png` : `/og/${locale}.png`, site).href;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;
@@ -43,7 +43,7 @@ const navItems: { id: Section; label: string; desc: string }[] = [
 ];
 const sectionOf = (r: SiteRouteId): Section | null =>
   r === 'museum' || r.startsWith('exhibit.') ? 'museum'
-  : r === 'challenges' || r === 'hearing' || r.startsWith('challenge.') ? 'challenges'
+  : r === 'challenges' || r === 'hearing' || r === 'soundCheck' || r.startsWith('challenge.') ? 'challenges'
   : r === 'lab' || r === 'quality' || r === 'quality.gpuDiagnostic' ? 'lab'
   : r === 'results' ? 'results' : null;
 const here = sectionOf(routeId);
@@ -52,6 +52,7 @@ const current = (id: Section) => (id === routeId ? 'page' : id === here ? 'true'
 const moreItems: { id: SiteRouteId; label: string }[] = [
   { id: 'home', label: w.home },
   { id: 'hearing', label: d.nav.hearing },
+  { id: 'soundCheck', label: w.soundCheck },
   { id: 'quality', label: d.nav.quality },
   { id: 'guides', label: w.guides },
   { id: 'science', label: d.nav.science },
@@ -322,6 +323,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
           <li><a href={pathFor('lab', locale)}>{d.nav.lab}</a></li>
           <li><a href={pathFor('results', locale)}>{d.nav.results}</a></li>
           <li><a href={pathFor('hearing', locale)}>{d.nav.hearing}</a></li>
+          <li><a href={pathFor('soundCheck', locale)}>{w.soundCheck}</a></li>
           <li><a href={pathFor('science', locale)}>{d.footer.science}</a></li>
           <li><a href={pathFor('privacy', locale)}>{d.footer.privacy}</a></li>
           <li><a href={pathFor('guides', locale)}>{d.footer.guides}</a></li>

@@ -61,6 +61,7 @@ const en = {
     abxLabel: 'Take the blind ABX test',
     abxDesc: 'Can you really hear the difference? Find out blind.',
     more: 'More',
+    soundCheck: 'Headphone and speaker test',
     home: 'Home',
     guides: 'Guides',
     roomOf: 'Room {n} of {total}',

@@ -62,6 +62,7 @@ const es: Dict = {
     abxLabel: 'Haz la prueba ABX a ciegas',
     abxDesc: '¿De verdad oyes la diferencia? Descúbrelo a ciegas.',
     more: 'Más',
+    soundCheck: 'Prueba de audífonos y parlantes',
     home: 'Inicio',
     guides: 'Guías',
     roomOf: 'Sala {n} de {total}',
