@@ -1,0 +1,9 @@
+---
+/** For pages that need ears: where the same ideas can be seen instead. */
+import type { Locale } from '../contracts';
+import { dict, pathFor, ROOM_KEY } from '../lib/i18n';
+interface Props { locale: Locale }
+const { locale } = Astro.props, d = dict(locale);
+const rooms = (['exhibit.waves', 'exhibit.fourier', 'exhibit.frequency'] as const).map((id) => ({ id, name: d.museum.rooms[ROOM_KEY[id]].title }));
+---
+<p class="small no-sound">{d.games.noSound}{' '}{rooms.map(({ id, name }, i) => <>{i > 0 && ', '}<a href={pathFor(id, locale)}>{name}</a></>)}.</p>

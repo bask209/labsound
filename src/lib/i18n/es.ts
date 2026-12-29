@@ -1801,6 +1801,7 @@ const es: Dict = {
     again: 'Jugar de nuevo',
     score: 'Puntaje: {k} de {n}',
     casual: 'Juego casual con respuesta inmediata; no es una prueba formal.',
+    noSound: '¿Estás sin sonido o no oyes bien? Estas salas dibujan cada sonido que cambias:',
     safety: 'Los tonos suenan a un nivel fijo y bajo. Mantén un volumen cómodo.',
     codecChance: 'Algunos son difíciles de distinguir del máster, así que es normal acertar cerca del azar.',
   },

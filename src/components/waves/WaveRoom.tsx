@@ -134,7 +134,7 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
             <canvas ref={canvas} class="ff__plot ff__plot--tall" role="img" aria-label={`${t('waves.beatReadout', { value: formatFixed(beatFrequency(s.a, s.b), 1, locale) })}. ${t('waves.peakReadout', { value: formatFixed(peak, 3, locale), max: formatFixed(s.a.a + s.b.a, 2, locale) })}`} />
           </figure>
           <figure class="panel wr__zoom"><canvas ref={zoom} class="ff__plot" role="img" aria-label={t('waves.sum')} /></figure>
-          <dl class="readouts" aria-live="polite">
+          <dl class="readouts">
             <div><dt>|f₁ − f₂|</dt><dd>{formatFixed(beatFrequency(s.a, s.b), 1, locale)} Hz</dd></div>
             <div><dt>{t('waves.sum')}</dt><dd>{formatFixed(peak, 3, locale)}</dd><dd>{t('waves.peakReadout', { value: formatFixed(peak, 3, locale), max: formatFixed(s.a.a + s.b.a, 2, locale) })}</dd></div>
             <div><dt>f₂/f₁</dt><dd>{formatFixed(s.b.f / s.a.f, 4, locale)}</dd></div>

@@ -58,6 +58,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
   const [busy, setBusy] = useState<PlayingPart | null>(null);
   const [heard, setHeard] = useState(false);
   const [error, setError] = useState('');
+  const [early, setEarly] = useState(0);
   const [shown, setShown] = useState<Part>('trick');
   const [shared, setShared] = useState(false);
   const playing = useRef<Playing | null>(null), turn = useRef(0);
@@ -132,6 +133,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
   const place = (at: number) => Math.max(0, Math.min(1, (at - span.current[0]) / (span.current[1] - span.current[0])));
 
   async function reveal(choice: Answer) {
+    if (!heard && !open) setEarly((n) => n + 1); // a changed text is read out again
     if (!heard || open) return;
     stop();
     setAnswer(choice);
@@ -190,7 +192,7 @@ function Card({ locale, id, n, room, seen, onSeen }: { locale: Locale; id: Trick
     </div>
     <div class="trick__foot">
       {!open ? <>
-        <p class="trick__hint" role="status">{error || (heard ? ' ' : busy === 'trick' ? t.listening : t.playFirst)}</p>
+        <p class="trick__hint" role="status">{error || (heard ? t.choose : `${busy === 'trick' ? t.listening : t.playFirst}${early % 2 ? '\u00a0' : ''}`)}</p>
         <div class="trick__answers" role="group" aria-labelledby={`${id}-q`}>
           {answers.map(([value, label]) => <button type="button" key={value} data-answer={value} aria-disabled={!heard} onClick={() => reveal(value)}>{label}</button>)}
         </div>

@@ -3,6 +3,7 @@ import type { Locale, RouteId } from '../contracts';
 import Base from '../layouts/Base.astro';
 import TrickDoor from '../components/tricks/TrickDoor.astro';
 import QuickCompare from '../components/engage/QuickCompare';
+import NoSound from '../components/NoSound.astro';
 import DailyChip from '../components/games/DailyChip.astro';
 import { GAMES } from '../lib/games-meta';
 import { gameTitle } from '../components/games/game-titles';
@@ -61,6 +62,7 @@ const bestTpl = nv.hub.best;
       ))}
     </ul>
     <p class="small games-note">{g.casual}</p>
+    <NoSound locale={locale} />
 
     <div class="formal-wrap">
       <p class="formal-kicker">{nv.hub.formalKicker}</p>
@@ -97,6 +99,7 @@ const bestTpl = nv.hub.best;
   .games--quick { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .games--quick li { grid-column: span 2; }
   .games--quick li:nth-child(-n+2) { grid-column: span 3; }
+  .games li { min-width: 0; }
   .games a { position: relative; display: grid; gap: var(--s-2); align-content: start; height: 100%; padding: clamp(20px, 2vw, 28px); border-radius: var(--radius-tile); color: #1A0B47; text-decoration: none; min-height: 220px; }
   .games a:hover strong { text-decoration: underline; }
   .games [data-c='pink'] a { background: var(--pink); } .games [data-c='mint'] a { background: var(--mint); }

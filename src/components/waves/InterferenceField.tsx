@@ -323,7 +323,7 @@ export default function InterferenceField({ locale }: { locale: Locale }) {
               <span class="room-range"><input type="range" aria-label={t('waves.frequency')} min={100} max={1500} step={1} value={f} onInput={(e) => { cancelGlide(); setFound(null); setChanged(true); setF(+(e.target as HTMLInputElement).value); }} /><output aria-live="off">{formatNumber(f, locale)} Hz</output></span></label>
             <p class="small" data-depth-min="understand">λ = {formatFixed(lambda, 2, locale)} m</p>
             <label class="if__check"><input type="checkbox" checked={opp} onChange={(e) => { cancelGlide(); setFound(null); setChanged(true); setOpp((e.target as HTMLInputElement).checked); }} /> {t('field.opposite')}</label>
-            <dl class="readouts" aria-live="polite">
+            <dl class="readouts">
               <div><dt>{t('field.pathDiff')}</dt><dd>{formatFixed(r1 - r2, 2, locale)} m<span data-depth-min="understand"> = {formatFixed(dCycles, 2, locale)} λ</span></dd></div>
               <div><dt>{t('field.atEar')}</dt><dd>{formatFixed(dip, 1, locale)} dB</dd><dd>{verdict}</dd></div>
             </dl>

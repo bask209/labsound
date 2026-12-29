@@ -89,7 +89,7 @@ export default function DftLab({ locale }: { locale: Locale }) {
         <canvas ref={canvas} class="ff__plot ff__plot--tall" role="img" aria-label={`${t('fourier.dftPeak')}: ${formatFixed(result.peakDb, 2, locale)} dBFS`} />
         {atLeast(depth, 'understand') && <figcaption class="ff__caption">{t('fourier.dftCaption')} <span class="evidence" data-e="measured">{t('common.measured')}</span></figcaption>}
       </figure>
-      {atLeast(depth, 'understand') && <dl class="readouts" aria-live="polite">
+      {atLeast(depth, 'understand') && <dl class="readouts">
         <div><dt>{t('fourier.dftBinSpacing')}</dt><dd>{formatFixed(df, 3, locale)} Hz</dd></div>
         <div><dt>{t('fourier.dftDuration')}</dt><dd>{formatFixed((s.n / FS) * 1000, 2, locale)} ms</dd></div>
         <div><dt>{t('fourier.dftOffset')}</dt><dd>{formatFixed(result.offset, 3, locale)} bin</dd></div>
