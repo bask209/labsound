@@ -44,7 +44,7 @@ interface Props {
 export default function Reveal({ picture, label, marked, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => { if (canvas.current) draw(canvas.current, picture, marked); }, [picture, marked]);
-  return <figure class="reveal" data-kind={picture.kind}>
+  return <figure class="reveal" data-kind={picture.kind} data-stacked={picture.kind === 'spectrum' && picture.rows > 200 ? '' : undefined}>
     <canvas ref={canvas} role="img" aria-label={label} />
     <figcaption class="small">{children}</figcaption>
   </figure>;

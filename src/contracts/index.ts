@@ -374,4 +374,4 @@ export type RouteId =
   | 'exhibit.lossless' | 'exhibit.lossy' | 'exhibit.dsd' | 'exhibit.loudness'
   | 'exhibit.perception' | 'exhibit.stereo' | 'exhibit.mastering' | 'exhibit.hardware'
   | 'challenge.abx' | 'challenge.spot' | 'challenge.codec' | 'challenge.pitch' | 'challenge.memory' | 'challenge.volume' | 'challenge.stereo' | 'challenge.beyondcd' | 'challenge.detective' | 'privacy'
-  | 'guides' | 'guide.flacmp3' | 'guide.abx' | 'guide.spectrogram';
+  | 'guides' | 'guide.flacmp3' | 'guide.hires' | 'guide.lufs' | 'guide.fakeflac' | 'guide.abx' | 'guide.spectrogram';

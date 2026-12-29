@@ -25,15 +25,32 @@ function peak(channels: Float32Array[]): number {
   return max;
 }
 
-/** Original and difference on one shared scale, so a faint difference looks faint. */
-export function differencePicture(original: Float32Array[], difference: Float32Array[], sampleRate: number, top = 20000): RevealPicture {
+function drawDifference(original: Float32Array[], difference: Float32Array[], sampleRate: number, top: number, raise: boolean) {
   const view = { lo: 0, hi: Math.min(top, sampleRate / 2 - sampleRate / 1024), log: false, fft: 1024 };
   // The louder channel wins in each cell: averaging the waveforms would hide changes that are opposite left and right.
   const layer = (channels: Float32Array[]) => channels.map((x) => spectrum(x, view, sampleRate, COLS, ROWS)).reduce((a, b) => a.map((v, i) => Math.max(v, b[i])));
   const layers = [layer(original), layer(difference)];
   // Shades follow the level with a gentle curve: quiet notes stay visible, and silence stays dark.
-  const max = layers[0].reduce((a, b) => Math.max(a, b), -Infinity);
-  return { kind: 'spectrum', cols: COLS, rows: ROWS, layers: layers.map((cells) => Uint8Array.from(cells, (v) => 255 * Math.min(1, Math.max(0, 1 + (v - max) / RANGE)) ** 0.7)) };
+  const [max, strongest] = layers.map((cells) => cells.reduce((a, b) => Math.max(a, b), -Infinity));
+  const raisedDb = raise ? Math.max(0, Math.floor((max - 10 - strongest) / 10) * 10) : 0;
+  const picture = { kind: 'spectrum' as const, cols: COLS, rows: ROWS, layers: layers.map((cells, i) =>
+    Uint8Array.from(cells, (v) => 255 * Math.min(1, Math.max(0, 1 + (v + i * raisedDb - max) / RANGE)) ** 0.7)) };
+  return { picture, raisedDb };
+}
+
+/** Original and difference on one shared scale, so a faint difference looks faint. */
+export const differencePicture = (original: Float32Array[], difference: Float32Array[], sampleRate: number): RevealPicture =>
+  drawDifference(original, difference, sampleRate, 20000, false).picture;
+
+/**
+ * For differences far too faint to draw: raised in steps of 10 dB until its strongest spot is 10 to 20 dB below the
+ * music's, and placed under the music instead of over it, so neither hides the other. The caller says by how much.
+ */
+export function raisedPicture(original: Float32Array[], difference: Float32Array[], sampleRate: number): { picture: RevealPicture; raisedDb: number } {
+  const { picture: { cols, rows, layers }, raisedDb } = drawDifference(original, difference, sampleRate, 24000, true);
+  const GAP = 6, tall = rows * 2 + GAP;
+  const stacked = layers.map((cells, i) => { const out = new Uint8Array(cols * tall); out.set(cells, i * (rows + GAP) * cols); return out; });
+  return { picture: { kind: 'spectrum', cols, rows: tall, layers: stacked }, raisedDb };
 }
 
 /**

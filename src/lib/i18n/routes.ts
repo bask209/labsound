@@ -47,6 +47,9 @@ export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
   'challenge.detective': { en: 'challenges/codec-detective', es: 'retos/detective-de-codecs' },
   guides: { en: 'guides', es: 'guias' },
   'guide.flacmp3': { en: 'guides/flac-vs-mp3', es: 'guias/flac-vs-mp3' },
+  'guide.hires': { en: 'guides/hi-res-vs-cd', es: 'guias/alta-resolucion-vs-cd' },
+  'guide.lufs': { en: 'guides/what-is-lufs', es: 'guias/que-son-los-lufs' },
+  'guide.fakeflac': { en: 'guides/fake-flac', es: 'guias/flac-falso' },
   'guide.abx': { en: 'guides/blind-abx-test', es: 'guias/prueba-abx-a-ciegas' },
   'guide.spectrogram': { en: 'guides/what-is-a-spectrogram', es: 'guias/que-es-un-espectrograma' },
 };
@@ -59,7 +62,7 @@ export const ROUTES: Record<SiteRouteId, Record<Locale, string>> = {
 export const LIVE_ROUTES = new Set<SiteRouteId>([
   'home', 'museum', 'challenges', 'lab', 'results', 'quality', 'quality.gpuDiagnostic', 'science', 'sampleCredits', 'glossary', 'privacy',
   'science.matchingV2', 'science.provenanceV2',
-  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'exhibit.mastering', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'challenge.daily', 'challenge.tricks', 'guides', 'guide.flacmp3', 'guide.abx', 'guide.spectrogram',
+  'exhibit.waves', 'exhibit.fourier', 'exhibit.frequency', 'exhibit.microscope', 'exhibit.stereo', 'exhibit.lossless', 'exhibit.lossy', 'exhibit.dsd', 'exhibit.loudness', 'exhibit.hardware', 'exhibit.perception', 'exhibit.mastering', 'hearing', 'challenge.abx', 'challenge.spot', 'challenge.codec', 'challenge.pitch', 'challenge.memory', 'challenge.volume', 'challenge.stereo', 'challenge.beyondcd', 'challenge.detective', 'challenge.daily', 'challenge.tricks', 'guides', 'guide.flacmp3', 'guide.hires', 'guide.lufs', 'guide.fakeflac', 'guide.abx', 'guide.spectrogram',
 ]);
 
 export function pathFor(id: SiteRouteId, locale: Locale): string {

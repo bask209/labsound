@@ -1,4 +1,4 @@
-// One Open Graph image (1200×630) per room and per game, in both languages, taken from the built site so
+// One Open Graph image (1200×630) per room, per game and per guide, in both languages, taken from the built site so
 // titles, colours and artwork always match. Usage: npm run build && node scripts/serve.mjs 4711 &
 // then: node scripts/build-og-cards.mjs http://localhost:4711
 import { chromium } from '@playwright/test';
@@ -7,7 +7,8 @@ const base = process.argv[2] ?? 'http://localhost:4711';
 const b64 = (p) => readFileSync(p).toString('base64');
 const disp = b64('node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2');
 const text = b64('node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2');
-const HUB = { en: ['/en/museum', '/en/challenges'], es: ['/es/museo', '/es/retos'] };
+const HUB = { en: ['/en/museum', '/en/challenges', '/en/guides'], es: ['/es/museo', '/es/retos', '/es/guias'] };
+const GLYPH = { 'guide-flacmp3': 'MP3?', 'guide-hires': '24/96', 'guide-lufs': '−14', 'guide-fakeflac': 'FLAC?', 'guide-abx': 'A B X', 'guide-spectrogram': 'Hz' };
 const PLAY = { en: 'Free, in your browser', es: 'Gratis, en tu navegador' };
 const ONLY = process.argv[3]; // one image, for example game-tricks
 // Ear Tricks shows its opened disc: two halves and the sound between them.
@@ -36,16 +37,24 @@ for (const l of ['en', 'es']) {
     });
     games.push({ ...g, art: g.tricks ? DISC : undefined, fg: '#1A0B47' });
   }
-  for (const c of [...rooms, ...games].filter((x) => !ONLY || x.file === ONLY)) {
+  await read.goto(base + HUB[l][2]);
+  const cards = await read.$$eval('.guides a', (as) => as.map((a) => ({ href: a.getAttribute('href'), bg: getComputedStyle(a).backgroundColor })));
+  const guides = [];
+  for (const { href, bg } of cards) {
+    await read.goto(base + href);
+    const file = await read.evaluate(() => document.querySelector('meta[property="og:image"]').content.match(/([^/]+)\.png$/)[1]);
+    guides.push({ file, bg, fg: '#1A0B47', glyph: GLYPH[file], title: (await read.locator('main h1').textContent()).trim(), line: '', guide: true });
+  }
+  for (const c of [...rooms, ...games, ...guides].filter((x) => !ONLY || x.file.startsWith(ONLY))) {
     const long = c.title.length > 16;
     await out.setContent(`<!doctype html><html lang="${l}"><style>
     @font-face{font-family:D;src:url(data:font/woff2;base64,${disp});font-weight:200 900} @font-face{font-family:T;src:url(data:font/woff2;base64,${text});font-weight:100 900}
     *{box-sizing:border-box;margin:0} body{width:1200px;height:630px;background:${c.bg};color:${c.fg};--art-accent:${c.accent ?? c.fg};font-family:T;position:relative;overflow:hidden}
     .brand{position:absolute;left:64px;top:52px;font:800 32px D;letter-spacing:-.04em;display:flex;gap:14px;align-items:center}
-    .copy{position:absolute;left:64px;bottom:56px;width:${c.art ? 620 : 700}px} h1{font:800 ${long ? 66 : 80}px/1 D;letter-spacing:-.05em;overflow-wrap:break-word}
+    .copy{position:absolute;left:64px;bottom:56px;width:${c.guide ? 1040 : c.art ? 620 : 700}px} h1{font:800 ${c.guide ? 62 : long ? 66 : 80}px/${c.guide ? 1.06 : 1} D;letter-spacing:-.05em;overflow-wrap:break-word}
     p{font:600 34px/1.28 T;margin-top:22px} .free{position:absolute;right:64px;top:54px;font:700 26px T}
     .art{position:absolute;right:48px;top:150px;width:460px;height:400px;display:grid;place-items:center} .art svg{width:460px;height:auto;overflow:visible}
-    .glyph{position:absolute;right:64px;top:170px;font:800 ${c.glyph?.length > 5 ? 92 : 124}px/1 D;letter-spacing:-.05em;white-space:nowrap}</style>
+    .glyph{position:absolute;right:64px;top:${c.guide ? 130 : 170}px;font:800 ${c.glyph?.length > 5 ? 92 : 124}px/1 D;letter-spacing:-.05em;white-space:nowrap}</style>
     <div class="brand"><svg width="46" height="46" viewBox="0 0 32 32"><clipPath id="d"><circle cx="16" cy="16" r="15"/></clipPath><circle cx="16" cy="16" r="16" fill="#fff"/><g clip-path="url(#d)"><rect width="32" height="32" fill="#FF3D8B"/><path d="M0 0H32V16C28 16 26 8.5 22 8.5S16 23.5 10 23.5 4 16 0 16Z" fill="#5B2EFF"/></g></svg>LabSound</div>
     <div class="free">${PLAY[l]}</div>${c.art ? `<div class="art">${c.art}</div>` : `<div class="glyph">${esc(c.glyph)}</div>`}
     <div class="copy"><h1>${esc(c.title)}</h1><p>${esc(c.line)}</p></div></html>`);
@@ -54,6 +63,6 @@ for (const l of ['en', 'es']) {
     if (box.top < 110 || box.over) console.warn(`check ${l}/${c.file}: top ${box.top}, overflow ${box.over}`);
     await out.screenshot({ path: `public/og/${l}/${c.file}.png` });
   }
-  console.log(l, rooms.length, 'rooms', games.length, 'games');
+  console.log(l, rooms.length, 'rooms', games.length, 'games', guides.length, 'guides');
 }
 await browser.close();

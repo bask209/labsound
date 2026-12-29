@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amplify, differencePicture, levelsPicture, safeBoostDb, scopePicture, subtract } from '../../src/lib/games/reveal';
+import { amplify, differencePicture, levelsPicture, raisedPicture, safeBoostDb, scopePicture, subtract } from '../../src/lib/games/reveal';
 import { applyMod } from '../../src/components/games/StereoDetective';
 
 const RATE = 48000, N = RATE;
@@ -19,6 +19,17 @@ describe('the picture after the answer', () => {
     // One shared scale: 15 dB weaker must look weaker.
     expect(Math.max(...difference)).toBeLessThan(Math.max(...original));
     expect(difference[(rows - 13) * cols + middle]).toBe(0);
+  });
+
+  it('raises a faint difference until it shows, whatever its level, and says by how much', () => {
+    for (const level of [1e-2, 1e-3, 1e-4, 1e-5]) {
+      const { picture, raisedDb } = raisedPicture([tone(2000, 0.3)], [tone(15000, level)], RATE);
+      if (picture.kind !== 'spectrum') throw new Error('expected a spectrum');
+      expect(raisedDb % 10).toBe(0);
+      const below = 20 * Math.log10(0.3 / level) - raisedDb;
+      expect(below).toBeGreaterThan(9); expect(below).toBeLessThan(21);
+      expect(Math.max(...picture.layers[1])).toBeGreaterThan(180);
+    }
   });
 
   it('draws nothing yellow when nothing changed', () => {

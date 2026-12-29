@@ -163,6 +163,7 @@ table.data thead th { border-bottom: 2px solid var(--ink); }
 .room-related { padding-top: var(--s-7); }
 .room-related ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s-3); }
 .room-related li > * { display: grid; gap: 4px; padding: var(--s-5); border-radius: var(--radius-panel); text-decoration: none; height: 100%; background: var(--room); color: var(--room-fg); }
+.room-related .room-related__guide > a { background: var(--lemon); color: #1A0B47; }
 .room-related li > div { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .room-related span { font-size: var(--step--1); opacity: .9; }
 .room-related strong { font: 700 var(--step-1)/1.15 var(--font-display); letter-spacing: -.03em; }
@@ -1259,6 +1260,7 @@ table.data.method__params td { white-space: normal; text-align: left; }
 .reveal { margin: 0; width: min(100%, 34rem); display: grid; gap: var(--s-2); }
 .reveal canvas { display: block; width: 100%; height: auto; border-radius: var(--radius-panel); }
 .reveal[data-kind='spectrum'] canvas { aspect-ratio: 16 / 5; }
+.reveal[data-stacked] canvas { aspect-ratio: 16 / 8; }
 .reveal[data-kind='scope'] { width: min(100%, 25rem); }
 .reveal[data-kind='scope'] canvas { border-radius: 0; }
 .reveal__names { display: grid; grid-template-columns: 1fr 1fr; gap: 2%; text-align: center; }

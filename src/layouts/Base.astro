@@ -26,8 +26,8 @@ const { locale, routeId, title, description, room, crumbs = [] } = Astro.props;
 const d = dict(locale);
 const other: Locale = locale === 'en' ? 'es' : 'en';
 const site = Astro.site!;
-// Rooms and games have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
-const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : undefined;
+// Rooms, games and guides have their own share image (scripts/build-og-cards.mjs); other pages use the general one.
+const ogCard = routeId.startsWith('exhibit.') ? room : routeId.startsWith('challenge.') ? `game-${routeId.slice('challenge.'.length)}` : routeId.startsWith('guide.') ? routeId.replace('.', '-') : undefined;
 const ogImage = new URL(ogCard ? `/og/${locale}/${ogCard}.png` : `/og/${locale}.png`, site).href;
 const canonical = new URL(pathFor(routeId, locale), site).href;
 const altHref = (l: Locale) => new URL(pathFor(routeId, l), site).href;

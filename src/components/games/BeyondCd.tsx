@@ -16,7 +16,7 @@ import PracticeResult, { type PracticeResultData } from './PracticeResult';
 import { drawClip, rnd } from './random';
 import Reveal from './Reveal';
 import { markOf, Pips, RoundError, useClips, usePads, useStep, Verdict, type Mark } from './round';
-import { amplify, differencePicture, safeBoostDb, subtract, type RevealPicture } from '../../lib/games/reveal';
+import { amplify, raisedPicture, safeBoostDb, subtract, type RevealPicture } from '../../lib/games/reveal';
 
 const ROUNDS = 5, PRE = Math.pow(10, -1 / 20);
 
@@ -44,7 +44,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [err, setErr] = useState('');
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [reveal, setReveal] = useState<{ picture: RevealPicture; boost: number } | null>(null);
+  const [reveal, setReveal] = useState<{ picture: RevealPicture; raisedDb: number; boost: number } | null>(null);
   const stage = useStep(`${state} ${round}`);
 
   async function prepare() {
@@ -67,7 +67,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
         { slot: c === 1 ? 'S2' : 'S1', audio: mk(refs), gainDb: -2 },
         { slot: 'D', audio: mk(raised), gainDb: -2 },
       ], 'S1');
-      setReveal({ boost, picture: differencePicture(refs, raised, a.sampleRate, 24000) });
+      setReveal({ boost, ...raisedPicture(refs, difference, a.sampleRate) });
       setCdIs(c); setClipId(clip.id); setState('round');
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
@@ -105,7 +105,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
           {state === 'feedback' && (
             <div class="spot__fb" data-step-view="">
               <Verdict ok={picked === cdIs} data-step>{t(picked === cdIs ? 'bcd.right' : 'bcd.wrong', { n: cdIs })}</Verdict>
-              {reveal && <Reveal picture={reveal.picture} label={t('bcd.mapLabel', { db: reveal.boost })}>{t('bcd.map', { db: reveal.boost })}</Reveal>}
+              {reveal && <Reveal picture={reveal.picture} label={t('bcd.mapLabel', { db: reveal.raisedDb })}>{t('bcd.map', { db: reveal.raisedDb })}</Reveal>}
               <div class="cluster">
                 <button type="button" class="btn btn--solid" onClick={next}>{t(round + 1 === ROUNDS ? 'engGames.finish' : 'engGames.next')}</button>
                 {reveal && <button type="button" class="btn" aria-pressed={pads.playing === 'D'} onClick={() => pads.play('D', true)}>{t('bcd.hear', { db: reveal.boost })}</button>}
