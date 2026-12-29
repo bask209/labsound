@@ -42,7 +42,7 @@ import ExcerptOffer, { excerptLabel } from './ExcerptOffer';
 import WaveformOverview from './WaveformOverview';
 import AlignmentEvidence from './AlignmentEvidence';
 import { NativeSplitter } from './NativeSplitter';
-import ProvenancePanel from './ProvenancePanel';
+import ProvenancePanel, { provenanceEligible } from './ProvenancePanel';
 import EncodePanel, { type MadeVersion } from './EncodePanel';
 import { takePreset } from '../../lib/state/journey';
 import { PlaybackEngine } from '../../lib/playback/engine';
@@ -330,6 +330,17 @@ export default function AudioLab({ locale }: { locale: Locale }) {
     [pair?.[0].audio, pair?.[1].audio, excerpt]);
   const pairSeconds = pair ? Math.min(...pair.map((item) => item.audio!.frames / item.audio!.sampleRate)) : 0;
   const abxOpen = pairKey !== null && abxPair === pairKey;
+  const pane = useRef<HTMLDivElement>(null);
+  /** On a phone the chosen panel opens below the fold: bring it into view, or the press seems to do nothing. */
+  const [opened, setOpened] = useState(0);
+  const openWorkflow = (next: typeof workflow) => { setWorkflow(next); if (next === 'make') setEncoderOpen(true); setOpened((n) => n + 1); };
+  useEffect(() => {
+    // The pane itself has no box on a narrow screen.
+    const panel = pane.current?.querySelector<HTMLElement>('.lab__ex, .lab__drop');
+    if (!opened || !panel || panel.getBoundingClientRect().top < window.innerHeight / 2) return;
+    panel.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    panel.focus({ preventScroll: true });
+  }, [opened]);
   const testable = !!cmp?.measurement?.eligible;
   // A failed download is reported by the page itself (Base.astro).
   useEffect(() => { if (testable && !AbxTest) void import('../abx/AbxTest').then((module) => setAbxTest(() => module.default)); }, [testable]);
@@ -658,8 +669,21 @@ export default function AudioLab({ locale }: { locale: Locale }) {
   })();
   const pairCard = pairHeadline && current?.audio
     ? <p class="lab__verdict" role="status" data-testid="pair-verdict">{pairHeadline.text}<small>{pairHeadline.notes}</small></p> : null;
+  /** Whether a lossless file may have been lossy before: the answer if it was checked, else the way to check it, else why not. */
+  const originResult = current && provenance?.key === current.key ? provenance.result : null;
+  const lossless = !!current?.audio && ['flac', 'alac', 'pcm_int', 'pcm_float'].includes(current.audio.descriptor.codec);
+  const origin = !lossless ? undefined : {
+    text: originResult ? t(`lab.provStatus_${originResult.status}`) : provenanceEligible(current!.audio!) ? t('lab.originUnchecked') : t('lab.originCannot'),
+    onOpen: originResult || !provenanceEligible(current!.audio!) ? undefined : () => {
+      tabChosen.current = true; setInspectorTab('provenance');
+      requestAnimationFrame(() => {
+        const title = document.getElementById('prov-title');
+        title?.scrollIntoView({ block: 'start' }); title?.focus({ preventScroll: true });
+      });
+    },
+  };
   const fiveCard = current?.status === 'ready' && current.audio && !selection
-    ? <FileFiveCard locale={locale} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} descriptor={current.audio.descriptor} sampleRate={current.audio.sampleRate} /> : null;
+    ? <FileFiveCard locale={locale} origin={origin} loud={current.loud} loudError={current.loudError} spec={measured?.spec} specError={measured?.specError} float={current.audio.float} descriptor={current.audio.descriptor} sampleRate={current.audio.sampleRate} /> : null;
   const revealKey = fiveCard ? current?.key : null;
   useEffect(() => {
     const pending = reveal.current;
@@ -682,13 +706,13 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       <section class="lab__wf" aria-labelledby="wf-title">
         <h2 id="wf-title" class="lab__wf-title">{t('lab.wfTitle')}</h2>
         <div class="lab__wf-grid">
-          <button type="button" class="wf wf--examples" aria-pressed={workflow === 'examples'} onClick={() => setWorkflow('examples')}>
+          <button type="button" class="wf wf--examples" aria-pressed={workflow === 'examples'} onClick={() => openWorkflow('examples')}>
             <strong>{t('lab.wfExamples')}</strong><span>{t('lab.wfExamplesBody')}</span>
           </button>
-          <button type="button" class="wf wf--files" aria-pressed={workflow === 'files'} onClick={() => setWorkflow('files')}>
+          <button type="button" class="wf wf--files" aria-pressed={workflow === 'files'} onClick={() => openWorkflow('files')}>
             <strong>{t('lab.wfFiles')}</strong><span>{t('lab.wfFilesBody')}</span>
           </button>
-          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => { setWorkflow('make'); setEncoderOpen(true); }}>
+          <button type="button" class="wf wf--make" aria-pressed={workflow === 'make'} onClick={() => openWorkflow('make')}>
             <strong>{t('lab.wfMake')}</strong><span>{t('lab.wfMakeBody')}</span>
           </button>
         </div>
@@ -696,9 +720,9 @@ export default function AudioLab({ locale }: { locale: Locale }) {
       </section>
 
       <div class="lab__bench" data-ready={ready.length > 0 ? '' : undefined}>
-        <div id="lab-files-pane" class="lab__files-pane">
+        <div id="lab-files-pane" class="lab__files-pane" ref={pane}>
           {workflow === 'examples' && (
-            <section class="panel lab__ex">
+            <section class="panel lab__ex" tabIndex={-1} aria-label={t('lab.wfExamples')}>
               <div class="field"><label for="ex-clip">{t('samples.choose')}</label>
                 <select id="ex-clip" value={ex.clip} onChange={(e) => setEx({ ...ex, clip: (e.target as HTMLSelectElement).value })}><ClipOptions clips={clips} locale={locale} /></select></div>
               <SampleCaveat clip={example} locale={locale} />
@@ -713,7 +737,7 @@ export default function AudioLab({ locale }: { locale: Locale }) {
           )}
 
           {(bench || workflow !== 'examples') && (
-            <div class={`lab__drop${drag ? ' is-drag' : ''}`}
+            <div class={`lab__drop${drag ? ' is-drag' : ''}`} tabIndex={-1} role="group" aria-label={t(workflow === 'make' ? 'lab.wfMake' : 'lab.wfFiles')}
               onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer?.files ?? [])); }}>
               <label class="btn btn--solid lab__open" for="lab-file-input">{t('lab.open')}</label>

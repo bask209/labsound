@@ -1,6 +1,6 @@
 // Exact classic script bodies. Astro emits these runtimes after bundling.
 const classicScripts = new Map([
-  ['bd0375886d99233dbcaef5f85ac5e9d9aa36d849ae2b5037efab40869359e8df', []], // Base.astro: theme initializer, missing-part notice and early A/B press
+  ['b2dfc7da8a032affc78ca067822575309038f116762c0c9c9546858506bf5e33', []], // Base.astro: theme initializer, missing-part notice and early A/B press
   ['d41bc35562ebdd0082db4b878540e2dbb783155269935b8c40918858a524b362', ['astro']], // client:load
   ['d0eee207acebf71d2be97e9e5982130bd579abec9608602816f732b0119b63d4', ['astro']], // client:visible
   ['c4a060819d9cb03e4ba78b50afd8b338b51309973535fe2081e77fad41d0dbe6', ['astro', '@babel/helpers']], // island runtime

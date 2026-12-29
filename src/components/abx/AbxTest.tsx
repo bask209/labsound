@@ -55,6 +55,8 @@ import ManifestError from '../ManifestError';
 
 const X_MIN_S = 0.5; // seconds of X that must actually be rendered before an answer is accepted
 
+const KEYS_OFF = 'labsound.abxKeysOff';
+
 export default function AbxTest({ locale, files, initialExcerpt = null, preparePair, parentWorkspaceBytes }: {
   locale: Locale;
   files?: [UserFile, UserFile];
@@ -133,6 +135,8 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   /** The frozen material of the current preparation (audit H6) and the id of the preparation job in flight. */
   const prepared = useRef<PreparedMaterial | null>(null);
   const [analysisReload, setAnalysisReload] = useState(false);
+  /** Single-letter shortcuts can collide with speech input, so they can be turned off. */
+  const [keysOn, setKeysOn] = useState(() => { try { return !localStorage.getItem(KEYS_OFF); } catch { return true; } });
   const clientP = useRef<Promise<AnalysisClient> | null>(null);
   const loadClient = useMemo(() => {
     let failures = 0;
@@ -928,7 +932,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
 
   // Shortcuts apply only to the trial and never to other controls, dialogs or consumed events (audit M10).
   useLayoutEffect(() => {
-    if (phase !== 'trial') return;
+    if (phase !== 'trial' || !keysOn) return;
     const onKey = (e: KeyboardEvent) => {
       const action = trialShortcut(e, root.current);
       if (!action) return;
@@ -939,7 +943,11 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, playing, xHeard, activePad]);
+  }, [phase, playing, xHeard, activePad, keysOn]);
+  function switchKeys(on: boolean) {
+    setKeysOn(on);
+    try { localStorage.setItem(KEYS_OFF, on ? '' : '1'); } catch { /* storage unavailable */ }
+  }
 
   /* ---------------- render ---------------- */
   const ACCEPT = 'audio/*,.flac,.wav,.aif,.aiff,.mp3,.m4a,.opus,.ogg';
@@ -1124,7 +1132,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
   }
 
   if (phase === 'trial') return (
-    <section class="abx abx--formal abx--trial" aria-labelledby="abx-h" ref={root}>
+    <section class={`abx abx--formal abx--trial${keysOn ? '' : ' abx--nokeys'}`} aria-labelledby="abx-h" ref={root}>
       <Stepper t={t} current={2} />
       <div class="abx-trial__head">
         <h2 key={trialIndex} id="abx-h" ref={heading} tabIndex={-1}>{t('abx.trialOf', { n: trialIndex + 1, total: n })}</h2>
@@ -1140,7 +1148,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
           const live = playing && activePad === slot;
           return (
             <button type="button" class={`abx__pad abx-pad abx-pad--${slot.toLowerCase()}${slot === 'X' ? ' abx__pad--x' : ''}${live ? ' is-live' : ''}`}
-              aria-pressed={live} aria-keyshortcuts={slot} disabled={trialPending} onClick={() => tapPad(slot)}>
+              aria-pressed={live} aria-keyshortcuts={keysOn ? slot : undefined} disabled={trialPending} onClick={() => tapPad(slot)}>
               <Key>{slot}</Key>
               <b>{slot}</b><span>{t(`abx.play${slot}`)}</span>
               <span class="abx-pad__eq" aria-hidden="true"><i /><i /><i /><i /></span>
@@ -1149,7 +1157,7 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
         })}
       </div>
       <div class="abx-transport">
-        <button type="button" class="btn abx-transport__play" aria-keyshortcuts="Space" onClick={togglePlay} disabled={trialPending}>
+        <button type="button" class="btn abx-transport__play" aria-keyshortcuts={keysOn ? 'Space' : undefined} onClick={togglePlay} disabled={trialPending}>
           {playing ? t('common.pause') : t('common.play')}<Key>{t('abx.keySpace')}</Key>
         </button>
         {timeline && (
@@ -1160,14 +1168,15 @@ export default function AbxTest({ locale, files, initialExcerpt = null, prepareP
       <div class={`abx-ask${xHeard ? ' is-open' : ''}`}>
         <p class="abx__prompt">{t('abx.answerPrompt')}</p>
         <div class="abx__answers">
-          <button type="button" class="btn btn--solid abx__answer" aria-keyshortcuts="1" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}<Key>1</Key></button>
-          <button type="button" class="btn btn--solid abx__answer" aria-keyshortcuts="2" disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}<Key>2</Key></button>
+          <button type="button" class="btn btn--solid abx__answer" aria-keyshortcuts={keysOn ? '1' : undefined} disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('A')}>{t('abx.answerA')}<Key>1</Key></button>
+          <button type="button" class="btn btn--solid abx__answer" aria-keyshortcuts={keysOn ? '2' : undefined} disabled={trialPending || !xHeard} aria-describedby="abx-gate" onClick={() => answer('B')}>{t('abx.answerB')}<Key>2</Key></button>
         </div>
-        <p id="abx-gate" class="small abx-gate" aria-live="polite">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
+        <p class="visually-hidden" aria-live="polite">{xHeard ? t('abx.gateOpen') : ''}</p>
+        <p id="abx-gate" class="small abx-gate">{xHeard ? t('abx.gateOpen') : t('abx.gateListen', { s: formatFixed(X_MIN_S, 1, locale) })}</p>
       </div>
       {trialPending && slowSave && <p class="note" role="status" data-abx-saving>{t('abx.saving')}</p>}
       <div class="abx-trial__foot">
-        <p class="small abx-keys">{t('abx.keys')}</p>
+        <div class="small abx-keys"><label class="fu__check"><input type="checkbox" checked={keysOn} onChange={(e) => switchKeys(e.currentTarget.checked)} /> {t('abx.keysOn')}</label>{keysOn && <p>{t('abx.keys')}</p>}</div>
         <div class="cluster abx-leave">
           <button type="button" class="btn btn--small abx__abort" onClick={abort} disabled={trialPending}>{t('abx.abort')}</button>
           <button type="button" class="btn btn--small abx__discard" onClick={() => void discardRun()} disabled={trialPending}>{t('abx.discardRun')}</button>

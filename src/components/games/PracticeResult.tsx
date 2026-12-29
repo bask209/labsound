@@ -9,6 +9,9 @@ import { nextGame } from './next-game';
 import { Pips, type Mark } from './round';
 import type { recordPractice } from '../../lib/engagement/practice';
 
+/** Games about pitch and memory; the blind test, which compares two versions, does not follow from them. */
+const HEARING_ONLY = new Set(['pitch', 'memory', 'daily', 'tricks', 'detective']);
+
 export type PracticeResultData = ReturnType<typeof recordPractice>;
 
 interface Props {
@@ -46,6 +49,7 @@ export default function PracticeResult({ locale, game, score, total, result, mea
         <button class="btn btn--solid" type="button" onClick={onAgain}>{t('again')}</button>
         <a class="btn" data-next-game href={pathFor(next.id, locale)}>{t('nextGame', { game: gameTitle(locale, next.key) })}</a>
       </div>
+      {!HEARING_ONLY.has(game) && <a class="game__room" href={pathFor('challenge.abx', locale)}>{t('toAbx')}</a>}
       {room && <a class="game__room" href={pathFor(room.id, locale)}>{room.label}</a>}
       <ShareCard locale={locale} data={{ game: gameTitle(locale, game), kind: 'practice', key: game, marks, score, total, at }} />
     </div>

@@ -157,7 +157,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
           )}
         </>
       )}
-      <p class="small note">{t('games.casual')} {t('games.safety')}</p>
+      <p class="small note">{t('games.casual')} {t('safety.short')}</p>
     </section>
   );
 }

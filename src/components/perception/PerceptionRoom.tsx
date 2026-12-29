@@ -376,8 +376,10 @@ function PitchPractice({ locale }: { locale: Locale }) {
 let maskerBand: Float32Array | null = null;
 function masker(): Float32Array {
   if (maskerBand) return maskerBand;
-  const hi = lowpassNoise(FS, 1000, 1250, 11, 511, false), lo = lowpassNoise(FS, 1000, 800, 11, 511, false);
-  const band = hi.map((v, i) => v - lo[i]);
+  const hi = lowpassNoise(FS, 1100, 1250, 11, 511, false), lo = lowpassNoise(FS, 1100, 800, 11, 511, false);
+  const long = hi.map((v, i) => v - lo[i]), band = long.slice(0, FS), overlap = long.length - FS;
+  // What follows the last sample fades out under the start, so the loop has no seam.
+  for (let i = 0; i < overlap; i++) { const x = (i / overlap) * Math.PI / 2; band[i] = long[i] * Math.sin(x) + long[FS + i] * Math.cos(x); }
   let peak = 0;
   for (const v of band) peak = Math.max(peak, Math.abs(v));
   return maskerBand = Float32Array.from(band, (v) => v / (peak || 1));
@@ -387,7 +389,7 @@ function maskSignal(m: 'tone' | 'both' | 'noise'): Float32Array {
   const out = new Float32Array(FS);
   if (m !== 'noise') { const tone = toneSamples(1000, FS, 1000); for (let i = 0; i < FS; i++) out[i] = 0.06 * tone[i]; }
   if (m !== 'tone') { const band = masker(); for (let i = 0; i < FS; i++) out[i] += 0.45 * band[i]; }
-  return ramp(out, FS, 5);
+  return out;
 }
 
 export default function PerceptionRoom({ locale }: { locale: Locale }) {
@@ -412,7 +414,7 @@ export default function PerceptionRoom({ locale }: { locale: Locale }) {
   return (
     <div class="pc">
       <div hidden={running.pitch || running.gap}><PitchPractice locale={locale} /></div>
-      <p class="note note--safety pc__safety">{t('perception.safety')}</p>
+      <p id="experiments" class="note note--safety pc__safety">{t('perception.safety')}</p>
       <label class="field pc__equip"><span class="label">{t('perception.equipment')}</span>
         <input type="text" maxLength={200} value={equipment} placeholder={t('perception.equipmentPlaceholder')} onInput={(e) => setEquipment((e.target as HTMLInputElement).value)} /></label>
       <div class="pc__grid">

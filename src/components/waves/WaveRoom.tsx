@@ -49,16 +49,11 @@ export default function WaveRoom({ locale }: { locale: Locale }) {
     return () => ro.disconnect();
   }, [data, tick, locale]);
 
-  /** One-second loop with whole-cycle-friendly length; fixed ½ scale, never normalised. */
+  /** One second at a whole number of hertz ends exactly where it began, so the loop has no seam. Fixed ½ scale, never normalised. */
   const audio = (w: Which) => {
-    const len = FS;
-    const { A, B, S } = sampleTones(s.a, s.b, FS, len);
+    const { A, B, S } = sampleTones(s.a, s.b, FS, FS);
     const src = w === 'A' ? A : w === 'B' ? B : S;
-    const out = new Float32Array(len);
-    // 5 ms fades at loop seam to avoid clicks when frequencies are not loop-periodic
-    const fade = Math.round(0.005 * FS);
-    for (let i = 0; i < len; i++) { const g = Math.min(1, i / fade, (len - 1 - i) / fade); out[i] = 0.5 * src[i] * g; }
-    return out;
+    return Float32Array.from(src, (v) => 0.5 * v);
   };
   // While a slider moves, the tone follows at most every 60 ms: rebuilding a second of sound per event would queue up.
   useEffect(() => {

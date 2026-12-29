@@ -1,7 +1,7 @@
 /** @jsxImportSource preact */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatStart } from '../lib/compare/excerpt';
-import type { Locale } from '../contracts';
+import type { Locale, RouteId } from '../contracts';
 import { translate, formatNumber, pathFor, EXHIBIT_ORDER, ROOM_KEY, LIVE_ROUTES } from '../lib/i18n';
 import { listResults, displayResults, hasStoredResults, clearResults, readBackup, importResults, exportStoredResults, listProfiles, saveProfile, deleteProfile, getActiveProfile, setActiveProfile, onProfileChange, onResultsVersionChange, ResultsDatabaseError, type Profile, type ProfileKind } from '../lib/state/results';
 import { downloadText } from '../lib/state/depth';
@@ -141,6 +141,11 @@ export default function ResultsView({ locale }: { locale: Locale }) {
   const loading = mine === null || (rows === null && !readFailed && !reload);
   const hasData = stamps > 0 || games.length > 0 || (rows?.length ?? 0) > 0;
   const everythingEmpty = !loading && rows !== null && !hasData;
+  // One thing to do next: a blind test if there is none yet, then a game, then the next room.
+  const suggestion: { id: RouteId; label: string } | null = rows === null ? null
+    : !latestFormal.length ? { id: 'challenge.abx', label: t('engResults.ears.nextTest') }
+    : !games.length ? { id: 'challenges', label: t('engResults.ears.nextGame') }
+    : next && LIVE_ROUTES.has(next) ? { id: next, label: t('engResults.ears.nextRoom', { room: roomName(next) }) } : null;
   const day = (s: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(s));
 
   return (
@@ -159,6 +164,32 @@ export default function ResultsView({ locale }: { locale: Locale }) {
         ) : (
           <>
             <p class="small ears__lede">{t('engResults.ears.lede')}</p>
+            {suggestion && <a class="btn btn--solid ears__next" href={pathFor(suggestion.id, locale)}>{suggestion.label}</a>}
+            <div class="ears__block" aria-labelledby="ears-formal">
+              <h3 id="ears-formal">{t('engResults.ears.formalTitle')}</h3>
+              <p class="small">{t('engResults.ears.formalNote')}</p>
+              {rows === null ? null : latestFormal.length === 0 ? (
+                <p>{t('results.empty')} <a href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></p>
+              ) : (
+                <ul class="ears__list">
+                  {latestFormal.map((r) => {
+                    const p = r.pValue!;
+                    const pct = p < 0.001
+                      ? `<${formatNumber(0.001, locale, { style: 'percent', maximumFractionDigits: 1 })}`
+                      : formatNumber(p, locale, { style: 'percent', maximumFractionDigits: p < 0.1 ? 1 : 0 });
+                    const nullTest = 'sourceA' in r.config ? isNullRun({ config: r.config, nullTest: r.nullTest }) : r.nullTest;
+                    const title = t(nullTest ? 'results.nullTest' : 'engResults.card.blind');
+                    return <li>
+                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}{nullTest && ` · ${title}`}</strong>
+                        <span class="small">{r.savedAt ? date(r.savedAt) : ''}{r.profile?.name ? ` · ${t('engResults.ears.formalSetup', { name: r.profile.name })}` : ''}</span>
+                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct })}</span></span>
+                      {r.savedAt && <ShareCard locale={locale} data={{ game: title, kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
+                    </li>;
+                  })}
+                </ul>
+              )}
+              {rows !== null && rows.length > 0 && <p class="small">{t('engResults.ears.seeAll')}</p>}
+            </div>
             <div class="ears__block" aria-labelledby="ears-practice">
               <h3 id="ears-practice">{t('engResults.ears.practiceTitle')}</h3>
               <p class="small">{t('engResults.ears.practiceNote')}</p>
@@ -194,32 +225,7 @@ export default function ResultsView({ locale }: { locale: Locale }) {
                   return <li class={at ? 'is-stamped' : ''}>{LIVE_ROUTES.has(id) ? <a href={pathFor(id, locale)}>{body}</a> : <span class="ears__static">{body}</span>}</li>;
                 })}
               </ul>
-              {next ? (LIVE_ROUTES.has(next) && <a class="btn btn--solid" href={pathFor(next, locale)}>{t('engResults.ears.nextRoom', { room: roomName(next) })}</a>) : <p class="small">{t('engResults.ears.passportDone')}</p>}
-            </div>
-            <div class="ears__block" aria-labelledby="ears-formal">
-              <h3 id="ears-formal">{t('engResults.ears.formalTitle')}</h3>
-              <p class="small">{t('engResults.ears.formalNote')}</p>
-              {rows === null ? null : latestFormal.length === 0 ? (
-                <p>{t('results.empty')} <a href={pathFor('challenge.abx', locale)}>{t('results.startTest')}</a></p>
-              ) : (
-                <ul class="ears__list">
-                  {latestFormal.map((r) => {
-                    const p = r.pValue!;
-                    const pct = p < 0.001
-                      ? `<${formatNumber(0.001, locale, { style: 'percent', maximumFractionDigits: 1 })}`
-                      : formatNumber(p, locale, { style: 'percent', maximumFractionDigits: p < 0.1 ? 1 : 0 });
-                    const nullTest = 'sourceA' in r.config ? isNullRun({ config: r.config, nullTest: r.nullTest }) : r.nullTest;
-                    const title = t(nullTest ? 'results.nullTest' : 'engResults.card.blind');
-                    return <li>
-                      <span class="ears__what"><strong>{t('engResults.ears.formalRow', { correct: r.correct!, n: r.n! })}{nullTest && ` · ${title}`}</strong>
-                        <span class="small">{r.savedAt ? date(r.savedAt) : ''}{r.profile?.name ? ` · ${t('engResults.ears.formalSetup', { name: r.profile.name })}` : ''}</span>
-                        <span class="small">{t('engResults.ears.formalChance', { expected: formatNumber(r.n! / 2, locale, { maximumFractionDigits: 1 }), n: r.n!, pct })}</span></span>
-                      {r.savedAt && <ShareCard locale={locale} data={{ game: title, kind: 'blind', score: r.correct!, total: r.n!, at: r.savedAt }} />}
-                    </li>;
-                  })}
-                </ul>
-              )}
-              {rows !== null && rows.length > 0 && <p class="small">{t('engResults.ears.seeAll')}</p>}
+              {next ? (LIVE_ROUTES.has(next) && suggestion?.id !== next && <a class="btn" href={pathFor(next, locale)}>{t('engResults.ears.nextRoom', { room: roomName(next) })}</a>) : <p class="small">{t('engResults.ears.passportDone')}</p>}
             </div>
           </>
         )}

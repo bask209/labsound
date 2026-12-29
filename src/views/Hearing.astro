@@ -7,7 +7,7 @@ interface Props { locale: Locale; routeId: RouteId }
 const { locale, routeId } = Astro.props;
 const d = dict(locale), h = d.hearingHub;
 const cards = [
-  { href: pathFor('exhibit.perception', locale), t: h.experiments, b: h.experimentsBody, room: 'perception' },
+  { href: `${pathFor('exhibit.perception', locale)}#experiments`, t: h.experiments, b: h.experimentsBody, room: 'perception' },
   { href: pathFor('challenge.abx', locale), t: h.abx, b: h.abxBody, room: 'lossy' },
   { href: pathFor('results', locale), t: h.results, b: h.resultsBody, room: 'stereo' },
 ];

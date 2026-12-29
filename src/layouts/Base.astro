@@ -125,7 +125,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
       function partMissing(e) {
         var error = e.detail ? e.detail.error : e.reason;
         if (!error || !/dynamically imported module|importing a module script|unable to preload/i.test(error.message)) return;
-        var show = function () { var note = document.getElementById('part-missing'); if (note) note.hidden = false; };
+        var show = function () { var note = document.getElementById('part-missing'); if (note) { note.setAttribute('role', 'alert'); note.hidden = false; } };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
       }
       window.addEventListener('unhandledrejection', partMissing);
@@ -345,7 +345,7 @@ const challengeHref = eng?.challenge === 'abx' ? pathFor('challenge.abx', locale
     <script>
       import '../scripts/shell';
     </script>
-    <div role="alert"><div id="part-missing" class="manifest-error" hidden><p>{d.common.partMissing}</p><button type="button" class="btn btn--small">{d.common.reload}</button></div></div>
+    <div id="part-missing" class="manifest-error" hidden><p>{d.common.partMissing}</p><button type="button" class="btn btn--small">{d.common.reload}</button></div>
     <StampToast client:load locale={locale} />
   </body>
 </html>
