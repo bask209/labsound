@@ -61,24 +61,29 @@ export function GuessCodec({ locale }: { locale: Locale }) {
     if (busy) return;
     setBusy(true);
     try {
-      const answer = CODECS[rnd(CODECS.length)];
-      const options = codecOptions(answer);
+      let answer = '';
       let c: Comparison | null = null, clip: Clip | null = null;
       const analysis = client.current ??= new AnalysisClient();
-      for (const candidate of shuffle(freshClips(clips, previous.current)).slice(0, 6)) {
-        const master = candidate.variants.find((v) => v.id === 'flac');
-        const mystery = candidate.variants.find((v) => v.id === answer);
-        if (!master || !mystery) continue;
-        try {
-          const [a, b] = await Promise.all([loadVariant(candidate, master), loadVariant(candidate, mystery)]);
-          const cc = await analysis.compare(listeningExcerpt(a), listeningExcerpt(b));
-          if (cc.eligible && cc.gain.status !== 'refused') { c = cc; clip = candidate; break; }
-        } catch (error) {
-          if (failureCode(error) === CONNECTION) throw error;
-          /* Try the next recording if this format fails to decode. */
+      // A format this browser cannot decode is skipped, not offered again and again.
+      for (answer of shuffle([...CODECS]).slice(0, 3)) {
+        let undecodable = 0;
+        for (const candidate of shuffle(freshClips(clips, previous.current)).slice(0, 6)) {
+          const master = candidate.variants.find((v) => v.id === 'flac');
+          const mystery = candidate.variants.find((v) => v.id === answer);
+          if (!master || !mystery) continue;
+          try {
+            const [a, b] = await Promise.all([loadVariant(candidate, master), loadVariant(candidate, mystery)]);
+            const cc = await analysis.compare(listeningExcerpt(a), listeningExcerpt(b));
+            if (cc.eligible && cc.gain.status !== 'refused') { c = cc; clip = candidate; break; }
+          } catch (error) {
+            if (failureCode(error) === CONNECTION) throw error;
+            if (++undecodable === 2) break;
+          }
         }
+        if (c) break;
       }
       if (!c || !clip) throw { code: 'E_ALIGNMENT_UNCERTAIN' };
+      const options = codecOptions(answer);
       const { ref, cand, sampleRate, gain, residual, residualRelDb } = c;
       const mk = (ch: Float32Array[]): DecodedAudio => ({ sourceId: 'g', sampleRate, channels: ch.length, frames: ch[0].length, float: ch, bitsPerSample: null });
       await pads.load([

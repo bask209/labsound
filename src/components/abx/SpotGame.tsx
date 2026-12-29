@@ -90,22 +90,27 @@ export default function SpotGame({ locale }: { locale: Locale }) {
   useEffect(() => { if (clips.length) warmUp(); }, [clips]);
 
   async function prepare(index: number, set: Mode, signal: AbortSignal, previous = ''): Promise<Prepared> {
-    const codec = codecAt(index, set);
-    for (const clip of shuffle(freshClips(clips, previous)).slice(0, 6)) {
-      const master = clip.variants.find((v) => v.id === 'flac');
-      const lossy = clip.variants.find((v) => v.id === codec);
-      if (!master || !lossy || signal.aborted) continue;
-      try {
-        const [ref, cand] = await Promise.all([loadVariant(clip, master), loadVariant(clip, lossy)]);
-        signal.throwIfAborted();
-        const comparison = await (analysis.current ??= new AnalysisClient()).compare(listeningExcerpt(ref), listeningExcerpt(cand), { signal });
-        if (comparison.eligible && comparison.gain.status !== 'refused') {
-          return { comparison, compressed: random(2) === 0 ? 1 : 2, codec, clipId: clip.id, strongestAt: strongestDifference(comparison),
-            picture: comparison.residual && differencePicture(comparison.ref, comparison.residual, comparison.sampleRate) };
+    // Some browsers cannot decode every format (AAC, for one). Then the nearest step of the ladder takes its place, and the reveal names it.
+    const at = LADDER.indexOf(codecAt(index, set));
+    for (const codec of [LADDER[at], LADDER[at + 1], LADDER[at - 1]].filter(Boolean)) {
+      let undecodable = 0;
+      for (const clip of shuffle(freshClips(clips, previous)).slice(0, 6)) {
+        const master = clip.variants.find((v) => v.id === 'flac');
+        const lossy = clip.variants.find((v) => v.id === codec);
+        if (!master || !lossy || signal.aborted) continue;
+        try {
+          const [ref, cand] = await Promise.all([loadVariant(clip, master), loadVariant(clip, lossy)]);
+          signal.throwIfAborted();
+          const comparison = await (analysis.current ??= new AnalysisClient()).compare(listeningExcerpt(ref), listeningExcerpt(cand), { signal });
+          if (comparison.eligible && comparison.gain.status !== 'refused') {
+            return { comparison, compressed: random(2) === 0 ? 1 : 2, codec, clipId: clip.id, strongestAt: strongestDifference(comparison),
+              picture: comparison.residual && differencePicture(comparison.ref, comparison.residual, comparison.sampleRate) };
+          }
+        } catch (error) {
+          if (signal.aborted) return 'E_CANCELLED';
+          if (failureCode(error) === CONNECTION) return CONNECTION;
+          if (++undecodable === 2) break;
         }
-      } catch (error) {
-        if (signal.aborted) return 'E_CANCELLED';
-        if (failureCode(error) === CONNECTION) return CONNECTION;
       }
     }
     return 'E_ALIGNMENT_UNCERTAIN';

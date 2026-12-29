@@ -116,3 +116,17 @@ test('Beyond CD converts in a worker, so the page never freezes while it prepare
   await expect(page.getByRole('button', { name: 'La versión 1 es el CD' })).toBeVisible({ timeout: 45_000 });
   expect(workers.some((url) => /cd\.worker/.test(url))).toBe(true);
 });
+
+test('a browser without AAC still finishes the three pairs, and names the format it played', async ({ page }) => {
+  // Same failure as a browser with no AAC decoder: the file arrives and cannot be read.
+  await page.route(/aac-128/, (route) => route.fulfill({ status: 200, contentType: 'audio/mp4', body: Buffer.alloc(4096, 7) }));
+  await page.goto('/en/challenges/spot-the-compressed');
+  await page.getByRole('button', { name: 'Play 3 pairs' }).click();
+  for (let i = 1; i <= 3; i++) {
+    await expect(page.getByText(`Round ${i} of 3`)).toBeVisible({ timeout: 45_000 });
+    await page.getByRole('button', { name: 'Pick version 1' }).click();
+    await expect(page.locator('.game__verdict')).not.toContainText('AAC');
+    await page.getByRole('button', { name: i < 3 ? 'Next round' : 'See result' }).click();
+  }
+  await expect(page.locator('.game__finish')).toBeVisible();
+});
