@@ -83,11 +83,11 @@ const en: CheckText = {
     inStep: 'in step', upside: 'right side upside down', sum: 'Added up',
     picture: 'The waves of both sounds. In step, left and right match and add up to a bigger wave. Upside down, they mirror each other and add up to nothing.',
   },
-  tones: { hz: '{n} Hz', khz: '{n} kHz', none: 'None of them', heard: 'last one heard' },
+  tones: { hz: '{n}\u00a0Hz', khz: '{n}\u00a0kHz', none: 'None of them', heard: 'last one heard' },
   bass: {
     ask: 'What is the lowest tone you hear?', hint: '{n} tones, each deeper than the last. Leave the volume alone.', mark: 'Choose the last one you heard as a tone. A buzz or a rattle does not count.',
     to: 'Heard down to {tone}.', all: 'Heard all the way down to {tone}.', nothing: 'No deep tone came through.',
-    why: 'This is your equipment and your ears together, not one of them alone. Small speakers move too little air for deep tones. And ears are weak down there: to be noticed at all, a 30 Hz tone needs some 30,000 times the power of a 200 Hz one.',
+    why: 'This is your equipment and your ears together, not one of them alone. Small speakers move too little air for deep tones. And ears are weak down there: to be noticed at all, a 30\u00a0Hz tone needs some 30,000 times the power of a 200\u00a0Hz one.',
     window: 'Each column shows 1/25 of a second.',
   },
   treble: {
@@ -101,7 +101,7 @@ const en: CheckText = {
     ask: 'Does the click come with the flash?', hint: 'Watch the circle for a few clicks.', together: 'Together', late: 'The click is late', unsure: 'I can’t tell',
     found: {
       together: ['Your sound is on time.', 'Or so close that you do not notice: below about a tenth of a second, most people don’t.'],
-      late: ['Your sound arrives late.', 'Wireless sound is packed, sent and unpacked, and that takes time. It bothers you in games and sometimes in videos. In a listening test it does no harm: both versions are equally late.'],
+      late: ['Your sound arrives late.', 'The usual reason is a wireless link: the sound is packed, sent and unpacked, and that takes time. It bothers you in games and sometimes in videos. In a listening test it does no harm: both versions are equally late.'],
       unsure: ['Then it hardly matters.', 'A big delay is easy to notice. A small one does no harm in listening tests, because both versions arrive equally late.'],
     },
     reported: 'Your browser reports a delay of about {ms} ms. It cannot see the wireless codec.', notReported: 'Your browser does not report a delay, and it cannot see the wireless codec.',
@@ -126,7 +126,7 @@ const en: CheckText = {
       deep: 'Even the deep notes should reach you.', some: 'You will hear most bass, but not the deepest notes.', little: 'Deep notes will be faint or missing. If a change in the bass seems to do nothing, this may be why.',
     },
     abxTitle: 'Blind ABX test', abx: 'Fair on any setup, because both versions go through the same one. The result holds for this setup.',
-    abxLate: 'Fair, because both versions arrive equally late. But wireless sound is usually compressed once more on the way, and that can hide small differences. A cable avoids it.',
+    abxLate: 'Fair, because both versions arrive equally late. If the link is wireless, the sound is usually compressed once more on the way, and that can hide small differences. A cable avoids it.',
     abxMono: 'Fair, but differences between left and right are lost here. Headphones show more.', abxHalf: 'Wait until both sides work: you would be judging half of the music.',
     next: { repair: 'Fixed it? Check again', abx: 'Take the blind ABX test', stereo: 'Play Stereo Detective', tricks: 'Try the ear tricks' },
     again: 'Check another setup', kept: 'This is what you heard, not a measurement of your equipment. Nothing was saved.',
@@ -189,11 +189,11 @@ const es: CheckText = {
     inStep: 'iguales', upside: 'lado derecho invertido', sum: 'Sumados',
     picture: 'Las ondas de los dos sonidos. Cuando son iguales, izquierda y derecha se suman en una onda más grande. Cuando un lado está invertido, son un espejo y la suma es cero.',
   },
-  tones: { hz: '{n} Hz', khz: '{n} kHz', none: 'Ninguno', heard: 'el último que oíste' },
+  tones: { hz: '{n}\u00a0Hz', khz: '{n}\u00a0kHz', none: 'Ninguno', heard: 'el último que oíste' },
   bass: {
     ask: '¿Cuál es el tono más grave que oyes?', hint: '{n} tonos, cada uno más grave que el anterior. No muevas el volumen.', mark: 'Elige el último que oíste como tono. Un zumbido o un traqueteo no cuenta.',
     to: 'Oíste hasta {tone}.', all: 'Oíste todos, hasta {tone}.', nothing: 'No llegó ningún tono grave.',
-    why: 'Aquí actúan juntos tu equipo y tus oídos, no uno solo. Los parlantes pequeños mueven muy poco aire para los graves. Y el oído es débil ahí abajo: para que apenas se note, un tono de 30 Hz necesita unas 30.000 veces la potencia de uno de 200 Hz.',
+    why: 'Aquí actúan juntos tu equipo y tus oídos, no uno solo. Los parlantes pequeños mueven muy poco aire para los graves. Y el oído es débil ahí abajo: para que apenas se note, un tono de 30\u00a0Hz necesita unas 30.000 veces la potencia de uno de 200\u00a0Hz.',
     window: 'Cada columna muestra 1/25 de segundo.',
   },
   treble: {
@@ -207,7 +207,7 @@ const es: CheckText = {
     ask: '¿El clic llega junto con el destello?', hint: 'Mira el círculo durante unos clics.', together: 'Juntos', late: 'El clic llega tarde', unsure: 'No sabría decir',
     found: {
       together: ['Tu sonido llega a tiempo.', 'O casi, tanto que no lo notas: por debajo de una décima de segundo, la mayoría no se da cuenta.'],
-      late: ['Tu sonido llega tarde.', 'El sonido inalámbrico se empaqueta, se envía y se desempaqueta, y eso toma tiempo. Molesta en los juegos y a veces en los videos. En una prueba de escucha no hace daño: las dos versiones llegan igual de tarde.'],
+      late: ['Tu sonido llega tarde.', 'Lo normal es que sea por una conexión inalámbrica: el sonido se empaqueta, se envía y se desempaqueta, y eso toma tiempo. Molesta en los juegos y a veces en los videos. En una prueba de escucha no hace daño: las dos versiones llegan igual de tarde.'],
       unsure: ['Entonces casi no importa.', 'Un retraso grande se nota fácil. Uno pequeño no hace daño en las pruebas de escucha, porque las dos versiones llegan igual de tarde.'],
     },
     reported: 'Tu navegador informa un retraso de unos {ms} ms. No puede ver el códec inalámbrico.', notReported: 'Tu navegador no informa ningún retraso, y no puede ver el códec inalámbrico.',
@@ -232,7 +232,7 @@ const es: CheckText = {
       deep: 'Hasta las notas más graves deberían llegarte.', some: 'Oirás casi todos los graves, pero no las notas más profundas.', little: 'Las notas graves sonarán débiles o no sonarán. Si un cambio en los graves parece no hacer nada, puede ser por esto.',
     },
     abxTitle: 'Prueba ABX a ciegas', abx: 'Es justa en cualquier equipo, porque las dos versiones pasan por el mismo. El resultado vale para este equipo.',
-    abxLate: 'Es justa, porque las dos versiones llegan igual de tarde. Pero el sonido inalámbrico casi siempre se comprime otra vez en el camino, y eso puede ocultar diferencias pequeñas. Con un cable lo evitas.',
+    abxLate: 'Es justa, porque las dos versiones llegan igual de tarde. Si la conexión es inalámbrica, el sonido casi siempre se comprime otra vez en el camino, y eso puede ocultar diferencias pequeñas. Con un cable lo evitas.',
     abxMono: 'Es justa, pero aquí se pierden las diferencias entre izquierda y derecha. Con audífonos se nota más.', abxHalf: 'Espera a que suenen los dos lados: estarías juzgando la mitad de la música.',
     next: { repair: '¿Ya lo corregiste? Prueba otra vez', abx: 'Haz la prueba ABX a ciegas', stereo: 'Juega al detective estéreo', tricks: 'Prueba las trampas para el oído' },
     again: 'Probar otro equipo', kept: 'Esto es lo que oíste, no una medición de tu equipo. No se guardó nada.',
