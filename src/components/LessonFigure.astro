@@ -1,0 +1,64 @@
+---
+/** The picture on each student sheet, calculated. `solved` adds what the student is asked to draw. */
+import type { LessonId } from '../content/teachers';
+import { seriesCoefficients } from '../lib/dsp/fourier';
+import { aliasFrequency } from '../lib/dsp/sampling';
+interface Props { id: LessonId; label: string; amplitude: string; harmonic: string; decimal: string; solved?: boolean }
+const { id, label, amplitude, harmonic, decimal, solved = false } = Astro.props;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+// Waves: one wave is 60 units; the speakers are two waves apart.
+const WL = 60, S1 = { x: 130, y: 100 }, S2 = { x: 130, y: 220 };
+const crests = [1, 2, 3, 4, 5, 6].map((n) => n * WL), troughs = [0, 1, 2, 3, 4, 5].map((n) => (n + .5) * WL);
+/** Where a circle of radius a around speaker 1 crosses one of radius b around speaker 2, to the right of both. */
+const cross = (a: number, b: number) => {
+  const D = S2.y - S1.y, y = (a * a - b * b + D * D) / (2 * D), x2 = a * a - y * y;
+  return { x: S1.x + Math.sqrt(x2), y: S1.y + y };
+};
+const marks = [cross(3 * WL, 3.5 * WL), cross(3.5 * WL, 3 * WL), cross(5 * WL, 5.5 * WL)];
+
+// Harmonics: amplitudes of the square wave from the room's own series.
+const X = (n: number) => 58 + n * 44, Y = (a: number) => 236 - a * 150;
+const bars = seriesCoefficients('square', 9);
+
+// Samples: one millisecond of a 5,000 Hz tone, measured 8,000 times per second.
+const TONE = 5000, RATE = 8000, heard = aliasFrequency(TONE, RATE);
+const PX = (t: number) => 20 + t * 440, PY = (v: number) => 120 - v * 90;
+const wave = (f: (t: number) => number) => range(441).map((i) => `${i ? 'L' : 'M'}${PX(i / 440).toFixed(1)} ${PY(f(i / 440)).toFixed(1)}`).join('');
+const original = wave((t) => Math.sin(2 * Math.PI * TONE / 1000 * t));
+const alias = wave((t) => -Math.sin(2 * Math.PI * heard / 1000 * t));
+---
+{id === 'waves' && (
+  <svg class="lfig" viewBox="0 0 480 320" role="img" aria-label={label}>
+    <clipPath id={`lfig-${solved ? 'a' : 'q'}`}><rect width="480" height="320" /></clipPath>
+    <g clip-path={`url(#lfig-${solved ? 'a' : 'q'})`} fill="none" stroke="currentColor" stroke-width="1.5">
+      {[S1, S2].map((s) => <>{crests.map((r) => <circle cx={s.x} cy={s.y} r={r} />)}{troughs.map((r) => <circle cx={s.x} cy={s.y} r={r} stroke-dasharray="5 5" />)}</>)}
+    </g>
+    {[S1, S2].map((s, i) => <><circle class="lfig__paper" cx={s.x} cy={s.y} r="14" stroke="currentColor" stroke-width="2.5" /><text x={s.x} y={s.y + 6} text-anchor="middle">{i + 1}</text></>)}
+    {solved && marks.map((m) => <circle class="lfig__mark" cx={m.x.toFixed(1)} cy={m.y.toFixed(1)} r="10" fill="none" stroke-width="5" />)}
+  </svg>
+)}
+{id === 'fourier' && (
+  <svg class="lfig" viewBox="0 0 480 290" role="img" aria-label={label}>
+    {[0, .5, 1].map((a) => <><path d={`M58 ${Y(a)}H476`} stroke="currentColor" stroke-width={a ? 1 : 2.5} stroke-dasharray={a ? '3 5' : undefined} /><text x="50" y={Y(a) + 5} text-anchor="end">{String(a).replace('.', decimal)}</text></>)}
+    <path d="M58 20V236" stroke="currentColor" stroke-width="2.5" />
+    {range(9).map((i) => <text x={X(i + 1)} y="256" text-anchor="middle">{i + 1}</text>)}
+    <text x="66" y="24">{amplitude}</text><text x="476" y="282" text-anchor="end">{harmonic}</text>
+    {solved && bars.map((b) => <rect class="lfig__fill" x={X(b.n) - 9} y={Y(b.amp).toFixed(1)} width="18" height={(b.amp * 150).toFixed(1)} />)}
+  </svg>
+)}
+{id === 'microscope' && (
+  <svg class="lfig" viewBox="0 0 480 240" role="img" aria-label={label}>
+    <path d="M20 120H460" stroke="currentColor" stroke-width="1" />
+    <path d={original} fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 5" />
+    {solved && <path class="lfig__mark" d={alias} fill="none" stroke-width="4" />}
+    {range(9).map((i) => <circle cx={PX(i / 8)} cy={PY(Math.sin(2 * Math.PI * TONE * i / RATE)).toFixed(1)} r="6.5" fill="currentColor" />)}
+  </svg>
+)}
+<style>
+  .lfig { width: 100%; max-width: 480px; height: auto; }
+  .lfig text { fill: currentColor; font: 650 16px var(--font-text); }
+  .lfig__paper { fill: var(--paper); }
+  .lfig__mark { stroke: var(--lfig-mark, var(--uv)); }
+  .lfig__fill { fill: var(--lfig-mark, var(--uv)); }
+</style>
