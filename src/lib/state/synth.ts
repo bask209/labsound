@@ -7,7 +7,7 @@
  *  - registers with the global stop bus;
  *  - content is hard-limited to |x| ≤ 1 before scaling (no clipping surprises).
  */
-import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration, synthOutput } from './audio';
+import { getAudioContext, registerSound, unregisterSound, dbToGain, stopAllGeneration, synthOutput, mutedPresentation } from './audio';
 
 export interface LoopHandle {
   stop(): void;
@@ -105,8 +105,8 @@ export function normalizePeak(x: Float64Array, peak = 1): Float64Array {
   return y;
 }
 
-/** How a one-shot sound ended: it played to the end, or Stop All / a newer start cut it off (Astra 6.3 audit N4). */
-export type PlayOutcome = 'completed' | 'stopped';
+/** Only an uninterrupted, unmuted presentation counts as completed. */
+export type PlayOutcome = 'completed' | 'stopped' | 'muted';
 
 /**
  * Play a finite buffer once (trial stimuli). Hard-limited, fixed digital gain, registered with stop-all.
@@ -115,6 +115,7 @@ export type PlayOutcome = 'completed' | 'stopped';
  */
 export async function playOnce(id: string, samples: Float32Array, sampleRate: number, gainDb: number): Promise<PlayOutcome> {
   const generation = stopAllGeneration();
+  const wasMuted = mutedPresentation();
   const ctx = await getAudioContext();
   if (stopAllGeneration() !== generation) return 'stopped';
   const buf = ctx.createBuffer(1, samples.length, sampleRate);
@@ -127,7 +128,7 @@ export async function playOnce(id: string, samples: Float32Array, sampleRate: nu
   return new Promise((resolve) => {
     let interrupted = false;
     const stop = () => { interrupted = true; try { src.stop(); } catch { /* already stopped */ } };
-    src.onended = () => { unregisterSound(id, stop); g.disconnect(); resolve(interrupted ? 'stopped' : 'completed'); };
+    src.onended = () => { unregisterSound(id, stop); g.disconnect(); resolve(wasMuted() ? 'muted' : interrupted ? 'stopped' : 'completed'); };
     registerSound(id, stop);
     src.start();
   });

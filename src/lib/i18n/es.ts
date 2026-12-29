@@ -134,6 +134,7 @@ const es: Dict = {
     stereoReadout: 'Trama {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
+    mutedReplay: 'El sonido está silenciado. Actívalo y vuelve a reproducirlo.',
     play: 'Reproducir',
     pause: 'Pausa',
     stop: 'Detener sonido',

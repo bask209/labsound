@@ -133,6 +133,7 @@ const en = {
     stereoReadout: 'Frame {frame} · {ms} ms · L {l} · R {r} · M {m} · S {s}',
   },
   common: {
+    mutedReplay: 'Sound is muted. Unmute and play again.',
     play: 'Play',
     pause: 'Pause',
     stop: 'Stop sound',

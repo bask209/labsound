@@ -19,7 +19,7 @@ import { markOf, Pips, RoundError, useClips, usePads, useStep, Verdict, type Mar
 import { differencePicture, type RevealPicture } from '../../lib/games/reveal';
 import { toneSamples } from '../../lib/dsp/stimuli';
 import { playOnce, ramp } from '../../lib/state/synth';
-import { getAudioContext, stopAll, stopAllGeneration } from '../../lib/state/audio';
+import { getAudioContext, mutedPresentation, onVolumePreference, registerSound, stopAll, stopAllGeneration, unregisterSound, volumePreference } from '../../lib/state/audio';
 
 const FS = 48000;
 const ROUNDS = 5;
@@ -99,7 +99,7 @@ export function GuessCodec({ locale }: { locale: Locale }) {
   }
 
   function choose(option: string) {
-    if (picked || !round || busy) return;
+    if (picked || !round || busy || !pads.canAnswer()) return;
     setPicked(option);
     setMarks([...marks, markOf(option === round.answer)]);
     setScore({ k: score.k + Number(option === round.answer), n: score.n + 1 });
@@ -133,11 +133,12 @@ export function GuessCodec({ locale }: { locale: Locale }) {
             {pad('M', 'M', t('games.codecPlayMaster'))}
             {pad('Q', '?', t('games.codecPlayMystery'))}
           </div>
+          {pads.muted && <p role="status">{t('common.mutedReplay')}</p>}
           <p class="abx__prompt">{t('games.codecQuestion')}</p>
           <div class="game__options" role="group" aria-label={t('games.codecQuestion')}>
             {round.options.map((o) => {
               const mark = !picked ? '' : o === round.answer ? 'is-right' : o === picked ? 'is-wrong' : '';
-              return <button key={o} type="button" class={`btn ${mark}`} disabled={!!picked || busy} onClick={() => choose(o)}>{mark && <span aria-hidden="true">{mark === 'is-right' ? '✓' : '✗'}</span>}{CODEC_LABEL[o]}</button>;
+              return <button key={o} type="button" class={`btn ${mark}`} disabled={!!picked || busy || pads.muted} onClick={() => choose(o)}>{mark && <span aria-hidden="true">{mark === 'is-right' ? '✓' : '✗'}</span>}{CODEC_LABEL[o]}</button>;
             })}
           </div>
           {picked && (
@@ -218,18 +219,37 @@ export function PitchHunter({ locale }: { locale: Locale }) {
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const playback = useRef(0);
+  const presenting = useRef<string | null>(null);
+  const blocked = useRef(new Set<string>());
+  const [muted, setMuted] = useState(false);
+  useEffect(() => onVolumePreference(() => {
+    if (volumePreference().muted && presenting.current) {
+      blocked.current.add(presenting.current);
+      setMuted(true);
+    }
+  }), []);
+  function updateMute(id: string, mute: boolean) {
+    if (mute) blocked.current.add(id);
+    else blocked.current.delete(id);
+    setMuted(blocked.current.size > 0);
+  }
   const stage = useStep(result ? 'done' : target ? `${history.length} ${done ? 'feedback' : 'round'}` : 'start');
   function hear(id: string, samples: Float32Array) {
     stopAll();
     const request = ++playback.current;
     setPlaying(id);
-    void playOnce('pitch', samples, FS, -30).catch(() => 'stopped').finally(() => {
-      if (request === playback.current) setPlaying(null);
+    presenting.current = id;
+    if (volumePreference().muted) updateMute(id, true);
+    void playOnce('pitch', samples, FS, -30).catch(() => 'stopped' as const).then((outcome) => {
+      if (request !== playback.current) return;
+      presenting.current = null;
+      setPlaying(null);
+      if (outcome !== 'stopped') updateMute(id, outcome === 'muted');
     });
   }
-  const start = () => { const f = Math.round(PITCH_MIN * Math.pow(2, (rnd(3600) / 3600) * Math.log2(PITCH_RATIO))); setTarget(f); setMine(1000); setDone(false); };
+  const start = () => { blocked.current.clear(); setMuted(false); const f = Math.round(PITCH_MIN * Math.pow(2, (rnd(3600) / 3600) * Math.log2(PITCH_RATIO))); setTarget(f); setMine(1000); setDone(false); };
   const cents = target ? 1200 * Math.log2(mine / target) : 0;
-  const lock = () => { if (done) return; stopAll(); setDone(true); setHistory((h) => [...h, Math.abs(cents)]); };
+  const lock = () => { if (done || blocked.current.size) return; stopAll(); setDone(true); setHistory((h) => [...h, Math.abs(cents)]); };
   // slider in log-frequency so equal moves are equal musical steps
   const toPos = (f: number) => Math.log2(f / PITCH_MIN) / Math.log2(PITCH_RATIO);
   const fromPos = (p: number) => Math.round(PITCH_MIN * Math.pow(PITCH_RATIO, p) * 10) / 10;
@@ -280,6 +300,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
             <button type="button" class="btn btn--solid" aria-pressed={playing === 'target'} onClick={() => hear('target', tone(target))}>{t('games.pitchHidden')}</button>
             <button type="button" class="btn" aria-pressed={playing === 'mine'} onClick={() => hear('mine', tone(mine))}>{t('games.pitchMine')}</button>
           </div>
+          {muted && <p role="status">{t('common.mutedReplay')}</p>}
           {!done ? (
             <>
               <div class="field game__slider">
@@ -294,7 +315,7 @@ export function PitchHunter({ locale }: { locale: Locale }) {
                 {scale}
                 <p class="small note pitch__keys" id="pitch-keys">{t('engGames.pitchKeys', { cents: COARSE_CENTS, fine: FINE_CENTS })}</p>
               </div>
-              <button type="button" class="btn btn--lemon" onClick={lock}>{t('games.pitchLock')}</button>
+              <button type="button" class="btn btn--lemon" disabled={muted} onClick={lock}>{t('games.pitchLock')}</button>
             </>
           ) : (
             <div class="game__fb pitch__result" data-step-view="">
@@ -355,7 +376,12 @@ export function AudioMemory({ locale }: { locale: Locale }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [result, setResult] = useState<PracticeResultData | null>(null);
   const request = useRef(0);
-  useEffect(() => () => { request.current++; }, []);
+  const pending = useRef<(() => void) | null>(null);
+  const [muted, setMuted] = useState(false);
+  useEffect(() => () => {
+    request.current++;
+    pending.current?.();
+  }, []);
   // Listening flows into the player's turn, so focus and the pads stay where they are.
   const stage = useStep(result ? 'done' : `${round} ${phase === 'input' ? 'listen' : phase}`);
 
@@ -366,6 +392,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
     stopAll();
     const generation = stopAllGeneration();
     const id = ++request.current;
+    const wasMuted = mutedPresentation();
     if (cue) { setPhase('listen'); setTaps([]); }
     else setReplay(which);
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -383,7 +410,9 @@ export function AudioMemory({ locale }: { locale: Locale }) {
         if (index > 0) timers.push(setTimeout(() => highlight(index), index * (NOTE_MS + GAP_MS)));
         timers.push(setTimeout(() => highlight(null), index * (NOTE_MS + GAP_MS) + NOTE_MS));
       }
-      heard = (await playOnce('memory-passage', phrase(sounds, GAP_MS), FS, -28)) === 'completed';
+      const outcome = await playOnce('memory-passage', phrase(sounds, GAP_MS), FS, -28);
+      heard = outcome === 'completed' && !wasMuted();
+      if (request.current === id && (wasMuted() || outcome !== 'stopped')) setMuted(wasMuted() || outcome === 'muted');
     } catch {
       heard = false;
     } finally {
@@ -434,12 +463,18 @@ export function AudioMemory({ locale }: { locale: Locale }) {
       setPhase('listen');
       // Next was a press, so sound is allowed: the melody follows by itself, unless Stop all is pressed first.
       const id = ++request.current;
-      const generation = stopAllGeneration();
-      setTimeout(() => {
-        if (request.current !== id) return;
-        if (generation !== stopAllGeneration()) setPhase('ready');
-        else void playSequence(notes, 'target', true);
+      const cancel = () => {
+        clearTimeout(timer);
+        unregisterSound('memory-pending', cancel);
+        pending.current = null;
+        if (request.current === id) { request.current++; setPhase('ready'); }
+      };
+      const timer = setTimeout(() => {
+        unregisterSound('memory-pending', cancel);
+        pending.current = null;
+        if (request.current === id) void playSequence(notes, 'target', true);
       }, AUTOPLAY_MS);
+      registerSound('memory-pending', pending.current = cancel, { pending: true });
     }
   }
 
@@ -448,6 +483,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
     setMarks([]);
     setRound(1);
     setResult(null);
+    setMuted(false);
     setPhase('idle');
   }
 
@@ -475,6 +511,7 @@ export function AudioMemory({ locale }: { locale: Locale }) {
           {phase === 'listen' && <p role="status">{t('engGames.memoryListening')}</p>}
           {phase === 'input' && <p role="status">{t('games.memoryYourTurn')} <span class="small">{t('engGames.memoryTaps', { n: taps.length, total: seq.length })}</span></p>}
         </div>}
+        {muted && <p role="status">{t('common.mutedReplay')}</p>}
         {phase !== 'feedback' && <div class="memory__pads">
           {NOTES.map((_, i) => <button key={i} type="button" class={`memory__pad${lit === i ? ' is-lit' : ''}`} data-c={i}
             aria-label={t('games.note', { n: i + 1 })} disabled={phase !== 'input'} onClick={() => tap(i)}><span aria-hidden="true">{i + 1}</span></button>)}

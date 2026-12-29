@@ -54,6 +54,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
   const [, setVersion] = useState(0);
   const redraw = () => setVersion((v) => v + 1);
   const [stage, setStage] = useState<Stage>('sound1');
+  const [muted, setMuted] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [streak, setStreak] = useState(0);
   const target = useRef<0 | 1>(0);
@@ -118,6 +119,8 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     clearTimers();
     // Only a pair that played to the end counts as heard. Stopped (e.g. by the site-wide Stop button): pause, no auto-play.
     if (outcome === 'completed') heard.current = true;
+    if (outcome === 'muted') heard.current = false;
+    if (outcome !== 'stopped') setMuted(outcome === 'muted');
     setStage(outcome === 'completed' ? 'answer' : 'paused');
   };
 
@@ -125,6 +128,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
     run.current++; clearTimers();
     sc.current = createStaircase(cfg);
     heard.current = false;
+    setMuted(false);
     keyOwner = kind;
     setResult(null); setUnsaved(null); setFeedback(null); setStreak(0);
     target.current = coin();
@@ -242,7 +246,7 @@ function Experiment({ kind, locale, equipment, onRunning }: {
         </div>
         <p class="pc__fb" role="status" aria-live="polite">{feedback
           ? `${feedback.correct ? t('perception.right') : t(feedback.target === 0 ? 'perception.wasFirst' : 'perception.wasSecond')}${feedback.step ? ` ${t(STEP_KEY[feedback.step])}` : ''}`
-          : stage === 'paused' ? t('perception.paused') : ' '}</p>
+          : stage === 'paused' ? t(muted ? 'common.mutedReplay' : 'perception.paused') : ' '}</p>
         <p class="small pc__keys">{t('perception.keysHint')}</p>
       </div>
     );
@@ -296,6 +300,7 @@ function PitchPractice({ locale }: { locale: Locale }) {
   const [higher, setHigher] = useState<0 | 1>(() => coin());
   const [choice, setChoice] = useState<0 | 1 | null>(null);
   const [err, setErr] = useState(false);
+  const [muted, setMuted] = useState(false);
   const playing = useRef(false);
   const mounted = useRef(true);
   const timer = useRef(0);
@@ -316,7 +321,10 @@ function PitchPractice({ locale }: { locale: Locale }) {
     timer.current = window.setTimeout(() => setStep(2), 460);
     try {
       const result = await playOnce('perception-practice', sequence(FS, tones, 200), FS, TONE_DB);
-      if (mounted.current && result === 'completed') setHeard(true);
+      if (mounted.current && result !== 'stopped') {
+        setHeard(result === 'completed');
+        setMuted(result === 'muted');
+      }
     } catch {
       if (mounted.current) setErr(true);
     } finally {
@@ -326,7 +334,7 @@ function PitchPractice({ locale }: { locale: Locale }) {
     }
   }
 
-  const answer = (i: 0 | 1) => { if (heard && !answered) setChoice(i); };
+  const answer = (i: 0 | 1) => { if (heard && !answered && !playing.current) setChoice(i); };
   const verdict = answered ? (choice === higher ? 'right' : 'wrong') : undefined;
   const hzOf = (i: 0 | 1) => formatNumber(i === higher ? 1250 : 1000, locale);
   const opts: [0 | 1, string][] = [[0, 'engRoomsB.perception.first'], [1, 'engRoomsB.perception.second']];
@@ -337,13 +345,13 @@ function PitchPractice({ locale }: { locale: Locale }) {
         <p class="predict__q">{t('engRoomsB.perception.question')}</p>
         <div class="predict__opts" role="group" aria-label={t('engRoomsB.perception.question')}>
           {opts.map(([i, key]) => (
-            <button type="button" class="predict__opt" aria-pressed={choice === i} aria-disabled={!heard || answered}
+            <button type="button" class="predict__opt" aria-pressed={choice === i} aria-disabled={!heard || answered || step !== 0}
               data-correct={answered && higher === i ? '' : undefined} onClick={() => answer(i)}>{t(key)}</button>
           ))}
         </div>
         <p class="predict__hint small" aria-live="polite">
           {answered ? t(verdict === 'right' ? 'engCore.predict.right' : 'engCore.predict.wrong')
-            : heard ? t('engRoomsB.perception.answerNow') : t('engRoomsB.perception.listenFirst')}
+            : muted ? t('common.mutedReplay') : heard ? t('engRoomsB.perception.answerNow') : t('engRoomsB.perception.listenFirst')}
         </p>
         {answered && <div class="predict__reveal">{t('engRoomsB.perception.reveal', { first: hzOf(0), second: hzOf(1) })}</div>}
       </div>

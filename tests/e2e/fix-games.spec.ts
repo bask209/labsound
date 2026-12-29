@@ -290,3 +290,20 @@ test('Guess the codec: marks at full strength, playing pads, focus on verdict an
   await expect(page.getByRole('heading', { name: 'Ronda 2 de 5' })).toBeFocused({ timeout: 45_000 });
   expect(await page.locator('.game__clip').innerText()).not.toBe(clip);
 });
+
+test('a muted recorded game pad requires an explicit unmuted replay before scoring', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('labsound.volumeDb', '-60'));
+  await page.goto('/en/challenges/volume-illusion');
+  await page.getByRole('button', { name: 'Start five rounds' }).click();
+  const play = page.getByRole('button', { name: 'Play version 1' });
+  const answer = page.getByRole('button', { name: 'They sound the same' });
+  await play.click();
+  await expect(page.getByText('Sound is muted. Unmute and play again.')).toBeVisible();
+  await expect(answer).toBeDisabled();
+  await page.locator('.sound-level__toggle').click();
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(answer).toBeDisabled();
+  await play.click();
+  await expect(answer).toBeEnabled();
+});

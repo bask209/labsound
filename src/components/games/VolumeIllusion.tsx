@@ -59,13 +59,13 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
   }
   const start = () => { setRound(0); setScore(0); setMarks([]); setPreferences([]); setLoudWins(0); void prepare(); };
   function prefer(answer: Answer) {
-    if (state !== 'round') return;
+    if (state !== 'round' || !pads.canAnswer()) return;
     setPreferences([...preferences, answer]);
     setLoudWins(loudWins + Number(answer === louder));
     setState('identify');
   }
   function identify(answer: 1 | 2) {
-    if (state !== 'identify') return;
+    if (state !== 'identify' || !pads.canAnswer()) return;
     pads.stop();
     setPicked(answer);
     setMarks([...marks, markOf(answer === louder)]);
@@ -92,15 +92,16 @@ export default function VolumeIllusion({ locale }: { locale: Locale }) {
         <h2 class="game__round" data-step={state === 'round' ? 'round' : undefined} tabIndex={-1}>{t('engGames.round', { n: round + 1, total: ROUNDS })} · {t(`samples.${clipId}`)}</h2>
         <Pips locale={locale} marks={marks} total={ROUNDS} />
         {state !== 'feedback' && <p class="game__prompt" data-step={state === 'identify' ? '' : undefined} tabIndex={-1}>{t(state === 'round' ? 'engGames.volumePrefer' : 'engGames.volumeIdentify')}</p>}
+        {pads.muted && <p role="status">{t('common.mutedReplay')}</p>}
         <div class="spot__pair">
           {([1, 2] as const).map((v) => <div key={v} class="spot__side">
             <button type="button" class="abx__pad spot__pad" aria-pressed={pads.playing === `S${v}`} onClick={() => pads.play(`S${v}`)}><b aria-hidden="true">{v}</b><span>{t('engGames.spotPlay', { n: v })}</span></button>
-            {state !== 'feedback' && <button type="button" class="btn" onClick={() => state === 'round' ? prefer(v) : identify(v)}>
+            {state !== 'feedback' && <button type="button" class="btn" disabled={pads.muted} onClick={() => state === 'round' ? prefer(v) : identify(v)}>
               {t(state === 'round' ? 'volume.better' : 'engGames.volumePick', { n: v })}
             </button>}
           </div>)}
         </div>
-        {state === 'round' && <button type="button" class="btn" onClick={() => prefer(0)}>{t('volume.same')}</button>}
+        {state === 'round' && <button type="button" class="btn" disabled={pads.muted} onClick={() => prefer(0)}>{t('volume.same')}</button>}
         {state === 'feedback' && <div class="spot__fb" data-step-view="">
           <Verdict ok={picked === louder} role="status" data-step>{t(picked === louder ? 'engGames.volumeRight' : 'engGames.volumeMiss', { n: louder })}</Verdict>
           {picture ? <Reveal picture={picture} label={t('volume.mapLabel')}>{t('volume.reveal')} {t('volume.map')}</Reveal> : <p class="small">{t('volume.reveal')}</p>}

@@ -68,3 +68,19 @@ test('perception shortcuts leave other controls alone: Space on Stop all stops, 
   await page.keyboard.press('1');
   await expect(first).toHaveClass(/is-right/);
 });
+
+test('a muted staircase pair needs an unmuted replay before it can be answered', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('labsound.volumeDb', '-60'));
+  await page.goto('/en/museum/perception');
+  const task = page.locator('section[aria-labelledby="pt"]');
+  const first = task.getByRole('button', { name: 'First', exact: true });
+  await task.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(task.locator('.pc__fb')).toHaveText('Sound is muted. Unmute and play again.');
+  await expect(first).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('.sound-level__toggle').click();
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(first).toHaveAttribute('aria-disabled', 'true');
+  await task.getByRole('button', { name: 'Play again' }).click();
+  await expect(first).toHaveAttribute('aria-disabled', 'false');
+});

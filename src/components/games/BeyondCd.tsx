@@ -67,7 +67,7 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
     } catch (e) { setErr(failureCode(e)); setState('failed'); }
   }
   const start = () => { setRound(0); setScore(0); setMarks([]); void prepare(); };
-  const pick = (v: 1 | 2) => { if (state !== 'round') return; pads.stop(); setPicked(v); setMarks([...marks, markOf(v === cdIs)]); if (v === cdIs) setScore((s) => s + 1); setState('feedback'); };
+  const pick = (v: 1 | 2) => { if (state !== 'round' || !pads.canAnswer()) return; pads.stop(); setPicked(v); setMarks([...marks, markOf(v === cdIs)]); if (v === cdIs) setScore((s) => s + 1); setState('feedback'); };
   const next = () => {
     pads.stop();
     if (round + 1 < ROUNDS) { setRound(round + 1); void prepare(); }
@@ -89,11 +89,12 @@ export default function BeyondCd({ locale }: { locale: Locale }) {
           <h2 class="game__round" data-step={state === 'round' ? 'round' : undefined} tabIndex={-1}>{t('spot.round', { n: round + 1, total: ROUNDS })} · {t(`samples.${clipId}`)}</h2>
           <Pips locale={locale} marks={marks} total={ROUNDS} />
           {state === 'round' && <p class="game__prompt">{t('bcd.question')}</p>}
+          {pads.muted && <p role="status">{t('common.mutedReplay')}</p>}
           <div class="spot__pair">
             {([1, 2] as const).map((v) => (
               <div key={v} class="spot__side">
                 <button type="button" class="abx__pad spot__pad" aria-pressed={pads.playing === `S${v}`} onClick={() => pads.play(`S${v}`)}><b aria-hidden="true">{v}</b><span>{t(v === 1 ? 'spot.playA' : 'spot.playB')}</span></button>
-                {state === 'round' && <button type="button" class="btn btn--solid" onClick={() => pick(v)}>{t('bcd.pick', { n: v })}</button>}
+                {state === 'round' && <button type="button" class="btn btn--solid" disabled={pads.muted} onClick={() => pick(v)}>{t('bcd.pick', { n: v })}</button>}
               </div>
             ))}
           </div>

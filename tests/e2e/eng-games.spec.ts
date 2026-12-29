@@ -176,3 +176,42 @@ test('Frequency hunter shows a miss just outside the tolerance as over 50 cents'
   await expect(page.locator('.pitch__gap')).toHaveText(/[-−]50\.16 cents/);
   await expect(page.locator('.pitch__explanation')).toContainText('Not a match this time');
 });
+
+for (const stopWith of ['button', 'Escape']) {
+  test(`Audio memory cancels the pending melody with ${stopWith} and can replay it`, async ({ page }) => {
+    await page.goto('/en/challenges/audio-memory');
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await page.getByRole('button', { name: 'Note 2', exact: true }).click();
+    const next = page.getByRole('button', { name: 'Next round' });
+    // Start and stop within the 700 ms scheduling window, even on a slow test runner.
+    await next.evaluate((button, action) => {
+      (button as HTMLButtonElement).click();
+      const stop = document.querySelector<HTMLButtonElement>('[data-stop-all]')!;
+      if (!stop.hasAttribute('data-playing')) throw new Error('Pending melody is missing from Stop all');
+      if (action === 'button') stop.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }, stopWith);
+    const listen = page.getByRole('button', { name: 'Listen to the melody', exact: true });
+    await expect(listen).toBeVisible();
+    await expect(page.locator('[data-stop-all]')).toBeHidden();
+    await listen.click();
+    await expect(page.getByRole('button', { name: 'Note 1', exact: true })).toBeEnabled();
+  });
+}
+
+test('Sound of the day keeps guesses locked until an unmuted replay', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('labsound.volumeDb', '-60'));
+  await page.goto('/en/challenges/sound-of-the-day');
+  const clue = page.locator('.daily__play');
+  const guess = page.locator('.daily__band').first();
+  await clue.click();
+  await expect(page.getByText('Sound is muted. Unmute and play again.')).toBeVisible();
+  await expect(guess).toBeDisabled();
+
+  await page.locator('.sound-level__toggle').click();
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(guess).toBeDisabled();
+  await clue.click();
+  await expect(guess).toBeEnabled();
+});

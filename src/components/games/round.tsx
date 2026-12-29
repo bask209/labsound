@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { DecodedAudio, Locale } from '../../contracts';
 import { translate } from '../../lib/i18n';
 import { loadManifest, type Clip } from '../../lib/state/library';
+import { onVolumePreference, volumePreference } from '../../lib/state/audio';
 import { claim, currentOwner, getEngine, playbackIntent } from '../../lib/state/session';
 import { CONNECTION, failureCode } from './failure';
 
@@ -87,20 +88,49 @@ export function usePads(owner: string) {
   const [playing, setPlaying] = useState<string | null>(null);
   const mine = () => currentOwner() === owner;
   const alive = useRef(true);
+  const active = useRef<string | null>(null);
+  const blocked = useRef(new Set<string>());
+  const requested = useRef<{ slot: string; frames: number } | null>(null);
+  const rendered = useRef<Record<string, number>>({});
+  const [muted, setMuted] = useState(false);
   const stop = () => mine() ? engine.current?.stopRamped() : undefined;
-  useEffect(() => () => { alive.current = false; unsubscribe.current?.(); void stop(); }, []);
+  const markMuted = () => {
+    if (active.current) blocked.current.add(active.current);
+    if (requested.current) blocked.current.add(requested.current.slot);
+    requested.current = null;
+    setMuted(blocked.current.size > 0);
+  };
+  useEffect(() => {
+    const off = onVolumePreference(() => { if (mine() && volumePreference().muted) markMuted(); });
+    return () => { off(); alive.current = false; unsubscribe.current?.(); void stop(); };
+  }, []);
 
   async function load(versions: { slot: string; audio: DecodedAudio; gainDb: number }[], first: string) {
     const transport = engine.current = await getEngine();
     if (!alive.current) return;
     claim(owner);
+    unsubscribe.current?.();
+    active.current = null;
+    requested.current = null;
+    blocked.current.clear();
+    setMuted(false);
     await transport.stopRamped();
     if (!alive.current || !mine()) return;
     transport.setLoop(null);
     for (const { slot, audio, gainDb } of versions) await transport.load(slot, audio, gainDb);
     transport.switchTo(first);
-    unsubscribe.current?.();
-    unsubscribe.current = transport.onState((state) => setPlaying(state.status === 'playing' && mine() ? state.activeSlot : null));
+    unsubscribe.current = transport.onState((state) => {
+      active.current = state.status === 'playing' && mine() ? state.activeSlot : null;
+      setPlaying(active.current);
+      rendered.current = state.renderedFrames ?? {};
+      const replay = requested.current;
+      if (volumePreference().muted && active.current) markMuted();
+      else if (replay && active.current === replay.slot && (rendered.current[replay.slot] ?? 0) > replay.frames) {
+        blocked.current.delete(replay.slot);
+        requested.current = null;
+        setMuted(blocked.current.size > 0);
+      }
+    });
   }
   /** `restart` plays from the beginning: used for sounds heard on their own, not switched between. */
   async function play(slot: string, restart = false) {
@@ -108,11 +138,24 @@ export function usePads(owner: string) {
     if (!transport || !mine()) return;
     setAsked(slot);
     const valid = playbackIntent(owner);
-    transport.switchTo(slot);
-    if (restart) transport.seek(0);
-    try { await transport.play(valid); } finally { setAsked(null); }
+    const request = requested.current = { slot, frames: rendered.current[slot] ?? 0 };
+    if (volumePreference().muted) markMuted();
+    try {
+      if (blocked.current.has(slot) && !volumePreference().muted) {
+        // Start the replay after the tail of the muted presentation has stopped.
+        await transport.stopRamped();
+        if (!valid() || requested.current !== request) return;
+        request.frames = rendered.current[slot] ?? 0;
+      }
+      transport.switchTo(slot);
+      if (restart) transport.seek(0);
+      await transport.play(valid);
+    } finally {
+      if (!valid() && requested.current === request) requested.current = null;
+      setAsked(null);
+    }
   }
-  return { load, play, stop, playing: asked ?? playing };
+  return { load, play, stop, playing: asked ?? playing, muted, canAnswer: () => blocked.current.size === 0 };
 }
 
 export function Verdict({ ok, label, children, ...rest }: { ok: boolean; label?: string; children: ComponentChildren; 'data-step'?: boolean; role?: 'status' }) {

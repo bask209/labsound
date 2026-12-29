@@ -5,10 +5,10 @@
  */
 import { PlaybackEngine } from '../playback/engine';
 import type { PlaybackState } from '../../contracts';
-import { getAudioContext, MUTED_VOLUME_DB, registerSound, stopAllGeneration, unregisterSound } from './audio';
+import { getAudioContext, onVolumePreference, registerSound, stopAllGeneration, unregisterSound, volumePreference } from './audio';
 import { emitRouteChange, markEngineStarted, reportUnderrun } from './route';
 
-export const MUTED_PLAYBACK_DB = -120;
+export { MUTED_PLAYBACK_DB } from '../playback/engine';
 
 let engineP: Promise<PlaybackEngine> | null = null;
 let owner: string | null = null;
@@ -20,15 +20,12 @@ export async function getEngine(): Promise<PlaybackEngine> {
     const context = await getAudioContext();
     const engine = await PlaybackEngine.create({ context });
     markEngineStarted();
-    // User's starting volume preference (Settings), digital, ≤ −6 dB; never above the engine's safe maximum.
-    // The header Mute stores MUTED_VOLUME_DB; recordings then play at −120 dB (inaudible, but finite so saved
-    // test conditions stay valid). Any other value is clamped to the adjustable −60…−6 dB range.
-    const applyVol = (v: number) => {
-      if (!Number.isFinite(v)) return;
-      engine.setVolumeDb(v === MUTED_VOLUME_DB ? MUTED_PLAYBACK_DB : Math.min(-6, Math.max(-60, v)));
+    const applyVolume = () => {
+      const { db, muted } = volumePreference();
+      engine.setVolumeDb(db, muted);
     };
-    try { const v = localStorage.getItem('labsound.volumeDb'); if (v !== null) applyVol(Number(v)); } catch { /* ignore */ }
-    window.addEventListener('labsound:volume', (e) => applyVol((e as CustomEvent<number>).detail));
+    applyVolume();
+    onVolumePreference(applyVolume);
     const pauseEngine = () => engine.pauseImmediately();
     engine.onState((state: PlaybackState, event) => {
       if (state.underruns > lastUnderruns) { reportUnderrun(state.underruns - lastUnderruns); lastUnderruns = state.underruns; }

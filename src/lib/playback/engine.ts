@@ -32,6 +32,9 @@ function latency(value: number | undefined): Datum<number> {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? reported(value) : unavailable();
 }
 
+// Finite marker used by ABX to detect mute in the recorded conditions.
+export const MUTED_PLAYBACK_DB = -120;
+
 export class PlaybackEngine {
   private static shared: PlaybackEngine | undefined;
   private static readonly pcmReleaseListeners = new Set<() => void>();
@@ -51,6 +54,8 @@ export class PlaybackEngine {
   private rampedStop?: { revision: number; done: Promise<void>; resolve: () => void };
   private waitingForPlay = false;
   private disposed = false;
+  private muted = false;
+  private levelDb = -18;
   /** Frames the current worklet node has rendered per private slot (monotonic; resets with a new node). */
   private rendered: Record<string, number> = {};
 
@@ -340,27 +345,30 @@ export class PlaybackEngine {
    * (Astra 6.3 audit N2). The protection applies to every slot equally, so comparisons keep their relative levels,
    * and it is reported in the state so the interface can say so.
    */
-  private sendVolume(force = false): void {
-    const volume = 10 ** (this.state.volumeDb / 20);
+  private sendVolume(force = false, ramp = false): void {
+    const volume = 10 ** (this.levelDb / 20);
     let loudest = 0;
     for (const loaded of this.slots.values()) loudest = Math.max(loudest, loaded.peak);
     const protection = loudest * volume > 1 ? 1 / (loudest * volume) : 1;
     this.state.protectionDb = protection < 1 ? 20 * Math.log10(protection) : 0;
-    const gain = volume * protection;
+    const gain = this.muted ? 0 : volume * protection;
     if (!force && gain === this.sentGain) return;
     this.sentGain = gain;
-    this.send('volume', { gain });
+    this.send('volume', { gain, ...(ramp && { ramp }) });
   }
   private sentGain: number | undefined;
 
-  /** The digital output gain currently applied (dB). */
+  /** The digital level (dB), or the finite mute marker for ABX. */
   get volumeDb(): number { return this.state.volumeDb; }
 
-  setVolumeDb(db: number): void {
+  setVolumeDb(db: number, muted = this.muted): void {
     this.ensureOpen();
     if (Number.isNaN(db)) throw new LabSoundError('E_DECODE_FAILED');
-    this.state.volumeDb = Math.min(0, db);
-    this.sendVolume(true);
+    const unmuting = this.muted && !muted;
+    this.muted = muted;
+    this.levelDb = Math.min(0, db);
+    this.state.volumeDb = muted ? MUTED_PLAYBACK_DB : this.levelDb;
+    this.sendVolume(true, unmuting);
     this.emit();
   }
 

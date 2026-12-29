@@ -115,7 +115,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   const me = useRef('lossy-compare');
   const lensTime = useRef<number | null>(null);
   /** Set when a new clip or codec replaces the one playing: resume the replacement at the same place (review #10). */
-  const resume = useRef<{ frame: number; gen: number } | null>(null);
+  const resume = useRef<{ seconds: number; gen: number } | null>(null);
   const resumeRun = useRef<object | null>(null);
   const [resuming, setResuming] = useState(false);
   const stRef = useRef<PlaybackState | null>(null);
@@ -185,8 +185,8 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
 
   /** Put a prepared comparison in place of the audible one; playback resumes at the same moment (review #10). */
   /** Continue the replacement where the old version was. Until it sounds, the deck still says Pause, and Pause means pause. */
-  function holdPlace(frame: number) {
-    resume.current = { frame, gen: stopAllGeneration() };
+  function holdPlace(seconds: number) {
+    resume.current = { seconds, gen: stopAllGeneration() };
     setResuming(true);
   }
   function dropPlace() {
@@ -198,7 +198,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
     const x = stRef.current;
     if (currentOwner() === me.current) {
       if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
-        holdPlace(x.positionFrames);
+        holdPlace(x.positionFrames / x.contextRate);
       }
       player.current?.stop();
     }
@@ -246,7 +246,7 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
       const x = stRef.current;
       if (currentOwner() === me.current) {
         if (x?.status === 'playing' && loaded.current?.cmp === cmpRef.current) {
-          holdPlace(x.positionFrames);
+          holdPlace(x.positionFrames / x.contextRate);
         }
         player.current?.stop();
       }
@@ -285,7 +285,10 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
         ? { ...previous, full: comparison } : complete(comparison));
       setLoading(false);
     }).catch((e: any) => {
-      if (!request.signal.aborted) { setLoadError(e?.code ?? 'E_DECODE_FAILED'); setLoading(false); }
+      if (!request.signal.aborted) {
+        if (resume.current) dropPlace();
+        setLoadError(e?.code ?? 'E_DECODE_FAILED'); setLoading(false);
+      }
     });
     return () => { request.abort(); analysis.dispose(); };
   }, [clip?.id, variant?.id, attempt]);
@@ -378,15 +381,20 @@ export default function LossyCompare({ locale }: { locale: Locale }) {
   useEffect(() => {
     const r = resume.current;
     if (!cmp || !r) return;
+    if (r.gen !== stopAllGeneration() || currentOwner() !== me.current) { dropPlace(); return; }
+    // A short preview cannot resume beyond its end. Keep the position for the full comparison.
+    if (cmp !== full && r.seconds >= cmp.overlap.frames / cmp.sampleRate) return;
     resume.current = null;
-    if (r.gen !== stopAllGeneration() || currentOwner() !== me.current) { setResuming(false); return; }
     const run = resumeRun.current = {};
     void (async () => {
       try {
         const e = await ensure();
         if (resumeRun.current !== run || r.gen !== stopAllGeneration() || currentOwner() !== me.current || cmpRef.current !== cmp) return;
-        const frame = Math.round(r.frame);
-        e.seek(cmp !== full && frame >= cmp.overlap.frames ? 0 : Math.max(0, Math.min(frame, cmp.overlap.frames - 1)));
+        const rate = e.diagnostics().contextRate.value!;
+        const frame = Math.round(r.seconds * rate);
+        const frames = cmp.overlap.frames * (rate / cmp.sampleRate);
+        const end = cmp === full ? Math.round(frames) : Math.floor(frames);
+        e.seek(Math.min(frame, end - 1));
         await e.play();
       } catch { /* the visitor can press Play */ } finally {
         if (resumeRun.current === run) { resumeRun.current = null; setResuming(false); }
