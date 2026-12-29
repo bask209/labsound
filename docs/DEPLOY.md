@@ -3,7 +3,7 @@
 **Target:** Cloudflare Workers **Static Assets** with no Worker script (`wrangler.jsonc`). Static asset requests are free and unlimited and never invoke Worker code (verified 2026-11-30, developers.cloudflare.com/workers/static-assets/billing-and-limitations, page dated 2026-11-12). Limits enforced by `scripts/audit-assets.mjs`: 25 MiB per file, 20,000 files per version (limits page dated 2026-11-25). No KV, R2, D1, Durable Objects, Workers AI or paid features are configured. Billing must stay disabled.
 
 ## Automatic (GitHub Actions)
-- `CI` runs on every push and PR: typecheck, i18n parity, unit/reference tests, build + asset audit, Playwright e2e. Artifacts: `dist-<sha>` (30 days), test evidence.
+- `CI` runs on every PR and every push to `main`. One job does typecheck, i18n parity, unit/reference tests, build and asset audit, and keeps the build as `dist-<sha>` (30 days). Then eleven parallel jobs run the browser tests on that same build: Chromium in four parts, Firefox in three, WebKit in four. The parts only divide the work; every test runs once per engine. Evidence is kept per part for 14 days.
 - `Deploy` runs after `CI` succeeds on `main` (or manually via *Run workflow*): `npm ci && npm run build && npx wrangler deploy`, using repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 - Repository variable `LABSOUND_SITE_URL=https://labsound.org` sets canonical/hreflang URLs.
 
