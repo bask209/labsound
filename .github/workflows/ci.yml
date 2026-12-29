@@ -73,7 +73,8 @@ jobs:
           name: dist-${{ github.sha }}
           path: dist/
       - name: Install ${{ matrix.engine }}
-        run: npx playwright install --with-deps ${{ matrix.engine }}
+        # The runner already has Chrome and so its system libraries; the package servers can take minutes.
+        run: npx playwright install ${{ matrix.engine != 'chromium' && '--with-deps' || '' }} ${{ matrix.engine }}
       - name: Virtual audio device (runners have no sound card; Firefox/WebKit need one to start an AudioContext)
         if: matrix.engine != 'chromium'
         run: |
