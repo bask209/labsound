@@ -957,6 +957,8 @@ test('connected journey: Lossy room pair opens preloaded in the Audio Lab (no UR
   await page.goto('/en/museum/lossy');
   await page.locator('.lc').scrollIntoViewIfNeeded();
   await page.locator('.lc select').nth(1).selectOption('opus-64');
+  // The link hands over the pair being heard, which stays the previous one until the new format has loaded.
+  await expect(page.locator('.lc [data-abx-preset]')).toHaveAttribute('data-abx-preset', /\|opus-64$/, { timeout: 30_000 });
   await page.getByRole('link', { name: 'Analyze this pair in the Audio Lab' }).click();
   await expect(page).toHaveURL(/\/en\/lab$/);
   await expect(page.locator('#ex-b')).toHaveValue('opus-64');
