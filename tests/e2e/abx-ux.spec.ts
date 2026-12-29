@@ -392,7 +392,7 @@ test('a failed ABX replacement disables preparation until a new file decodes', a
 test('a null-test cutoff flags investigation in setup', async ({ page }) => {
   await page.goto('/en/challenges/abx');
   await page.selectOption('#abx-var', 'flac');
-  await expect(page.locator('.abx-trials__hint')).toHaveText('With 16 trials, 12 or more right flags this run for investigation.');
+  await expect(page.locator('.abx-trials__hint')).toHaveText('A and B are the same here. With 16 trials, 12 or more right would be a sign to check the setup.');
   await page.selectOption('#abx-var', 'mp3-128');
   await expect(page.locator('.abx-trials__hint')).toContainText('good evidence that you hear a difference');
 });

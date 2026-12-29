@@ -174,7 +174,7 @@ test('Lab: a recording too long to encode offers 30 seconds of it, labelled as a
   test.setTimeout(150_000);
   await smallMemory(page, 2);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const [a] = wavPair(90);
+  const [a] = wavPair(180);
   await page.goto('/en/lab');
   await page.locator('.wf--make').click();
   await page.locator('.lab input[type=file]').setInputFiles(wav('long.wav', a));
@@ -428,7 +428,12 @@ test('Lab cancels a pending Play when the other unmatched file is opened', async
 
 test('ABX offers an excerpt when only the decoded PCM exceeds the budget', async ({ page }) => {
   await smallMemory(page, 0.5);
-  const [a] = wavPair(90);
+  // The decoder checks the limit in its worker, which has its own navigator.
+  await page.route(/worker[^/]*\.js$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `Object.defineProperty(navigator, 'deviceMemory', { value: 0.5 });${await response.text()}` });
+  });
+  const [a] = wavPair(45);
   const [, b] = wavPair(31);
   await page.goto('/en/challenges/abx');
   await page.getByRole('button', { name: 'Your own two files' }).click();
@@ -581,7 +586,7 @@ test('ABX does not offer an excerpt if the encoded input alone exceeds the devic
   await page.goto('/en/challenges/abx');
   await page.getByRole('button', { name: 'Your own two files' }).click();
   await page.getByLabel('File for A').setInputFiles(wav('too-large.wav', a));
-  await expect(page.locator('.abx [role=alert]')).toContainText('too large');
+  await expect(page.locator('.abx [role=alert]')).toContainText('audio memory budget');
   await expect(page.getByLabel('Start of the excerpt')).toHaveCount(0);
 });
 
@@ -596,7 +601,7 @@ test('Lab exports an exact zero and omits comparison data for an unrelated file'
   await expect(page.getByText('Exactly zero', { exact: true })).toBeVisible();
 
   async function exported() {
-    await page.getByRole('tab', { name: 'File', exact: true }).click();
+    await page.getByRole('tab', { name: 'Loudness', exact: true }).click();
     const [download] = await Promise.all([
       page.waitForEvent('download'), page.getByRole('button', { name: 'Export analysis (JSON)' }).click(),
     ]);

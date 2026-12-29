@@ -100,15 +100,16 @@ it('checks original PCM even when different 32-bit samples have the same Float32
 it('a WAV and the FLAC of the same samples are bit-identical, and a changed FLAC is not', async () => {
   const read = (name: string) => decodeFile(readFileSync(`public/audio/${name}`));
   const flac = await read('piano-nocturne/master.flac');
-  const bytes = Buffer.alloc(44 + flac.frames * 2 * flac.channels);
+  expect(flac.descriptor.bitsPerSample).toBe(24);
+  const frame = flac.channels * 3, bytes = Buffer.alloc(44 + flac.frames * frame);
   bytes.write('RIFF', 0); bytes.writeUInt32LE(bytes.length - 8, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20);
-  bytes.writeUInt16LE(flac.channels, 22); bytes.writeUInt32LE(flac.sampleRate, 24); bytes.writeUInt32LE(flac.sampleRate * flac.channels * 2, 28);
-  bytes.writeUInt16LE(flac.channels * 2, 32); bytes.writeUInt16LE(16, 34); bytes.write('data', 36); bytes.writeUInt32LE(bytes.length - 44, 40);
-  expect(flac.descriptor.bitsPerSample).toBe(16);
-  for (let i = 0, at = 44; i < flac.frames; i++) for (let c = 0; c < flac.channels; c++, at += 2) bytes.writeInt16LE(Math.round(flac.float[c][i] * 32768), at);
+  bytes.writeUInt16LE(flac.channels, 22); bytes.writeUInt32LE(flac.sampleRate, 24); bytes.writeUInt32LE(flac.sampleRate * frame, 28);
+  bytes.writeUInt16LE(frame, 32); bytes.writeUInt16LE(24, 34); bytes.write('data', 36); bytes.writeUInt32LE(bytes.length - 44, 40);
+  for (let i = 0, at = 44; i < flac.frames; i++) for (let c = 0; c < flac.channels; c++, at += 3) bytes.writeIntLE(flac.int![c][i], at, 3);
   const wav = await decodeFile(bytes);
   expect(originalSamplesIdentical(wav, flac, compare(wav, flac), false)).toBe(true);
-  bytes.writeInt16LE(bytes.readInt16LE(4044) + 1, 4044);
+  const at = 44 + 1000 * frame;
+  bytes.writeIntLE(bytes.readIntLE(at, 3) + 1, at, 3);
   const changed = await decodeFile(bytes);
   expect(originalSamplesIdentical(changed, flac, compare(changed, flac), false)).toBe(false);
 });
